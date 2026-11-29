@@ -12,7 +12,7 @@ class OrderController extends Controller
     public function show(Request $request, string $orderCode): View
     {
         $order = Order::query()
-            ->with(['items.variant.product', 'statusHistories'])
+            ->with(['items.variant.product', 'items.review', 'statusHistories'])
             ->where('order_code', $orderCode)
             ->where('user_id', $request->user()->getKey())
             ->firstOrFail();

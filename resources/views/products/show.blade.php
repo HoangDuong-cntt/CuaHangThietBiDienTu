@@ -406,6 +406,9 @@
 
     </div>
 
+    <!-- REVIEWS COMPONENT (THÀNH VIÊN 1 - GIAI ĐOẠN 5) -->
+    @include('components.product-reviews', ['product' => $product])
+
     <!-- RELATED PRODUCTS -->
     @if($relatedProducts->isNotEmpty())
         <div class="pt-8 space-y-4">

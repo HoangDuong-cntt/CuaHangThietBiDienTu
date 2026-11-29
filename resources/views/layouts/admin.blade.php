@@ -50,9 +50,9 @@
 <body class="min-h-full flex bg-slate-50 text-slate-800 antialiased selection:bg-blue-600 selection:text-white" x-data="{ sidebarOpen: false }">
 
     <!-- Mobile Sidebar Backdrop -->
-    <div x-show="sidebarOpen" 
-         x-cloak 
-         @click="sidebarOpen = false" 
+    <div x-show="sidebarOpen"
+         x-cloak
+         @click="sidebarOpen = false"
          class="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs lg:hidden"
          x-transition:enter="transition-opacity ease-linear duration-200"
          x-transition:enter-start="opacity-0"
@@ -65,7 +65,7 @@
     <!-- Sidebar (Clean Light White - Cohesive with Store Theme) -->
     <aside :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
            class="admin-sidebar fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-200 flex flex-col justify-between transition-transform duration-200 ease-in-out lg:static shrink-0 shadow-sm lg:shadow-none">
-        
+
         <!-- Brand & Workspace Header -->
         <div>
             <div class="h-16 px-5 border-b border-slate-200 flex items-center justify-between">
@@ -87,13 +87,13 @@
 
             <!-- Navigation Sections -->
             <nav class="p-3.5 space-y-5 overflow-y-auto max-h-[calc(100vh-10rem)]">
-                
+
                 <!-- Group: CORE / TỔNG QUAN -->
                 @if(auth()->user()->hasPermission('view_dashboard'))
                     <div class="space-y-1">
                         <span class="px-3 text-[10px] font-mono uppercase tracking-wider text-slate-400 font-bold">TỔNG QUAN</span>
-                        
-                        <a href="{{ route('admin.dashboard') }}" 
+
+                        <a href="{{ route('admin.dashboard') }}"
                            class="admin-nav-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}">
                             <svg class="w-4 h-4 {{ request()->routeIs('admin.dashboard') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
@@ -109,7 +109,7 @@
                         <span class="px-3 text-[10px] font-mono uppercase tracking-wider text-slate-400 font-bold">BẢO MẬT &amp; NHÂN SỰ</span>
 
                         @if(auth()->user()->hasPermission('manage_roles'))
-                            <a href="{{ route('admin.roles.index') }}" 
+                            <a href="{{ route('admin.roles.index') }}"
                                class="admin-nav-link {{ request()->routeIs('admin.roles.*') ? 'active' : '' }}">
                                 <svg class="w-4 h-4 {{ request()->routeIs('admin.roles.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
@@ -119,7 +119,7 @@
                         @endif
 
                         @if(auth()->user()->hasPermission('manage_users'))
-                            <a href="{{ route('admin.staff.index') }}" 
+                            <a href="{{ route('admin.staff.index') }}"
                                class="admin-nav-link {{ request()->routeIs('admin.staff.*') ? 'active' : '' }}">
                                 <svg class="w-4 h-4 {{ request()->routeIs('admin.staff.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/>
@@ -136,7 +136,7 @@
                         <span class="px-3 text-[10px] font-mono uppercase tracking-wider text-slate-400 font-bold">NGHIỆP VỤ CỬA HÀNG</span>
 
                         @if(auth()->user()->hasPermission('manage_orders') || auth()->user()->hasPermission('view_inventory') || auth()->user()->isStaff())
-                            <a href="{{ route('admin.orders.index') }}" 
+                            <a href="{{ route('admin.orders.index') }}"
                                class="admin-nav-link {{ request()->routeIs('admin.orders.*') ? 'active' : '' }}">
                                 <svg class="w-4 h-4 {{ request()->routeIs('admin.orders.*') ? 'text-white' : 'text-emerald-500' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
@@ -144,7 +144,7 @@
                                 <span>Đơn hàng &amp; Vận chuyển</span>
                             </a>
 
-                            <a href="{{ route('admin.inventory.low-stock') }}" 
+                            <a href="{{ route('admin.inventory.low-stock') }}"
                                class="admin-nav-link {{ request()->routeIs('admin.inventory.*') ? 'active' : '' }}">
                                 <svg class="w-4 h-4 {{ request()->routeIs('admin.inventory.*') ? 'text-white' : 'text-amber-500' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
@@ -154,7 +154,7 @@
                         @endif
 
                         @if(auth()->user()->hasPermission('manage_coupons'))
-                            <a href="{{ route('admin.coupons.index') }}" 
+                            <a href="{{ route('admin.coupons.index') }}"
                                class="admin-nav-link {{ request()->routeIs('admin.coupons.*') ? 'active' : '' }} justify-between">
                                 <div class="flex items-center gap-2.5">
                                     <svg class="w-4 h-4 {{ request()->routeIs('admin.coupons.*') ? 'text-white' : 'text-indigo-500' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -162,9 +162,6 @@
                                     </svg>
                                     <span>Voucher &amp; Giảm giá</span>
                                 </div>
-                                <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold {{ request()->routeIs('admin.coupons.*') ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-700' }}">
-                                    Mới
-                                </span>
                             </a>
                         @endif
 
@@ -189,11 +186,11 @@
                         @endif
 
                         @if(auth()->user()->hasPermission('manage_reviews') || auth()->user()->hasPermission('manage_banners'))
-                            <a href="#reviews" class="admin-nav-link">
+                            <a href="{{ route('admin.reviews.index') }}" class="admin-nav-link {{ request()->routeIs('admin.reviews.*') ? 'active' : '' }}">
                                 <svg class="w-4 h-4 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>
                                 </svg>
-                                <span>Đánh giá &amp; Banners</span>
+                                <span>Đánh giá sản phẩm</span>
                             </a>
                         @endif
 
@@ -230,10 +227,10 @@
 
     <!-- Main Workspace Area (Clean Light Canvas #f8fafc) -->
     <div class="flex-1 flex flex-col min-w-0 bg-slate-50">
-        
+
         <!-- Top Operational Header (Pure White, Crisp Border) -->
         <header class="h-16 px-4 sm:px-6 lg:px-8 border-b border-slate-200/80 bg-white/95 backdrop-blur-md sticky top-0 z-30 flex items-center justify-between gap-4 shadow-xs">
-            
+
             <div class="flex items-center gap-4">
                 <button @click="sidebarOpen = true" class="lg:hidden text-slate-600 hover:text-slate-900 p-1">
                     <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">

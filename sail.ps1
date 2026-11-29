@@ -58,19 +58,30 @@ switch ($Command.ToLower()) {
         docker compose exec -it laravel.test bash
     }
     "mysql" {
-        docker compose exec -it mysql mysql -u sail -ppassword laravel
+        docker compose exec -it mysql mysql -u root -ppassword smarttech
+    }
+    "import-sql" {
+        $sqlFile = if ($RemainingArgs[0]) { $RemainingArgs[0] } else { "CSDD_THUCTAP_CHINH.sql" }
+        if (Test-Path $sqlFile) {
+            Write-Host "Dang nap file $sqlFile vao CSDL smarttech..." -ForegroundColor Cyan
+            Get-Content $sqlFile -Raw | docker compose exec -T mysql mysql -uroot -ppassword smarttech
+            Write-Host "Nap thanh cong file $sqlFile!" -ForegroundColor Green
+        } else {
+            Write-Host "Khong tim thay file $sqlFile!" -ForegroundColor Red
+        }
     }
     "help" {
         Write-Host "Laravel Docker / Sail Helper Commands:" -ForegroundColor Cyan
-        Write-Host "  .\sail.ps1 up -d          - Khoi dong container background"
-        Write-Host "  .\sail.ps1 down           - Dung va go bo container"
-        Write-Host "  .\sail.ps1 ps             - Kiem tra trang thai container"
-        Write-Host "  .\sail.ps1 logs           - Xem logs thoi gian thuc"
-        Write-Host "  .\sail.ps1 artisan <cmd>  - Chay php artisan ben trong container"
-        Write-Host "  .\sail.ps1 composer <cmd> - Chay composer ben trong container"
-        Write-Host "  .\sail.ps1 npm <cmd>      - Chay npm ben trong container"
-        Write-Host "  .\sail.ps1 bash           - Truy cap terminal container"
-        Write-Host "  .\sail.ps1 mysql          - Truy cap MySQL CLI"
+        Write-Host "  .\sail.ps1 up -d                  - Khoi dong container background"
+        Write-Host "  .\sail.ps1 down                   - Dung va go bo container"
+        Write-Host "  .\sail.ps1 ps                     - Kiem tra trang thai container"
+        Write-Host "  .\sail.ps1 logs                   - Xem logs thoi gian thuc"
+        Write-Host "  .\sail.ps1 artisan <cmd>          - Chay php artisan ben trong container"
+        Write-Host "  .\sail.ps1 composer <cmd>         - Chay composer ben trong container"
+        Write-Host "  .\sail.ps1 npm <cmd>              - Chay npm ben trong container"
+        Write-Host "  .\sail.ps1 import-sql [file.sql]  - Nap lai CSDL tu file .sql (mac dinh CSDD_THUCTAP_CHINH.sql)"
+        Write-Host "  .\sail.ps1 bash                   - Truy cap terminal container"
+        Write-Host "  .\sail.ps1 mysql                  - Truy cap MySQL CLI"
     }
     Default {
         # Fallback passing all arguments directly to docker compose
