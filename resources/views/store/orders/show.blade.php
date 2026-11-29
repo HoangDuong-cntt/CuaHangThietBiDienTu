@@ -37,8 +37,23 @@
     <section class="card order-detail-card">
         <h2>Sản phẩm đã đặt</h2>
         @foreach ($order->items as $item)
-            <div class="summary-product">
-                <span>{{ $item->product_name }} {{ $item->variant_info ? ' - '.$item->variant_info : '' }} × {{ $item->quantity }}</span>
+            <div class="summary-product flex items-center justify-between py-2 border-b border-slate-100 last:border-b-0">
+                <div>
+                    <div>{{ $item->product_name }} {{ $item->variant_info ? ' - '.$item->variant_info : '' }} × {{ $item->quantity }}</div>
+                    @if (in_array($order->status, ['completed', 'delivered'], true))
+                        <div class="mt-1">
+                            @if ($item->review)
+                                <span class="inline-flex items-center gap-1 text-xs text-amber-700 font-semibold bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
+                                    ★ Đã đánh giá ({{ $item->review->rating }} sao)
+                                </span>
+                            @elseif ($item->variant?->product)
+                                <a href="{{ route('products.show', $item->variant->product->slug) }}#review-form-card" class="inline-flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800 font-bold bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200 transition">
+                                    ★ Viết đánh giá
+                                </a>
+                            @endif
+                        </div>
+                    @endif
+                </div>
                 <strong>{{ number_format($item->total_price, 0, ',', '.') }} ₫</strong>
             </div>
         @endforeach

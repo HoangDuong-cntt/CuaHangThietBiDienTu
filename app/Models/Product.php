@@ -140,6 +140,64 @@ class Product extends Model
         return $this->hasMany(Review::class);
     }
 
+    /**
+     * @return HasMany<Review, $this>
+     */
+    public function approvedReviews(): HasMany
+    {
+        return $this->hasMany(Review::class)->approved();
+    }
+
+    /**
+     * Điểm đánh giá trung bình (1.0 - 5.0) làm tròn 1 chữ số thập phân.
+     */
+    public function getAverageRatingAttribute(): float
+    {
+        $avg = $this->approvedReviews()->avg('rating');
+
+        return $avg ? round((float) $avg, 1) : 5.0;
+    }
+
+    /**
+     * Tổng số lượt đánh giá đã duyệt.
+     */
+    public function getReviewsCountAttribute(): int
+    {
+        return $this->approvedReviews()->count();
+    }
+
+    /**
+     * Phân bổ số lượng và tỷ lệ % theo từng mốc sao (5, 4, 3, 2, 1).
+     *
+     * @return array{total: int, average: float, counts: array<int, int>, percentages: array<int, int>}
+     */
+    public function getRatingDistribution(): array
+    {
+        $total = $this->approvedReviews()->count();
+        $counts = [5 => 0, 4 => 0, 3 => 0, 2 => 0, 1 => 0];
+        $percentages = [5 => 0, 4 => 0, 3 => 0, 2 => 0, 1 => 0];
+
+        if ($total > 0) {
+            $grouped = $this->approvedReviews()
+                ->selectRaw('rating, count(*) as count')
+                ->groupBy('rating')
+                ->pluck('count', 'rating');
+
+            foreach ($counts as $star => $_) {
+                $count = (int) ($grouped->get($star, 0));
+                $counts[$star] = $count;
+                $percentages[$star] = (int) round(($count / $total) * 100);
+            }
+        }
+
+        return [
+            'total' => $total,
+            'average' => $this->average_rating,
+            'counts' => $counts,
+            'percentages' => $percentages,
+        ];
+    }
+
     public function recentlyViewed(): HasMany
     {
         return $this->hasMany(RecentlyViewed::class);

@@ -19,6 +19,14 @@ class Permission extends Model
     ];
 
     /**
+     * Tên hiển thị thân thiện của quyền hạn.
+     */
+    public function getDisplayNameAttribute(): string
+    {
+        return $this->attributes['display_name'] ?? $this->description ?? $this->name;
+    }
+
+    /**
      * Những vai trò nào đang nắm giữ quyền hạn này.
      */
     public function roles(): BelongsToMany

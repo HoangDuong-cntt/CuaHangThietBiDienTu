@@ -30,6 +30,6 @@ Thumbs.db
 /.agents/
 /.claude/
 /.codex/
-LO_TRINH_THANH_VIEN_*.md
+*_THANH_VIEN_*.md
 *.lock
 composer.lock

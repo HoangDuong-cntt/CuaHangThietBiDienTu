@@ -47,6 +47,7 @@ CREATE TABLE `users` (
   `avatar` VARCHAR(255) NULL DEFAULT NULL,
   `google_id` VARCHAR(255) NULL DEFAULT NULL,
   `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `role_id` BIGINT UNSIGNED NULL DEFAULT NULL,
   `remember_token` VARCHAR(100) NULL DEFAULT NULL,
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -3714,3 +3715,120 @@ INSERT INTO `ai_chat_logs` (`session_id`, `user_id`, `product_id`, `user_message
 ('sess_user_007', 7, 186, 'Sony WH-1000XM5 đeo lâu có bị đau vành tai khi đeo kính không?', 'Dạ tai nghe Sony WH-1000XM5 sử dụng đệm da mềm Soft Fit Leather ôm vừa vặn và giảm áp lực lên đỉnh đầu, bản lề không răng trơn tru nên khi đeo cùng gọng kính vẫn rất êm ái và không bị cấn đau.', '2026-11-25 14:15:00');
 
 SET FOREIGN_KEY_CHECKS = 1;
+-- MySQL dump 10.13  Distrib 8.4.13, for Linux (x86_64)
+--
+-- Host: localhost    Database: smarttech
+-- ------------------------------------------------------
+-- Server version	8.4.13
+
+/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
+/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
+/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
+/*!50503 SET NAMES utf8mb4 */;
+/*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;
+/*!40103 SET TIME_ZONE='+00:00' */;
+/*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;
+/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
+/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
+/*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
+
+--
+-- Table structure for table `roles`
+--
+
+DROP TABLE IF EXISTS `roles`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `roles` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `display_name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `roles_name_unique` (`name`)
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `roles`
+--
+
+LOCK TABLES `roles` WRITE;
+/*!40000 ALTER TABLE `roles` DISABLE KEYS */;
+INSERT INTO `roles` VALUES (1,'admin','Quản trị viên tối cao (Admin)','2026-11-29 03:41:02','2026-11-29 03:41:02'),(2,'sales_staff','Nhân viên bán hàng (Sales)','2026-11-29 03:41:02','2026-11-29 03:41:02'),(3,'warehouse_staff','Nhân viên quản lý kho (Warehouse)','2026-11-29 03:41:02','2026-11-29 03:41:02');
+/*!40000 ALTER TABLE `roles` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `permissions`
+--
+
+DROP TABLE IF EXISTS `permissions`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `permissions` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `group_name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `description` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `permissions_name_unique` (`name`)
+) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `permissions`
+--
+
+LOCK TABLES `permissions` WRITE;
+/*!40000 ALTER TABLE `permissions` DISABLE KEYS */;
+INSERT INTO `permissions` VALUES (1,'view_dashboard','Báo cáo','Xem bảng điều khiển và biểu đồ thống kê doanh số','2026-11-29 03:41:01','2026-11-29 03:41:01'),(2,'export_reports','Báo cáo','Xuất báo cáo doanh thu ra file Excel','2026-11-29 03:41:01','2026-11-29 03:41:01'),(3,'manage_users','Tài khoản','Xem danh sách, khóa hoặc cấp quyền cho tài khoản','2026-11-29 03:41:01','2026-11-29 03:41:01'),(4,'manage_roles','Tài khoản','Cấu hình ma trận vai trò và quyền hạn','2026-11-29 03:41:02','2026-11-29 03:41:02'),(5,'manage_products','Sản phẩm','Thêm, sửa, xóa sản phẩm, biến thể, ảnh và thông số kỹ thuật','2026-11-29 03:41:02','2026-11-29 03:41:02'),(6,'manage_categories','Sản phẩm','Quản lý danh mục và thương hiệu','2026-11-29 03:41:02','2026-11-29 03:41:02'),(7,'manage_orders','Đơn hàng & Kho','Xem, duyệt đơn, cập nhật trạng thái đơn và in hóa đơn PDF','2026-11-29 03:41:02','2026-11-29 03:41:02'),(8,'view_inventory','Đơn hàng & Kho','Xem cảnh báo tồn kho sắp hết hàng','2026-11-29 03:41:02','2026-11-29 03:41:02'),(9,'manage_coupons','Tiếp thị','Tạo, sửa và quản lý mã giảm giá voucher','2026-11-29 03:41:02','2026-11-29 03:41:02'),(10,'manage_banners','Tiếp thị','Quản lý slider và banner quảng cáo trên trang chủ','2026-11-29 03:41:02','2026-11-29 03:41:02'),(11,'manage_reviews','Đánh giá','Kiểm duyệt, ẩn/hiện và trả lời đánh giá của khách','2026-11-29 03:41:02','2026-11-29 03:41:02');
+/*!40000 ALTER TABLE `permissions` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `role_has_permissions`
+--
+
+DROP TABLE IF EXISTS `role_has_permissions`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `role_has_permissions` (
+  `role_id` bigint unsigned NOT NULL,
+  `permission_id` bigint unsigned NOT NULL,
+  PRIMARY KEY (`role_id`,`permission_id`),
+  KEY `role_has_permissions_permission_id_foreign` (`permission_id`),
+  CONSTRAINT `role_has_permissions_permission_id_foreign` FOREIGN KEY (`permission_id`) REFERENCES `permissions` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `role_has_permissions_role_id_foreign` FOREIGN KEY (`role_id`) REFERENCES `roles` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `role_has_permissions`
+--
+
+LOCK TABLES `role_has_permissions` WRITE;
+/*!40000 ALTER TABLE `role_has_permissions` DISABLE KEYS */;
+INSERT INTO `role_has_permissions` VALUES (1,1),(2,1),(3,1),(1,2),(1,3),(1,4),(1,5),(3,5),(1,6),(1,7),(2,7),(3,7),(1,8),(3,8),(1,9),(2,9),(1,10),(2,10),(1,11),(2,11);
+/*!40000 ALTER TABLE `role_has_permissions` ENABLE KEYS */;
+UNLOCK TABLES;
+/*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
+
+/*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
+/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
+/*!40014 SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS */;
+/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
+/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
+/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
+/*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
+
+-- Dump completed on 2026-11-29  3:45:24
+
+-- Cập nhật vai trò (role_id) cho các tài khoản quản trị và nhân sự
+UPDATE `users` SET `role_id` = 1 WHERE `id` = 1;
+UPDATE `users` SET `role_id` = 3 WHERE `id` IN (2, 3);
+UPDATE `users` SET `role_id` = 2 WHERE `id` = 4;
+
