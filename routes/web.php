@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\OrderManagementController;
 use App\Http\Controllers\Admin\ProductManagementController;
+use App\Http\Controllers\Admin\ProductQuickLookupController;
 use App\Http\Controllers\Admin\ReviewController as AdminReviewController;
 use App\Http\Controllers\Admin\RolePermissionController;
 use App\Http\Controllers\Admin\SpecificationController;
@@ -112,7 +113,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/checkout', [CheckoutController::class, 'create'])->name('checkout.create');
     Route::post('/checkout/coupon', [CheckoutController::class, 'applyCoupon'])->name('checkout.coupon.apply');
     Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store');
+    Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{orderCode}', [OrderController::class, 'show'])->name('orders.show');
+    Route::post('/orders/{orderCode}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
     Route::post('/orders/{orderCode}/payment/retry', [PaymentController::class, 'retry'])->name('orders.payment.retry');
 
     // Đánh giá sản phẩm (Thành viên 1 - Verified Purchase)
@@ -146,12 +149,18 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         ->middleware('permission:view_dashboard')
         ->name('dashboard');
 
+    // Tra cứu nhanh thông tin sản phẩm cho CSKH & Nhân viên bán hàng
+    Route::get('/quick-lookup', [ProductQuickLookupController::class, 'index'])->name('quick-lookup.index');
+    Route::get('/quick-lookup/search', [ProductQuickLookupController::class, 'search'])->name('quick-lookup.search');
+    Route::get('/quick-lookup/{product}', [ProductQuickLookupController::class, 'show'])->whereNumber('product')->name('quick-lookup.show');
+
     // Quản lý Đơn hàng & Kho hàng (Thành viên 4)
     Route::middleware('permission:manage_orders')->group(function () {
         Route::get('/orders', [OrderManagementController::class, 'index'])->name('orders.index');
         Route::get('/orders/{orderCode}/invoice', [OrderManagementController::class, 'invoice'])->name('orders.invoice');
         Route::get('/orders/{orderCode}', [OrderManagementController::class, 'show'])->name('orders.show');
         Route::patch('/orders/{orderCode}/status', [OrderManagementController::class, 'updateStatus'])->name('orders.status.update');
+        Route::post('/orders/{orderCode}/refund', [OrderManagementController::class, 'refund'])->name('orders.refund');
     });
 
     Route::get('/inventory/low-stock', [OrderManagementController::class, 'lowStock'])
@@ -201,6 +210,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     // Quản lý Đánh giá sản phẩm & Phản hồi (Thành viên 1)
     Route::middleware('permission:manage_reviews')->group(function () {
         Route::get('/reviews', [AdminReviewController::class, 'index'])->name('reviews.index');
+        Route::post('/reviews/bulk-approve', [AdminReviewController::class, 'bulkApprove'])->name('reviews.bulk-approve');
         Route::patch('/reviews/{review}/status', [AdminReviewController::class, 'updateStatus'])->name('reviews.update-status');
         Route::post('/reviews/{review}/reply', [AdminReviewController::class, 'reply'])->name('reviews.reply');
         Route::delete('/reviews/{review}', [AdminReviewController::class, 'destroy'])->name('reviews.destroy');

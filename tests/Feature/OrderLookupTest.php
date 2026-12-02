@@ -7,12 +7,37 @@ use App\Models\Category;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class OrderLookupTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_authenticated_customer_sees_all_their_orders_without_tracking_credentials(): void
+    {
+        $customer = User::factory()->create();
+        $otherCustomer = User::factory()->create();
+        $ownOrder = $this->createOrderForUser($customer);
+        $otherOrder = $this->createOrderForUser($otherCustomer);
+
+        $this->actingAs($customer)
+            ->get(route('orders.index'))
+            ->assertOk()
+            ->assertSee($ownOrder->order_code)
+            ->assertSee('Member Four Test Phone')
+            ->assertDontSee($otherOrder->order_code);
+    }
+
+    public function test_authenticated_customer_is_redirected_away_from_guest_tracking_form(): void
+    {
+        $customer = User::factory()->create();
+
+        $this->actingAs($customer)
+            ->get(route('orders.track.form'))
+            ->assertRedirect(route('orders.index'));
+    }
 
     public function test_guest_can_track_an_order_using_its_code_and_receiver_phone(): void
     {
@@ -62,6 +87,28 @@ class OrderLookupTest extends TestCase
             'unit_price' => 12000000,
             'total_price' => 12000000,
             'warranty_expires_at' => '2027-03-15',
+        ]);
+
+        return $order;
+    }
+
+    private function createOrderForUser(User $user): Order
+    {
+        $category = Category::factory()->create();
+        $brand = Brand::factory()->create();
+        $product = Product::factory()->create([
+            'category_id' => $category->id,
+            'brand_id' => $brand->id,
+            'name' => 'Member Four Test Phone',
+        ]);
+        $variant = ProductVariant::factory()->create(['product_id' => $product->id]);
+        $order = Order::factory()->create(['user_id' => $user->id]);
+        $order->items()->create([
+            'product_variant_id' => $variant->id,
+            'product_name' => $product->name,
+            'quantity' => 1,
+            'unit_price' => 12000000,
+            'total_price' => 12000000,
         ]);
 
         return $order;
