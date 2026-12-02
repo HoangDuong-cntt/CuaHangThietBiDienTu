@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -28,6 +29,19 @@ class Brand extends Model
         return [
             'is_visible' => 'boolean',
         ];
+    }
+
+    protected function logoUrl(): Attribute
+    {
+        return Attribute::make(get: function (?string $value): ?string {
+            $logoPath = "/storage/brands/{$this->slug}.svg";
+
+            if ($value === "/uploads/brands/{$this->slug}.png" && is_file(public_path($logoPath))) {
+                return $logoPath;
+            }
+
+            return $value;
+        });
     }
 
     /**

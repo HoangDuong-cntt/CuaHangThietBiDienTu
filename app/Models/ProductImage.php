@@ -38,6 +38,44 @@ class ProductImage extends Model
     protected function imageUrl(): Attribute
     {
         return Attribute::make(get: function (?string $value): string {
+            $filename = $value !== null && ! str_starts_with($value, 'http') ? basename($value) : '';
+            $angleSuffix = "-{$this->angle_type}.jpg";
+            $filenameStem = str_ends_with($filename, $angleSuffix)
+                ? substr($filename, 0, -strlen($angleSuffix))
+                : '';
+            $productSlug = preg_replace('/-(?:en|trang-bac|v\d+)$/', '', $filenameStem);
+
+            $variantColorName = mb_strtolower($this->variant?->color_name ?? '');
+            $colorAlias = match (true) {
+                $productSlug === 'tai-nghe-gaming-logitech-astro-a50-x-wireless'
+                    && (str_contains($variantColorName, 'white') || str_contains($variantColorName, 'trắng')) => 'trang-bac',
+                $productSlug === 'tai-nghe-gaming-logitech-astro-a50-x-wireless'
+                    && (str_contains($variantColorName, 'black') || str_contains($variantColorName, 'đen')) => 'en',
+                $productSlug === 'tai-nghe-gaming-hyperx-cloud-iii-wireless'
+                    && (str_contains($variantColorName, 'red') || str_contains($variantColorName, 'đỏ')) => 'trang-bac',
+                $productSlug === 'tai-nghe-gaming-msi-immerse-gh50-wireless'
+                    && (str_contains($variantColorName, 'black') || str_contains($variantColorName, 'đen')) => 'en',
+                str_starts_with((string) $productSlug, 'loa-')
+                    && (str_contains($variantColorName, 'đen') || str_contains($variantColorName, 'black')) => 'en',
+                str_starts_with((string) $productSlug, 'loa-')
+                    && (str_contains($variantColorName, 'trắng')
+                        || str_contains($variantColorName, 'bạc')
+                        || str_contains($variantColorName, 'white')
+                        || str_contains($variantColorName, 'silver')
+                        || str_contains($variantColorName, 'xám')
+                        || str_contains($variantColorName, 'gray')
+                        || str_contains($variantColorName, 'grey')) => 'trang-bac',
+                default => null,
+            };
+
+            if ($productSlug !== null && $colorAlias !== null) {
+                $colorSpecificFilename = "{$productSlug}-{$colorAlias}-{$this->angle_type}.jpg";
+
+                if (is_file(storage_path("app/public/products/{$colorSpecificFilename}"))) {
+                    return "/storage/products/{$colorSpecificFilename}";
+                }
+            }
+
             if ($value !== null && str_starts_with($value, 'http')) {
                 return $value;
             }
@@ -54,8 +92,7 @@ class ProductImage extends Model
                 }
             }
 
-            $productSlug = $this->product?->slug;
-            if ($productSlug !== null) {
+            if ($productSlug !== '') {
                 foreach (["{$productSlug}-{$this->angle_type}.jpg", "{$productSlug}-main.jpg"] as $fallbackName) {
                     $storagePath = "products/{$fallbackName}";
                     if (Storage::disk('public')->exists($storagePath) && is_dir(public_path('storage'))) {

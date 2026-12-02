@@ -468,16 +468,16 @@ INSERT INTO `categories` (`id`, `parent_id`, `name`, `slug`, `is_visible`, `sort
 (12, 11, 'Chuột, Bàn Phím & Gear', 'chuot-ban-phim', 1, 1);
 
 INSERT INTO `brands` (`id`, `name`, `slug`, `logo_url`, `is_visible`) VALUES
-(1, 'Apple', 'apple', '/uploads/brands/apple.png', 1),
-(2, 'Asus', 'asus', '/uploads/brands/asus.png', 1),
-(3, 'Dell', 'dell', '/uploads/brands/dell.png', 1),
-(4, 'Lenovo', 'lenovo', '/uploads/brands/lenovo.png', 1),
-(5, 'HP', 'hp', '/uploads/brands/hp.png', 1),
-(6, 'MSI', 'msi', '/uploads/brands/msi.png', 1),
-(7, 'Samsung', 'samsung', '/uploads/brands/samsung.png', 1),
-(8, 'Xiaomi', 'xiaomi', '/uploads/brands/xiaomi.png', 1),
-(9, 'Sony', 'sony', '/uploads/brands/sony.png', 1),
-(10, 'Logitech', 'logitech', '/uploads/brands/logitech.png', 1);
+(1, 'Apple', 'apple', '/storage/brands/apple.svg', 1),
+(2, 'Asus', 'asus', '/storage/brands/asus.svg', 1),
+(3, 'Dell', 'dell', '/storage/brands/dell.svg', 1),
+(4, 'Lenovo', 'lenovo', '/storage/brands/lenovo.svg', 1),
+(5, 'HP', 'hp', '/storage/brands/hp.svg', 1),
+(6, 'MSI', 'msi', '/storage/brands/msi.svg', 1),
+(7, 'Samsung', 'samsung', '/storage/brands/samsung.svg', 1),
+(8, 'Xiaomi', 'xiaomi', '/storage/brands/xiaomi.svg', 1),
+(9, 'Sony', 'sony', '/storage/brands/sony.svg', 1),
+(10, 'Logitech', 'logitech', '/storage/brands/logitech.svg', 1);
 
 -- 3. BỘ THUỘC TÍNH THÔNG SỐ KỸ THUẬT & QUY TẮC SO SÁNH
 INSERT INTO `specification_groups` (`id`, `category_id`, `name`, `sort_order`) VALUES
