@@ -47,7 +47,16 @@
                         <select id="address_id" name="address_id" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm">
                             <option value="">Nhập địa chỉ khác</option>
                             @foreach ($addresses as $address)
-                                <option value="{{ $address->id }}" @selected(old('address_id', $address->is_default ? $address->id : null) == $address->id)>
+                                <option
+                                    value="{{ $address->id }}"
+                                    data-receiver-name="{{ $address->receiver_name }}"
+                                    data-receiver-phone="{{ $address->receiver_phone }}"
+                                    data-street-address="{{ $address->street_address }}"
+                                    data-ward="{{ $address->ward }}"
+                                    data-district="{{ $address->district }}"
+                                    data-province="{{ $address->province }}"
+                                    @selected(old('address_id', $address->is_default ? $address->id : null) == $address->id)
+                                >
                                     {{ $address->receiver_name }} - {{ $address->receiver_phone }}: {{ $address->street_address }}, {{ $address->ward }}, {{ $address->district }}, {{ $address->province }}
                                 </option>
                             @endforeach
@@ -293,10 +302,26 @@
 
     function syncSavedAddressState() {
         const usingSaved = Boolean(addressSelect && addressSelect.value.trim() !== '');
+        const selectedAddress = addressSelect?.selectedOptions[0];
+        const savedValues = {
+            receiver_name: selectedAddress?.dataset.receiverName,
+            receiver_phone: selectedAddress?.dataset.receiverPhone,
+            street_address: selectedAddress?.dataset.streetAddress,
+            ward: selectedAddress?.dataset.ward,
+            district: selectedAddress?.dataset.district,
+            province: selectedAddress?.dataset.province,
+        };
+
         if (addressFieldsBox) {
             addressFieldsBox.classList.toggle('opacity-50', usingSaved);
             addressFieldsBox.classList.toggle('pointer-events-none', usingSaved);
         }
+        requiredInputs.forEach((input) => {
+            input.disabled = usingSaved;
+            if (usingSaved && savedValues[input.name] !== undefined) {
+                input.value = savedValues[input.name];
+            }
+        });
         if (savedAddressHint) {
             savedAddressHint.classList.toggle('hidden', !usingSaved);
         }
