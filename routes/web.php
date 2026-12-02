@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\OrderManagementController;
 use App\Http\Controllers\Admin\ProductManagementController;
+use App\Http\Controllers\Admin\ProductQuickLookupController;
 use App\Http\Controllers\Admin\ReviewController as AdminReviewController;
 use App\Http\Controllers\Admin\RolePermissionController;
 use App\Http\Controllers\Admin\SpecificationController;
@@ -147,6 +148,11 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/dashboard', [DashboardController::class, 'index'])
         ->middleware('permission:view_dashboard')
         ->name('dashboard');
+
+    // Tra cứu nhanh thông tin sản phẩm cho CSKH & Nhân viên bán hàng
+    Route::get('/quick-lookup', [ProductQuickLookupController::class, 'index'])->name('quick-lookup.index');
+    Route::get('/quick-lookup/search', [ProductQuickLookupController::class, 'search'])->name('quick-lookup.search');
+    Route::get('/quick-lookup/{product}', [ProductQuickLookupController::class, 'show'])->whereNumber('product')->name('quick-lookup.show');
 
     // Quản lý Đơn hàng & Kho hàng (Thành viên 4)
     Route::middleware('permission:manage_orders')->group(function () {
