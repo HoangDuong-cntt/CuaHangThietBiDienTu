@@ -2,7 +2,15 @@
 
 @php
     $isEditing = $product->exists;
+    $lockedVariantIds = $lockedVariantIds ?? [];
+    $allowedColors = $allowedColors ?? collect();
+    $restrictColors = $isEditing && $allowedColors->isNotEmpty();
     $savedSpecifications = $product->productSpecifications->keyBy('specification_id');
+    $plainDescription = html_entity_decode(
+        trim(strip_tags(str_replace(['</p>', '<br>', '<br/>', '<br />'], ["\n", "\n", "\n", "\n"], (string) old('description', $product->description)))),
+        ENT_QUOTES,
+        'UTF-8'
+    );
     $displayVariants = old('variants') !== null
         ? collect(old('variants'))->map(function ($data) {
             $variant = new \App\Models\ProductVariant($data);
@@ -31,7 +39,7 @@
             <label class="text-xs font-semibold text-slate-700 md:col-span-2">Tên sản phẩm <input name="name" required value="{{ old('name', $product->name) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
             <label class="text-xs font-semibold text-slate-700">Slug <input name="slug" value="{{ old('slug', $product->slug) }}" placeholder="Để trống để tạo tự động" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
             <label class="text-xs font-semibold text-slate-700">SKU sản phẩm <input name="sku_master" required value="{{ old('sku_master', $product->sku_master) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm font-normal"></label>
-            <label class="text-xs font-semibold text-slate-700">Danh mục <select name="category_id" id="category-select" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"><option value="">Chọn danh mục</option>@foreach($categories as $category)<option value="{{ $category->id }}" @selected(old('category_id', $product->category_id) == $category->id)>{{ $category->name }}</option>@endforeach</select></label>
+            <label class="text-xs font-semibold text-slate-700">Danh mục <select name="category_id" id="category-select" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"><option value="">Chọn danh mục</option>@foreach($categories as $category)<option value="{{ $category->id }}" data-parent-id="{{ $category->parent_id ?? '' }}" @selected(old('category_id', $product->category_id) == $category->id)>{{ $category->parent_id ? '↳ ' : '' }}{{ $category->name }}</option>@endforeach</select></label>
             <label class="text-xs font-semibold text-slate-700">Thương hiệu <select name="brand_id" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"><option value="">Chọn thương hiệu</option>@foreach($brands as $brand)<option value="{{ $brand->id }}" @selected(old('brand_id', $product->brand_id) == $brand->id)>{{ $brand->name }}</option>@endforeach</select></label>
             <label class="text-xs font-semibold text-slate-700">Giá niêm yết (₫) <input type="number" id="base-price-input" name="base_price" required min="0" step="1" value="{{ old('base_price', $product->base_price) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
             <label class="text-xs font-semibold text-slate-700">Giá khuyến mãi (₫) <input type="number" name="sale_price" min="0" step="1" value="{{ old('sale_price', $product->sale_price) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
@@ -42,23 +50,138 @@
             <label class="text-xs font-semibold text-slate-700">Kích thước màn hình (inch) <input type="number" name="screen_size" min="0" step="0.01" value="{{ old('screen_size', $product->screen_size) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
             <label class="text-xs font-semibold text-slate-700">Tổng đã bán <input type="number" name="total_sold" min="0" required value="{{ old('total_sold', $product->total_sold ?? 0) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
             <label class="flex items-center gap-2 self-end pb-2 text-sm font-semibold text-slate-700"><input type="checkbox" name="is_active" value="1" @checked(old('is_active', $product->is_active ?? true)) class="rounded border-slate-300 text-blue-600"> Đang hiển thị / kinh doanh</label>
-            <label class="text-xs font-semibold text-slate-700 md:col-span-2">Mô tả <textarea name="description" rows="5" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal">{{ old('description', $product->description) }}</textarea></label>
+            <label class="text-xs font-semibold text-slate-700 md:col-span-2">Mô tả <textarea name="description" rows="5" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal">{{ $plainDescription }}</textarea></label>
             <label class="text-xs font-semibold text-slate-700 md:col-span-2">Tóm tắt AI (JSON) <textarea name="ai_summary_json" rows="4" placeholder='{"pros":[],"cons":[],"target_users":""}' class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs font-normal">{{ old('ai_summary_json', $product->ai_summary ? json_encode($product->ai_summary, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) : '') }}</textarea><span class="mt-1 block font-normal text-slate-500">Để trống nếu chưa có. Nội dung phải là JSON hợp lệ.</span></label>
         </div>
     </section>
 
     <section class="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
-        <div class="mb-4 flex items-center justify-between gap-3"><div><h2 class="text-base font-bold text-slate-900">Biến thể, giá và tồn kho</h2><p class="mt-1 text-xs text-slate-500">Mỗi biến thể có SKU, màu/cấu hình, giá bán, tồn kho và trạng thái riêng.</p></div><button type="button" id="add-variant" class="shrink-0 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700">+ Thêm biến thể</button></div>
+        <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <h2 class="text-base font-bold text-slate-900">Biến thể, giá và tồn kho</h2>
+                <p class="mt-1 text-xs text-slate-500">Mỗi biến thể có SKU, màu/cấu hình, giá bán, tồn kho và bộ ảnh đa góc riêng.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <button type="button" id="toggle-matrix-generator" class="shrink-0 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100">
+                    ⚡ Sinh ma trận biến thể
+                </button>
+                <button type="button" id="add-variant" class="shrink-0 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100">
+                    + Thêm biến thể
+                </button>
+            </div>
+        </div>
+
+        <!-- Variant Matrix Generator -->
+        <div id="matrix-generator-panel" class="hidden mb-5 rounded-xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <h3 class="text-sm font-bold text-indigo-950">Bộ sinh Ma trận Biến thể tự động (Màu × RAM × Bộ nhớ)</h3>
+                    <p class="text-[11px] text-slate-600">Nhập các giá trị cách nhau bởi dấu phẩy. Có thể kèm mã màu dạng <code class="bg-white px-1 rounded">Đen:#111827, Bạc:#CBD5E1</code> hoặc chỉ nhập tên màu.</p>
+                </div>
+                <button type="button" id="close-matrix-generator" class="text-xs font-semibold text-slate-500 hover:text-slate-700">Đóng ✕</button>
+            </div>
+            <div class="grid gap-3 md:grid-cols-3">
+                <label class="text-xs font-semibold text-slate-700">Danh sách Màu sắc
+                    <input type="text" id="mg-colors" value="{{ $restrictColors ? $allowedColors->map(fn ($c) => $c['name'].':'.$c['hex'])->implode(', ') : '' }}" @readonly($restrictColors) placeholder="VD: Đen:#111827, Bạc:#CBD5E1, Xanh:#2563EB" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-normal {{ $restrictColors ? 'bg-slate-100 text-slate-600' : 'bg-white' }}">
+                </label>
+                <label class="text-xs font-semibold text-slate-700">Danh sách RAM (tùy chọn)
+                    <input type="text" id="mg-rams" placeholder="VD: 16GB, 32GB" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-normal">
+                </label>
+                <label class="text-xs font-semibold text-slate-700">Danh sách Bộ nhớ (tùy chọn)
+                    <input type="text" id="mg-storages" placeholder="VD: 512GB, 1TB" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-normal">
+                </label>
+            </div>
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <label class="text-xs font-semibold text-slate-700">Giá bán mặc định (₫)
+                    <input type="number" id="mg-price" min="0" step="1" placeholder="Lấy theo giá niêm yết nếu trống" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-normal">
+                </label>
+                <label class="text-xs font-semibold text-slate-700">Giá khuyến mãi mặc định (₫)
+                    <input type="number" id="mg-sale-price" min="0" step="1" placeholder="Để trống nếu không giảm" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-normal">
+                </label>
+                <label class="text-xs font-semibold text-slate-700">Tồn kho mặc định
+                    <input type="number" id="mg-stock" min="0" value="10" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-normal">
+                </label>
+                <label class="text-xs font-semibold text-slate-700">Ngưỡng cảnh báo tồn
+                    <input type="number" id="mg-threshold" min="0" value="5" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-normal">
+                </label>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <span id="mg-preview-count" class="text-xs font-medium text-indigo-700"></span>
+                <button type="button" id="run-matrix-generator" class="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-700">
+                    Tạo tổ hợp biến thể
+                </button>
+            </div>
+        </div>
+
         <div id="variant-list" class="space-y-4">
             @foreach($displayVariants as $index => $variant)
-                @php $variantImages = $variant->exists ? ($existingImages->get($variant->id, collect())->keyBy('angle_type')) : collect(); @endphp
+                @php
+                    $variantImages = $variant->exists ? ($existingImages->get($variant->id, collect())->keyBy('angle_type')) : collect();
+                    $isLockedVariant = $variant->id && in_array((int) $variant->id, $lockedVariantIds, true);
+                    $hexValue = old("variants.{$index}.color_hex", $variant->color_hex);
+                    $pickerHex = preg_match('/^#[0-9A-Fa-f]{6}$/', (string) $hexValue) ? $hexValue : '#111827';
+                @endphp
                 <div class="variant-card rounded-xl border border-slate-200 bg-slate-50 p-4" data-variant-index="{{ $index }}">
                     <input type="hidden" name="variants[{{ $index }}][id]" value="{{ $variant->id }}">
-                    <div class="mb-3 flex items-center justify-between"><h3 class="variant-title text-sm font-bold text-slate-800">Biến thể {{ $loop->iteration }}</h3><button type="button" class="remove-variant text-xs font-semibold text-rose-600">Xóa biến thể</button></div>
+                    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <h3 class="variant-title text-sm font-bold text-slate-800">Biến thể {{ $loop->iteration }}</h3>
+                            @if($isLockedVariant)
+                                <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800" title="Biến thể đã có khách đặt hàng nên khóa sửa SKU và không thể xóa">Đã có đơn hàng · Khóa SKU</span>
+                            @endif
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <button type="button" class="sync-color-images text-xs font-semibold text-indigo-600 hover:text-indigo-800" title="Sao chép các ảnh mới chọn sang những biến thể khác có cùng tên màu">
+                                ↻ Đồng bộ ảnh cho cùng màu
+                            </button>
+                            @if(!$isLockedVariant)
+                                <button type="button" class="remove-variant text-xs font-semibold text-rose-600 hover:text-rose-800">Xóa biến thể</button>
+                            @endif
+                        </div>
+                    </div>
                     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                        <label class="text-xs font-semibold text-slate-700">SKU <input name="variants[{{ $index }}][sku]" required value="{{ old("variants.{$index}.sku", $variant->sku) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs font-normal"></label>
-                        <label class="text-xs font-semibold text-slate-700">Tên màu <input name="variants[{{ $index }}][color_name]" value="{{ old("variants.{$index}.color_name", $variant->color_name) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
-                        <label class="text-xs font-semibold text-slate-700">Mã màu (#RRGGBB) <input name="variants[{{ $index }}][color_hex]" value="{{ old("variants.{$index}.color_hex", $variant->color_hex) }}" pattern="#[0-9A-Fa-f]{6}" placeholder="#FFFFFF" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm font-normal"></label>
+                        <label class="text-xs font-semibold text-slate-700">SKU <input name="variants[{{ $index }}][sku]" required value="{{ old("variants.{$index}.sku", $variant->sku) }}" @readonly($isLockedVariant) class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs font-normal {{ $isLockedVariant ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : '' }}"></label>
+                        <label class="text-xs font-semibold text-slate-700">Tên màu <input name="variants[{{ $index }}][color_name]" value="{{ old("variants.{$index}.color_name", $variant->color_name) }}" @readonly($restrictColors) placeholder="VD: Đen Nhung" class="color-name-input mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal {{ $restrictColors ? 'bg-slate-100 text-slate-600' : '' }}"></label>
+                        <div class="text-xs font-semibold text-slate-700">
+                            <span>Mã màu (#RRGGBB)</span>
+                            @if($restrictColors)
+                                <input name="variants[{{ $index }}][color_hex]" value="{{ $hexValue }}" pattern="#[0-9A-Fa-f]{6}" readonly class="color-hex-input mt-1 w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2 font-mono text-sm font-normal text-slate-600">
+                                <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                    @foreach($allowedColors as $allowed)
+                                        <button type="button" class="preset-swatch inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:border-blue-500 hover:text-blue-700" data-preset-name="{{ $allowed['name'] }}" data-preset-hex="{{ $allowed['hex'] }}">
+                                            <span class="h-3 w-3 rounded-full border border-slate-300 shrink-0" style="background-color: {{ $allowed['hex'] }}"></span>
+                                            <span>{{ $allowed['name'] }}</span>
+                                        </button>
+                                    @endforeach
+                                </div>
+                                <span class="mt-1 block text-[10px] font-normal text-slate-500">Chỉ được chọn các màu gốc của sản phẩm.</span>
+                            @else
+                                <div class="mt-1 flex items-center gap-2">
+                                    <input type="color" value="{{ $pickerHex }}" class="color-picker h-9 w-10 shrink-0 cursor-pointer rounded-lg border border-slate-300 bg-white p-0.5" title="Chọn màu trực quan">
+                                    <input name="variants[{{ $index }}][color_hex]" value="{{ $hexValue }}" pattern="#[0-9A-Fa-f]{6}" placeholder="#111827" class="color-hex-input w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm font-normal">
+                                </div>
+                                <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                    @foreach([
+                                        ['Đen Nhung', '#111827'],
+                                        ['Xám Không Gian', '#4B5563'],
+                                        ['Bạc', '#CBD5E1'],
+                                        ['Trắng Ngọc', '#F8FAFC'],
+                                        ['Titan Tự Nhiên', '#A8A29E'],
+                                        ['Xanh Đen', '#1E3A5F'],
+                                        ['Xanh Dương', '#2563EB'],
+                                        ['Vàng Đồng', '#D97706'],
+                                        ['Đỏ', '#DC2626'],
+                                        ['Tím Titan', '#7C3AED'],
+                                    ] as [$presetName, $presetHex])
+                                        <button type="button" class="preset-swatch h-4 w-4 rounded-full border border-slate-300 transition hover:scale-125" style="background-color: {{ $presetHex }}" data-preset-name="{{ $presetName }}" data-preset-hex="{{ $presetHex }}" title="{{ $presetName }} ({{ $presetHex }})"></button>
+                                    @endforeach
+                                </div>
+                                <p class="color-mismatch-warning hidden mt-1 text-[11px] font-medium text-amber-700">
+                                    <span class="mismatch-text"></span>
+                                    <button type="button" class="fix-color-match underline font-bold ml-1">Khớp màu chuẩn</button>
+                                </p>
+                            @endif
+                        </div>
                         <label class="text-xs font-semibold text-slate-700">RAM <input name="variants[{{ $index }}][ram]" value="{{ old("variants.{$index}.ram", $variant->ram) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
                         <label class="text-xs font-semibold text-slate-700">Dung lượng lưu trữ <input name="variants[{{ $index }}][storage]" value="{{ old("variants.{$index}.storage", $variant->storage) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
                         <label class="text-xs font-semibold text-slate-700">Giá bán (₫) <input type="number" name="variants[{{ $index }}][price]" min="0" step="1" required value="{{ old("variants.{$index}.price", $variant->price ?: $product->base_price) }}" data-auto-fill="{{ $variant->exists || old("variants.{$index}.price") ? 'false' : 'true' }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
@@ -69,9 +192,25 @@
                     </div>
                     <div class="mt-4 grid gap-3 md:grid-cols-3">
                         @foreach(['main' => 'Ảnh mặt trước', 'back' => 'Ảnh mặt sau', 'ports' => 'Ảnh cổng kết nối / cạnh'] as $angle => $label)
-                            <label class="rounded-lg border border-dashed border-slate-300 bg-white p-3 text-xs font-semibold text-slate-700">{{ $label }} <input type="file" name="variants[{{ $index }}][images][{{ $angle }}]" accept="image/jpeg,image/png,image/webp" class="mt-2 block w-full text-xs font-normal"><span class="mt-1 block font-normal text-slate-500">JPG, PNG, WebP; tối đa 5 MB.</span>
-                                @if($variantImages->has($angle))<img src="{{ $variantImages[$angle]->image_url }}" alt="{{ $label }}" class="mt-3 h-24 w-full rounded-md bg-slate-50 object-contain"><span class="mt-2 flex items-center gap-1.5 font-normal text-rose-700"><input type="checkbox" name="variants[{{ $index }}][remove_images][{{ $angle }}]" value="1" class="rounded border-slate-300"> Xóa ảnh hiện tại nếu không tải ảnh thay thế</span>@endif
-                            </label>
+                            <div class="dropzone-box rounded-lg border-2 border-dashed border-slate-300 bg-white p-3 text-xs font-semibold text-slate-700 transition-colors" data-angle="{{ $angle }}">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span>{{ $label }}</span>
+                                    <button type="button" class="clear-dropzone hidden text-[11px] font-semibold text-rose-600 hover:underline">Bỏ ảnh mới</button>
+                                </div>
+                                <label class="mt-2 flex cursor-pointer flex-col items-center justify-center rounded-md bg-slate-50 px-2 py-3 text-center hover:bg-slate-100">
+                                    <span class="text-[11px] font-medium text-slate-600">Kéo thả ảnh vào đây hoặc <span class="text-blue-600 underline">chọn file</span></span>
+                                    <span class="mt-0.5 text-[10px] font-normal text-slate-400">JPG, PNG, WebP · Tối đa 5 MB</span>
+                                    <input type="file" name="variants[{{ $index }}][images][{{ $angle }}]" accept="image/jpeg,image/png,image/webp" class="dropzone-input sr-only">
+                                </label>
+                                <img src="" alt="Preview" class="dropzone-preview hidden mt-2 h-24 w-full rounded-md bg-slate-50 object-contain border border-slate-200">
+                                <span class="dropzone-filename hidden mt-1 block truncate text-[11px] font-normal text-emerald-700"></span>
+                                @if($variantImages->has($angle))
+                                    <img src="{{ $variantImages[$angle]->image_url }}" alt="{{ $label }}" class="mt-2 h-24 w-full rounded-md bg-slate-50 object-contain">
+                                    <span class="mt-2 flex items-center gap-1.5 font-normal text-rose-700">
+                                        <input type="checkbox" name="variants[{{ $index }}][remove_images][{{ $angle }}]" value="1" class="rounded border-slate-300"> Xóa ảnh hiện tại nếu không tải ảnh thay thế
+                                    </span>
+                                @endif
+                            </div>
                         @endforeach
                     </div>
                 </div>
@@ -106,11 +245,57 @@
 <template id="variant-template">
     <div class="variant-card rounded-xl border border-slate-200 bg-slate-50 p-4" data-variant-index="__INDEX__">
         <input type="hidden" name="variants[__INDEX__][id]" value="">
-        <div class="mb-3 flex items-center justify-between"><h3 class="variant-title text-sm font-bold text-slate-800">Biến thể</h3><button type="button" class="remove-variant text-xs font-semibold text-rose-600">Xóa biến thể</button></div>
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="variant-title text-sm font-bold text-slate-800">Biến thể</h3>
+            <div class="flex items-center gap-3">
+                <button type="button" class="sync-color-images text-xs font-semibold text-indigo-600 hover:text-indigo-800" title="Sao chép các ảnh mới chọn sang những biến thể khác có cùng tên màu">
+                    ↻ Đồng bộ ảnh cho cùng màu
+                </button>
+                <button type="button" class="remove-variant text-xs font-semibold text-rose-600 hover:text-rose-800">Xóa biến thể</button>
+            </div>
+        </div>
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label class="text-xs font-semibold text-slate-700">SKU <input name="variants[__INDEX__][sku]" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs font-normal"></label>
-            <label class="text-xs font-semibold text-slate-700">Tên màu <input name="variants[__INDEX__][color_name]" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
-            <label class="text-xs font-semibold text-slate-700">Mã màu (#RRGGBB) <input name="variants[__INDEX__][color_hex]" pattern="#[0-9A-Fa-f]{6}" placeholder="#FFFFFF" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm font-normal"></label>
+            <label class="text-xs font-semibold text-slate-700">Tên màu <input name="variants[__INDEX__][color_name]" @readonly($restrictColors) placeholder="VD: Đen Nhung" class="color-name-input mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal {{ $restrictColors ? 'bg-slate-100 text-slate-600' : '' }}"></label>
+            <div class="text-xs font-semibold text-slate-700">
+                <span>Mã màu (#RRGGBB)</span>
+                @if($restrictColors)
+                    <input name="variants[__INDEX__][color_hex]" pattern="#[0-9A-Fa-f]{6}" readonly placeholder="#111827" class="color-hex-input mt-1 w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2 font-mono text-sm font-normal text-slate-600">
+                    <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        @foreach($allowedColors as $allowed)
+                            <button type="button" class="preset-swatch inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:border-blue-500 hover:text-blue-700" data-preset-name="{{ $allowed['name'] }}" data-preset-hex="{{ $allowed['hex'] }}">
+                                <span class="h-3 w-3 rounded-full border border-slate-300 shrink-0" style="background-color: {{ $allowed['hex'] }}"></span>
+                                <span>{{ $allowed['name'] }}</span>
+                            </button>
+                        @endforeach
+                    </div>
+                @else
+                    <div class="mt-1 flex items-center gap-2">
+                        <input type="color" value="#111827" class="color-picker h-9 w-10 shrink-0 cursor-pointer rounded-lg border border-slate-300 bg-white p-0.5" title="Chọn màu trực quan">
+                        <input name="variants[__INDEX__][color_hex]" pattern="#[0-9A-Fa-f]{6}" placeholder="#111827" class="color-hex-input w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm font-normal">
+                    </div>
+                    <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        @foreach([
+                            ['Đen Nhung', '#111827'],
+                            ['Xám Không Gian', '#4B5563'],
+                            ['Bạc', '#CBD5E1'],
+                            ['Trắng Ngọc', '#F8FAFC'],
+                            ['Titan Tự Nhiên', '#A8A29E'],
+                            ['Xanh Đen', '#1E3A5F'],
+                            ['Xanh Dương', '#2563EB'],
+                            ['Vàng Đồng', '#D97706'],
+                            ['Đỏ', '#DC2626'],
+                            ['Tím Titan', '#7C3AED'],
+                        ] as [$presetName, $presetHex])
+                            <button type="button" class="preset-swatch h-4 w-4 rounded-full border border-slate-300 transition hover:scale-125" style="background-color: {{ $presetHex }}" data-preset-name="{{ $presetName }}" data-preset-hex="{{ $presetHex }}" title="{{ $presetName }} ({{ $presetHex }})"></button>
+                        @endforeach
+                    </div>
+                    <p class="color-mismatch-warning hidden mt-1 text-[11px] font-medium text-amber-700">
+                        <span class="mismatch-text"></span>
+                        <button type="button" class="fix-color-match underline font-bold ml-1">Khớp màu chuẩn</button>
+                    </p>
+                @endif
+            </div>
             <label class="text-xs font-semibold text-slate-700">RAM <input name="variants[__INDEX__][ram]" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
             <label class="text-xs font-semibold text-slate-700">Dung lượng lưu trữ <input name="variants[__INDEX__][storage]" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
             <label class="text-xs font-semibold text-slate-700">Giá bán (₫) <input type="number" name="variants[__INDEX__][price]" min="0" step="1" required data-auto-fill="true" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
@@ -120,9 +305,21 @@
             <label class="flex items-center gap-2 self-end pb-2 text-xs font-semibold text-slate-700"><input type="checkbox" name="variants[__INDEX__][is_active]" value="1" checked class="rounded border-slate-300 text-blue-600"> Biến thể đang bán</label>
         </div>
         <div class="mt-4 grid gap-3 md:grid-cols-3">
-            <label class="rounded-lg border border-dashed border-slate-300 bg-white p-3 text-xs font-semibold text-slate-700">Ảnh mặt trước <input type="file" name="variants[__INDEX__][images][main]" accept="image/jpeg,image/png,image/webp" class="mt-2 block w-full text-xs font-normal"><span class="mt-1 block font-normal text-slate-500">Tối đa 5 MB.</span></label>
-            <label class="rounded-lg border border-dashed border-slate-300 bg-white p-3 text-xs font-semibold text-slate-700">Ảnh mặt sau <input type="file" name="variants[__INDEX__][images][back]" accept="image/jpeg,image/png,image/webp" class="mt-2 block w-full text-xs font-normal"><span class="mt-1 block font-normal text-slate-500">Tối đa 5 MB.</span></label>
-            <label class="rounded-lg border border-dashed border-slate-300 bg-white p-3 text-xs font-semibold text-slate-700">Ảnh cổng kết nối / cạnh <input type="file" name="variants[__INDEX__][images][ports]" accept="image/jpeg,image/png,image/webp" class="mt-2 block w-full text-xs font-normal"><span class="mt-1 block font-normal text-slate-500">Tối đa 5 MB.</span></label>
+            @foreach(['main' => 'Ảnh mặt trước', 'back' => 'Ảnh mặt sau', 'ports' => 'Ảnh cổng kết nối / cạnh'] as $angle => $label)
+                <div class="dropzone-box rounded-lg border-2 border-dashed border-slate-300 bg-white p-3 text-xs font-semibold text-slate-700 transition-colors" data-angle="{{ $angle }}">
+                    <div class="flex items-center justify-between gap-2">
+                        <span>{{ $label }}</span>
+                        <button type="button" class="clear-dropzone hidden text-[11px] font-semibold text-rose-600 hover:underline">Bỏ ảnh mới</button>
+                    </div>
+                    <label class="mt-2 flex cursor-pointer flex-col items-center justify-center rounded-md bg-slate-50 px-2 py-3 text-center hover:bg-slate-100">
+                        <span class="text-[11px] font-medium text-slate-600">Kéo thả ảnh vào đây hoặc <span class="text-blue-600 underline">chọn file</span></span>
+                        <span class="mt-0.5 text-[10px] font-normal text-slate-400">JPG, PNG, WebP · Tối đa 5 MB</span>
+                        <input type="file" name="variants[__INDEX__][images][{{ $angle }}]" accept="image/jpeg,image/png,image/webp" class="dropzone-input sr-only">
+                    </label>
+                    <img src="" alt="Preview" class="dropzone-preview hidden mt-2 h-24 w-full rounded-md bg-slate-50 object-contain border border-slate-200">
+                    <span class="dropzone-filename hidden mt-1 block truncate text-[11px] font-normal text-emerald-700"></span>
+                </div>
+            @endforeach
         </div>
     </div>
 </template>
@@ -144,8 +341,91 @@
         };
         list.querySelectorAll('.variant-card').forEach(syncDefaultPrice);
         basePriceInput.addEventListener('input', () => list.querySelectorAll('.variant-card').forEach(syncDefaultPrice));
+        const hexToRgb = (hex) => {
+            const m = /^#([0-9A-Fa-f]{6})$/.exec((hex || '').trim());
+            if (!m) return null;
+            const n = parseInt(m[1], 16);
+            return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+        };
+
+        const checkColorConsistency = (card) => {
+            const nameInput = card.querySelector('.color-name-input');
+            const hexInput = card.querySelector('.color-hex-input');
+            const warningEl = card.querySelector('.color-mismatch-warning');
+            const textEl = card.querySelector('.mismatch-text');
+            if (!nameInput || !hexInput || !warningEl || !textEl) return;
+
+            const name = nameInput.value.trim().toLowerCase();
+            const rgb = hexToRgb(hexInput.value);
+            if (!name || !rgb) {
+                warningEl.classList.add('hidden');
+                return;
+            }
+
+            const [r, g, b] = rgb;
+            const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+            let mismatch = '';
+            let suggestedHex = '';
+
+            if ((name.includes('đen') || name.includes('black')) && lum > 0.45) {
+                mismatch = `Tên màu "${nameInput.value.trim()}" nhưng mã màu đang quá sáng.`;
+                suggestedHex = '#111827';
+            } else if ((name.includes('trắng') || name.includes('white')) && lum < 0.65) {
+                mismatch = `Tên màu "${nameInput.value.trim()}" nhưng mã màu đang quá tối.`;
+                suggestedHex = '#F8FAFC';
+            } else if ((name.includes('đỏ') || name.includes('red')) && r < Math.max(g, b) + 35) {
+                mismatch = `Tên màu "${nameInput.value.trim()}" nhưng mã màu không thuộc tông đỏ.`;
+                suggestedHex = '#DC2626';
+            } else if ((name.includes('xanh dương') || name.includes('blue')) && b < Math.max(r, g) + 20) {
+                mismatch = `Tên màu "${nameInput.value.trim()}" nhưng mã màu không thuộc tông xanh dương.`;
+                suggestedHex = '#2563EB';
+            }
+
+            if (mismatch) {
+                textEl.textContent = mismatch;
+                warningEl.dataset.suggestedHex = suggestedHex;
+                warningEl.classList.remove('hidden');
+            } else {
+                warningEl.classList.add('hidden');
+            }
+        };
+
+        list.querySelectorAll('.variant-card').forEach(checkColorConsistency);
+
         list.addEventListener('input', (event) => {
             if (event.target.matches('[name$="[price]"]')) event.target.dataset.autoFill = 'false';
+
+            if (event.target.matches('.color-picker')) {
+                const card = event.target.closest('.variant-card');
+                const hexInput = card.querySelector('.color-hex-input');
+                if (hexInput) hexInput.value = event.target.value.toUpperCase();
+                checkColorConsistency(card);
+            }
+
+            if (event.target.matches('.color-hex-input')) {
+                const card = event.target.closest('.variant-card');
+                const val = event.target.value.trim();
+                if (/^#[0-9A-Fa-f]{6}$/.test(val)) {
+                    const picker = card.querySelector('.color-picker');
+                    if (picker) picker.value = val;
+                }
+                checkColorConsistency(card);
+            }
+
+            if (event.target.matches('.color-name-input')) {
+                const card = event.target.closest('.variant-card');
+                const hexInput = card.querySelector('.color-hex-input');
+                const picker = card.querySelector('.color-picker');
+                if (hexInput && hexInput.value.trim() === '') {
+                    const lowerName = event.target.value.trim().toLowerCase();
+                    const matchedKey = Object.keys(colorPresetMap).find((k) => lowerName.includes(k));
+                    if (matchedKey) {
+                        hexInput.value = colorPresetMap[matchedKey];
+                        if (picker) picker.value = colorPresetMap[matchedKey];
+                    }
+                }
+                checkColorConsistency(card);
+            }
         });
 
         document.getElementById('add-variant').addEventListener('click', () => {
@@ -166,11 +446,283 @@
         });
 
         const categorySelect = document.getElementById('category-select');
-        const showSpecifications = () => document.querySelectorAll('.specification-group').forEach((group) => {
-            group.hidden = group.dataset.categoryId !== categorySelect.value;
-        });
+        const showSpecifications = () => {
+            const selectedOption = categorySelect.options[categorySelect.selectedIndex];
+            const selectedId = categorySelect.value;
+            const parentId = selectedOption ? (selectedOption.dataset.parentId || '') : '';
+            document.querySelectorAll('.specification-group').forEach((group) => {
+                const groupCatId = group.dataset.categoryId;
+                group.hidden = !selectedId || (groupCatId !== selectedId && groupCatId !== parentId);
+            });
+        };
         categorySelect.addEventListener('change', showSpecifications);
         showSpecifications();
+
+        // ===== Drag & Drop Upload & Preview =====
+        const setDropzoneFile = (box, file) => {
+            const input = box.querySelector('.dropzone-input');
+            const preview = box.querySelector('.dropzone-preview');
+            const filenameEl = box.querySelector('.dropzone-filename');
+            const clearBtn = box.querySelector('.clear-dropzone');
+
+            if (!file) {
+                input.value = '';
+                preview.src = '';
+                preview.classList.add('hidden');
+                filenameEl.textContent = '';
+                filenameEl.classList.add('hidden');
+                clearBtn.classList.add('hidden');
+                return;
+            }
+
+            if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+                alert('Chỉ hỗ trợ ảnh JPG, PNG hoặc WebP.');
+                return;
+            }
+
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            input.files = dt.files;
+
+            preview.src = URL.createObjectURL(file);
+            preview.classList.remove('hidden');
+            filenameEl.textContent = `Đã chọn: ${file.name}`;
+            filenameEl.classList.remove('hidden');
+            clearBtn.classList.remove('hidden');
+        };
+
+        list.addEventListener('change', (event) => {
+            if (!event.target.matches('.dropzone-input')) return;
+            const box = event.target.closest('.dropzone-box');
+            const file = event.target.files?.[0] || null;
+            setDropzoneFile(box, file);
+        });
+
+        list.addEventListener('click', (event) => {
+            const presetBtn = event.target.closest('.preset-swatch');
+            if (presetBtn) {
+                const card = presetBtn.closest('.variant-card');
+                const nameInput = card.querySelector('.color-name-input');
+                const hexInput = card.querySelector('.color-hex-input');
+                const picker = card.querySelector('.color-picker');
+                if (nameInput) nameInput.value = presetBtn.dataset.presetName;
+                if (hexInput) hexInput.value = presetBtn.dataset.presetHex;
+                if (picker) picker.value = presetBtn.dataset.presetHex;
+                checkColorConsistency(card);
+                return;
+            }
+
+            const fixMatchBtn = event.target.closest('.fix-color-match');
+            if (fixMatchBtn) {
+                const card = fixMatchBtn.closest('.variant-card');
+                const warningEl = fixMatchBtn.closest('.color-mismatch-warning');
+                const suggested = warningEl?.dataset.suggestedHex;
+                if (suggested) {
+                    const hexInput = card.querySelector('.color-hex-input');
+                    const picker = card.querySelector('.color-picker');
+                    if (hexInput) hexInput.value = suggested;
+                    if (picker) picker.value = suggested;
+                    checkColorConsistency(card);
+                }
+                return;
+            }
+
+            const clearBtn = event.target.closest('.clear-dropzone');
+            if (clearBtn) {
+                setDropzoneFile(clearBtn.closest('.dropzone-box'), null);
+                return;
+            }
+
+            const syncBtn = event.target.closest('.sync-color-images');
+            if (syncBtn) {
+                const sourceCard = syncBtn.closest('.variant-card');
+                const colorName = (sourceCard.querySelector('[name$="[color_name]"]')?.value || '').trim().toLowerCase();
+                if (!colorName) {
+                    alert('Vui lòng nhập Tên màu trước khi đồng bộ ảnh.');
+                    return;
+                }
+
+                const sourceFiles = {};
+                sourceCard.querySelectorAll('.dropzone-box').forEach((box) => {
+                    const file = box.querySelector('.dropzone-input')?.files?.[0];
+                    if (file) sourceFiles[box.dataset.angle] = file;
+                });
+
+                if (Object.keys(sourceFiles).length === 0) {
+                    alert('Chưa có ảnh mới nào được chọn ở biến thể này để đồng bộ.');
+                    return;
+                }
+
+                let syncedCount = 0;
+                list.querySelectorAll('.variant-card').forEach((card) => {
+                    if (card === sourceCard) return;
+                    const cardColor = (card.querySelector('[name$="[color_name]"]')?.value || '').trim().toLowerCase();
+                    if (cardColor !== colorName) return;
+
+                    Object.entries(sourceFiles).forEach(([angle, file]) => {
+                        const targetBox = card.querySelector(`.dropzone-box[data-angle="${angle}"]`);
+                        if (targetBox) setDropzoneFile(targetBox, file);
+                    });
+                    syncedCount++;
+                });
+
+                alert(syncedCount > 0 ? `Đã đồng bộ ảnh sang ${syncedCount} biến thể cùng màu.` : 'Không tìm thấy biến thể khác có cùng tên màu.');
+            }
+        });
+
+        list.addEventListener('dragover', (event) => {
+            const box = event.target.closest('.dropzone-box');
+            if (!box) return;
+            event.preventDefault();
+            box.classList.add('border-blue-500', 'bg-blue-50/60');
+        });
+
+        list.addEventListener('dragleave', (event) => {
+            const box = event.target.closest('.dropzone-box');
+            if (!box) return;
+            box.classList.remove('border-blue-500', 'bg-blue-50/60');
+        });
+
+        list.addEventListener('drop', (event) => {
+            const box = event.target.closest('.dropzone-box');
+            if (!box) return;
+            event.preventDefault();
+            box.classList.remove('border-blue-500', 'bg-blue-50/60');
+            const file = event.dataTransfer?.files?.[0];
+            if (file) setDropzoneFile(box, file);
+        });
+
+        // ===== Variant Matrix Generator =====
+        const mgPanel = document.getElementById('matrix-generator-panel');
+        const mgColors = document.getElementById('mg-colors');
+        const mgRams = document.getElementById('mg-rams');
+        const mgStorages = document.getElementById('mg-storages');
+        const mgPrice = document.getElementById('mg-price');
+        const mgSalePrice = document.getElementById('mg-sale-price');
+        const mgStock = document.getElementById('mg-stock');
+        const mgThreshold = document.getElementById('mg-threshold');
+        const mgPreviewCount = document.getElementById('mg-preview-count');
+
+        const colorPresetMap = {
+            'đen': '#111827', 'black': '#111827',
+            'trắng': '#F8FAFC', 'white': '#F8FAFC',
+            'bạc': '#CBD5E1', 'silver': '#CBD5E1',
+            'xám': '#64748B', 'gray': '#64748B', 'grey': '#64748B',
+            'xanh': '#2563EB', 'xanh dương': '#2563EB', 'blue': '#2563EB',
+            'đỏ': '#DC2626', 'red': '#DC2626',
+            'vàng': '#EAB308', 'gold': '#EAB308',
+            'hồng': '#EC4899', 'pink': '#EC4899',
+            'tím': '#7C3AED', 'purple': '#7C3AED',
+            'titan tự nhiên': '#A8A29E', 'titan': '#94A3B8',
+        };
+
+        const toSkuToken = (str) => String(str || '')
+            .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .replace(/đ/g, 'd').replace(/Đ/g, 'D')
+            .replace(/[^a-zA-Z0-9]+/g, '')
+            .toUpperCase();
+
+        const parseList = (val) => val.split(',').map((s) => s.trim()).filter(Boolean);
+
+        const parseColors = (val) => parseList(val).map((item) => {
+            const [rawName, rawHex] = item.split(':').map((s) => s.trim());
+            const hex = rawHex && /^#[0-9A-Fa-f]{6}$/.test(rawHex)
+                ? rawHex.toUpperCase()
+                : (colorPresetMap[rawName.toLowerCase()] || '#1E293B');
+            return { name: rawName, hex };
+        });
+
+        const updateMatrixPreview = () => {
+            const colors = parseColors(mgColors.value);
+            const rams = parseList(mgRams.value);
+            const storages = parseList(mgStorages.value);
+            const total = (colors.length || 1) * (rams.length || 1) * (storages.length || 1);
+            mgPreviewCount.textContent = (colors.length || rams.length || storages.length)
+                ? `Sẽ tạo tối đa ${total} biến thể`
+                : '';
+        };
+
+        [mgColors, mgRams, mgStorages].forEach((el) => el.addEventListener('input', updateMatrixPreview));
+        document.getElementById('toggle-matrix-generator').addEventListener('click', () => mgPanel.classList.toggle('hidden'));
+        document.getElementById('close-matrix-generator').addEventListener('click', () => mgPanel.classList.add('hidden'));
+
+        document.getElementById('run-matrix-generator').addEventListener('click', () => {
+            const colors = parseColors(mgColors.value);
+            const rams = parseList(mgRams.value);
+            const storages = parseList(mgStorages.value);
+
+            if (colors.length === 0 && rams.length === 0 && storages.length === 0) {
+                alert('Vui lòng nhập ít nhất Màu sắc, RAM hoặc Bộ nhớ để sinh biến thể.');
+                return;
+            }
+
+            const colorItems = colors.length ? colors : [{ name: '', hex: '' }];
+            const ramItems = rams.length ? rams : [''];
+            const storageItems = storages.length ? storages : [''];
+
+            const masterSku = (document.querySelector('[name="sku_master"]')?.value || 'SP').trim().toUpperCase();
+            const defaultPrice = mgPrice.value !== '' ? mgPrice.value : (basePriceInput.value || '0');
+            const defaultSalePrice = mgSalePrice.value;
+            const defaultStock = mgStock.value !== '' ? mgStock.value : '10';
+            const defaultThreshold = mgThreshold.value !== '' ? mgThreshold.value : '5';
+
+            // Nếu đang có đúng 1 biến thể trống chưa nhập SKU/ID thì xóa đi để thay bằng ma trận mới
+            const existingCards = Array.from(list.querySelectorAll('.variant-card'));
+            if (existingCards.length === 1) {
+                const onlyCard = existingCards[0];
+                const hasId = Boolean(onlyCard.querySelector('[name$="[id]"]')?.value);
+                const hasSku = Boolean((onlyCard.querySelector('[name$="[sku]"]')?.value || '').trim());
+                if (!hasId && !hasSku) {
+                    onlyCard.remove();
+                }
+            }
+
+            const existingKeys = new Set(
+                Array.from(list.querySelectorAll('.variant-card')).map((card) => {
+                    const c = (card.querySelector('[name$="[color_name]"]')?.value || '').trim().toLowerCase();
+                    const r = (card.querySelector('[name$="[ram]"]')?.value || '').trim().toLowerCase();
+                    const s = (card.querySelector('[name$="[storage]"]')?.value || '').trim().toLowerCase();
+                    return `${c}|${r}|${s}`;
+                })
+            );
+
+            let created = 0;
+            colorItems.forEach((c) => {
+                ramItems.forEach((r) => {
+                    storageItems.forEach((s) => {
+                        const key = `${c.name.toLowerCase()}|${r.toLowerCase()}|${s.toLowerCase()}`;
+                        if (existingKeys.has(key)) return;
+                        existingKeys.add(key);
+
+                        const html = template.innerHTML.replaceAll('__INDEX__', String(nextIndex++));
+                        list.insertAdjacentHTML('beforeend', html);
+                        const card = list.lastElementChild;
+
+                        const skuParts = [masterSku, toSkuToken(c.name), toSkuToken(r), toSkuToken(s)].filter(Boolean);
+                        card.querySelector('[name$="[sku]"]').value = skuParts.join('-');
+                        card.querySelector('[name$="[color_name]"]').value = c.name;
+                        card.querySelector('[name$="[color_hex]"]').value = c.hex;
+                        const pickerEl = card.querySelector('.color-picker');
+                        if (pickerEl && /^#[0-9A-Fa-f]{6}$/.test(c.hex)) pickerEl.value = c.hex;
+                        card.querySelector('[name$="[ram]"]').value = r;
+                        card.querySelector('[name$="[storage]"]').value = s;
+                        const priceEl = card.querySelector('[name$="[price]"]');
+                        priceEl.value = defaultPrice;
+                        priceEl.dataset.autoFill = mgPrice.value !== '' ? 'false' : 'true';
+                        card.querySelector('[name$="[sale_price]"]').value = defaultSalePrice;
+                        card.querySelector('[name$="[stock_quantity]"]').value = defaultStock;
+                        card.querySelector('[name$="[low_stock_threshold]"]').value = defaultThreshold;
+                        created++;
+                    });
+                });
+            });
+
+            updateTitles();
+            mgPanel.classList.add('hidden');
+            if (created === 0) {
+                alert('Tất cả tổ hợp biến thể đã tồn tại trong danh sách.');
+            }
+        });
     })();
 </script>
 @endsection

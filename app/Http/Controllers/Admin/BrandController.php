@@ -54,6 +54,7 @@ class BrandController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'slug' => ['nullable', 'string', 'max:255', Rule::unique('brands', 'slug')->ignore($brand?->id)],
             'logo_url' => ['nullable', 'string', 'max:2048'],
+            'logo_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,svg', 'max:2048'],
             'is_visible' => ['nullable', 'boolean'],
         ]);
     }
@@ -74,10 +75,16 @@ class BrandController extends Controller
             }
         }
 
+        $logoUrl = $validated['logo_url'] ?? $brand?->getRawOriginal('logo_url');
+        if ($request->hasFile('logo_file')) {
+            $path = $request->file('logo_file')->store('brands', 'public');
+            $logoUrl = '/storage/'.$path;
+        }
+
         return [
             'name' => $validated['name'],
             'slug' => $slug,
-            'logo_url' => $validated['logo_url'] ?? null,
+            'logo_url' => $logoUrl,
             'is_visible' => $request->boolean('is_visible'),
         ];
     }

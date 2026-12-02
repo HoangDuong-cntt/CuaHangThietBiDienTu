@@ -15,15 +15,14 @@
         </div>
     </div>
 
-    <form method="GET" class="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:flex-row">
-        <input type="search" name="search" value="{{ request('search') }}" placeholder="Tìm tên hoặc SKU..." class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
-        <select name="brand_id" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+    <form method="GET" class="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center">
+        <select name="brand_id" class="w-full min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
             <option value="">Tất cả thương hiệu</option>
             @foreach($brands as $brand)
                 <option value="{{ $brand->id }}" @selected(request('brand_id') == $brand->id)>{{ $brand->name }}</option>
             @endforeach
         </select>
-        <button class="rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white">Lọc</button>
+        <button class="shrink-0 rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white">Lọc</button>
     </form>
 
     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">

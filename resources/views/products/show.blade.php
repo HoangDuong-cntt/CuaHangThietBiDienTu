@@ -148,18 +148,22 @@
                 </div>
 
                 <!-- Live Price Card -->
+                @php
+                    $displaySalePrice = (float) ($initialVariant?->sale_price ?? $initialVariant?->price ?? $product->sale_price ?? $product->base_price);
+                    $displayBasePrice = (float) ($initialVariant?->price ?? $product->base_price);
+                @endphp
                 <div class="bg-[#F8FAFC] border border-slate-200/70 rounded-2xl p-4 md:p-5 flex flex-wrap items-baseline justify-between gap-4">
                     <div>
                         <span class="text-xs text-slate-500 font-medium block">Giá bán chính hãng (Đã gồm VAT):</span>
                         <div class="flex items-baseline gap-3 mt-1 flex-wrap">
                             <span id="salePriceDisplay" class="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">
-                                {{ number_format($product->sale_price, 0, ',', '.') }}₫
+                                {{ number_format($displaySalePrice, 0, ',', '.') }}₫
                             </span>
-                            <span id="basePriceDisplay" class="text-base text-slate-400 line-through font-semibold {{ $product->base_price <= $product->sale_price ? 'hidden' : '' }}">
-                                {{ number_format($product->base_price, 0, ',', '.') }}₫
+                            <span id="basePriceDisplay" class="text-base text-slate-400 line-through font-semibold {{ $displayBasePrice <= $displaySalePrice ? 'hidden' : '' }}">
+                                {{ number_format($displayBasePrice, 0, ',', '.') }}₫
                             </span>
-                            <span id="discountBadge" class="bg-rose-50 text-rose-600 border border-rose-100 text-xs font-bold px-2.5 py-0.5 rounded-full {{ $product->base_price <= $product->sale_price ? 'hidden' : '' }}">
-                                Tiết kiệm {{ number_format($product->base_price - $product->sale_price, 0, ',', '.') }}₫
+                            <span id="discountBadge" class="bg-rose-50 text-rose-600 border border-rose-100 text-xs font-bold px-2.5 py-0.5 rounded-full {{ $displayBasePrice <= $displaySalePrice ? 'hidden' : '' }}">
+                                Tiết kiệm {{ number_format(max(0, $displayBasePrice - $displaySalePrice), 0, ',', '.') }}₫
                             </span>
                         </div>
                     </div>
@@ -170,61 +174,74 @@
                             <i class="fa-solid fa-bolt mr-1"></i> Trả góp 0%
                         </span>
                         <div id="installmentEstimate" class="text-xs text-slate-500 mt-1">
-                            Chỉ từ <strong>{{ number_format(round($product->sale_price / 12), 0, ',', '.') }}₫</strong>/tháng
+                            Chỉ từ <strong>{{ number_format(round($displaySalePrice / 12), 0, ',', '.') }}₫</strong>/tháng
                         </div>
                     </div>
                 </div>
 
                 <!-- Variant Selector: Colors (Ma Trận Biến Thể) -->
                 @php
-                    $colors = $product->variants->unique('color_name');
-                    $rams = $product->variants->pluck('ram')->filter()->unique();
-                    $storages = $product->variants->pluck('storage')->filter()->unique();
+                    $colors = $product->variants->filter(fn ($v) => filled($v->color_name))->unique('color_name')->values();
+                    $uniqueConfigs = $product->variants
+                        ->filter(fn ($v) => filled($v->ram) || filled($v->storage))
+                        ->unique(fn ($v) => ($v->ram ?? '') . '|' . ($v->storage ?? ''))
+                        ->values();
+                    $initialConfigKey = ($initialVariant?->ram ?? '') . '|' . ($initialVariant?->storage ?? '');
                 @endphp
 
                 <!-- 1. COLOR MATRIX -->
-                <div class="space-y-2.5 pt-2">
-                    <div class="flex justify-between items-center text-xs">
-                        <span class="font-bold text-slate-700 uppercase tracking-wider">
-                            1. Chọn màu sắc: <span id="selectedColorName" class="text-blue-600 font-extrabold">{{ $product->variants->first()?->color_name }}</span>
-                        </span>
-                    </div>
-                    <div class="flex flex-wrap gap-3">
-                        @foreach($colors as $index => $c)
-                            <button
-                                type="button"
-                                onclick="selectColor('{{ $c->color_name }}', this)"
-                                class="color-btn flex items-center gap-2.5 px-4 py-2.5 rounded-xl border-2 text-xs font-bold transition {{ $index === 0 ? 'border-blue-600 bg-blue-50/50 text-blue-700 shadow-xs' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300' }}"
-                                data-color="{{ $c->color_name }}"
-                            >
-                                <span class="w-4 h-4 rounded-full border border-slate-300 shadow-2xs" style="background-color: {{ $c->color_hex ?? '#333333' }};"></span>
-                                <span>{{ $c->color_name }}</span>
-                            </button>
-                        @endforeach
-                    </div>
-                </div>
-
-                <!-- 2. RAM / STORAGE MATRIX -->
-                @if($rams->isNotEmpty() || $storages->isNotEmpty())
+                @if($colors->isNotEmpty())
                     <div class="space-y-2.5 pt-2">
                         <div class="flex justify-between items-center text-xs">
                             <span class="font-bold text-slate-700 uppercase tracking-wider">
-                                2. Cấu hình phần cứng:
+                                1. Chọn màu sắc: <span id="selectedColorName" class="text-blue-600 font-extrabold">{{ $initialVariant?->color_name ?? $colors->first()?->color_name }}</span>
                             </span>
                         </div>
                         <div class="flex flex-wrap gap-3">
-                            @foreach($product->variants as $index => $v)
+                            @foreach($colors as $index => $c)
                                 <button
                                     type="button"
-                                    onclick="selectVariant({{ $v->id }}, this)"
-                                    class="variant-btn flex flex-col items-start px-4 py-2.5 rounded-xl border-2 text-xs font-bold transition text-left {{ $index === 0 ? 'border-blue-600 bg-blue-50/50 text-blue-700 shadow-xs' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300' }}"
-                                    data-variant-id="{{ $v->id }}"
-                                    data-color="{{ $v->color_name }}"
-                                    data-ram="{{ $v->ram }}"
-                                    data-storage="{{ $v->storage }}"
+                                    onclick="selectColor('{{ $c->color_name }}', this)"
+                                    class="color-btn flex items-center gap-2.5 px-4 py-2.5 rounded-xl border-2 text-xs font-bold transition {{ ($initialVariant?->color_name ?? $colors->first()?->color_name) === $c->color_name ? 'border-blue-600 bg-blue-50/50 text-blue-700 shadow-xs' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300' }}"
+                                    data-color="{{ $c->color_name }}"
                                 >
-                                    <span class="text-slate-900 font-extrabold">{{ $v->ram ? $v->ram . ' - ' : '' }}{{ $v->storage }}</span>
-                                    <span class="text-[11px] font-bold text-blue-600 mt-0.5">{{ number_format($v->sale_price, 0, ',', '.') }}₫</span>
+                                    <span class="w-4 h-4 rounded-full border border-slate-300 shadow-2xs" style="background-color: {{ $c->color_hex ?? '#333333' }};"></span>
+                                    <span>{{ $c->color_name }}</span>
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+
+                <!-- 2. RAM / STORAGE MATRIX -->
+                @if($uniqueConfigs->isNotEmpty())
+                    <div class="space-y-2.5 pt-2">
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="font-bold text-slate-700 uppercase tracking-wider">
+                                {{ $colors->isNotEmpty() ? '2.' : '1.' }} Cấu hình phần cứng:
+                            </span>
+                        </div>
+                        <div class="flex flex-wrap gap-3" id="configMatrix">
+                            @foreach($uniqueConfigs as $cfg)
+                                @php
+                                    $cfgKey = ($cfg->ram ?? '') . '|' . ($cfg->storage ?? '');
+                                    $matchedForInitialColor = $product->variants->first(function ($v) use ($initialVariant, $cfg) {
+                                        return $v->color_name === $initialVariant?->color_name
+                                            && ($v->ram ?? '') === ($cfg->ram ?? '')
+                                            && ($v->storage ?? '') === ($cfg->storage ?? '');
+                                    }) ?? $cfg;
+                                    $cfgPrice = (float) ($matchedForInitialColor->sale_price ?? $matchedForInitialColor->price);
+                                @endphp
+                                <button
+                                    type="button"
+                                    onclick="selectConfig('{{ $cfg->ram ?? '' }}', '{{ $cfg->storage ?? '' }}', this)"
+                                    class="variant-btn flex flex-col items-start px-4 py-2.5 rounded-xl border-2 text-xs font-bold transition text-left {{ $cfgKey === $initialConfigKey ? 'border-blue-600 bg-blue-50/50 text-blue-700 shadow-xs' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300' }}"
+                                    data-config-key="{{ $cfgKey }}"
+                                    data-ram="{{ $cfg->ram ?? '' }}"
+                                    data-storage="{{ $cfg->storage ?? '' }}"
+                                >
+                                    <span class="text-slate-900 font-extrabold">{{ $cfg->ram ? $cfg->ram . ($cfg->storage ? ' - ' : '') : '' }}{{ $cfg->storage }}</span>
+                                    <span class="config-price text-[11px] font-bold text-blue-600 mt-0.5">{{ number_format($cfgPrice, 0, ',', '.') }}₫</span>
                                 </button>
                             @endforeach
                         </div>
@@ -336,7 +353,11 @@
                     <i class="fa-solid fa-newspaper text-blue-600"></i> Đánh Giá Chi Tiết & Giới Thiệu Sản Phẩm
                 </h3>
                 <div class="prose prose-slate max-w-none text-sm leading-relaxed text-slate-700 space-y-4">
-                    {!! $product->description !!}
+                    @if($product->description && $product->description !== strip_tags($product->description))
+                        {!! $product->description !!}
+                    @elseif($product->description)
+                        <p>{!! nl2br(e($product->description)) !!}</p>
+                    @endif
                     <p>
                         Sản phẩm <strong>{{ $product->name }}</strong> là một trong những sản phẩm tiêu biểu của thương hiệu <strong>{{ $product->brand?->name }}</strong> tại phân khúc {{ strtolower($product->category?->name) }}. Được hoàn thiện với tiêu chuẩn khắt khe, tối ưu hóa trọng lượng chỉ <strong>{{ round($product->weight_grams / 1000, 2) }}kg</strong>, giúp người dùng dễ dàng mang theo di chuyển hằng ngày mà không lo cồng kềnh.
                     </p>
@@ -424,7 +445,7 @@
                         </div>
                         <span class="text-[10px] font-bold uppercase text-blue-600">{{ $rel->brand?->name }}</span>
                         <div class="text-xs font-bold text-slate-900 line-clamp-2 mt-1 group-hover:text-blue-600 transition">{{ $rel->name }}</div>
-                        <div class="text-sm font-black text-slate-900 mt-2">{{ number_format($rel->sale_price, 0, ',', '.') }}₫</div>
+                        <div class="text-sm font-black text-slate-900 mt-2">{{ number_format($rel->sale_price ?? $rel->base_price, 0, ',', '.') }}₫</div>
                     </a>
                 @endforeach
             </div>
@@ -492,32 +513,76 @@
     }
 
     // ===== Interactive Variant Selection =====
-    function selectVariant(variantId, btnElement) {
+    function updateConfigButtonsUI() {
+        if (!currentVariant) return;
+        const activeColor = currentVariant.color_name || '';
+        const activeConfigKey = `${currentVariant.ram || ''}|${currentVariant.storage || ''}`;
+
+        document.querySelectorAll('.variant-btn').forEach(btn => {
+            const ram = btn.dataset.ram || '';
+            const storage = btn.dataset.storage || '';
+            const cfgKey = btn.dataset.configKey || '';
+            const matchForColor = variants.find(v => (v.color_name || '') === activeColor && (v.ram || '') === ram && (v.storage || '') === storage);
+            const fallbackVariant = matchForColor || variants.find(v => (v.ram || '') === ram && (v.storage || '') === storage);
+
+            const priceEl = btn.querySelector('.config-price');
+            if (priceEl && fallbackVariant) {
+                priceEl.textContent = formatVND(Number(fallbackVariant.sale_price ?? fallbackVariant.price ?? 0));
+            }
+
+            const isActive = cfgKey === activeConfigKey;
+            btn.classList.toggle('border-blue-600', isActive);
+            btn.classList.toggle('bg-blue-50/50', isActive);
+            btn.classList.toggle('text-blue-700', isActive);
+            btn.classList.toggle('shadow-xs', isActive);
+            btn.classList.toggle('border-slate-200', !isActive);
+            btn.classList.toggle('bg-white', !isActive);
+            btn.classList.toggle('text-slate-700', !isActive);
+            btn.classList.toggle('opacity-50', !matchForColor);
+        });
+    }
+
+    function updateColorButtonsUI() {
+        if (!currentVariant) return;
+        const activeColor = currentVariant.color_name || '';
+        const selectedColorEl = document.getElementById('selectedColorName');
+        if (selectedColorEl) {
+            selectedColorEl.textContent = activeColor;
+        }
+        document.querySelectorAll('.color-btn').forEach(btn => {
+            const isActive = (btn.dataset.color || '') === activeColor;
+            btn.classList.toggle('border-blue-600', isActive);
+            btn.classList.toggle('bg-blue-50/50', isActive);
+            btn.classList.toggle('text-blue-700', isActive);
+            btn.classList.toggle('shadow-xs', isActive);
+            btn.classList.toggle('border-slate-200', !isActive);
+            btn.classList.toggle('bg-white', !isActive);
+            btn.classList.toggle('text-slate-700', !isActive);
+        });
+    }
+
+    function selectVariant(variantId) {
         const found = variants.find(v => v.id === variantId);
         if (!found) return;
         currentVariant = found;
 
-        // Update active button state
-        document.querySelectorAll('.variant-btn').forEach(btn => {
-            btn.classList.remove('border-blue-600', 'bg-blue-50/50', 'text-blue-700', 'shadow-xs');
-            btn.classList.add('border-slate-200', 'bg-white', 'text-slate-700');
-        });
-        if (btnElement) {
-            btnElement.classList.add('border-blue-600', 'bg-blue-50/50', 'text-blue-700', 'shadow-xs');
-            btnElement.classList.remove('border-slate-200', 'bg-white', 'text-slate-700');
-        }
+        updateColorButtonsUI();
+        updateConfigButtonsUI();
+
+        const effectiveSalePrice = Number(currentVariant.sale_price ?? currentVariant.price ?? 0);
+        const effectiveBasePrice = Number(currentVariant.price ?? effectiveSalePrice);
 
         // Update Price and SKU
         document.getElementById('skuDisplay').textContent = currentVariant.sku;
-        document.getElementById('salePriceDisplay').textContent = formatVND(currentVariant.sale_price);
+        document.getElementById('salePriceDisplay').textContent = formatVND(effectiveSalePrice);
 
         const basePriceEl = document.getElementById('basePriceDisplay');
         const discountBadgeEl = document.getElementById('discountBadge');
 
-        if (Number(currentVariant.price) > Number(currentVariant.sale_price)) {
-            basePriceEl.textContent = formatVND(currentVariant.price);
+        if (effectiveBasePrice > effectiveSalePrice) {
+            basePriceEl.textContent = formatVND(effectiveBasePrice);
             basePriceEl.classList.remove('hidden');
-            const diff = Number(currentVariant.price) - Number(currentVariant.sale_price);
+            const diff = effectiveBasePrice - effectiveSalePrice;
             discountBadgeEl.textContent = 'Tiết kiệm ' + formatVND(diff);
             discountBadgeEl.classList.remove('hidden');
         } else {
@@ -526,7 +591,7 @@
         }
 
         // Update Installment estimate
-        const installmentMonthly = Math.round(Number(currentVariant.sale_price) / 12);
+        const installmentMonthly = Math.round(effectiveSalePrice / 12);
         document.getElementById('installmentEstimate').innerHTML = `Chỉ từ <strong>${formatVND(installmentMonthly)}</strong>/tháng`;
 
         // Update Stock status
@@ -542,24 +607,29 @@
     }
 
     // ===== Color Swatch Selection =====
-    function selectColor(colorName, btnElement) {
-        document.getElementById('selectedColorName').textContent = colorName;
+    function selectColor(colorName) {
+        const currentRam = currentVariant?.ram || '';
+        const currentStorage = currentVariant?.storage || '';
 
-        // Toggle active border on color button
-        document.querySelectorAll('.color-btn').forEach(btn => {
-            btn.classList.remove('border-blue-600', 'bg-blue-50/50', 'text-blue-700', 'shadow-xs');
-            btn.classList.add('border-slate-200', 'bg-white', 'text-slate-700');
-        });
-        if (btnElement) {
-            btnElement.classList.add('border-blue-600', 'bg-blue-50/50', 'text-blue-700', 'shadow-xs');
-            btnElement.classList.remove('border-slate-200', 'bg-white', 'text-slate-700');
+        const matchedVariant =
+            variants.find(v => (v.color_name || '') === colorName && (v.ram || '') === currentRam && (v.storage || '') === currentStorage)
+            || variants.find(v => (v.color_name || '') === colorName);
+
+        if (matchedVariant) {
+            selectVariant(matchedVariant.id);
         }
+    }
 
-        // Find variant with this color and select it
-        const variantWithColor = variants.find(v => v.color_name === colorName);
-        if (variantWithColor) {
-            const correspondingBtn = document.querySelector(`.variant-btn[data-variant-id="${variantWithColor.id}"]`);
-            selectVariant(variantWithColor.id, correspondingBtn);
+    // ===== Hardware Config Selection =====
+    function selectConfig(ram, storage) {
+        const currentColor = currentVariant?.color_name || '';
+
+        const matchedVariant =
+            variants.find(v => (v.color_name || '') === currentColor && (v.ram || '') === ram && (v.storage || '') === storage)
+            || variants.find(v => (v.ram || '') === ram && (v.storage || '') === storage);
+
+        if (matchedVariant) {
+            selectVariant(matchedVariant.id);
         }
     }
 
