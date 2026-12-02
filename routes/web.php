@@ -46,8 +46,8 @@ Route::get('/shop', [CatalogController::class, 'index'])->name('shop.index');
 Route::get('/products', [ProductController::class, 'index'])->name('products.index');
 Route::get('/products/{slug}', [ProductController::class, 'show'])->name('products.show');
 Route::get('/compare', [ProductComparisonController::class, 'index'])->name('compare.index');
-Route::get('/goc-cong-nghe', [TechCornerController::class, 'index'])->name('tech-corner.index');
-Route::get('/goc-cong-nghe/{slug}', [TechCornerController::class, 'show'])->name('tech-corner.show');
+Route::get('/tech-corner', [TechCornerController::class, 'index'])->name('tech-corner.index');
+Route::get('/tech-corner/{slug}', [TechCornerController::class, 'show'])->name('tech-corner.show');
 
 // =========================================================================
 // PHÂN HỆ GIỎ HÀNG, THANH TOÁN & ĐƠN HÀNG (THÀNH VIÊN 4)
