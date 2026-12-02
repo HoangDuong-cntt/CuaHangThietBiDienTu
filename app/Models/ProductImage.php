@@ -81,15 +81,10 @@ class ProductImage extends Model
             }
 
             $filename = $value !== null ? basename($value) : '';
-            if ($filename !== '') {
-                $storagePath = "products/{$filename}";
-                if (Storage::disk('public')->exists($storagePath) && (is_dir(public_path('storage')) || ! is_file(public_path("uploads/products/{$filename}")))) {
-                    return "/storage/{$storagePath}";
-                }
+            $hasPublicStorage = is_dir(public_path('storage'));
 
-                if (is_file(public_path("uploads/products/{$filename}"))) {
-                    return "/uploads/products/{$filename}";
-                }
+            if ($filename !== '' && Storage::disk('public')->exists("products/{$filename}") && ($hasPublicStorage || ! is_file(public_path("uploads/products/{$filename}")))) {
+                return "/storage/products/{$filename}";
             }
 
             if ($productSlug !== '') {
@@ -98,7 +93,15 @@ class ProductImage extends Model
                     if (Storage::disk('public')->exists($storagePath) && is_dir(public_path('storage'))) {
                         return "/storage/{$storagePath}";
                     }
+                }
+            }
 
+            if ($filename !== '' && is_file(public_path("uploads/products/{$filename}"))) {
+                return "/uploads/products/{$filename}";
+            }
+
+            if ($productSlug !== null) {
+                foreach (["{$productSlug}-{$this->angle_type}.jpg", "{$productSlug}-main.jpg"] as $fallbackName) {
                     if (is_file(public_path("uploads/products/{$fallbackName}"))) {
                         return "/uploads/products/{$fallbackName}";
                     }
@@ -107,6 +110,38 @@ class ProductImage extends Model
 
             return '/images/placeholder.svg';
         });
+    }
+
+    /**
+     * Chuyển tên màu tiếng Việt sang slug ASCII khớp quy ước đặt tên file ảnh sản phẩm.
+     */
+    public static function slugifyColor(string $colorName): string
+    {
+        $name = preg_replace('/\s*\(.*?\)\s*/', '', $colorName) ?? $colorName;
+        $name = str_replace(['Đ', 'đ'], '', $name);
+        $transliterated = transliterator_transliterate('Any-Latin; Latin-ASCII; Lower()', $name);
+        $slug = preg_replace('/[^a-z0-9]+/', '-', is_string($transliterated) ? $transliterated : $name);
+
+        return trim($slug ?? '', '-') ?: 'default';
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function storageCandidatesForProduct(string $productSlug): array
+    {
+        $candidates = [];
+        $colorName = $this->variant?->color_name;
+
+        if (is_string($colorName) && $colorName !== '') {
+            $colorSlug = self::slugifyColor($colorName);
+            $candidates[] = "{$productSlug}-{$colorSlug}-{$this->angle_type}.jpg";
+        }
+
+        $candidates[] = "{$productSlug}-{$this->angle_type}.jpg";
+        $candidates[] = "{$productSlug}-main.jpg";
+
+        return $candidates;
     }
 
     /**

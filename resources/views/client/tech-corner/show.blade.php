@@ -2,8 +2,28 @@
 
 @section('title', $article['title'] . ' - Góc Công Nghệ - D&D.')
 
+@push('styles')
+<style>
+    @media (min-width: 1024px) {
+        .tech-article-layout {
+            grid-template-columns: repeat(12, minmax(0, 1fr));
+        }
+
+        .tech-article-main {
+            grid-column: span 8 / span 8;
+            min-width: 0;
+        }
+
+        .tech-article-sidebar {
+            grid-column: span 4 / span 4;
+            min-width: 0;
+        }
+    }
+</style>
+@endpush
+
 @section('content')
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-10">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
     <!-- Breadcrumb -->
     <nav class="flex flex-wrap items-center gap-2 text-xs text-slate-400 font-medium">
         <a href="{{ route('home') }}" class="hover:text-blue-600 transition-colors">Trang chủ</a>
@@ -16,9 +36,9 @@
     </nav>
 
     <!-- Article Header & Layout -->
-    <article class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+    <article class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start tech-article-layout">
         <!-- Main Reading Column -->
-        <div class="lg:col-span-8 space-y-7">
+        <div class="lg:col-span-8 space-y-6 tech-article-main">
             <header class="space-y-4">
                 <div class="flex flex-wrap items-center gap-3 text-xs">
                     <a
@@ -54,7 +74,7 @@
                 <img
                     src="{{ asset($article['image']) }}"
                     alt="{{ $article['title'] }}"
-                    class="w-full h-64 sm:h-[400px] object-cover"
+                    class="w-full h-[320px] sm:h-[390px] object-cover"
                     onerror="this.src='/images/placeholder.svg'"
                 >
             </div>
@@ -62,7 +82,7 @@
             <!-- Article Sections -->
             <div class="space-y-6">
                 @foreach($article['sections'] as $section)
-                    <section class="rounded-2xl bg-white border border-slate-200/80 p-6 sm:p-7 space-y-4 shadow-2xs">
+                    <section class="rounded-2xl bg-white border border-slate-200/80 p-6 sm:p-8 space-y-4 shadow-2xs">
                         <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">
                             {{ $section['heading'] }}
                         </h2>
@@ -95,7 +115,7 @@
         </div>
 
         <!-- Sticky Reading Sidebar -->
-        <aside class="lg:col-span-4 space-y-5 lg:sticky lg:top-24">
+        <aside class="lg:col-span-4 space-y-5 lg:sticky lg:top-24 tech-article-sidebar">
             <!-- Key Takeaways -->
             <div class="rounded-2xl bg-[#F8FAFC] border border-slate-200/80 p-6 space-y-4">
                 <div class="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-900">
@@ -119,7 +139,7 @@
             <!-- Action Box -->
             <div class="rounded-2xl bg-slate-900 text-white p-6 space-y-4 shadow-sm">
                 <div class="space-y-1.5">
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-blue-400 block">HỖ TRỢ CHỌN THIẾT BỊ</span>
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-200 block">HỖ TRỢ CHỌN THIẾT BỊ</span>
                     <h3 class="text-base font-bold leading-snug">Cần gợi ý theo đúng ngân sách &amp; nhu cầu?</h3>
                     <p class="text-xs text-slate-300 leading-relaxed">
                         Trợ lý D&amp;D AI có thể lọc nhanh các mẫu phù hợp hoặc mở bảng so sánh trực tiếp cho bạn.
@@ -128,7 +148,7 @@
                 <div class="space-y-2.5">
                     <a
                         href="{{ route('shop.index', $article['shop_route_params']) }}"
-                        class="w-full py-2.5 px-4 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5"
+                        class="w-full py-2.5 px-4 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5"
                     >
                         <span>{{ $article['shop_cta_label'] }}</span>
                         <span>&rarr;</span>
@@ -138,7 +158,7 @@
                         onclick="window.DndAI && window.DndAI.openChat()"
                         class="w-full py-2.5 px-4 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer"
                     >
-                        <i class="fa-solid fa-wand-magic-sparkles text-blue-300"></i>
+                        <i class="fa-solid fa-wand-magic-sparkles text-indigo-200"></i>
                         <span>Hỏi Trợ lý D&amp;D AI</span>
                     </button>
                     <a

@@ -2,13 +2,30 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\OrderStatusUpdatedMail;
 use App\Models\Order;
+use App\Models\OrderStatusHistory;
+use App\Models\ProductVariant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class OrderController extends Controller
 {
+    public function index(Request $request): View
+    {
+        $orders = Order::query()
+            ->with(['items.variant.product', 'statusHistories'])
+            ->where('user_id', $request->user()->getKey())
+            ->latest()
+            ->paginate(10);
+
+        return view('store.orders.index', ['orders' => $orders]);
+    }
+
     public function show(Request $request, string $orderCode): View
     {
         $order = Order::query()
@@ -20,8 +37,78 @@ class OrderController extends Controller
         return view('store.orders.show', ['order' => $order]);
     }
 
-    public function trackingForm(): View
+    public function cancel(Request $request, string $orderCode): RedirectResponse
     {
+        $validated = $request->validate([
+            'cancel_reason' => ['required', 'string', 'min:3', 'max:255'],
+        ], [
+            'cancel_reason.required' => 'Vui lòng nhập lý do hủy đơn.',
+            'cancel_reason.min' => 'Lý do hủy đơn phải có ít nhất 3 ký tự.',
+        ]);
+
+        $order = DB::transaction(function () use ($request, $orderCode, $validated): Order {
+            $order = Order::query()
+                ->where('order_code', $orderCode)
+                ->where('user_id', $request->user()->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (! in_array($order->status, ['pending', 'confirmed'], true)) {
+                throw ValidationException::withMessages([
+                    'cancel_reason' => 'Đơn hàng này không còn có thể hủy.',
+                ]);
+            }
+
+            foreach ($order->items()->orderBy('product_variant_id')->get() as $item) {
+                ProductVariant::query()
+                    ->whereKey($item->product_variant_id)
+                    ->lockForUpdate()
+                    ->firstOrFail()
+                    ->increment('stock_quantity', $item->quantity);
+            }
+
+            $isPaidVnpay = $order->payment_method === 'vnpay'
+                && $order->payment_status === 'paid';
+
+            $order->update([
+                'status' => 'cancelled',
+                'cancel_reason' => $validated['cancel_reason'],
+                'payment_status' => $isPaidVnpay ? 'refund_pending' : $order->payment_status,
+            ]);
+
+            if ($order->payment_method === 'vnpay' && $order->payment_status !== 'refund_pending') {
+                $order->paymentTransactions()
+                    ->where('status', 'pending')
+                    ->update(['status' => 'expired']);
+            }
+
+            OrderStatusHistory::query()->create([
+                'order_id' => $order->id,
+                'status' => 'cancelled',
+                'description' => $validated['cancel_reason'],
+                'changed_by' => $request->user()->getKey(),
+            ]);
+
+            return $order;
+        }, attempts: 3);
+
+        Mail::to($order->user->email)->queue(new OrderStatusUpdatedMail($order));
+
+        $message = $order->payment_status === 'refund_pending'
+            ? 'Đơn hàng đã được hủy. Tiền VNPay đang chờ quản trị viên hoàn tiền.'
+            : 'Đơn hàng đã được hủy và tồn kho đã được hoàn lại.';
+
+        return redirect()
+            ->route('orders.show', ['orderCode' => $order->order_code])
+            ->with('status', $message);
+    }
+
+    public function trackingForm(Request $request): View|RedirectResponse
+    {
+        if ($request->user()) {
+            return redirect()->route('orders.index');
+        }
+
         return view('store.orders.track');
     }
 

@@ -157,7 +157,7 @@
                 <h2 class="text-base font-bold text-slate-900 tracking-tight">
                     Bảo mật &amp; Đổi mật khẩu
                 </h2>
-                <p class="text-xs text-slate-500 mt-0.5">Nên sử dụng mật khẩu mạnh kết hợp chữ, số và ký tự đặc biệt.</p>
+                <p class="text-xs text-slate-500 mt-0.5">Mật khẩu phải có ít nhất 10 ký tự, gồm chữ in hoa, chữ in thường, số và ký tự đặc biệt.</p>
             </div>
 
             <form action="{{ route('profile.password') }}" method="POST" class="space-y-4">
@@ -179,13 +179,14 @@
                 <div>
                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Mật khẩu mới</label>
                     <div class="relative">
-                        <input type="password" id="new_password" name="password" required placeholder="Tối thiểu 8 ký tự"
+                        <input type="password" id="new_password" name="password" required minlength="10" placeholder="Tối thiểu 10 ký tự"
                                class="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50/50 hover:bg-white focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10 outline-none transition-all">
                         <button type="button" onclick="togglePasswordVisibility('new_password', this)" class="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600 cursor-pointer">
                             <i class="fa-regular fa-eye text-xs"></i>
                         </button>
                     </div>
                     @error('password') <p class="text-xs text-rose-600 font-medium mt-1">{{ $message }}</p> @enderror
+                    <x-password-requirements input-id="new_password" />
                 </div>
 
                 <div>

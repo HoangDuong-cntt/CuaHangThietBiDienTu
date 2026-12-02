@@ -382,7 +382,8 @@
                             <input type="password" 
                                    name="password" 
                                    required 
-                                   placeholder="Tối thiểu 8 ký tự" 
+                                   minlength="10"
+                                   placeholder="Tối thiểu 10 ký tự (Hoa, thường, số, đặc biệt)" 
                                    class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-900 text-xs placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
                         </div>
                     </div>
@@ -474,7 +475,8 @@
                     </label>
                     <input type="password" 
                            name="password" 
-                           placeholder="Nhập mật khẩu mới nếu cần đổi" 
+                           minlength="10"
+                           placeholder="Tối thiểu 10 ký tự (Hoa, thường, số, đặc biệt)" 
                            class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-900 text-xs placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
                 </div>
 

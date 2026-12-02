@@ -29,7 +29,7 @@ class ReviewController extends Controller
         }
 
         if (! empty($rating) && is_numeric($rating)) {
-            $query->where('rating', (int) $rating);
+            $query->whereRaw('FLOOR(rating) = ?', [(int) $rating]);
         }
 
         if (! empty($search)) {
@@ -84,6 +84,31 @@ class ReviewController extends Controller
         ];
 
         return back()->with('status', $statusLabels[$validated['status']] ?? 'Cập nhật trạng thái thành công.');
+    }
+
+    /**
+     * Duyệt hàng loạt các đánh giá đang chờ kiểm duyệt.
+     */
+    public function bulkApprove(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'ids' => ['nullable', 'array'],
+            'ids.*' => ['integer', 'exists:reviews,id'],
+        ]);
+
+        $query = Review::query()->where('status', 'pending');
+
+        if (! empty($validated['ids'])) {
+            $query->whereIn('id', $validated['ids']);
+        }
+
+        $approvedCount = $query->update(['status' => 'approved']);
+
+        if ($approvedCount === 0) {
+            return back()->with('status', 'Không có đánh giá chờ duyệt nào cần phê duyệt.');
+        }
+
+        return back()->with('status', "Đã duyệt công khai {$approvedCount} đánh giá chờ duyệt.");
     }
 
     /**

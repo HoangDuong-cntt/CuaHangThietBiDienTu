@@ -12,7 +12,7 @@
     </nav>
 
     <!-- Minimalist Hero Header -->
-    <section class="relative overflow-hidden rounded-3xl bg-[#F5F7FA] border border-slate-200/70 p-7 sm:p-10">
+    <section class="relative overflow-hidden rounded-3xl bg-[#F5F7FA] border border-slate-200/70 p-6 sm:p-10">
         <div class="max-w-2xl space-y-3">
             <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-blue-600">
                 <i class="fa-solid fa-sparkles"></i> GÓC CÔNG NGHỆ D&amp;D.
@@ -50,7 +50,7 @@
             href="{{ route('tech-corner.show', $featured['slug']) }}"
             class="grid grid-cols-1 lg:grid-cols-12 rounded-3xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-md transition-all group"
         >
-            <div class="lg:col-span-6 h-64 lg:h-auto min-h-[280px] bg-[#F8FAFC] overflow-hidden">
+            <div class="lg:col-span-6 h-[320px] lg:h-auto min-h-[260px] bg-[#F8FAFC] overflow-hidden">
                 <img
                     src="{{ asset($featured['image']) }}"
                     alt="{{ $featured['title'] }}"
@@ -58,7 +58,7 @@
                     onerror="this.src='/images/placeholder.svg'"
                 >
             </div>
-            <div class="lg:col-span-6 p-7 sm:p-10 flex flex-col justify-between space-y-6">
+            <div class="lg:col-span-6 p-6 sm:p-10 flex flex-col justify-between space-y-6">
                 <div class="space-y-3">
                     <span class="inline-flex px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[10px] font-bold uppercase tracking-wider">
                         {{ $featured['category_label'] }}
@@ -89,7 +89,7 @@
     @endif
 
     <!-- Assistant & Store CTA -->
-    <section class="rounded-3xl bg-[#F8FAFC] border border-slate-200/70 p-7 sm:p-9 flex flex-col md:flex-row md:items-center justify-between gap-6">
+    <section class="rounded-3xl bg-[#F8FAFC] border border-slate-200/70 p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div class="space-y-1.5">
             <h2 class="text-lg sm:text-xl font-black text-slate-900">Vẫn phân vân chưa biết chọn thiết bị nào?</h2>
             <p class="text-xs sm:text-sm text-slate-500">Trò chuyện nhanh với Trợ lý AI D&amp;D hoặc xem ngay bộ sưu tập sản phẩm đã được chọn lọc sẵn.</p>
