@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\ProductImage;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -151,7 +152,7 @@ class ProductSeeder extends Seeder
                 [$colorName, $colorHex] = $this->resolveRealColor($productId, $isV1, $m[4], $m[5]);
 
                 // Tạo color slug cho ánh xạ ảnh theo màu
-                $this->variantColorSlugMap[$id] = $this->slugifyColor($colorName);
+                $this->variantColorSlugMap[$id] = ProductImage::slugifyColor($colorName);
 
                 $variants[] = [
                     'id' => $id,
@@ -492,22 +493,5 @@ class ProductSeeder extends Seeder
         }
 
         return $fallbackPath;
-    }
-
-    /**
-     * Convert Vietnamese color name to ASCII slug.
-     * Example: "Titan Sa Mạc (Desert Titanium)" -> "titan-sa-mac"
-     */
-    private function slugifyColor(string $colorName): string
-    {
-        // Remove parenthesized English name
-        $name = preg_replace('/\s*\(.*?\)\s*/', '', $colorName);
-        $name = str_replace(['Đ', 'đ'], '', $name);
-        // Transliterate Vietnamese characters to ASCII
-        $transliterated = transliterator_transliterate('Any-Latin; Latin-ASCII; Lower()', $name);
-        // Replace non-alphanumeric with hyphens
-        $slug = preg_replace('/[^a-z0-9]+/', '-', $transliterated);
-
-        return trim($slug, '-') ?: 'default';
     }
 }

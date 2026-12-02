@@ -227,12 +227,6 @@
                     </div>
                 </div>
             </form>
-
-            <!-- 2 WIDGETS TRỰC QUAN HÓA THÔNG SỐ (THÀNH VIÊN 3) -->
-            <div class="space-y-4">
-                @include('components.weight-converter', ['grams' => 1240])
-                @include('components.battery-simulator', ['mah' => 5000, 'wh' => 75])
-            </div>
         </aside>
 
         <!-- ==================== PRODUCT GRID ==================== -->

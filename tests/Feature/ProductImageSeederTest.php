@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Product;
 use App\Models\ProductImage;
+use App\Models\ProductVariant;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -115,6 +116,42 @@ class ProductImageSeederTest extends TestCase
                 'angle_type' => 'main',
             ]);
             $this->assertSame('/images/placeholder.svg', $missingImage->image_url);
+        } finally {
+            @unlink($tempUploadPath);
+        }
+    }
+
+    public function test_product_image_accessor_prefers_public_storage_over_legacy_upload_placeholder(): void
+    {
+        $product = new Product([
+            'slug' => 'test-storage-priority-phone',
+        ]);
+        $variant = new ProductVariant([
+            'color_name' => 'Titan Sa Mạc (Desert Titanium)',
+        ]);
+
+        $tempUploadPath = public_path('uploads/products/test-storage-priority-phone-v1-main.jpg');
+        if (! is_dir(dirname($tempUploadPath))) {
+            mkdir(dirname($tempUploadPath), 0755, true);
+        }
+        file_put_contents($tempUploadPath, 'legacy-upload-bytes');
+
+        try {
+            Storage::fake('public');
+            Storage::disk('public')->put('products/test-storage-priority-phone-titan-sa-mac-main.jpg', 'real-storage-bytes');
+
+            $image = new ProductImage([
+                'image_url' => '/uploads/products/test-storage-priority-phone-v1-main.jpg',
+                'angle_type' => 'main',
+                'sort_order' => 1,
+            ]);
+            $image->setRelation('product', $product);
+            $image->setRelation('variant', $variant);
+
+            $this->assertSame(
+                '/storage/products/test-storage-priority-phone-titan-sa-mac-main.jpg',
+                $image->image_url
+            );
         } finally {
             @unlink($tempUploadPath);
         }
