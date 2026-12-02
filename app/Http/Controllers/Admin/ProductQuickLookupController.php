@@ -22,8 +22,10 @@ class ProductQuickLookupController extends Controller
     {
         $products = $this->buildLookupQuery($request)->limit(20)->get();
         $selectedId = $request->integer('selected');
+        $selectedIsInResults = $selectedId > 0
+            && $products->contains(fn (Product $product): bool => (int) $product->id === $selectedId);
 
-        $selectedProduct = $selectedId > 0
+        $selectedProduct = $selectedIsInResults
             ? $this->loadDetailProduct($selectedId)
             : ($products->first() ? $this->loadDetailProduct((int) $products->first()->id) : null);
 

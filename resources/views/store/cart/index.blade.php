@@ -60,12 +60,11 @@
                                 <span class="stock-warning">Chỉ còn {{ $variant->stock_quantity }} sản phẩm trong kho.</span>
                             @endif
                         </div>
-                        <form class="cart-quantity-form" action="{{ route('cart.items.update', $variant->id) }}" method="POST" data-ajax-cart data-cart-action="update">
+                        <form class="cart-quantity-form" action="{{ route('cart.items.update', $variant->id) }}" method="POST" data-ajax-cart data-cart-action="update" data-auto-cart-update data-stock="{{ $variant->stock_quantity }}">
                             @csrf
                             @method('PATCH')
                             <label class="sr-only" for="quantity-{{ $variant->id }}">Số lượng</label>
-                            <input id="quantity-{{ $variant->id }}" name="quantity" type="number" min="1" max="99" value="{{ $item['quantity'] }}">
-                            <button class="button button-secondary" type="submit">Cập nhật</button>
+                            <input id="quantity-{{ $variant->id }}" name="quantity" type="number" min="1" max="{{ min(99, $variant->stock_quantity) }}" value="{{ $item['quantity'] }}">
                         </form>
                         <div class="cart-row-total">
                             <strong class="cart-line-total">{{ number_format($item['lineTotal'], 0, ',', '.') }} ₫</strong>

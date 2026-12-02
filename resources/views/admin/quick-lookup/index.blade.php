@@ -75,7 +75,7 @@
     <!-- 2-Column Split Workspace -->
     <div class="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
         <!-- Left Result List -->
-        <section class="rounded-xl border border-slate-200 bg-white shadow-2xs lg:col-span-5">
+        <section id="lookup-results-panel" class="rounded-xl border border-slate-200 bg-white shadow-2xs {{ $selectedDetail ? 'lg:col-span-5' : 'lg:col-span-12' }}">
             <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
                 <span class="text-xs font-bold uppercase tracking-wider text-slate-500">
                     Kết quả tra cứu
@@ -144,7 +144,7 @@
         </section>
 
         <!-- Right Quick Info Detail Panel -->
-        <section id="lookup-detail-panel" class="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs lg:col-span-7 lg:sticky lg:top-20">
+        <section id="lookup-detail-panel" class="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs lg:col-span-7 lg:sticky lg:top-20 {{ $selectedDetail ? '' : 'hidden' }}">
             @if($selectedDetail)
                 @include('admin.quick-lookup._detail', ['detail' => $selectedDetail])
             @else
@@ -168,6 +168,7 @@
     const resultsList = document.getElementById('lookup-results-list');
     const countBadge = document.getElementById('lookup-count-badge');
     const detailPanel = document.getElementById('lookup-detail-panel');
+    const resultsPanel = document.getElementById('lookup-results-panel');
 
     let activeProductId = @json($selectedDetail['id'] ?? null);
     let debounceTimer = null;
@@ -182,6 +183,12 @@
             '"': '&quot;',
             "'": '&#039;',
         }[char]));
+    }
+
+    function setDetailVisibility(isVisible) {
+        detailPanel.classList.toggle('hidden', !isVisible);
+        resultsPanel.classList.toggle('lg:col-span-5', isVisible);
+        resultsPanel.classList.toggle('lg:col-span-12', !isVisible);
     }
 
     function stockBadgeConfig(badge, totalStock) {
@@ -199,8 +206,20 @@
 
         if (!items.length) {
             resultsList.innerHTML = '<div class="p-8 text-center text-sm text-slate-500">Không tìm thấy sản phẩm phù hợp với từ khóa tra cứu.</div>';
+            activeProductId = null;
+            setDetailVisibility(false);
+
+            if (detailController) {
+                detailController.abort();
+            }
+
+            const pageUrl = new URL(window.location.href);
+            pageUrl.searchParams.delete('selected');
+            window.history.replaceState({}, '', pageUrl.toString());
             return;
         }
+
+        setDetailVisibility(true);
 
         resultsList.innerHTML = items.map((item) => {
             const isSelected = Number(activeProductId) === Number(item.id);
@@ -433,6 +452,7 @@
 
     async function selectProduct(productId) {
         activeProductId = Number(productId);
+        setDetailVisibility(true);
 
         resultsList.querySelectorAll('.lookup-item-btn').forEach((btn) => {
             const match = Number(btn.dataset.productId) === activeProductId;
