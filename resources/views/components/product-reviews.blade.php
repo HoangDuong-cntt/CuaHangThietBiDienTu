@@ -272,14 +272,9 @@
                     </div>
 
                     <!-- Sao đánh giá -->
-                    <div class="flex items-center gap-0.5 text-amber-400 text-sm">
-                        @for($i = 1; $i <= 5; $i++)
-                            @if($i <= $review->rating)
-                                <i class="fa-solid fa-star"></i>
-                            @else
-                                <i class="fa-solid fa-star text-slate-200"></i>
-                            @endif
-                        @endfor
+                    <div class="flex items-center gap-1.5">
+                        <x-star-rating :rating="$review->rating" size-class="text-sm" />
+                        <span class="text-xs font-bold text-slate-600">{{ number_format($review->rating, 1) }}</span>
                     </div>
                 </div>
 
@@ -332,30 +327,45 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    // 1. Logic chọn số sao đánh giá
+    // 1. Logic chọn số sao đánh giá (hỗ trợ bước 0.5 sao từ 1.0 đến 5.0)
     const starPicker = document.getElementById('starPicker');
     const selectedRatingInput = document.getElementById('selectedRating');
     const starRatingLabel = document.getElementById('starRatingLabel');
     const ratingLabels = {
-        1: 'Rất tệ (1/5 sao)',
-        2: 'Tệ (2/5 sao)',
-        3: 'Bình thường (3/5 sao)',
-        4: 'Hài lòng (4/5 sao)',
-        5: 'Tuyệt vời (5/5 sao)'
+        1: 'Rất tệ (1.0/5 sao)',
+        1.5: 'Rất tệ (1.5/5 sao)',
+        2: 'Tệ (2.0/5 sao)',
+        2.5: 'Chưa hài lòng (2.5/5 sao)',
+        3: 'Bình thường (3.0/5 sao)',
+        3.5: 'Khá ổn (3.5/5 sao)',
+        4: 'Hài lòng (4.0/5 sao)',
+        4.5: 'Rất hài lòng (4.5/5 sao)',
+        5: 'Tuyệt vời (5.0/5 sao)'
     };
 
     if (starPicker) {
         const starBtns = starPicker.querySelectorAll('.star-btn');
 
+        function resolveHalfOrFullValue(btn, event) {
+            const baseVal = parseInt(btn.dataset.value, 10);
+            const rect = btn.getBoundingClientRect();
+            const isLeftHalf = (event.clientX - rect.left) < (rect.width / 2);
+            const rawVal = isLeftHalf ? baseVal - 0.5 : baseVal;
+            return Math.max(1, rawVal);
+        }
+
         function updateStars(val) {
             starBtns.forEach(btn => {
                 const btnVal = parseInt(btn.dataset.value, 10);
-                if (btnVal <= val) {
-                    btn.classList.add('text-amber-400');
-                    btn.classList.remove('text-slate-300');
+                const icon = btn.querySelector('i');
+                if (!icon) return;
+
+                if (val >= btnVal) {
+                    icon.className = 'fa-solid fa-star text-amber-400';
+                } else if (val >= btnVal - 0.5) {
+                    icon.className = 'fa-solid fa-star-half-stroke text-amber-400';
                 } else {
-                    btn.classList.add('text-slate-300');
-                    btn.classList.remove('text-amber-400');
+                    icon.className = 'fa-regular fa-star text-slate-300';
                 }
             });
             if (starRatingLabel) {
@@ -364,20 +374,20 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         starBtns.forEach(btn => {
-            btn.addEventListener('click', function () {
-                const val = parseInt(this.dataset.value, 10);
+            btn.addEventListener('click', function (e) {
+                const val = resolveHalfOrFullValue(this, e);
                 selectedRatingInput.value = val;
                 updateStars(val);
             });
 
-            btn.addEventListener('mouseenter', function () {
-                const val = parseInt(this.dataset.value, 10);
+            btn.addEventListener('mousemove', function (e) {
+                const val = resolveHalfOrFullValue(this, e);
                 updateStars(val);
             });
         });
 
         starPicker.addEventListener('mouseleave', function () {
-            const currentVal = parseInt(selectedRatingInput.value, 10) || 5;
+            const currentVal = parseFloat(selectedRatingInput.value) || 5;
             updateStars(currentVal);
         });
     }
@@ -433,14 +443,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
             const filter = this.dataset.filter;
             reviewItems.forEach(item => {
-                const itemRating = item.dataset.rating;
+                const itemRatingBucket = Math.floor(parseFloat(item.dataset.rating) || 0);
                 const itemHasImages = item.dataset.hasImages === '1';
 
                 if (filter === 'all') {
                     item.style.display = '';
                 } else if (filter === 'has_images') {
                     item.style.display = itemHasImages ? '' : 'none';
-                } else if (filter === itemRating) {
+                } else if (parseInt(filter, 10) === itemRatingBucket) {
                     item.style.display = '';
                 } else {
                     item.style.display = 'none';

@@ -179,9 +179,9 @@ class Product extends Model
 
         if ($total > 0) {
             $grouped = $this->approvedReviews()
-                ->selectRaw('rating, count(*) as count')
-                ->groupBy('rating')
-                ->pluck('count', 'rating');
+                ->selectRaw('FLOOR(rating) as star_bucket, count(*) as count')
+                ->groupBy('star_bucket')
+                ->pluck('count', 'star_bucket');
 
             foreach ($counts as $star => $_) {
                 $count = (int) ($grouped->get($star, 0));

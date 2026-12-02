@@ -37,6 +37,16 @@
                 </span>
             </h1>
         </div>
+
+        @if($stats['pending'] > 0)
+            <form action="{{ route('admin.reviews.bulk-approve') }}" method="POST" onsubmit="return confirm('Xác nhận duyệt công khai tất cả {{ $stats['pending'] }} đánh giá đang chờ?');">
+                @csrf
+                <button type="submit" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition cursor-pointer">
+                    <i class="fa-solid fa-check-double"></i>
+                    <span>Duyệt tất cả chờ duyệt ({{ $stats['pending'] }})</span>
+                </button>
+            </form>
+        @endif
     </div>
 
     <!-- FLASH MESSAGES -->
@@ -107,15 +117,7 @@
                     <h3 class="text-2xl font-black text-slate-900">{{ number_format($stats['average_rating'], 1) }}</h3>
                     <span class="text-xs font-bold text-slate-400">/ 5.0</span>
                 </div>
-                <div class="flex items-center gap-0.5 text-amber-400 text-xs mt-0.5">
-                    @for($i = 1; $i <= 5; $i++)
-                        @if($i <= floor($stats['average_rating']))
-                            <i class="fa-solid fa-star"></i>
-                        @else
-                            <i class="fa-regular fa-star text-slate-300"></i>
-                        @endif
-                    @endfor
-                </div>
+                <x-star-rating :rating="$stats['average_rating']" size-class="text-xs mt-0.5" />
             </div>
             <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center text-xl">
                 <i class="fa-solid fa-star"></i>
@@ -235,15 +237,8 @@
                             <td class="py-3.5 px-4 max-w-[280px]">
                                 <div class="space-y-1.5">
                                     <div class="flex items-center gap-2">
-                                        <div class="flex items-center gap-0.5 text-amber-400 text-xs">
-                                            @for($i = 1; $i <= 5; $i++)
-                                                @if($i <= $review->rating)
-                                                    <i class="fa-solid fa-star"></i>
-                                                @else
-                                                    <i class="fa-solid fa-star text-slate-200"></i>
-                                                @endif
-                                            @endfor
-                                        </div>
+                                        <x-star-rating :rating="$review->rating" size-class="text-xs" />
+                                        <span class="text-[11px] font-bold text-slate-600">{{ number_format($review->rating, 1) }}</span>
                                         <span class="text-[10px] text-slate-400">{{ $review->created_at->format('d/m/Y H:i') }}</span>
                                     </div>
 
