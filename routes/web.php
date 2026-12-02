@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\ReviewController as AdminReviewController;
 use App\Http\Controllers\Admin\RolePermissionController;
 use App\Http\Controllers\Admin\SpecificationController;
 use App\Http\Controllers\Admin\StaffController;
+use App\Http\Controllers\Admin\StoreSettingController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\LoginController;
@@ -112,6 +113,7 @@ Route::middleware('auth')->group(function () {
 
     // Checkout & Đơn hàng người dùng
     Route::get('/checkout', [CheckoutController::class, 'create'])->name('checkout.create');
+    Route::post('/checkout/shipping-quote', [CheckoutController::class, 'shippingQuote'])->name('checkout.shipping-quote');
     Route::post('/checkout/coupon', [CheckoutController::class, 'applyCoupon'])->name('checkout.coupon.apply');
     Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store');
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
@@ -253,4 +255,8 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/staff/{id}/demote', [StaffController::class, 'demote'])
         ->middleware('permission:manage_users')
         ->name('staff.demote');
+
+    // Cấu hình Địa chỉ Cửa hàng & Vận chuyển (Chỉ Admin)
+    Route::get('/settings/store', [StoreSettingController::class, 'edit'])->name('settings.store.edit');
+    Route::put('/settings/store', [StoreSettingController::class, 'update'])->name('settings.store.update');
 });

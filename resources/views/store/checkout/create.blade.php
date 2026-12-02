@@ -179,20 +179,74 @@
             </section>
 
             <section class="form-section">
-                <h2>Đơn vị vận chuyển</h2>
-                <label class="field-label" for="shipping_method">Chọn dịch vụ giao hàng</label>
-                <select id="shipping_method" name="shipping_method" data-shipping-method required>
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <h2 class="!mb-0">Đơn vị vận chuyển</h2>
+                    <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200" data-shipping-zone-badge>
+                        {{ $shippingMethods[$selectedShippingMethod]['zone_label'] ?? 'Khu vực' }} · {{ $shippingMethods[$selectedShippingMethod]['eta'] ?? '' }}
+                    </span>
+                </div>
+                <p class="text-xs text-slate-500 mb-3">
+                    <i class="fa-solid fa-warehouse text-slate-400 mr-1"></i>
+                    Giao từ: <strong class="text-slate-700">{{ $storeOrigin['full_address'] }}</strong>
+                    &bull; Khối lượng ước tính: <strong class="text-slate-700" data-cart-weight>{{ number_format($weightGrams / 1000, 1) }} kg</strong>
+                </p>
+                <label class="field-label">Chọn dịch vụ giao hàng</label>
+                <div class="space-y-2.5" id="shipping-method-list">
                     @foreach ($shippingMethods as $methodKey => $method)
-                        <option
-                            value="{{ $methodKey }}"
-                            data-label="{{ $method['label'] }}"
-                            data-fee="{{ $method['fee'] }}"
-                            @selected($selectedShippingMethod === $methodKey)
+                        @php
+                            $isAvailable = $method['available'] ?? true;
+                            $isSelected = $selectedShippingMethod === $methodKey;
+                            $hasFreeship = $isAvailable && (($method['freeship_discount'] ?? 0) > 0);
+                        @endphp
+                        <label
+                            data-shipping-card="{{ $methodKey }}"
+                            class="flex items-center justify-between gap-3 p-3.5 rounded-xl border transition-all {{ $isAvailable ? 'cursor-pointer' : 'cursor-not-allowed opacity-55 bg-slate-50' }} {{ $isSelected ? 'border-blue-600 bg-blue-50/40 ring-1 ring-blue-600/20' : 'border-slate-200 bg-white hover:border-slate-300' }}"
                         >
-                            {{ $method['label'] }} · {{ number_format($method['fee'], 0, ',', '.') }} ₫
-                        </option>
+                            <div class="flex items-start gap-3">
+                                <input
+                                    type="radio"
+                                    name="shipping_method"
+                                    value="{{ $methodKey }}"
+                                    class="mt-1 text-blue-600 focus:ring-blue-500"
+                                    data-label="{{ $method['label'] }}"
+                                    data-fee="{{ $method['fee'] }}"
+                                    data-original-fee="{{ $method['original_fee'] ?? $method['fee'] }}"
+                                    data-freeship-discount="{{ $method['freeship_discount'] ?? 0 }}"
+                                    data-eta="{{ $method['eta'] ?? '' }}"
+                                    data-zone-label="{{ $method['zone_label'] ?? '' }}"
+                                    @checked($isSelected)
+                                    @disabled(! $isAvailable)
+                                >
+                                <div>
+                                    <div class="text-sm font-bold text-slate-900" data-card-label>{{ $method['label'] }}</div>
+                                    <div class="text-xs text-slate-500 mt-0.5" data-card-eta>
+                                        {{ $isAvailable ? ($method['eta'] ?? '') : 'Không hỗ trợ ngoại tỉnh' }}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <span
+                                    data-card-original-fee
+                                    class="block text-[11px] line-through text-slate-400 {{ $hasFreeship ? '' : 'hidden' }}"
+                                >
+                                    {{ number_format($method['original_fee'] ?? $method['fee'], 0, ',', '.') }} ₫
+                                </span>
+                                <span
+                                    data-card-fee
+                                    class="text-sm font-extrabold {{ $isAvailable && ($method['fee'] ?? 0) === 0 ? 'text-emerald-600' : 'text-slate-900' }}"
+                                >
+                                    @if(! $isAvailable)
+                                        —
+                                    @elseif(($method['fee'] ?? 0) === 0)
+                                        Miễn phí
+                                    @else
+                                        {{ number_format($method['fee'], 0, ',', '.') }} ₫
+                                    @endif
+                                </span>
+                            </div>
+                        </label>
                     @endforeach
-                </select>
+                </div>
             </section>
 
             <section class="form-section">
@@ -205,7 +259,7 @@
                     <input type="radio" name="payment_method" value="vnpay" @disabled(! $vnpayEnabled)>
                     <span>
                         <strong>Thanh toán trực tuyến VNPay</strong>
-                        <small>{{ $vnpayEnabled ? 'Thanh toán qua VNPay Sandbox.' : 'Cần cấu hình VNPAY_TMN_CODE và VNPAY_HASH_SECRET.' }}</small>
+                        <small>{{ $vnpayEnabled ? 'Thanh toán qua VNPay Sandbox.' : 'Phương thức thanh toán trực tuyến hiện chưa khả dụng.' }}</small>
                     </span>
                 </label>
             </section>
@@ -227,9 +281,19 @@
                 </div>
             @endforeach
             <div class="summary-line"><span>Tạm tính</span><strong>{{ number_format($subtotal, 0, ',', '.') }} ₫</strong></div>
+            @php
+                $activeShippingMethod = $shippingMethods[$selectedShippingMethod] ?? [];
+                $activeOriginalFee = (int) ($activeShippingMethod['original_fee'] ?? $shippingFee);
+                $activeFreeshipDiscount = (int) ($activeShippingMethod['freeship_discount'] ?? 0);
+                $freeshipThreshold = (int) \App\Models\StoreSetting::getValue('freeship_min_subtotal', config('store.freeship.min_subtotal', 5000000));
+            @endphp
             <div class="summary-line">
-                <span>Giao hàng · <span data-shipping-method-label>{{ $shippingMethods[$selectedShippingMethod]['label'] }}</span></span>
-                <strong data-shipping-fee>{{ number_format($shippingFee, 0, ',', '.') }} ₫</strong>
+                <span>Phí vận chuyển · <span data-shipping-method-label>{{ $activeShippingMethod['label'] ?? '' }}</span></span>
+                <strong data-shipping-fee>{{ number_format($activeOriginalFee, 0, ',', '.') }} ₫</strong>
+            </div>
+            <div class="summary-line text-emerald-600 text-xs {{ $activeFreeshipDiscount > 0 ? '' : 'hidden' }}" data-freeship-row>
+                <span>Hỗ trợ Freeship đơn từ {{ number_format($freeshipThreshold, 0, ',', '.') }} ₫</span>
+                <strong data-freeship-discount>-{{ number_format($activeFreeshipDiscount, 0, ',', '.') }} ₫</strong>
             </div>
             @if ($coupon)
                 <div class="summary-line">
@@ -334,6 +398,154 @@
     if (addressSelect) {
         addressSelect.addEventListener('change', syncSavedAddressState);
         syncSavedAddressState();
+    }
+
+    // ===== Dynamic Shipping Quote (Zone + Weight + Freeship) =====
+    const provinceInput = document.getElementById('province');
+    const shippingList = document.getElementById('shipping-method-list');
+    const shippingRadios = Array.from(form.querySelectorAll('input[name="shipping_method"]'));
+    const shippingFeeEl = document.querySelector('[data-shipping-fee]');
+    const freeshipRowEl = document.querySelector('[data-freeship-row]');
+    const freeshipDiscountEl = document.querySelector('[data-freeship-discount]');
+    const shippingLabelEl = document.querySelector('[data-shipping-method-label]');
+    const shippingZoneBadgeEl = document.querySelector('[data-shipping-zone-badge]');
+    const checkoutTotalEl = document.querySelector('[data-checkout-total]');
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+
+    function formatVnd(amount) {
+        return new Intl.NumberFormat('vi-VN').format(Math.max(0, Math.round(amount))) + ' ₫';
+    }
+
+    function syncCardActiveStyles() {
+        shippingRadios.forEach((radio) => {
+            const card = radio.closest('[data-shipping-card]');
+            if (!card) return;
+            const isSelected = radio.checked && !radio.disabled;
+            card.classList.toggle('border-blue-600', isSelected);
+            card.classList.toggle('bg-blue-50/40', isSelected);
+            card.classList.toggle('ring-1', isSelected);
+            card.classList.toggle('ring-blue-600/20', isSelected);
+            card.classList.toggle('border-slate-200', !isSelected);
+            card.classList.toggle('bg-white', !isSelected && !radio.disabled);
+        });
+    }
+
+    function updateSummaryTotals() {
+        const selectedRadio = shippingRadios.find((r) => r.checked) || shippingRadios.find((r) => !r.disabled);
+        if (!selectedRadio) return;
+
+        const fee = Math.max(0, parseFloat(selectedRadio.dataset.fee || '0') || 0);
+        const originalFee = Math.max(0, parseFloat(selectedRadio.dataset.originalFee || String(fee)) || 0);
+        const freeshipDiscount = Math.max(0, parseFloat(selectedRadio.dataset.freeshipDiscount || '0') || 0);
+        const label = selectedRadio.dataset.label || '';
+
+        if (shippingFeeEl) shippingFeeEl.textContent = formatVnd(originalFee);
+        if (freeshipRowEl && freeshipDiscountEl) {
+            freeshipDiscountEl.textContent = '-' + formatVnd(freeshipDiscount);
+            freeshipRowEl.classList.toggle('hidden', freeshipDiscount <= 0);
+        }
+        if (shippingLabelEl) shippingLabelEl.textContent = label;
+        if (shippingZoneBadgeEl && selectedRadio.dataset.zoneLabel) {
+            shippingZoneBadgeEl.textContent = `${selectedRadio.dataset.zoneLabel} · ${selectedRadio.dataset.eta || ''}`;
+        }
+        if (checkoutTotalEl) {
+            const subtotal = parseFloat(checkoutTotalEl.dataset.subtotal || '0') || 0;
+            const discount = parseFloat(checkoutTotalEl.dataset.discount || '0') || 0;
+            checkoutTotalEl.textContent = formatVnd(Math.max(0, subtotal - discount + fee));
+        }
+
+        syncCardActiveStyles();
+    }
+
+    let quoteTimer = null;
+    async function refreshShippingQuote() {
+        if (!shippingList) return;
+        const usingSaved = Boolean(addressSelect && addressSelect.value.trim() !== '');
+        const payload = usingSaved
+            ? { address_id: addressSelect.value }
+            : { province: provinceInput ? provinceInput.value.trim() : '' };
+
+        try {
+            const res = await fetch('{{ route('checkout.shipping-quote') }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken || '',
+                    'Accept': 'application/json',
+                },
+                body: JSON.stringify(payload),
+            });
+
+            if (!res.ok) return;
+            const data = await res.json();
+            const quotes = data.quotes || {};
+
+            shippingRadios.forEach((radio) => {
+                const q = quotes[radio.value];
+                const card = radio.closest('[data-shipping-card]');
+                if (!q || !card) return;
+
+                radio.dataset.fee = Math.max(0, q.fee);
+                radio.dataset.originalFee = Math.max(0, q.original_fee);
+                radio.dataset.freeshipDiscount = Math.max(0, q.freeship_discount);
+                radio.dataset.eta = q.eta || '';
+                radio.dataset.zoneLabel = q.zone_label || '';
+                radio.dataset.label = q.label || '';
+                radio.disabled = !q.available;
+
+                card.classList.toggle('cursor-pointer', q.available);
+                card.classList.toggle('cursor-not-allowed', !q.available);
+                card.classList.toggle('opacity-55', !q.available);
+                card.classList.toggle('bg-slate-50', !q.available);
+
+                const etaEl = card.querySelector('[data-card-eta]');
+                const origFeeEl = card.querySelector('[data-card-original-fee]');
+                const feeEl = card.querySelector('[data-card-fee]');
+
+                if (etaEl) {
+                    etaEl.textContent = q.available ? (q.eta || '') : 'Không hỗ trợ ngoại tỉnh';
+                }
+                if (origFeeEl) {
+                    origFeeEl.textContent = formatVnd(q.original_fee);
+                    origFeeEl.classList.toggle('hidden', !q.available || q.freeship_discount <= 0);
+                }
+                if (feeEl) {
+                    if (!q.available) {
+                        feeEl.textContent = '—';
+                        feeEl.className = 'text-sm font-extrabold text-slate-900';
+                    } else if (q.fee === 0) {
+                        feeEl.textContent = 'Miễn phí';
+                        feeEl.className = 'text-sm font-extrabold text-emerald-600';
+                    } else {
+                        feeEl.textContent = formatVnd(q.fee);
+                        feeEl.className = 'text-sm font-extrabold text-slate-900';
+                    }
+                }
+            });
+
+            const checkedRadio = shippingRadios.find((r) => r.checked);
+            if (!checkedRadio || checkedRadio.disabled) {
+                const fallback = shippingRadios.find((r) => r.value === 'standard' && !r.disabled) || shippingRadios.find((r) => !r.disabled);
+                if (fallback) fallback.checked = true;
+            }
+
+            updateSummaryTotals();
+        } catch (_) {
+            // Giữ nguyên giá hiện tại nếu mất kết nối tạm thời
+        }
+    }
+
+    shippingRadios.forEach((radio) => {
+        radio.addEventListener('change', updateSummaryTotals);
+    });
+    if (addressSelect) {
+        addressSelect.addEventListener('change', refreshShippingQuote);
+    }
+    if (provinceInput) {
+        provinceInput.addEventListener('input', () => {
+            clearTimeout(quoteTimer);
+            quoteTimer = setTimeout(refreshShippingQuote, 350);
+        });
     }
 
     requiredInputs.forEach((input) => {

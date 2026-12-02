@@ -18,6 +18,7 @@ class OrderService
     public function __construct(
         private readonly CartService $cartService,
         private readonly CouponService $couponService,
+        private readonly ShippingService $shippingService,
     ) {}
 
     /**
@@ -104,23 +105,28 @@ class OrderService
                 );
             }
 
-            $shippingMethods = config('store.shipping_methods', []);
-            $shippingMethod = $shippingMethods[$checkoutData['shipping_method']] ?? null;
+            $weightGrams = $this->shippingService->calculateWeightGrams(
+                collect($lockedItems)->map(static fn (array $row): array => [
+                    'variant' => $row[1],
+                    'quantity' => $row[0]->quantity,
+                ]),
+            );
 
-            if (! is_array($shippingMethod)) {
-                throw ValidationException::withMessages([
-                    'shipping_method' => 'Vui lòng chọn một đơn vị vận chuyển hợp lệ.',
-                ]);
-            }
+            $shippingQuote = $this->shippingService->calculateForMethod(
+                $checkoutData['shipping_method'],
+                $address['province'],
+                $weightGrams,
+                (float) $this->fromMinorUnits($subtotalMinorUnits),
+            );
 
-            $shippingFeeMinorUnits = (int) $shippingMethod['fee'] * 100;
+            $shippingFeeMinorUnits = $shippingQuote['fee'] * 100;
             $order = Order::query()->create([
                 'order_code' => 'ST'.now()->format('ymd').Str::upper(Str::random(8)),
                 'user_id' => $user->getKey(),
                 'receiver_name' => $address['receiver_name'],
                 'receiver_phone' => $address['receiver_phone'],
                 'shipping_address' => $address['shipping_address'],
-                'shipping_method' => $shippingMethod['label'],
+                'shipping_method' => $shippingQuote['label'],
                 'coupon_id' => $couponResult?->couponId,
                 'note' => $checkoutData['note'] ?? null,
                 'subtotal' => $this->fromMinorUnits($subtotalMinorUnits),
@@ -181,7 +187,7 @@ class OrderService
 
     /**
      * @param  array<string, mixed>  $checkoutData
-     * @return array{receiver_name: string, receiver_phone: string, shipping_address: string}
+     * @return array{receiver_name: string, receiver_phone: string, shipping_address: string, province: string}
      */
     private function shippingAddress(User $user, array $checkoutData): array
     {
@@ -193,6 +199,7 @@ class OrderService
             return [
                 'receiver_name' => $address->receiver_name,
                 'receiver_phone' => $address->receiver_phone,
+                'province' => $address->province,
                 'shipping_address' => implode(', ', [
                     $address->street_address,
                     $address->ward,
@@ -205,6 +212,7 @@ class OrderService
         return [
             'receiver_name' => $checkoutData['receiver_name'],
             'receiver_phone' => $checkoutData['receiver_phone'],
+            'province' => (string) $checkoutData['province'],
             'shipping_address' => implode(', ', [
                 $checkoutData['street_address'],
                 $checkoutData['ward'],

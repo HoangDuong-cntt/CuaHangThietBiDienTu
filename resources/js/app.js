@@ -103,56 +103,6 @@ document.addEventListener('submit', async (event) => {
     }
 });
 
-document.addEventListener('input', (event) => {
-    const cartQuantityInput = event.target.closest('[data-auto-cart-update] [name="quantity"]');
-    if (cartQuantityInput) {
-        scheduleCartUpdate(cartQuantityInput);
-    }
-});
-
-document.addEventListener('change', (event) => {
-    const cartQuantityInput = event.target.closest('[data-auto-cart-update] [name="quantity"]');
-    if (cartQuantityInput) {
-        const form = cartQuantityInput.closest('[data-auto-cart-update]');
-        const existingTimer = cartUpdateTimers.get(form);
-        if (existingTimer) {
-            window.clearTimeout(existingTimer);
-            cartUpdateTimers.delete(form);
-        }
-
-        normalizeCartQuantity(cartQuantityInput);
-        form.requestSubmit();
-        return;
-    }
-
-    const shippingSelect = event.target.closest('[data-shipping-method]');
-
-    if (!shippingSelect) {
-        return;
-    }
-
-    const selectedOption = shippingSelect.selectedOptions[0];
-    const feeDisplay = document.querySelector('[data-shipping-fee]');
-    const methodDisplay = document.querySelector('[data-shipping-method-label]');
-    const totalDisplay = document.querySelector('[data-checkout-total]');
-
-    if (!selectedOption || !feeDisplay || !methodDisplay || !totalDisplay) {
-        return;
-    }
-
-    const shippingFee = Number(selectedOption.dataset.fee);
-    const subtotal = Number(totalDisplay.dataset.subtotal);
-    const discount = Number(totalDisplay.dataset.discount || 0);
-
-    if (!Number.isFinite(shippingFee) || !Number.isFinite(subtotal) || !Number.isFinite(discount)) {
-        return;
-    }
-
-    feeDisplay.textContent = `${currency.format(shippingFee)} ₫`;
-    methodDisplay.textContent = selectedOption.dataset.label;
-    totalDisplay.textContent = `${currency.format(subtotal - discount + shippingFee)} ₫`;
-});
-
 function updateCartSummary(result) {
     const rows = [...document.querySelectorAll('[data-cart-row]')];
 
