@@ -860,7 +860,7 @@ async function switchFeaturedTab(tabName, btn) {
                         </span>
                     </div>
 
-                    <a href="/san-pham/${p.slug}" class="w-full h-48 rounded-2xl bg-[#F1F5F9] overflow-hidden mb-3.5 block relative">
+                    <a href="/products/${p.slug}" class="w-full h-48 rounded-2xl bg-[#F1F5F9] overflow-hidden mb-3.5 block relative">
                         <img 
                             src="${p.image_url}" 
                             alt="${p.name}" 
@@ -875,7 +875,7 @@ async function switchFeaturedTab(tabName, btn) {
                             <span>4.9 (1.2k đánh giá)</span>
                         </div>
 
-                        <a href="/san-pham/${p.slug}" class="block">
+                        <a href="/products/${p.slug}" class="block">
                             <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-1 leading-snug">
                                 ${p.name}
                             </h3>

@@ -388,7 +388,7 @@
                     viewAllLink.href = `/shop?q=${encodeURIComponent(query)}`;
 
                     resultsContainer.innerHTML = json.results.map(item => `
-                        <a href="/san-pham/${encodeURIComponent(item.slug)}" class="flex items-center gap-3 p-3 hover:bg-slate-50 transition-colors group">
+                        <a href="/products/${encodeURIComponent(item.slug)}" class="flex items-center gap-3 p-3 hover:bg-slate-50 transition-colors group">
                             <div class="w-12 h-12 rounded-xl bg-[#F1F5F9] flex items-center justify-center overflow-hidden shrink-0">
                                 <img src="${item.image_url}" alt="${escapeHtml(item.name)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" onerror="this.src='/images/placeholder.svg'">
                             </div>

@@ -3540,10 +3540,10 @@ INSERT INTO `shipping_rules` (`id`, `name`, `base_fee`, `free_shipping_threshold
 (3, 'Giao hàng tiết kiệm tuyến huyện/xã ngoại tỉnh', 25000, 3000000, 1);
 
 INSERT INTO `banners` (`id`, `title`, `image_url`, `link_url`, `sort_order`, `is_active`) VALUES
-(1, 'MacBook Air M4 2025 - Siêu nhẹ 1.24kg, Giảm ngay 1.5 Triệu', '/uploads/banners/banner-macbook-m4.jpg', '/san-pham/macbook-air-13-inch-m4-2025', 1, 1),
-(2, 'iPhone 16 Pro Max VN/A - Sẵn hàng giao ngay toàn quốc', '/uploads/banners/banner-iphone-16pm.jpg', '/san-pham/iphone-16-pro-max-256gb-chinh-hang-vna', 2, 1),
+(1, 'MacBook Air M4 2025 - Siêu nhẹ 1.24kg, Giảm ngay 1.5 Triệu', '/uploads/banners/banner-macbook-m4.jpg', '/products/macbook-air-13-inch-m4-2025', 1, 1),
+(2, 'iPhone 16 Pro Max VN/A - Sẵn hàng giao ngay toàn quốc', '/uploads/banners/banner-iphone-16pm.jpg', '/products/iphone-16-pro-max-256gb-chinh-hang-vna', 2, 1),
 (3, 'Đại tiệc Laptop Gaming RTX 4060/4070 - Chiến game đỉnh cao', '/uploads/banners/banner-gaming-fest.jpg', '/danh-muc/laptop-gaming', 3, 1),
-(4, 'Galaxy S24 Ultra & Z Fold6 - Quyền năng Galaxy AI giảm sốc 5 Triệu', '/uploads/banners/banner-galaxy-ai.jpg', '/san-pham/samsung-galaxy-s24-ultra-5g', 4, 1),
+(4, 'Galaxy S24 Ultra & Z Fold6 - Quyền năng Galaxy AI giảm sốc 5 Triệu', '/uploads/banners/banner-galaxy-ai.jpg', '/products/samsung-galaxy-s24-ultra-5g', 4, 1),
 (5, 'Lenovo Yoga Slim 7x & ThinkPad Copilot+ PC - Kỷ nguyên AI siêu mỏng', '/uploads/banners/banner-lenovo-ai.jpg', '/danh-muc/laptop-van-phong', 5, 1),
 (6, 'Hệ sinh thái phụ kiện Logitech Master Series & Gaming Pro', '/uploads/banners/banner-logitech-master.jpg', '/danh-muc/phu-kien', 6, 1),
 (7, 'SmartTech AI Advisor - Trợ lý ảo tư vấn chọn máy đúng nhu cầu', '/uploads/banners/banner-ai-advisor.jpg', '/ai-advisor', 7, 1),
