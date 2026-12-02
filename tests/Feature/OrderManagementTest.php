@@ -6,6 +6,7 @@ use App\Mail\OrderStatusUpdatedMail;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Order;
+use App\Models\PaymentTransaction;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\User;
@@ -16,6 +17,102 @@ use Tests\TestCase;
 class OrderManagementTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_customer_can_cancel_pending_order_and_stock_is_restored(): void
+    {
+        Mail::fake();
+
+        $category = Category::factory()->create();
+        $brand = Brand::factory()->create();
+        $product = Product::factory()->create([
+            'category_id' => $category->id,
+            'brand_id' => $brand->id,
+        ]);
+        $variant = ProductVariant::factory()->create([
+            'product_id' => $product->id,
+            'stock_quantity' => 3,
+        ]);
+        $customer = User::factory()->create();
+        $order = Order::factory()->create([
+            'user_id' => $customer->id,
+            'status' => 'pending',
+            'payment_method' => 'cod',
+            'payment_status' => 'unpaid',
+        ]);
+        $order->items()->create([
+            'product_variant_id' => $variant->id,
+            'product_name' => $product->name,
+            'quantity' => 2,
+            'unit_price' => 12000000,
+            'total_price' => 24000000,
+        ]);
+
+        $this->actingAs($customer)
+            ->post(route('orders.cancel', $order->order_code), [
+                'cancel_reason' => 'Khách đổi ý',
+            ])
+            ->assertRedirect(route('orders.show', ['orderCode' => $order->order_code]));
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'status' => 'cancelled',
+            'cancel_reason' => 'Khách đổi ý',
+        ]);
+        $this->assertDatabaseHas('product_variants', [
+            'id' => $variant->id,
+            'stock_quantity' => 5,
+        ]);
+        Mail::assertQueued(OrderStatusUpdatedMail::class);
+    }
+
+    public function test_paid_vnpay_cancellation_waits_for_refund_and_admin_can_confirm_it(): void
+    {
+        Mail::fake();
+
+        $customer = User::factory()->create();
+        $order = Order::factory()->create([
+            'user_id' => $customer->id,
+            'status' => 'confirmed',
+            'payment_method' => 'vnpay',
+            'payment_status' => 'paid',
+        ]);
+        $transaction = PaymentTransaction::query()->create([
+            'order_id' => $order->id,
+            'transaction_ref' => 'PAYREFUNDTEST',
+            'gateway' => 'vnpay',
+            'amount' => $order->total_amount,
+            'status' => 'success',
+        ]);
+
+        $this->actingAs($customer)
+            ->post(route('orders.cancel', $order->order_code), [
+                'cancel_reason' => 'Không còn nhu cầu',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'status' => 'cancelled',
+            'payment_status' => 'refund_pending',
+        ]);
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)
+            ->post(route('admin.orders.refund', $order->order_code), [
+                'refund_reason' => 'Đã hoàn tiền qua VNPay',
+            ])
+            ->assertRedirect(route('admin.orders.show', $order->order_code));
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'payment_status' => 'refunded',
+        ]);
+        $this->assertDatabaseHas('payment_transactions', [
+            'id' => $transaction->id,
+            'status' => 'refunded',
+            'refund_reason' => 'Đã hoàn tiền qua VNPay',
+        ]);
+    }
 
     public function test_delivering_cod_order_starts_warranty_and_marks_payment_paid(): void
     {

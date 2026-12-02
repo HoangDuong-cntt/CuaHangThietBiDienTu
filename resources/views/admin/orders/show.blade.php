@@ -77,6 +77,21 @@
                 <button class="button button-primary" type="submit">Cập nhật trạng thái</button>
             </form>
         @endif
+        @if ($order->payment_method === 'vnpay'
+            && $order->status === 'cancelled'
+            && in_array($order->payment_status, ['paid', 'refund_pending'], true))
+            <form action="{{ route('admin.orders.refund', $order->order_code) }}" method="POST" class="status-form mt-4">
+                @csrf
+                <h3>Xác nhận hoàn tiền VNPay</h3>
+                <label class="field-label" for="refund_reason">Lý do hoàn tiền</label>
+                <input id="refund_reason" name="refund_reason" maxlength="255" required>
+                <button class="button button-primary" type="submit" onclick="return confirm('Xác nhận đã hoàn tiền VNPay cho đơn hàng này?')">
+                    Xác nhận hoàn tiền
+                </button>
+            </form>
+        @elseif ($order->payment_status === 'refunded')
+            <p class="mt-4 text-xs font-semibold text-emerald-700">Đã ghi nhận hoàn tiền VNPay.</p>
+        @endif
         <ol class="timeline">
             @foreach ($order->statusHistories as $history)
                 <li class="timeline-item">
