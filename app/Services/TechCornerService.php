@@ -13,9 +13,9 @@ class TechCornerService
     {
         return [
             'all' => 'Tất cả bài viết',
-            'goc-lam-viec' => 'Góc làm việc',
-            'tu-van-chon-mua' => 'Tư vấn chọn mua',
-            'meo-hay-moi-ngay' => 'Mẹo hay mỗi ngày',
+            'workspace' => 'Góc làm việc',
+            'buying-guide' => 'Tư vấn chọn mua',
+            'daily-tips' => 'Mẹo hay mỗi ngày',
         ];
     }
 
@@ -28,8 +28,8 @@ class TechCornerService
     {
         return [
             [
-                'slug' => 'goc-lam-viec-toi-gian',
-                'topic_key' => 'goc-lam-viec',
+                'slug' => 'minimalist-workspace',
+                'topic_key' => 'workspace',
                 'category_label' => 'GÓC LÀM VIỆC',
                 'title' => 'Gọn một góc bàn. Rộng một khoảng sáng tạo.',
                 'headline_html' => 'Gọn một góc bàn.<br>Rộng một khoảng sáng tạo.',
@@ -86,8 +86,8 @@ class TechCornerService
                 ],
             ],
             [
-                'slug' => 'chon-may-tinh-dau-tien',
-                'topic_key' => 'tu-van-chon-mua',
+                'slug' => 'choosing-your-first-computer',
+                'topic_key' => 'buying-guide',
                 'category_label' => 'TƯ VẤN CHỌN MUA',
                 'title' => 'Chọn máy tính đầu tiên: Bắt đầu từ điều bạn cần.',
                 'headline_html' => 'Chọn máy tính đầu tiên:<br>Bắt đầu từ điều bạn cần.',
@@ -145,8 +145,8 @@ class TechCornerService
                 ],
             ],
             [
-                'slug' => 'pin-ben-hon-moi-ngay',
-                'topic_key' => 'meo-hay-moi-ngay',
+                'slug' => 'everyday-battery-care',
+                'topic_key' => 'daily-tips',
                 'category_label' => 'MẸO HAY MỖI NGÀY',
                 'title' => 'Pin bền hơn từ những thói quen nhỏ mỗi ngày.',
                 'headline_html' => 'Pin bền hơn từ những<br>thói quen nhỏ mỗi ngày.',
