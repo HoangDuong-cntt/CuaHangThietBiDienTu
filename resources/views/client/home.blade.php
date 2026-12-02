@@ -569,7 +569,7 @@
     </section>
 
     <!-- ==================== 6. MỘT CHÚT CẢM HỨNG CÔNG NGHỆ (GÓC CÔNG NGHỆ) ==================== -->
-    <section id="goc-cong-nghe" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <section id="tech-corner" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
             <div>
                 <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Một chút cảm hứng công nghệ.</h2>
@@ -583,7 +583,7 @@
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
             <!-- Article 1: Gọn một góc bàn -->
-            <a href="{{ route('tech-corner.show', 'goc-lam-viec-toi-gian') }}" class="tilt-card rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-md transition-all group block" data-tilt>
+            <a href="{{ route('tech-corner.show', 'minimalist-workspace') }}" class="tilt-card rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-md transition-all group block" data-tilt>
                 <div class="h-48 bg-[#F8FAFC] overflow-hidden relative">
                     <img 
                         src="{{ asset('images/blog-workspace.jpg') }}" 
@@ -607,7 +607,7 @@
             </a>
 
             <!-- Article 2: Chọn máy tính đầu tiên -->
-            <a href="{{ route('tech-corner.show', 'chon-may-tinh-dau-tien') }}" class="tilt-card rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-md transition-all group block" data-tilt>
+            <a href="{{ route('tech-corner.show', 'choosing-your-first-computer') }}" class="tilt-card rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-md transition-all group block" data-tilt>
                 <div class="h-48 bg-[#F8FAFC] overflow-hidden relative">
                     <img 
                         src="{{ asset('images/blog-first-laptop.jpg') }}" 
@@ -631,7 +631,7 @@
             </a>
 
             <!-- Article 3: Pin bền hơn -->
-            <a href="{{ route('tech-corner.show', 'pin-ben-hon-moi-ngay') }}" class="tilt-card rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-md transition-all group block" data-tilt>
+            <a href="{{ route('tech-corner.show', 'everyday-battery-care') }}" class="tilt-card rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-md transition-all group block" data-tilt>
                 <div class="h-48 bg-[#F8FAFC] overflow-hidden relative">
                     <img 
                         src="{{ asset('images/blog-battery-habits.jpg') }}" 
@@ -860,7 +860,7 @@ async function switchFeaturedTab(tabName, btn) {
                         </span>
                     </div>
 
-                    <a href="/san-pham/${p.slug}" class="w-full h-48 rounded-2xl bg-[#F1F5F9] overflow-hidden mb-3.5 block relative">
+                    <a href="/products/${p.slug}" class="w-full h-48 rounded-2xl bg-[#F1F5F9] overflow-hidden mb-3.5 block relative">
                         <img 
                             src="${p.image_url}" 
                             alt="${p.name}" 
@@ -875,7 +875,7 @@ async function switchFeaturedTab(tabName, btn) {
                             <span>4.9 (1.2k đánh giá)</span>
                         </div>
 
-                        <a href="/san-pham/${p.slug}" class="block">
+                        <a href="/products/${p.slug}" class="block">
                             <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-1 leading-snug">
                                 ${p.name}
                             </h3>
