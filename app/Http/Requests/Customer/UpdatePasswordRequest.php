@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests\Customer;
 
+use App\Support\PasswordPolicy;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rules\Password;
 
 class UpdatePasswordRequest extends FormRequest
 {
@@ -16,18 +18,18 @@ class UpdatePasswordRequest extends FormRequest
     {
         return [
             'current_password' => ['required', 'string', 'current_password'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', 'different:current_password', Password::defaults()],
         ];
     }
 
     public function messages(): array
     {
-        return [
+        return array_merge(PasswordPolicy::messages(), [
             'current_password.required' => 'Vui lòng nhập mật khẩu hiện tại.',
             'current_password.current_password' => 'Mật khẩu hiện tại không chính xác.',
             'password.required' => 'Vui lòng nhập mật khẩu mới.',
-            'password.min' => 'Mật khẩu mới phải có tối thiểu 8 ký tự.',
+            'password.min' => 'Mật khẩu mới phải có ít nhất :min ký tự.',
             'password.confirmed' => 'Xác nhận mật khẩu mới không trùng khớp.',
-        ];
+        ]);
     }
 }

@@ -7,6 +7,8 @@ use App\Http\Requests\Auth\LoginRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class LoginController extends Controller
@@ -28,10 +30,20 @@ class LoginController extends Controller
      */
     public function login(LoginRequest $request): RedirectResponse
     {
+        $throttleKey = $this->throttleKey($request);
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+
+            return back()->withInput($request->only('email'))
+                ->withErrors(['email' => "Bạn đã đăng nhập sai quá nhiều lần. Vui lòng thử lại sau {$seconds} giây."]);
+        }
+
         $credentials = $request->only('email', 'password');
         $remember = $request->boolean('remember');
 
         if (Auth::attempt($credentials, $remember)) {
+            RateLimiter::clear($throttleKey);
             $user = Auth::user();
 
             // Kiểm tra trạng thái tài khoản có bị khóa không
@@ -49,8 +61,18 @@ class LoginController extends Controller
             return redirect()->intended('/')->with('success', "Chào mừng trở lại, {$user->name}!");
         }
 
+        RateLimiter::hit($throttleKey, 60);
+
         return back()->withInput($request->only('email'))
             ->withErrors(['email' => 'Email hoặc mật khẩu không chính xác.']);
+    }
+
+    /**
+     * Tạo khóa giới hạn tần suất đăng nhập theo email và địa chỉ IP.
+     */
+    private function throttleKey(LoginRequest $request): string
+    {
+        return Str::transliterate(Str::lower($request->string('email')->toString()).'|'.$request->ip());
     }
 
     /**

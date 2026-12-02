@@ -16,7 +16,7 @@
                     Đặt lại mật khẩu
                 </h1>
                 <p class="mt-1 text-xs text-slate-500 leading-relaxed">
-                    Nhập mật khẩu mới an toàn cho tài khoản D&D của bạn (tối thiểu 8 ký tự).
+                    Nhập mật khẩu mới an toàn cho tài khoản D&D của bạn (tối thiểu 10 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt).
                 </p>
             </div>
 
@@ -52,8 +52,9 @@
                                id="password" 
                                name="password" 
                                required 
+                               minlength="10"
                                autofocus
-                               placeholder="Tối thiểu 8 ký tự"
+                               placeholder="Tối thiểu 10 ký tự"
                                class="w-full pl-3.5 pr-10 py-2.5 rounded-xl border text-xs sm:text-sm bg-white hover:border-slate-300 focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10 outline-none transition-all placeholder:text-slate-400
                                       {{ $errors->has('password') ? 'border-rose-400 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/10' : 'border-slate-200' }}">
                         <button type="button" 
@@ -66,6 +67,7 @@
                     @error('password')
                         <p class="text-[11px] text-rose-600 font-medium mt-1">{{ $message }}</p>
                     @enderror
+                    <x-password-requirements input-id="password" />
                 </div>
 
                 <!-- Password Confirmation -->
