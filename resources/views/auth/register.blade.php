@@ -121,7 +121,8 @@
                                    id="password" 
                                    name="password" 
                                    required 
-                                   placeholder="Tối thiểu 8 ký tự"
+                                   minlength="10"
+                                   placeholder="Tối thiểu 10 ký tự"
                                    class="w-full pl-3.5 pr-8 py-2.5 rounded-xl border text-xs sm:text-sm bg-white hover:border-slate-300 focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10 outline-none transition-all placeholder:text-slate-400
                                           {{ $errors->has('password') ? 'border-rose-400 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/10' : 'border-slate-200' }}">
                             <button type="button" 
@@ -156,6 +157,8 @@
                         </div>
                     </div>
                 </div>
+
+                <x-password-requirements input-id="password" />
 
                 <!-- Terms -->
                 <div class="pt-1 text-[11px] text-slate-500 leading-relaxed">

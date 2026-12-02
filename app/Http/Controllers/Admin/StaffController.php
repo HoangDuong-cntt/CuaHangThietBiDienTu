@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\PasswordPolicy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 class StaffController extends Controller
@@ -116,8 +118,8 @@ class StaffController extends Controller
             $request->validate([
                 'role_id' => ['required', 'exists:roles,id'],
                 'phone' => ['nullable', 'string', 'regex:/^(0[3|5|7|8|9])[0-9]{8}$/'],
-                'password' => ['nullable', 'string', 'min:8'],
-            ]);
+                'password' => ['nullable', 'string', Password::defaults()],
+            ], PasswordPolicy::messages());
 
             $role = Role::findOrFail($request->integer('role_id'));
             $systemRole = $role->name === 'admin' ? 'admin' : 'staff';
@@ -149,17 +151,16 @@ class StaffController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'phone' => ['required', 'string', 'regex:/^(0[3|5|7|8|9])[0-9]{8}$/'],
-            'password' => ['required', 'string', 'min:8'],
+            'password' => ['required', 'string', Password::defaults()],
             'role_id' => ['required', 'exists:roles,id'],
-        ], [
+        ], array_merge(PasswordPolicy::messages(), [
             'name.required' => 'Vui lòng nhập họ và tên nhân viên.',
             'email.required' => 'Vui lòng nhập địa chỉ email.',
             'phone.required' => 'Vui lòng nhập số điện thoại.',
             'phone.regex' => 'Số điện thoại không hợp lệ (cần 10 số đầu 03, 05, 07, 08, 09).',
             'password.required' => 'Vui lòng nhập mật khẩu khởi tạo.',
-            'password.min' => 'Mật khẩu phải từ 8 ký tự trở lên.',
             'role_id.required' => 'Vui lòng chọn vai trò cho nhân viên.',
-        ]);
+        ]));
 
         $role = Role::findOrFail($request->integer('role_id'));
         $systemRole = $role->name === 'admin' ? 'admin' : 'staff';
@@ -189,8 +190,8 @@ class StaffController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['required', 'string', 'regex:/^(0[3|5|7|8|9])[0-9]{8}$/'],
             'role_id' => ['required'],
-            'password' => ['nullable', 'string', 'min:8'],
-        ]);
+            'password' => ['nullable', 'string', Password::defaults()],
+        ], PasswordPolicy::messages());
 
         // NẾU CHỌN HẠ QUYỀN / GIÁNG CHỨC VỀ KHÁCH HÀNG (CUSTOMER)
         if ($request->input('role_id') === 'customer' || $request->input('role_id') === '0') {

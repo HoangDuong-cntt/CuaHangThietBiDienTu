@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\OrderItem;
 use App\Models\Review;
 use App\Services\ReviewBadWordsFilter;
+use App\Services\ReviewModerationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class ReviewController extends Controller
@@ -15,18 +17,23 @@ class ReviewController extends Controller
     /**
      * Khách hàng gửi đánh giá sản phẩm (Verified Purchase).
      */
-    public function store(Request $request, ReviewBadWordsFilter $badWordsFilter): RedirectResponse|JsonResponse
-    {
+    public function store(
+        Request $request,
+        ReviewBadWordsFilter $badWordsFilter,
+        ReviewModerationService $moderationService
+    ): RedirectResponse|JsonResponse {
         $validated = $request->validate([
             'product_id' => ['required', 'integer', 'exists:products,id'],
             'order_item_id' => ['required', 'integer', 'exists:order_items,id'],
-            'rating' => ['required', 'integer', 'between:1,5'],
+            'rating' => ['required', 'numeric', 'between:1,5', Rule::in([1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5])],
             'comment' => ['nullable', 'string', 'max:1000'],
             'images' => ['nullable', 'array', 'max:5'],
             'images.*' => ['file', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
         ], [
             'rating.required' => 'Vui lòng chọn số sao đánh giá.',
+            'rating.numeric' => 'Số sao đánh giá không hợp lệ.',
             'rating.between' => 'Số sao đánh giá phải từ 1 đến 5.',
+            'rating.in' => 'Số sao đánh giá phải theo bước 0.5 từ 1 đến 5.',
             'comment.max' => 'Nội dung đánh giá không được vượt quá 1000 ký tự.',
             'images.max' => 'Bạn chỉ được tải lên tối đa 5 hình ảnh.',
             'images.*.image' => 'Tệp đính kèm phải là hình ảnh hợp lệ.',
@@ -85,18 +92,23 @@ class ReviewController extends Controller
             }
         }
 
-        // 7. Tạo bản ghi đánh giá mới
+        // 7. Xác định trạng thái kiểm duyệt tự động và tạo bản ghi đánh giá
+        $rating = (float) $validated['rating'];
+        $status = $moderationService->determineInitialStatus($rating, $comment, $storedImages);
+
         $review = Review::query()->create([
             'user_id' => $request->user()->getKey(),
             'product_id' => $validated['product_id'],
             'order_item_id' => $orderItem->id,
-            'rating' => $validated['rating'],
+            'rating' => $rating,
             'comment' => $comment,
             'images' => $storedImages,
-            'status' => 'pending', // Chờ kiểm duyệt của admin
+            'status' => $status,
         ]);
 
-        $message = 'Cảm ơn bạn đã đánh giá! Đánh giá của bạn sẽ được hiển thị sau khi Quản trị viên kiểm duyệt.';
+        $message = $status === 'approved'
+            ? 'Cảm ơn bạn đã đánh giá! Đánh giá của bạn đã được đăng công khai.'
+            : 'Cảm ơn bạn đã đánh giá! Đánh giá của bạn sẽ được hiển thị sau khi Quản trị viên kiểm duyệt.';
 
         if ($request->expectsJson() || $request->ajax()) {
             return response()->json([
