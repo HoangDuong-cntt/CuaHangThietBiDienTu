@@ -112,7 +112,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/checkout', [CheckoutController::class, 'create'])->name('checkout.create');
     Route::post('/checkout/coupon', [CheckoutController::class, 'applyCoupon'])->name('checkout.coupon.apply');
     Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store');
+    Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{orderCode}', [OrderController::class, 'show'])->name('orders.show');
+    Route::post('/orders/{orderCode}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
     Route::post('/orders/{orderCode}/payment/retry', [PaymentController::class, 'retry'])->name('orders.payment.retry');
 
     // Đánh giá sản phẩm (Thành viên 1 - Verified Purchase)
@@ -152,6 +154,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::get('/orders/{orderCode}/invoice', [OrderManagementController::class, 'invoice'])->name('orders.invoice');
         Route::get('/orders/{orderCode}', [OrderManagementController::class, 'show'])->name('orders.show');
         Route::patch('/orders/{orderCode}/status', [OrderManagementController::class, 'updateStatus'])->name('orders.status.update');
+        Route::post('/orders/{orderCode}/refund', [OrderManagementController::class, 'refund'])->name('orders.refund');
     });
 
     Route::get('/inventory/low-stock', [OrderManagementController::class, 'lowStock'])

@@ -103,6 +103,12 @@ class OrderManagementController extends Controller
                 ]);
             }
 
+            if ($nextStatus === 'cancelled' && $order->payment_status === 'refund_pending') {
+                throw ValidationException::withMessages([
+                    'status' => 'Đơn VNPay đang chờ hoàn tiền. Vui lòng hoàn tất hoàn tiền trước.',
+                ]);
+            }
+
             if (
                 $order->payment_method === 'vnpay'
                 && $order->payment_status !== 'paid'
@@ -170,6 +176,71 @@ class OrderManagementController extends Controller
         return redirect()
             ->route('admin.orders.show', $orderCode)
             ->with('status', 'Đã cập nhật trạng thái đơn hàng.');
+    }
+
+    public function refund(Request $request, string $orderCode): RedirectResponse
+    {
+        $this->authorizeStaff($request);
+
+        $validated = $request->validate([
+            'refund_reason' => ['required', 'string', 'min:3', 'max:255'],
+        ], [
+            'refund_reason.required' => 'Vui lòng nhập lý do hoàn tiền.',
+        ]);
+
+        DB::transaction(function () use ($request, $orderCode, $validated): void {
+            $order = Order::query()
+                ->where('order_code', $orderCode)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($order->payment_method !== 'vnpay'
+                || $order->status !== 'cancelled'
+                || ! in_array($order->payment_status, ['paid', 'refund_pending'], true)) {
+                throw ValidationException::withMessages([
+                    'refund_reason' => 'Đơn hàng không đủ điều kiện hoàn tiền VNPay.',
+                ]);
+            }
+
+            $transaction = $order->paymentTransactions()
+                ->where('status', 'success')
+                ->orderByDesc('id')
+                ->lockForUpdate()
+                ->first();
+
+            if ($transaction === null) {
+                throw ValidationException::withMessages([
+                    'refund_reason' => 'Không tìm thấy giao dịch VNPay thành công để hoàn tiền.',
+                ]);
+            }
+
+            $gatewayResponse = $transaction->gateway_response ?? [];
+            $gatewayResponse['refund'] = [
+                'status' => 'confirmed',
+                'reason' => $validated['refund_reason'],
+                'confirmed_by' => $request->user()->getKey(),
+                'confirmed_at' => now()->toIso8601String(),
+            ];
+
+            $transaction->update([
+                'status' => 'refunded',
+                'refund_reason' => $validated['refund_reason'],
+                'refunded_at' => now(),
+                'refunded_by' => $request->user()->getKey(),
+                'gateway_response' => $gatewayResponse,
+            ]);
+
+            $order->update([
+                'payment_status' => 'refunded',
+            ]);
+        }, attempts: 3);
+
+        $order = Order::query()->where('order_code', $orderCode)->firstOrFail();
+        Mail::to($order->user->email)->queue(new OrderStatusUpdatedMail($order));
+
+        return redirect()
+            ->route('admin.orders.show', $orderCode)
+            ->with('status', 'Đã ghi nhận hoàn tiền VNPay thành công.');
     }
 
     public function lowStock(Request $request): View
