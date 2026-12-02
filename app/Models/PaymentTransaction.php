@@ -14,6 +14,9 @@ class PaymentTransaction extends Model
         'amount',
         'status',
         'gateway_response',
+        'refund_reason',
+        'refunded_at',
+        'refunded_by',
     ];
 
     protected function casts(): array
@@ -21,6 +24,7 @@ class PaymentTransaction extends Model
         return [
             'amount' => 'decimal:2',
             'gateway_response' => 'array',
+            'refunded_at' => 'datetime',
         ];
     }
 

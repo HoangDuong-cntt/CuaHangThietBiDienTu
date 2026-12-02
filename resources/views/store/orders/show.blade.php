@@ -9,7 +9,11 @@
             <p class="eyebrow">ĐẶT HÀNG THÀNH CÔNG</p>
             <h1>Đơn hàng {{ $order->order_code }}</h1>
         </div>
-        <a class="text-link" href="{{ route('orders.track.form') }}">Tra cứu đơn hàng</a>
+        @auth
+            <a class="text-link" href="{{ route('orders.index') }}">Đơn hàng của tôi</a>
+        @else
+            <a class="text-link" href="{{ route('orders.track.form') }}">Tra cứu đơn hàng</a>
+        @endauth
     </div>
 
     <section class="card order-status-card">
@@ -66,6 +70,19 @@
                 @csrf
                 <button class="button button-primary" type="submit">Thử thanh toán VNPay lại</button>
             </form>
+        @endif
+        @if (in_array($order->status, ['pending', 'confirmed'], true))
+            <form action="{{ route('orders.cancel', $order->order_code) }}" method="POST" class="mt-4" onsubmit="return confirm('Bạn có chắc chắn muốn hủy đơn hàng này?')">
+                @csrf
+                <label class="field-label" for="customer-cancel-reason">Lý do hủy đơn</label>
+                <input id="customer-cancel-reason" name="cancel_reason" maxlength="255" required>
+                <button class="button button-secondary mt-2" type="submit">Hủy đơn hàng</button>
+            </form>
+        @endif
+        @if ($order->payment_status === 'refund_pending')
+            <p class="mt-3 text-xs font-semibold text-amber-700">Đơn hàng đã hủy. Tiền VNPay đang chờ quản trị viên xác nhận hoàn tiền.</p>
+        @elseif ($order->payment_status === 'refunded')
+            <p class="mt-3 text-xs font-semibold text-emerald-700">Khoản thanh toán VNPay đã được hoàn tiền.</p>
         @endif
     </section>
 </div>
