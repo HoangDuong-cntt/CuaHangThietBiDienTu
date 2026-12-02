@@ -7,7 +7,9 @@ use App\Models\UserAddress;
 use App\Services\CartService;
 use App\Services\CouponService;
 use App\Services\OrderService;
+use App\Services\ShippingService;
 use App\Services\VnpayService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -22,6 +24,7 @@ class CheckoutController extends Controller
         private readonly CartService $cartService,
         private readonly CouponService $couponService,
         private readonly OrderService $orderService,
+        private readonly ShippingService $shippingService,
         private readonly VnpayService $vnpayService,
     ) {}
 
@@ -39,14 +42,20 @@ class CheckoutController extends Controller
             ->where('user_id', $request->user()->getKey())
             ->orderByDesc('is_default')
             ->get();
-        $shippingMethods = config('store.shipping_methods');
+        $storeOrigin = $this->shippingService->originAddress();
+        $defaultAddressId = old('address_id', $addresses->firstWhere('is_default', true)?->id ?? $addresses->first()?->id);
+        $selectedAddress = $defaultAddressId ? $addresses->firstWhere('id', (int) $defaultAddressId) : null;
+        $destProvince = (string) old('province', $selectedAddress?->province ?? $storeOrigin['province']);
+
+        $subtotal = (float) $items->sum('lineTotal');
+        $weightGrams = $this->shippingService->calculateWeightGrams($items);
+        $shippingQuotes = $this->shippingService->quoteAllMethods($destProvince, $weightGrams, $subtotal);
         $selectedShippingMethod = (string) $request->old('shipping_method', 'standard');
 
-        if (! array_key_exists($selectedShippingMethod, $shippingMethods)) {
+        if (! array_key_exists($selectedShippingMethod, $shippingQuotes) || ! $shippingQuotes[$selectedShippingMethod]['available']) {
             $selectedShippingMethod = 'standard';
         }
 
-        $subtotal = (float) $items->sum('lineTotal');
         $couponCode = $request->session()->get(self::COUPON_SESSION_KEY);
         $coupon = null;
 
@@ -67,13 +76,53 @@ class CheckoutController extends Controller
         return view('store.checkout.create', [
             'items' => $items,
             'subtotal' => $subtotal,
+            'weightGrams' => $weightGrams,
             'coupon' => $coupon,
             'discountAmount' => $coupon?->discountAmount ?? 0,
-            'shippingMethods' => $shippingMethods,
+            'storeOrigin' => $storeOrigin,
+            'shippingMethods' => $shippingQuotes,
             'selectedShippingMethod' => $selectedShippingMethod,
-            'shippingFee' => $shippingMethods[$selectedShippingMethod]['fee'],
+            'shippingFee' => $shippingQuotes[$selectedShippingMethod]['fee'],
             'addresses' => $addresses,
             'vnpayEnabled' => $this->vnpayService->isConfigured(),
+        ]);
+    }
+
+    /**
+     * API báo giá phí vận chuyển động theo địa chỉ nhận hàng và cân nặng giỏ hàng.
+     */
+    public function shippingQuote(Request $request): JsonResponse
+    {
+        $items = $this->cartService->contents($request);
+
+        if ($items->isEmpty()) {
+            return response()->json(['message' => 'Giỏ hàng đang trống.'], 422);
+        }
+
+        $origin = $this->shippingService->originAddress();
+        $destProvince = $origin['province'];
+
+        if ($request->filled('address_id')) {
+            $address = UserAddress::query()
+                ->where('user_id', $request->user()->getKey())
+                ->find($request->integer('address_id'));
+
+            if ($address) {
+                $destProvince = $address->province;
+            }
+        } elseif ($request->filled('province')) {
+            $destProvince = $request->string('province')->toString();
+        }
+
+        $subtotal = (float) $items->sum('lineTotal');
+        $weightGrams = $this->shippingService->calculateWeightGrams($items);
+        $quotes = $this->shippingService->quoteAllMethods($destProvince, $weightGrams, $subtotal);
+
+        return response()->json([
+            'origin' => $origin,
+            'dest_province' => $destProvince,
+            'weight_grams' => $weightGrams,
+            'quotes' => $quotes,
         ]);
     }
 

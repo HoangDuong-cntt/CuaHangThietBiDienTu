@@ -1,0 +1,192 @@
+@extends('layouts.admin')
+
+@section('title', 'Địa chỉ cửa hàng & Vận chuyển')
+
+@section('content')
+<div class="space-y-6 max-w-5xl">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+            <nav class="flex items-center gap-2 text-xs font-medium text-slate-500 mb-1">
+                <a href="{{ route('admin.dashboard') }}" class="hover:text-blue-600 transition">Dashboard</a>
+                <span>&bull;</span>
+                <span class="text-slate-800">Địa chỉ cửa hàng &amp; Vận chuyển</span>
+            </nav>
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">
+                Địa chỉ Cửa hàng &amp; Chính sách Vận chuyển
+            </h1>
+            <p class="text-xs text-slate-500 mt-1">
+                Hệ thống dùng Tỉnh/Thành phố của cửa hàng làm điểm xuất phát để tính phí ship theo tuyến khu vực (Nội tỉnh, Nội miền, Cận miền, Liên miền) và khối lượng đơn hàng.
+            </p>
+        </div>
+    </div>
+
+    @if(session('success'))
+        <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center gap-2">
+            <i class="fa-solid fa-circle-check text-emerald-600"></i>
+            <span class="font-medium">{{ session('success') }}</span>
+        </div>
+    @endif
+
+    @if($errors->any())
+        <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm">
+            <ul class="list-disc list-inside space-y-1">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
+    <form action="{{ route('admin.settings.store.update') }}" method="POST" class="space-y-6">
+        @csrf
+        @method('PUT')
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                    <h2 class="text-sm font-bold uppercase tracking-wider text-slate-900">Thông tin Kho / Địa chỉ Cửa hàng</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Địa chỉ hiện tại: <strong class="text-slate-800">{{ $origin['full_address'] }}</strong></p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                    Chuẩn 34 Tỉnh/TP
+                </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label for="store_name" class="block text-xs font-bold text-slate-700 mb-1.5">Tên cửa hàng / Kho xuất hàng</label>
+                    <input type="text" id="store_name" name="store_name" value="{{ old('store_name', $origin['name']) }}" required
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10 outline-none">
+                </div>
+                <div>
+                    <label for="store_phone" class="block text-xs font-bold text-slate-700 mb-1.5">Số điện thoại kho</label>
+                    <input type="text" id="store_phone" name="store_phone" value="{{ old('store_phone', $origin['phone']) }}" required
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10 outline-none">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label for="store_province" class="block text-xs font-bold text-slate-700 mb-1.5">Tỉnh / Thành phố cửa hàng</label>
+                    <select id="store_province" name="store_province" required
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10 outline-none">
+                        @foreach($provinces as $prov)
+                            <option value="{{ $prov }}" @selected(old('store_province', $origin['province']) === $prov)>
+                                {{ $prov }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label for="store_ward" class="block text-xs font-bold text-slate-700 mb-1.5">Phường / Xã</label>
+                    <input type="text" id="store_ward" name="store_ward" value="{{ old('store_ward', $origin['ward']) }}" required
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10 outline-none">
+                </div>
+            </div>
+
+            <div>
+                <label for="store_street_address" class="block text-xs font-bold text-slate-700 mb-1.5">Số nhà, tên đường</label>
+                <input type="text" id="store_street_address" name="store_street_address" value="{{ old('store_street_address', $origin['street_address']) }}" required
+                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10 outline-none">
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs space-y-4">
+            <div class="border-b border-slate-100 pb-3">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-900">Chính sách Freeship &amp; Cân nặng</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Tự động giảm tiền ship khi tổng giá trị sản phẩm đạt ngưỡng và tính phụ phí khi vượt ngưỡng cân nặng.</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label for="freeship_min_subtotal" class="block text-xs font-bold text-slate-700 mb-1.5">Đơn tối thiểu được giảm ship (VNĐ)</label>
+                    <input type="number" id="freeship_min_subtotal" name="freeship_min_subtotal" min="0" step="10000"
+                           value="{{ old('freeship_min_subtotal', $freeshipMinSubtotal) }}" required
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10 outline-none">
+                </div>
+                <div>
+                    <label for="freeship_discount_amount" class="block text-xs font-bold text-slate-700 mb-1.5">Mức giảm phí ship tối đa (VNĐ)</label>
+                    <input type="number" id="freeship_discount_amount" name="freeship_discount_amount" min="0" step="5000"
+                           value="{{ old('freeship_discount_amount', $freeshipDiscountAmount) }}" required
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10 outline-none">
+                </div>
+                <div>
+                    <label for="weight_free_threshold_grams" class="block text-xs font-bold text-slate-700 mb-1.5">Ngưỡng cân nặng miễn phụ phí (gram)</label>
+                    <input type="number" id="weight_free_threshold_grams" name="weight_free_threshold_grams" min="0" step="500"
+                           value="{{ old('weight_free_threshold_grams', $weightFreeThresholdGrams) }}" required
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10 outline-none">
+                </div>
+                <div>
+                    <label for="weight_default_item_grams" class="block text-xs font-bold text-slate-700 mb-1.5">Khối lượng mặc định / SP chưa nhập (gram)</label>
+                    <input type="number" id="weight_default_item_grams" name="weight_default_item_grams" min="100" step="100"
+                           value="{{ old('weight_default_item_grams', $weightDefaultItemGrams) }}" required
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10 outline-none">
+                </div>
+            </div>
+        </div>
+
+        <!-- Bảng cước vận chuyển tùy chỉnh theo khu vực -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs space-y-3">
+            <div class="border-b border-slate-100 pb-3">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-900">Tùy chỉnh Bảng cước Vận chuyển theo Khu vực (VNĐ)</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Điều chỉnh giá cước cơ bản cho từng tuyến và phụ phí mỗi kg vượt ngưỡng. Gói Hỏa tốc chỉ áp dụng cho Nội tỉnh.</p>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase">
+                            <th class="py-2.5 px-3">Tuyến khu vực</th>
+                            <th class="py-2.5 px-3">Tiêu chuẩn (đ)</th>
+                            <th class="py-2.5 px-3">Nhanh (đ)</th>
+                            <th class="py-2.5 px-3">Hỏa tốc (đ)</th>
+                            <th class="py-2.5 px-3">Phụ phí / kg (đ)</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach($zones as $zoneKey => $zone)
+                            <tr>
+                                <td class="py-2.5 px-3 font-bold text-slate-800 whitespace-nowrap">{{ $zone['label'] }}</td>
+                                <td class="py-2.5 px-3">
+                                    <input type="number" name="zones[{{ $zoneKey }}][fees][standard]" min="0" step="1000" required
+                                           value="{{ old("zones.{$zoneKey}.fees.standard", $zone['fees']['standard']) }}"
+                                           class="w-28 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:border-blue-600 outline-none">
+                                    <span class="block text-[10px] text-slate-400 mt-0.5">{{ $zone['eta']['standard'] ?? '' }}</span>
+                                </td>
+                                <td class="py-2.5 px-3">
+                                    <input type="number" name="zones[{{ $zoneKey }}][fees][express]" min="0" step="1000" required
+                                           value="{{ old("zones.{$zoneKey}.fees.express", $zone['fees']['express']) }}"
+                                           class="w-28 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:border-blue-600 outline-none">
+                                    <span class="block text-[10px] text-slate-400 mt-0.5">{{ $zone['eta']['express'] ?? '' }}</span>
+                                </td>
+                                <td class="py-2.5 px-3">
+                                    @if($zoneKey === 'same_province')
+                                        <input type="number" name="zones[{{ $zoneKey }}][fees][same_day]" min="0" step="1000"
+                                               value="{{ old("zones.{$zoneKey}.fees.same_day", $zone['fees']['same_day']) }}"
+                                               placeholder="Để trống nếu tắt"
+                                               class="w-28 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:border-blue-600 outline-none">
+                                        <span class="block text-[10px] text-slate-400 mt-0.5">{{ $zone['eta']['same_day'] ?? '' }}</span>
+                                    @else
+                                        <span class="text-slate-400 italic">Không hỗ trợ</span>
+                                    @endif
+                                </td>
+                                <td class="py-2.5 px-3">
+                                    <input type="number" name="zones[{{ $zoneKey }}][extra_kg_fee]" min="0" step="1000" required
+                                           value="{{ old("zones.{$zoneKey}.extra_kg_fee", $zone['extra_kg_fee']) }}"
+                                           class="w-28 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:border-blue-600 outline-none">
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="flex justify-end">
+            <button type="submit" class="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold uppercase tracking-wider shadow-xs transition cursor-pointer">
+                Lưu cấu hình cửa hàng &amp; bảng cước
+            </button>
+        </div>
+    </form>
+</div>
+@endsection

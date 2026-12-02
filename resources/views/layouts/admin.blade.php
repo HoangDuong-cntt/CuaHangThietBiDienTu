@@ -127,6 +127,17 @@
                                 <span>Quản lý Nhân sự</span>
                             </a>
                         @endif
+
+                        @if(auth()->user()->isAdmin())
+                            <a href="{{ route('admin.settings.store.edit') }}"
+                               class="admin-nav-link {{ request()->routeIs('admin.settings.*') ? 'active' : '' }}">
+                                <svg class="w-4 h-4 {{ request()->routeIs('admin.settings.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                </svg>
+                                <span>Địa chỉ &amp; Vận chuyển</span>
+                            </a>
+                        @endif
                     </div>
                 @endif
 

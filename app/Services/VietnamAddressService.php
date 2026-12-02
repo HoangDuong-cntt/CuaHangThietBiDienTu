@@ -718,4 +718,58 @@ class VietnamAddressService
             'duplicates_removed' => $duplicatesRemoved,
         ];
     }
+
+    /**
+     * Bản đồ 34 tỉnh/thành phố về 3 miền địa lý (north, central, south) phục vụ tính phí vận chuyển.
+     *
+     * @var array<string, string>
+     */
+    protected static array $provinceRegions = [
+        'Thành phố Hà Nội' => 'north',
+        'Tỉnh Cao Bằng' => 'north',
+        'Tỉnh Tuyên Quang' => 'north',
+        'Tỉnh Điện Biên' => 'north',
+        'Tỉnh Lai Châu' => 'north',
+        'Tỉnh Sơn La' => 'north',
+        'Tỉnh Lào Cai' => 'north',
+        'Tỉnh Thái Nguyên' => 'north',
+        'Tỉnh Lạng Sơn' => 'north',
+        'Tỉnh Quảng Ninh' => 'north',
+        'Tỉnh Bắc Ninh' => 'north',
+        'Tỉnh Phú Thọ' => 'north',
+        'Thành phố Hải Phòng' => 'north',
+        'Tỉnh Hưng Yên' => 'north',
+        'Tỉnh Ninh Bình' => 'north',
+
+        'Tỉnh Thanh Hóa' => 'central',
+        'Tỉnh Nghệ An' => 'central',
+        'Tỉnh Hà Tĩnh' => 'central',
+        'Tỉnh Quảng Trị' => 'central',
+        'Thành phố Huế' => 'central',
+        'Thành phố Đà Nẵng' => 'central',
+        'Tỉnh Quảng Ngãi' => 'central',
+        'Tỉnh Gia Lai' => 'central',
+        'Tỉnh Khánh Hòa' => 'central',
+        'Tỉnh Đắk Lắk' => 'central',
+        'Tỉnh Lâm Đồng' => 'central',
+
+        'Tỉnh Đồng Nai' => 'south',
+        'Thành phố Hồ Chí Minh' => 'south',
+        'Tỉnh Tây Ninh' => 'south',
+        'Tỉnh Đồng Tháp' => 'south',
+        'Tỉnh Vĩnh Long' => 'south',
+        'Tỉnh An Giang' => 'south',
+        'Thành phố Cần Thơ' => 'south',
+        'Tỉnh Cà Mau' => 'south',
+    ];
+
+    /**
+     * Xác định miền địa lý ('north' | 'central' | 'south') từ tên tỉnh/thành phố (tự động chuẩn hóa về 34 tỉnh).
+     */
+    public static function getRegion(string $province): string
+    {
+        $normalized = self::normalizeTo34($province);
+
+        return self::$provinceRegions[$normalized] ?? 'south';
+    }
 }
