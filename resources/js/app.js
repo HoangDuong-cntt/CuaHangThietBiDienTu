@@ -7,6 +7,43 @@ const currency = new Intl.NumberFormat('vi-VN', {
     maximumFractionDigits: 0,
 });
 
+const cartUpdateTimers = new WeakMap();
+
+function normalizeCartQuantity(input) {
+    const form = input.closest('[data-auto-cart-update]');
+    const stock = Number(form?.dataset.stock ?? 99);
+    const maximum = Math.max(1, Math.min(99, Number.isFinite(stock) ? stock : 99));
+    const quantity = Math.trunc(Number(input.value));
+
+    if (!Number.isFinite(quantity) || quantity < 1) {
+        input.value = '1';
+        return;
+    }
+
+    input.value = String(Math.min(quantity, maximum));
+}
+
+function scheduleCartUpdate(input) {
+    const form = input.closest('[data-auto-cart-update]');
+    if (!form) {
+        return;
+    }
+
+    normalizeCartQuantity(input);
+
+    const existingTimer = cartUpdateTimers.get(form);
+    if (existingTimer) {
+        window.clearTimeout(existingTimer);
+    }
+
+    const timer = window.setTimeout(() => {
+        cartUpdateTimers.delete(form);
+        form.requestSubmit();
+    }, 500);
+
+    cartUpdateTimers.set(form, timer);
+}
+
 document.addEventListener('submit', async (event) => {
     const form = event.target.closest('[data-ajax-cart], [data-cart-add]');
 

@@ -18,16 +18,16 @@ class BrandSeeder extends Seeder
         Schema::enableForeignKeyConstraints();
 
         $brands = [
-            ['id' => 1, 'name' => 'Apple', 'slug' => 'apple', 'logo_url' => '/uploads/brands/apple.png', 'is_visible' => 1],
-            ['id' => 2, 'name' => 'Asus', 'slug' => 'asus', 'logo_url' => '/uploads/brands/asus.png', 'is_visible' => 1],
-            ['id' => 3, 'name' => 'Dell', 'slug' => 'dell', 'logo_url' => '/uploads/brands/dell.png', 'is_visible' => 1],
-            ['id' => 4, 'name' => 'Lenovo', 'slug' => 'lenovo', 'logo_url' => '/uploads/brands/lenovo.png', 'is_visible' => 1],
-            ['id' => 5, 'name' => 'HP', 'slug' => 'hp', 'logo_url' => '/uploads/brands/hp.png', 'is_visible' => 1],
-            ['id' => 6, 'name' => 'MSI', 'slug' => 'msi', 'logo_url' => '/uploads/brands/msi.png', 'is_visible' => 1],
-            ['id' => 7, 'name' => 'Samsung', 'slug' => 'samsung', 'logo_url' => '/uploads/brands/samsung.png', 'is_visible' => 1],
-            ['id' => 8, 'name' => 'Xiaomi', 'slug' => 'xiaomi', 'logo_url' => '/uploads/brands/xiaomi.png', 'is_visible' => 1],
-            ['id' => 9, 'name' => 'Sony', 'slug' => 'sony', 'logo_url' => '/uploads/brands/sony.png', 'is_visible' => 1],
-            ['id' => 10, 'name' => 'Logitech', 'slug' => 'logitech', 'logo_url' => '/uploads/brands/logitech.png', 'is_visible' => 1],
+            ['id' => 1, 'name' => 'Apple', 'slug' => 'apple', 'logo_url' => '/storage/brands/apple.svg', 'is_visible' => 1],
+            ['id' => 2, 'name' => 'Asus', 'slug' => 'asus', 'logo_url' => '/storage/brands/asus.svg', 'is_visible' => 1],
+            ['id' => 3, 'name' => 'Dell', 'slug' => 'dell', 'logo_url' => '/storage/brands/dell.svg', 'is_visible' => 1],
+            ['id' => 4, 'name' => 'Lenovo', 'slug' => 'lenovo', 'logo_url' => '/storage/brands/lenovo.svg', 'is_visible' => 1],
+            ['id' => 5, 'name' => 'HP', 'slug' => 'hp', 'logo_url' => '/storage/brands/hp.svg', 'is_visible' => 1],
+            ['id' => 6, 'name' => 'MSI', 'slug' => 'msi', 'logo_url' => '/storage/brands/msi.svg', 'is_visible' => 1],
+            ['id' => 7, 'name' => 'Samsung', 'slug' => 'samsung', 'logo_url' => '/storage/brands/samsung.svg', 'is_visible' => 1],
+            ['id' => 8, 'name' => 'Xiaomi', 'slug' => 'xiaomi', 'logo_url' => '/storage/brands/xiaomi.svg', 'is_visible' => 1],
+            ['id' => 9, 'name' => 'Sony', 'slug' => 'sony', 'logo_url' => '/storage/brands/sony.svg', 'is_visible' => 1],
+            ['id' => 10, 'name' => 'Logitech', 'slug' => 'logitech', 'logo_url' => '/storage/brands/logitech.svg', 'is_visible' => 1],
         ];
 
         foreach ($brands as $b) {

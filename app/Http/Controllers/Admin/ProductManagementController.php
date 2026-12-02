@@ -52,12 +52,29 @@ class ProductManagementController extends Controller
             'specificationGroups' => $this->specificationGroups(),
             'formVariants' => collect([new ProductVariant(['price' => 0, 'stock_quantity' => 0, 'low_stock_threshold' => 5])]),
             'existingImages' => collect(),
+            'lockedVariantIds' => [],
+            'allowedColors' => collect(),
         ]);
     }
 
     public function edit(Product $product): View
     {
         $product->load(['variants.images', 'productSpecifications']);
+        $lockedVariantIds = DB::table('order_items')
+            ->whereIn('product_variant_id', $product->variants->pluck('id'))
+            ->distinct()
+            ->pluck('product_variant_id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+
+        $allowedColors = $product->variants
+            ->filter(fn (ProductVariant $v): bool => filled($v->color_name))
+            ->unique(fn (ProductVariant $v): string => mb_strtolower(trim((string) $v->color_name)))
+            ->map(fn (ProductVariant $v): array => [
+                'name' => trim((string) $v->color_name),
+                'hex' => strtoupper(trim((string) ($v->color_hex ?: '#111827'))),
+            ])
+            ->values();
 
         return view('admin.products.form', [
             'product' => $product,
@@ -68,6 +85,8 @@ class ProductManagementController extends Controller
                 ? $product->variants
                 : collect([new ProductVariant(['price' => $product->base_price, 'stock_quantity' => 0, 'low_stock_threshold' => 5])]),
             'existingImages' => $product->images()->get()->groupBy('variant_id'),
+            'lockedVariantIds' => $lockedVariantIds,
+            'allowedColors' => $allowedColors,
         ]);
     }
 
@@ -153,7 +172,7 @@ class ProductManagementController extends Controller
                 ? ['nullable', 'integer', Rule::exists('product_variants', 'id')->where('product_id', $product->id)]
                 : ['nullable', 'prohibited'],
             'variants.*.sku' => ['required', 'string', 'max:100'],
-            'variants.*.color_name' => ['nullable', 'string', 'max:100'],
+            'variants.*.color_name' => ['nullable', 'string', 'max:100', 'required_with:variants.*.color_hex'],
             'variants.*.color_hex' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'variants.*.ram' => ['nullable', 'string', 'max:50'],
             'variants.*.storage' => ['nullable', 'string', 'max:50'],
@@ -186,6 +205,7 @@ class ProductManagementController extends Controller
 
         return $request->validate($rules, [
             'sale_price.lte' => 'Giá khuyến mãi của sản phẩm không được cao hơn giá gốc.',
+            'variants.*.color_name.required_with' => 'Vui lòng nhập Tên màu khi đã chọn Mã màu.',
             'variants.*.color_hex.regex' => 'Mã màu phải có định dạng #RRGGBB.',
             'variants.*.images.*.max' => 'Mỗi ảnh không được vượt quá 5 MB.',
         ]);
@@ -233,6 +253,14 @@ class ProductManagementController extends Controller
     private function syncVariants(Product $product, Request $request, array $variants): void
     {
         $existingVariants = $product->variants()->get()->keyBy('id');
+        $allowedColorMap = $product->exists
+            ? $existingVariants
+                ->filter(fn (ProductVariant $v): bool => filled($v->color_name))
+                ->mapWithKeys(fn (ProductVariant $v): array => [
+                    mb_strtolower(trim((string) $v->color_name)) => trim((string) $v->color_name),
+                ])
+            : collect();
+
         $submittedIds = collect($variants)->pluck('id')->filter()->map(fn ($id): int => (int) $id);
         $removedVariants = $existingVariants->whereNotIn('id', $submittedIds);
 
@@ -251,7 +279,27 @@ class ProductManagementController extends Controller
             $product->variants()->whereIn('id', $removedVariants->keys())->delete();
         }
 
+        $seenCombinations = [];
         foreach ($variants as $index => $variantData) {
+            $submittedColorName = trim((string) ($variantData['color_name'] ?? ''));
+            if ($allowedColorMap->isNotEmpty() && $submittedColorName !== '' && ! $allowedColorMap->has(mb_strtolower($submittedColorName))) {
+                $validList = $allowedColorMap->values()->implode(', ');
+                throw ValidationException::withMessages([
+                    "variants.{$index}.color_name" => "Màu [{$submittedColorName}] không hợp lệ. Chỉ được chọn màu gốc của sản phẩm ({$validList}).",
+                ]);
+            }
+
+            $comboKey = mb_strtolower($submittedColorName).'|'
+                .mb_strtolower(trim((string) ($variantData['ram'] ?? ''))).'|'
+                .mb_strtolower(trim((string) ($variantData['storage'] ?? '')));
+
+            if (isset($seenCombinations[$comboKey])) {
+                throw ValidationException::withMessages([
+                    "variants.{$index}.color_name" => 'Tổ hợp Màu sắc, RAM và Bộ nhớ này bị trùng với biến thể khác trong cùng sản phẩm.',
+                ]);
+            }
+            $seenCombinations[$comboKey] = true;
+
             $variantId = $variantData['id'] ?? null;
             if ($variantId !== null && ! $existingVariants->has((int) $variantId)) {
                 throw ValidationException::withMessages([
@@ -263,10 +311,19 @@ class ProductManagementController extends Controller
                 ? $existingVariants->get((int) $variantId)
                 : new ProductVariant;
 
+            $isLockedInOrder = $variant->exists && DB::table('order_items')
+                ->where('product_variant_id', $variant->id)
+                ->exists();
+
+            $skuToSave = $isLockedInOrder ? $variant->sku : $variantData['sku'];
+            $colorHex = isset($variantData['color_hex']) && trim((string) $variantData['color_hex']) !== ''
+                ? strtoupper(trim((string) $variantData['color_hex']))
+                : null;
+
             $variant->fill([
-                'sku' => $variantData['sku'],
+                'sku' => $skuToSave,
                 'color_name' => $variantData['color_name'] ?? null,
-                'color_hex' => $variantData['color_hex'] ?? null,
+                'color_hex' => $colorHex,
                 'ram' => $variantData['ram'] ?? null,
                 'storage' => $variantData['storage'] ?? null,
                 'price' => $variantData['price'],
@@ -301,8 +358,15 @@ class ProductManagementController extends Controller
     /** @param array<int, string|null> $specifications */
     private function syncSpecifications(Product $product, Request $request, array $specifications): void
     {
+        $category = Category::with('parent')->find($product->category_id);
+        $categoryIds = collect([$product->category_id, $category?->parent_id, $category?->getRoot()->id])
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
         $validSpecificationIds = SpecificationGroup::query()
-            ->where('category_id', $product->category_id)
+            ->whereIn('category_id', $categoryIds)
             ->with('specifications')
             ->get()
             ->flatMap(fn (SpecificationGroup $group) => $group->specifications->pluck('id'))

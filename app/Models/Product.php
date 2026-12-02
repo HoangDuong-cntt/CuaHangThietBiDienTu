@@ -99,6 +99,7 @@ class Product extends Model
     public function images(): HasMany
     {
         return $this->hasMany(ProductImage::class)
+            ->with('variant')
             ->orderBy('variant_id')
             ->orderBy('sort_order');
     }

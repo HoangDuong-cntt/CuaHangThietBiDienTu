@@ -11,6 +11,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\User;
+use App\Models\UserAddress;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
@@ -44,6 +45,11 @@ class CartAndCheckoutTest extends TestCase
             'variant_id' => $variant->id,
             'quantity' => 2,
         ])->assertOk();
+
+        $this->get(route('cart.index'))
+            ->assertOk()
+            ->assertSee('data-auto-cart-update', false)
+            ->assertDontSee('>Cập nhật</button>', false);
 
         $this->patchJson(route('cart.items.update', $variant->id), [
             'quantity' => 3,
@@ -79,6 +85,38 @@ class CartAndCheckoutTest extends TestCase
             'product_variant_id' => $variant->id,
             'quantity' => 2,
         ]);
+    }
+
+    public function test_checkout_prefills_and_dims_fields_for_the_selected_saved_address(): void
+    {
+        $variant = $this->createVariant(stock: 5);
+        $user = User::factory()->create();
+        $cart = Cart::query()->create(['user_id' => $user->id]);
+        $cart->items()->create([
+            'product_variant_id' => $variant->id,
+            'quantity' => 1,
+        ]);
+        $address = UserAddress::query()->create([
+            'user_id' => $user->id,
+            'receiver_name' => 'Nguyen Van A',
+            'receiver_phone' => '0900000000',
+            'province' => 'TP HCM',
+            'district' => 'Quan 1',
+            'ward' => 'Ben Nghe',
+            'street_address' => '1 Nguyen Hue',
+            'is_default' => true,
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('checkout.create'))
+            ->assertOk()
+            ->assertSee('value="'.$address->id.'"', false)
+            ->assertSee('data-receiver-name="Nguyen Van A"', false)
+            ->assertSee('data-receiver-phone="0900000000"', false)
+            ->assertSee('data-street-address="1 Nguyen Hue"', false)
+            ->assertSee('data-province="TP HCM"', false)
+            ->assertSee('input.disabled = usingSaved', false)
+            ->assertSee("classList.toggle('opacity-50', usingSaved)", false);
     }
 
     public function test_checkout_places_order_and_decrements_stock_transactionally(): void

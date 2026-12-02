@@ -1,0 +1,2608 @@
+<!DOCTYPE html>
+<html lang="vi" class="h-full bg-white">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="htEdWoI1lA2NuFNbZ1TXqIHlKX9CDkdOnD3uRyhi">
+
+    <title>D&amp;D - Tinh Chọn Công Nghệ, Trọn Vẹn Trải Nghiệm</title>
+
+    <!-- Google Fonts & Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <!-- Styles / Scripts -->
+    <link rel="preload" as="style" href="http://localhost:8000/build/assets/app-C-9QgbGN.css" /><link rel="modulepreload" as="script" href="http://localhost:8000/build/assets/app-Cn6HKJFJ.js" /><link rel="stylesheet" href="http://localhost:8000/build/assets/app-C-9QgbGN.css" /><script type="module" src="http://localhost:8000/build/assets/app-Cn6HKJFJ.js"></script>
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #ffffff; }
+    </style>
+    <script id="browser-logger-active">
+(function() {
+    const ENDPOINT = 'http://localhost:8000/_boost/browser-logs';
+    const logQueue = [];
+    let flushTimeout = null;
+    const captureTypes = ["error","warning","info","log","debug","table"];
+
+    console.log('🔍 Browser logger active (MCP server detected). Posting to: ' + ENDPOINT);
+
+    // Store original console methods
+    const originalConsole = {
+        log: console.log,
+        debug: console.debug,
+        info: console.info,
+        error: console.error,
+        warn: console.warn,
+        table: console.table
+    };
+
+    // Walk own enumerable keys so JSON.stringify cannot auto-invoke a proxy fake toJSON (e.g. Livewire's `$wire`) and fire a real request.
+    function toSafeValue(value, seen) {
+        if (value === null || typeof value !== 'object') {
+            return value;
+        }
+        if (value instanceof Error) {
+            return { name: value.name, message: value.message, stack: value.stack };
+        }
+        // Date has no own enumerable keys, so the walk below would collapse it to {}.
+        if (value instanceof Date) {
+            return value.toISOString();
+        }
+        if (seen.has(value)) {
+            return '[Circular]';
+        }
+        seen.add(value);
+        if (Array.isArray(value)) {
+            return value.map((item) => toSafeValue(item, seen));
+        }
+        const plain = {};
+        for (const key of Object.keys(value)) {
+            if (key === 'toJSON') continue;
+            try {
+                plain[key] = toSafeValue(value[key], seen);
+            } catch (e) {
+                plain[key] = '[Unreadable]';
+            }
+        }
+        return plain;
+    }
+
+    // Helper to safely stringify values
+    function safeStringify(obj) {
+        return JSON.stringify(toSafeValue(obj, new WeakSet()));
+    }
+
+    // Normalize log type for consistency (e.g., 'warn' to 'warning')
+    function normalizeType(type) {
+        return type === 'warn' ? 'warning' : type;
+    }
+
+    // Determine if a log type should be captured based on configured levels
+    function shouldCapture(type) {
+        return captureTypes.includes(normalizeType(type));
+    }
+
+    // Batch and send logs
+    function flushLogs() {
+        if (logQueue.length === 0) return;
+
+        const batch = logQueue.splice(0, logQueue.length);
+
+        fetch(ENDPOINT, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify({ logs: batch })
+        }).catch(err => {
+            // Silently fail to avoid infinite loops
+            originalConsole.error('Failed to send logs:', err);
+        });
+    }
+
+    // Debounced flush (100ms)
+    function scheduleFlush() {
+        if (flushTimeout) clearTimeout(flushTimeout);
+        flushTimeout = setTimeout(flushLogs, 100);
+    }
+
+    // Intercept console methods
+    ['log', 'debug', 'info', 'error', 'warn', 'table'].forEach(method => {
+        console[method] = function(...args) {
+            // Call original method
+            originalConsole[method].apply(console, args);
+
+            // Capture log data
+            try {
+                if (!shouldCapture(method)) {
+                    return;
+                }
+
+                logQueue.push({
+                    type: method,
+                    timestamp: new Date().toISOString(),
+                    data: args.map(arg => {
+                        try {
+                            return typeof arg === 'object' ? JSON.parse(safeStringify(arg)) : arg;
+                        } catch (e) {
+                            return String(arg);
+                        }
+                    }),
+                    url: window.location.href,
+                    userAgent: navigator.userAgent
+                });
+
+                scheduleFlush();
+            } catch (e) {
+                // Fail silently
+            }
+        };
+    });
+
+    // Global error handlers for uncaught errors
+    const originalOnError = window.onerror;
+    window.onerror = function boostErrorHandler(errorMsg, url, lineNumber, colNumber, error) {
+        try {
+            if (shouldCapture('error')) {
+                logQueue.push({
+                    type: 'uncaught_error',
+                    timestamp: new Date().toISOString(),
+                    data: [{
+                        message: errorMsg,
+                        filename: url,
+                        lineno: lineNumber,
+                        colno: colNumber,
+                        error: error ? {
+                            name: error.name,
+                            message: error.message,
+                            stack: error.stack
+                        } : null
+                    }],
+                    url: window.location.href,
+                    userAgent: navigator.userAgent
+                });
+
+                scheduleFlush();
+            }
+
+        } catch (e) {
+            // Fail silently
+        }
+
+        // Call original handler if it exists
+        if (originalOnError && typeof originalOnError === 'function') {
+            return originalOnError(errorMsg, url, lineNumber, colNumber, error);
+        }
+
+        // Let the error continue to propagate
+        return false;
+    }
+    window.addEventListener('error', (event) => {
+        try {
+            if (!shouldCapture('error')) {
+                return false;
+            }
+
+            logQueue.push({
+                type: 'window_error',
+                timestamp: new Date().toISOString(),
+                data: [{
+                    message: event.message,
+                    filename: event.filename,
+                    lineno: event.lineno,
+                    colno: event.colno,
+                    error: event.error ? {
+                        name: event.error.name,
+                        message: event.error.message,
+                        stack: event.error.stack
+                    } : null
+                }],
+                url: window.location.href,
+                userAgent: navigator.userAgent
+            });
+
+            scheduleFlush();
+        } catch (e) {
+            // Fail silently
+        }
+
+        // Let the error continue to propagate
+        return false;
+    });
+    window.addEventListener('unhandledrejection', (event) => {
+        try {
+            if (!shouldCapture('error')) {
+                return false;
+            }
+
+            logQueue.push({
+                type: 'error',
+                timestamp: new Date().toISOString(),
+                data: [{
+                    message: 'Unhandled Promise Rejection',
+                    reason: toSafeValue(event.reason, new WeakSet())
+                }],
+                url: window.location.href,
+                userAgent: navigator.userAgent
+            });
+
+            scheduleFlush();
+        } catch (e) {
+            // Fail silently
+        }
+
+        // Let the rejection continue to propagate
+        return false;
+    });
+
+    // Flush on page unload
+    window.addEventListener('beforeunload', () => {
+        if (logQueue.length > 0) {
+            navigator.sendBeacon(ENDPOINT, JSON.stringify({ logs: logQueue }));
+        }
+    });
+})();
+</script>
+</head>
+<body class="flex flex-col min-h-screen bg-white text-slate-800 antialiased selection:bg-blue-600 selection:text-white">
+
+    <!-- TOP ANNOUNCEMENT BAR (MATCHING MOCKUP: #0F172A) -->
+    <div class="bg-[#0F172A] text-slate-300 text-xs font-medium py-2 px-4 border-b border-slate-900">
+        <div class="max-w-7xl mx-auto flex items-center justify-between text-xs">
+            <div class="flex items-center gap-2">
+                <span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                <span>Giao hàng miễn phí cho đơn từ 2 triệu &bull; Đổi mới trong 30 ngày</span>
+            </div>
+            <a href="http://localhost:8000/shop" class="text-white hover:text-blue-300 font-semibold transition-colors flex items-center gap-1">
+                <span>Khám phá ngay</span>
+                <span class="text-xs">&rarr;</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- MAIN NAVBAR -->
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16 gap-4">
+
+                <!-- Logo D&D. -->
+                <a href="http://localhost:8000" class="flex items-center gap-1 shrink-0 group">
+                    <span class="text-2xl font-black tracking-tight text-slate-900 group-hover:text-blue-600 transition-colors">D&D<span class="text-blue-600 font-extrabold text-3xl leading-none">.</span></span>
+                </a>
+
+                <div class="flex-1 max-w-xl relative" id="autocomplete-wrapper">
+                    <form action="http://localhost:8000/shop" method="GET" class="relative">
+                        <div class="relative flex items-center">
+                                <input
+                                    type="text"
+                                    name="q"
+                                    id="autocomplete-input"
+                                    value=""
+                                    placeholder="Bạn đang tìm thiết bị nào?"
+                                    autocomplete="off"
+                                    class="w-full pl-4 pr-16 py-2 text-sm bg-slate-100 hover:bg-slate-100/90 focus:bg-white text-slate-900
+                                    rounded-full border border-transparent focus:border-slate-300 focus:outline-hidden focus:ring-2
+                                    focus:ring-blue-500/10 transition-all placeholder:text-slate-400"
+                                >
+
+                                <!-- Nút xoá chữ -->
+                                <button type="button" id="clear-search-btn" class="hidden absolute right-10 text-slate-400
+                                hover:text-slate-600 text-xs">
+                                    <i class="fa-solid fa-circle-xmark"></i>
+                                </button>
+
+                                <!-- Nút kính lúp có thể click để tìm kiếm -->
+                                <button type="submit" class="absolute right-3 text-slate-400 hover:text-blue-600 transition-colors p-1 flex
+                                items-center justify-center cursor-pointer">
+                                    <i class="fa-solid fa-magnifying-glass text-sm"></i>
+                                </button>
+                            </div>
+                    </form>
+
+                    <!-- Autocomplete Dropdown Popup -->
+                    <div id="autocomplete-dropdown" class="hidden absolute left-0 right-0 top-full mt-2 bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden z-50">
+                        <div class="p-3 border-b border-slate-100 flex items-center justify-between text-xs text-slate-500 font-medium">
+                            <span><i class="fa-solid fa-bolt text-amber-500 mr-1.5"></i>Gợi ý sản phẩm nhanh</span>
+                            <span id="autocomplete-count" class="text-slate-400 font-normal"></span>
+                        </div>
+                        <div id="autocomplete-results" class="max-h-96 overflow-y-auto divide-y divide-slate-50">
+                            <!-- Injected by JavaScript -->
+                        </div>
+                        <div class="p-2.5 bg-slate-50 text-center border-t border-slate-100">
+                            <a href="#" id="view-all-search" class="text-xs font-semibold text-blue-600 hover:text-blue-700">Xem tất cả kết quả &rarr;</a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Navigation Links & Actions matching screenshot: Tư vấn | Tài khoản | Giỏ hàng -->
+                <nav class="flex items-center gap-1.5 sm:gap-3 shrink-0">
+                    <!-- Tư vấn Button -->
+                    <button 
+                        type="button" 
+                        onclick="window.SmartTechAI && window.SmartTechAI.openChat()" 
+                        class="px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-blue-600 rounded-full hover:bg-slate-100 transition-colors flex items-center gap-1.5 cursor-pointer"
+                        title="Tư vấn AI & CSKH"
+                    >
+                        <i class="fa-solid fa-headset text-slate-500"></i>
+                        <span class="hidden sm:inline">Tư vấn</span>
+                    </button>
+
+                    <!-- Tài khoản Dropdown Menu -->
+                    <div class="relative" id="user-menu-wrapper">
+                                                    <button
+                                type="button"
+                                id="user-menu-btn"
+                                onclick="toggleUserDropdown()" 
+                                class="px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-blue-600 rounded-full hover:bg-slate-100 transition-colors flex items-center gap-1.5 cursor-pointer"
+                                title="Tài khoản"
+                            >
+                                <i class="fa-regular fa-user text-slate-500"></i>
+                                <span class="hidden sm:inline">Tài khoản</span>
+                            </button>
+
+                            <div id="user-dropdown" class="hidden absolute right-0 top-full mt-2 w-52 bg-white rounded-2xl shadow-xl border border-slate-100 p-2 z-50 text-xs">
+                                <a href="http://localhost:8000/login" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-semibold transition-colors">
+                                    <i class="fa-solid fa-arrow-right-to-bracket text-blue-600 w-4"></i>
+                                    <span>Đăng nhập</span>
+                                </a>
+                                <a href="http://localhost:8000/register" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-semibold transition-colors">
+                                    <i class="fa-solid fa-user-plus text-emerald-600 w-4"></i>
+                                    <span>Đăng ký tài khoản</span>
+                                </a>
+                                <div class="my-1 border-t border-slate-100"></div>
+                                <a href="http://localhost:8000/orders/track" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-colors">
+                                    <i class="fa-solid fa-truck-fast text-slate-400 w-4"></i>
+                                    <span>Tra cứu đơn hàng</span>
+                                </a>
+                                <a href="http://localhost:8000/warranty" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-colors">
+                                    <i class="fa-solid fa-shield-halved text-slate-400 w-4"></i>
+                                    <span>Tra cứu bảo hành</span>
+                                </a>
+                            </div>
+                                            </div>
+
+                    <!-- Giỏ hàng Button with live badge -->
+                    <a href="http://localhost:8000/cart" class="px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-blue-600 rounded-full hover:bg-slate-100 transition-colors flex items-center gap-1.5 relative" title="Giỏ hàng">
+                        <i class="fa-solid fa-cart-shopping text-slate-500"></i>
+                        <span class="hidden sm:inline">Giỏ hàng</span>
+                        <span class="min-w-[18px] h-[18px] px-1 bg-blue-600 text-[10px] font-bold text-white rounded-full flex items-center justify-center ml-0.5" data-cart-count>0</span>
+                    </a>
+                </nav>
+            </div>
+        </div>
+
+        <!-- SECONDARY CATEGORY BAR (QUICK FILTERS) matching screenshot:
+             Máy tính xách tay | Điện thoại | Máy tính bảng | Màn hình | Phụ kiện || Ưu đãi hôm nay | Góc công nghệ ↗ -->
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-slate-100 py-2.5">
+            <div class="flex items-center justify-between overflow-x-auto scrollbar-none text-xs font-medium text-slate-600 gap-6 whitespace-nowrap">
+                <div class="flex items-center gap-6">
+                    <a href="http://localhost:8000/shop?category=laptop" class="hover:text-blue-600 transition-colors flex items-center gap-1.5 ">
+                        <span>Máy tính xách tay</span>
+                    </a>
+                    <a href="http://localhost:8000/shop?category=dien-thoai" class="hover:text-blue-600 transition-colors flex items-center gap-1.5 ">
+                        <span>Điện thoại</span>
+                    </a>
+                    <a href="http://localhost:8000/shop?category=may-tinh-bang" class="hover:text-blue-600 transition-colors flex items-center gap-1.5 ">
+                        <span>Máy tính bảng</span>
+                    </a>
+                    <a href="http://localhost:8000/shop?category=laptop-do-hoa" class="hover:text-blue-600 transition-colors flex items-center gap-1.5 ">
+                        <span>Màn hình</span>
+                    </a>
+                    <a href="http://localhost:8000/shop?category=phu-kien" class="hover:text-blue-600 transition-colors flex items-center gap-1.5 ">
+                        <span>Phụ kiện</span>
+                    </a>
+                </div>
+
+                <div class="flex items-center gap-5 text-slate-500 pl-4 border-l border-slate-200">
+                    <a href="http://localhost:8000/shop?sort=sale" class="hover:text-blue-600 font-semibold transition-colors flex items-center gap-1">
+                        <span>Ưu đãi hôm nay</span>
+                    </a>
+                    <a href="http://localhost:8000/goc-cong-nghe" class="hover:text-blue-600 font-semibold transition-colors flex items-center gap-0.5 text-slate-500">
+                        <span>Góc công nghệ</span>
+                        <span class="text-[10px]">↗</span>
+                    </a>
+                    <a href="http://localhost:8000/compare" class="hover:text-blue-600 transition-colors flex items-center gap-1 text-[11px] text-slate-400">
+                        <i class="fa-solid fa-scale-balanced text-[10px]"></i>
+                        <span>So sánh</span>
+                    </a>
+                    <button type="button" onclick="window.openWishlistDrawer && window.openWishlistDrawer()" class="hover:text-red-500 transition-colors flex items-center gap-1 text-[11px] text-slate-400 cursor-pointer" title="Yêu thích">
+                        <i class="fa-regular fa-heart text-[10px]"></i>
+                        <span id="wishlist-badge" class="hidden px-1 bg-red-500 text-[8px] font-bold text-white rounded-full"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- PAGE CONTENT -->
+    <main class="flex-1">
+        <div class="space-y-16 py-6 sm:py-8 bg-white overflow-hidden">
+
+    <!-- ==================== 1. HERO SECTION SLIDER (MAY TINH -> DIEN THOAI -> BAN PHIM -> MAY TINH BANG) ==================== -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        
+        <div id="hero-banner-container" class="relative overflow-hidden rounded-3xl bg-[#F5F7FA] border border-slate-200/60 shadow-xs">
+            <!-- Subtle background ambient glow -->
+            <div class="absolute -top-32 -left-32 w-96 h-96 bg-blue-100/40 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 items-stretch relative z-10">
+                <!-- Left text content (synced dynamically with active slide) -->
+                <div class="lg:col-span-6 p-8 sm:p-12 lg:p-14 flex flex-col justify-between space-y-6">
+                    <div id="hero-text-content" class="space-y-5 transition-all duration-300 ease-out">
+                        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-50/90 border border-blue-100/80 text-[11px] font-bold uppercase tracking-wider text-blue-600 w-fit">
+                            <span class="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse"></span>
+                            <span id="hero-eyebrow">Máy tính thế hệ mới. Thiết kế từ tương lai.</span>
+                        </div>
+
+                        <h1 class="text-3xl sm:text-4xl lg:text-[38px] xl:text-[42px] font-black tracking-tight leading-[1.15] text-slate-900">
+                            <span id="hero-title-1" class="block">Nâng tầm công việc.</span>
+                            <span id="hero-title-2" class="block">Khởi nguồn cảm hứng.</span>
+                        </h1>
+
+                        <p class="text-sm sm:text-base text-slate-500 max-w-md leading-relaxed font-normal">
+                            <span id="hero-desc-1" class="block">Thiết bị bạn yêu. Hiệu năng bạn cần.</span>
+                            <span id="hero-desc-2" class="block">Khám phá lựa chọn phù hợp cho mỗi ngày.</span>
+                        </p>
+
+                        <div class="flex flex-wrap items-center gap-3.5 pt-2">
+                            <a 
+                                id="hero-cta-link"
+                                href="http://localhost:8000/shop?category=laptop" 
+                                class="px-7 py-3.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all shadow-md shadow-blue-600/20 flex items-center gap-2 hover:-translate-y-0.5"
+                            >
+                                <span id="hero-cta-text">Khám phá máy tính</span>
+                                <span class="text-xs">&rarr;</span>
+                            </a>
+
+                            <button 
+                                type="button" 
+                                onclick="window.SmartTechAI && window.SmartTechAI.openChat();"
+                                class="px-6 py-3.5 rounded-full bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold border border-slate-200/90 shadow-2xs transition-all flex items-center gap-2 cursor-pointer hover:-translate-y-0.5"
+                            >
+                                <i class="fa-solid fa-headset text-slate-400 text-xs"></i>
+                                <span>Tư vấn chọn máy</span>
+                            </button>
+                        </div>
+
+                        <!-- Price highlight -->
+                        <div class="pt-5 border-t border-slate-200/70">
+                            <div class="text-xs text-slate-400">
+                                Từ <strong id="hero-price" class="text-slate-900 text-base font-black">18.990.000đ</strong>
+                            </div>
+                            <div id="hero-note" class="text-[11px] text-slate-400 mt-0.5">
+                                Trả góp 0% • Bảo hành chính hãng 12-24 tháng
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Slide Navigation Pills (MacBook | iPhone | Bàn phím | Máy tính bảng) -->
+                    <div class="flex flex-wrap items-center gap-2 pt-2" role="tablist" aria-label="Sản phẩm nổi bật">
+                                                    <button
+                                type="button"
+                                onclick="window.goToHeroSlide(0)"
+                                data-hero-dot="0"
+                                class="hero-slide-pill px-3.5 py-1.5 rounded-full text-[11px] font-bold transition-all cursor-pointer bg-slate-900 text-white shadow-xs"
+                            >
+                                Máy tính
+                            </button>
+                                                    <button
+                                type="button"
+                                onclick="window.goToHeroSlide(1)"
+                                data-hero-dot="1"
+                                class="hero-slide-pill px-3.5 py-1.5 rounded-full text-[11px] font-bold transition-all cursor-pointer bg-white/80 hover:bg-white text-slate-600 border border-slate-200/80"
+                            >
+                                Điện thoại
+                            </button>
+                                                    <button
+                                type="button"
+                                onclick="window.goToHeroSlide(2)"
+                                data-hero-dot="2"
+                                class="hero-slide-pill px-3.5 py-1.5 rounded-full text-[11px] font-bold transition-all cursor-pointer bg-white/80 hover:bg-white text-slate-600 border border-slate-200/80"
+                            >
+                                Bàn phím
+                            </button>
+                                                    <button
+                                type="button"
+                                onclick="window.goToHeroSlide(3)"
+                                data-hero-dot="3"
+                                class="hero-slide-pill px-3.5 py-1.5 rounded-full text-[11px] font-bold transition-all cursor-pointer bg-white/80 hover:bg-white text-slate-600 border border-slate-200/80"
+                            >
+                                Máy tính bảng
+                            </button>
+                                            </div>
+                </div>
+
+                <!-- Right visual element: HORIZONTAL PRODUCT SHOWCASE SLIDER -->
+                <div class="lg:col-span-6 relative h-[320px] sm:h-[390px] lg:h-auto lg:min-h-[500px] overflow-hidden group">
+                    <!-- Sliding Track -->
+                    <div id="hero-slide-track" class="absolute inset-0 flex w-full h-full transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]">
+                                                    <div class="w-full h-full shrink-0 relative overflow-hidden">
+                                <img
+                                    src="http://localhost:8000/images/hero-macbook-2026.jpg"
+                                    alt="Máy tính xách tay thế hệ mới tại D&amp;D."
+                                    class="hero-parallax-img w-full h-full object-cover object-center transition-transform duration-500 ease-out scale-[1.03] will-change-transform"
+                                >
+                            </div>
+                                                    <div class="w-full h-full shrink-0 relative overflow-hidden">
+                                <img
+                                    src="http://localhost:8000/images/catalog/phone-flagship.jpg"
+                                    alt="Điện thoại thông minh chính hãng tại D&amp;D."
+                                    class="hero-parallax-img w-full h-full object-cover object-center transition-transform duration-500 ease-out scale-[1.03] will-change-transform"
+                                >
+                            </div>
+                                                    <div class="w-full h-full shrink-0 relative overflow-hidden">
+                                <img
+                                    src="http://localhost:8000/images/catalog/accessories-kit.jpg"
+                                    alt="Bàn phím &amp; chuột không dây cao cấp tại D&amp;D."
+                                    class="hero-parallax-img w-full h-full object-cover object-center transition-transform duration-500 ease-out scale-[1.03] will-change-transform"
+                                >
+                            </div>
+                                                    <div class="w-full h-full shrink-0 relative overflow-hidden">
+                                <img
+                                    src="http://localhost:8000/images/catalog/tablet-pro.jpg"
+                                    alt="Máy tính bảng chính hãng tại D&amp;D."
+                                    class="hero-parallax-img w-full h-full object-cover object-center transition-transform duration-500 ease-out scale-[1.03] will-change-transform"
+                                >
+                            </div>
+                                            </div>
+
+                    <!-- Soft gradient seam blend into hero left panel -->
+                    <div class="hidden lg:block absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-[#F5F7FA] via-[#F5F7FA]/45 to-transparent pointer-events-none z-10"></div>
+                    <div class="lg:hidden absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-[#F5F7FA] to-transparent pointer-events-none z-10"></div>
+
+                    <!-- Compact Prev / Next Glass Controls (Top Right) -->
+                    <div class="absolute top-4 right-4 z-20 flex items-center gap-2">
+                        <button
+                            type="button"
+                            onclick="window.prevHeroSlide()"
+                            class="w-9 h-9 rounded-full dnd-glass hover:bg-white text-slate-700 hover:text-blue-600 flex items-center justify-center transition-all shadow-xs cursor-pointer"
+                            aria-label="Slide trước"
+                        >
+                            <i class="fa-solid fa-chevron-left text-xs"></i>
+                        </button>
+                        <button
+                            type="button"
+                            onclick="window.nextHeroSlide()"
+                            class="w-9 h-9 rounded-full dnd-glass hover:bg-white text-slate-700 hover:text-blue-600 flex items-center justify-center transition-all shadow-xs cursor-pointer"
+                            aria-label="Slide tiếp theo"
+                        >
+                            <i class="fa-solid fa-chevron-right text-xs"></i>
+                        </button>
+                    </div>
+
+                    <!-- Floating Glassmorphic Pill Badge -->
+                    <div class="absolute bottom-5 right-5 left-5 sm:left-auto sm:w-80 p-3.5 rounded-2xl dnd-glass-pill animate-dnd-float flex items-center gap-3.5 z-20">
+                        <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 shadow-2xs border border-blue-100/50">
+                            <i class="fa-solid fa-wand-magic-sparkles text-sm"></i>
+                        </div>
+                        <div class="text-xs">
+                            <div class="font-bold text-slate-900">Lựa chọn thông minh hơn</div>
+                            <div class="text-slate-500 text-[11px]">Đã được 12.500+ khách hàng tin chọn</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== 2. VALUE PROPOSITIONS (4 USPs) ==================== -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-6 py-4 border-y border-slate-100">
+            <div class="flex items-center gap-3.5 p-2">
+                <div class="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 text-sm shadow-2xs">
+                    <i class="fa-solid fa-shield-check"></i>
+                </div>
+                <div>
+                    <div class="font-bold text-slate-900 text-xs sm:text-sm">100% chính hãng</div>
+                    <div class="text-[11px] text-slate-400">An tâm từ lần chạm đầu tiên</div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3.5 p-2">
+                <div class="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 text-sm shadow-2xs">
+                    <i class="fa-solid fa-truck-fast"></i>
+                </div>
+                <div>
+                    <div class="font-bold text-slate-900 text-xs sm:text-sm">Giao nhanh toàn quốc</div>
+                    <div class="text-[11px] text-slate-400">Miễn phí với đơn từ 2 triệu</div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3.5 p-2">
+                <div class="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 text-sm shadow-2xs">
+                    <i class="fa-solid fa-rotate-left"></i>
+                </div>
+                <div>
+                    <div class="font-bold text-slate-900 text-xs sm:text-sm">Đổi mới 30 ngày</div>
+                    <div class="text-[11px] text-slate-400">Nếu có lỗi từ nhà sản xuất</div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3.5 p-2">
+                <div class="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 text-sm shadow-2xs">
+                    <i class="fa-solid fa-headset"></i>
+                </div>
+                <div>
+                    <div class="font-bold text-slate-900 text-xs sm:text-sm">Tư vấn tận tâm</div>
+                    <div class="text-[11px] text-slate-400">Đúng nhu cầu, đúng ngân sách</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== 3. BẠN ĐANG TÌM GÌ? (6 CATEGORIES) ==================== -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-6">
+            <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Bạn đang tìm gì?</h2>
+            <p class="text-xs text-slate-400">Công nghệ phù hợp với mọi nhu cầu.</p>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+            <!-- Máy tính xách tay -->
+            <a 
+                href="http://localhost:8000/shop?category=laptop"
+                class="tilt-card group p-5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-blue-300 shadow-2xs transition-all flex flex-col items-center text-center"
+                data-tilt
+            >
+                <div class="w-12 h-12 rounded-xl bg-slate-50 group-hover:bg-blue-600 text-slate-600 group-hover:text-white flex items-center justify-center text-xl mb-3 transition-colors shadow-2xs">
+                    <i class="fa-solid fa-laptop"></i>
+                </div>
+                <h3 class="font-bold text-xs text-slate-800 group-hover:text-blue-600 transition-colors">
+                    Máy tính xách tay
+                </h3>
+            </a>
+
+            <!-- Điện thoại -->
+            <a 
+                href="http://localhost:8000/shop?category=dien-thoai"
+                class="tilt-card group p-5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-blue-300 shadow-2xs transition-all flex flex-col items-center text-center"
+                data-tilt
+            >
+                <div class="w-12 h-12 rounded-xl bg-slate-50 group-hover:bg-blue-600 text-slate-600 group-hover:text-white flex items-center justify-center text-xl mb-3 transition-colors shadow-2xs">
+                    <i class="fa-solid fa-mobile-screen-button"></i>
+                </div>
+                <h3 class="font-bold text-xs text-slate-800 group-hover:text-blue-600 transition-colors">
+                    Điện thoại
+                </h3>
+            </a>
+
+            <!-- Máy tính bảng -->
+            <a 
+                href="http://localhost:8000/shop?category=may-tinh-bang"
+                class="tilt-card group p-5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-blue-300 shadow-2xs transition-all flex flex-col items-center text-center"
+                data-tilt
+            >
+                <div class="w-12 h-12 rounded-xl bg-slate-50 group-hover:bg-blue-600 text-slate-600 group-hover:text-white flex items-center justify-center text-xl mb-3 transition-colors shadow-2xs">
+                    <i class="fa-solid fa-tablet-screen-button"></i>
+                </div>
+                <h3 class="font-bold text-xs text-slate-800 group-hover:text-blue-600 transition-colors">
+                    Máy tính bảng
+                </h3>
+            </a>
+
+            <!-- Màn hình -->
+            <a 
+                href="http://localhost:8000/shop?category=laptop-do-hoa"
+                class="tilt-card group p-5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-blue-300 shadow-2xs transition-all flex flex-col items-center text-center"
+                data-tilt
+            >
+                <div class="w-12 h-12 rounded-xl bg-slate-50 group-hover:bg-blue-600 text-slate-600 group-hover:text-white flex items-center justify-center text-xl mb-3 transition-colors shadow-2xs">
+                    <i class="fa-solid fa-desktop"></i>
+                </div>
+                <h3 class="font-bold text-xs text-slate-800 group-hover:text-blue-600 transition-colors">
+                    Màn hình
+                </h3>
+            </a>
+
+            <!-- Âm thanh -->
+            <a 
+                href="http://localhost:8000/shop?category=am-thanh"
+                class="tilt-card group p-5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-blue-300 shadow-2xs transition-all flex flex-col items-center text-center"
+                data-tilt
+            >
+                <div class="w-12 h-12 rounded-xl bg-slate-50 group-hover:bg-blue-600 text-slate-600 group-hover:text-white flex items-center justify-center text-xl mb-3 transition-colors shadow-2xs">
+                    <i class="fa-solid fa-headphones"></i>
+                </div>
+                <h3 class="font-bold text-xs text-slate-800 group-hover:text-blue-600 transition-colors">
+                    Âm thanh
+                </h3>
+            </a>
+
+            <!-- Phụ kiện -->
+            <a 
+                href="http://localhost:8000/shop?category=phu-kien"
+                class="tilt-card group p-5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-blue-300 shadow-2xs transition-all flex flex-col items-center text-center"
+                data-tilt
+            >
+                <div class="w-12 h-12 rounded-xl bg-slate-50 group-hover:bg-blue-600 text-slate-600 group-hover:text-white flex items-center justify-center text-xl mb-3 transition-colors shadow-2xs">
+                    <i class="fa-solid fa-computer-mouse"></i>
+                </div>
+                <h3 class="font-bold text-xs text-slate-800 group-hover:text-blue-600 transition-colors">
+                    Phụ kiện
+                </h3>
+            </a>
+        </div>
+    </section>
+
+    <!-- ==================== 4. ĐƯỢC YÊU THÍCH. ĐÁNG ĐỂ SỞ HỮU. ==================== -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+            <div>
+                <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Được yêu thích. Đáng để sở hữu.</h2>
+                <p class="text-xs text-slate-400">Những lựa chọn nổi bật, sẵn sàng cho hành trình mới của bạn.</p>
+            </div>
+            <a href="http://localhost:8000/shop" class="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1 group">
+                <span>Xem tất cả sản phẩm</span>
+                <span class="text-xs group-hover:translate-x-0.5 transition-transform">&rarr;</span>
+            </a>
+        </div>
+
+        <!-- Filter Tabs matching screenshot: Nổi bật | Học tập & làm việc | Sáng tạo nội dung | Giải trí (Pill shape) -->
+        <div class="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none mb-6">
+            <button 
+                type="button" 
+                onclick="switchFeaturedTab('featured', this)"
+                class="tab-btn px-5 py-2 rounded-full text-xs font-bold transition-all bg-slate-900 text-white shadow-xs cursor-pointer"
+                data-tab="featured"
+            >
+                Nổi bật
+            </button>
+            <button 
+                type="button" 
+                onclick="switchFeaturedTab('study', this)"
+                class="tab-btn px-5 py-2 rounded-full text-xs font-medium transition-all bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
+                data-tab="study"
+            >
+                Học tập &amp; làm việc
+            </button>
+            <button 
+                type="button" 
+                onclick="switchFeaturedTab('creative', this)"
+                class="tab-btn px-5 py-2 rounded-full text-xs font-medium transition-all bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
+                data-tab="creative"
+            >
+                Sáng tạo nội dung
+            </button>
+            <button 
+                type="button" 
+                onclick="switchFeaturedTab('entertainment', this)"
+                class="tab-btn px-5 py-2 rounded-full text-xs font-medium transition-all bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
+                data-tab="entertainment"
+            >
+                Giải trí
+            </button>
+        </div>
+
+        <!-- Featured Products Grid (4 columns with 3D Tilt micro-interaction) -->
+        <div id="featured-products-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            
+                                    <div class="tilt-card group relative rounded-2xl bg-white p-4 border border-slate-200/80 hover:border-slate-300 shadow-2xs transition-all flex flex-col justify-between" data-tilt>
+                
+                <!-- Badge on top-left -->
+                <div class="absolute top-4 left-4 z-10">
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border bg-blue-50 text-blue-600 border-blue-100 shadow-2xs">
+                        Bán chạy
+                    </span>
+                </div>
+
+                <!-- Product Thumbnail linked to PDP -->
+                <a href="http://localhost:8000/san-pham/ban-phim-co-gaming-logitech-g915-x-lightspeed" class="w-full h-48 rounded-2xl bg-[#F1F5F9] overflow-hidden mb-3.5 block relative">
+                    <img 
+                        src="/storage/products/ban-phim-co-gaming-logitech-g915-x-lightspeed-main.jpg" 
+                        alt="Bàn phím cơ Gaming Logitech G915 X Lightspeed" 
+                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                        onerror="this.src='/images/placeholder.svg'"
+                    >
+                </a>
+
+                <!-- Info -->
+                <div class="space-y-1.5 flex-1">
+                    <div class="flex items-center gap-1.5 text-[11px] text-amber-500 font-semibold">
+                        <i class="fa-solid fa-star text-[10px]"></i>
+                        <span>4.9 (1.2k đánh giá)</span>
+                    </div>
+
+                    <a href="http://localhost:8000/san-pham/ban-phim-co-gaming-logitech-g915-x-lightspeed" class="block">
+                        <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-1 leading-snug">
+                            Bàn phím cơ Gaming Logitech G915 X Lightspeed
+                        </h3>
+                    </a>
+
+                    <!-- Specs details matching screenshot: 16GB bộ nhớ · 512GB lưu trữ -->
+                    <div class="text-[11px] text-slate-400 font-medium truncate">
+                                                                            <span>1.1kg &bull; </span>
+                                                <span>Chính hãng 100%</span>
+                    </div>
+                </div>
+
+                <!-- Price & Action -->
+                <div class="pt-3 mt-3 border-t border-slate-100">
+                    <div class="flex items-baseline justify-between gap-2 mb-3">
+                        <div>
+                            <span class="text-sm font-extrabold text-slate-900">
+                                4.890.000đ
+                            </span>
+                                                            <span class="text-[11px] text-slate-400 line-through ml-1.5">
+                                    5.490.000đ
+                                </span>
+                                                    </div>
+                        <span class="text-[10px] text-emerald-600 font-medium flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Còn hàng
+                        </span>
+                    </div>
+
+                    <!-- Button: + Thêm vào giỏ (Pill shape matching mockup) -->
+                    <button 
+                        type="button"
+                        onclick="addToCart(493, 1)"
+                        class="w-full py-2.5 px-4 rounded-full bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white text-xs font-bold transition-all text-center flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs hover:shadow-xs"
+                    >
+                        <span>Thêm vào giỏ</span>
+                        <span class="font-normal text-sm leading-none">+</span>
+                    </button>
+                </div>
+            </div>
+                                    <div class="tilt-card group relative rounded-2xl bg-white p-4 border border-slate-200/80 hover:border-slate-300 shadow-2xs transition-all flex flex-col justify-between" data-tilt>
+                
+                <!-- Badge on top-left -->
+                <div class="absolute top-4 left-4 z-10">
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border bg-amber-50 text-amber-700 border-amber-100 shadow-2xs">
+                        Tiết kiệm 2 triệu
+                    </span>
+                </div>
+
+                <!-- Product Thumbnail linked to PDP -->
+                <a href="http://localhost:8000/san-pham/loa-bluetooth-di-dong-sony-ult-field-1" class="w-full h-48 rounded-2xl bg-[#F1F5F9] overflow-hidden mb-3.5 block relative">
+                    <img 
+                        src="/storage/products/loa-bluetooth-di-dong-sony-ult-field-1-main.jpg" 
+                        alt="Loa Bluetooth Di Động Sony ULT Field 1" 
+                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                        onerror="this.src='/images/placeholder.svg'"
+                    >
+                </a>
+
+                <!-- Info -->
+                <div class="space-y-1.5 flex-1">
+                    <div class="flex items-center gap-1.5 text-[11px] text-amber-500 font-semibold">
+                        <i class="fa-solid fa-star text-[10px]"></i>
+                        <span>4.9 (1.2k đánh giá)</span>
+                    </div>
+
+                    <a href="http://localhost:8000/san-pham/loa-bluetooth-di-dong-sony-ult-field-1" class="block">
+                        <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-1 leading-snug">
+                            Loa Bluetooth Di Động Sony ULT Field 1
+                        </h3>
+                    </a>
+
+                    <!-- Specs details matching screenshot: 16GB bộ nhớ · 512GB lưu trữ -->
+                    <div class="text-[11px] text-slate-400 font-medium truncate">
+                                                                            <span>650g &bull; </span>
+                                                <span>Chính hãng 100%</span>
+                    </div>
+                </div>
+
+                <!-- Price & Action -->
+                <div class="pt-3 mt-3 border-t border-slate-100">
+                    <div class="flex items-baseline justify-between gap-2 mb-3">
+                        <div>
+                            <span class="text-sm font-extrabold text-slate-900">
+                                2.490.000đ
+                            </span>
+                                                            <span class="text-[11px] text-slate-400 line-through ml-1.5">
+                                    2.990.000đ
+                                </span>
+                                                    </div>
+                        <span class="text-[10px] text-emerald-600 font-medium flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Còn hàng
+                        </span>
+                    </div>
+
+                    <!-- Button: + Thêm vào giỏ (Pill shape matching mockup) -->
+                    <button 
+                        type="button"
+                        onclick="addToCart(427, 1)"
+                        class="w-full py-2.5 px-4 rounded-full bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white text-xs font-bold transition-all text-center flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs hover:shadow-xs"
+                    >
+                        <span>Thêm vào giỏ</span>
+                        <span class="font-normal text-sm leading-none">+</span>
+                    </button>
+                </div>
+            </div>
+                                    <div class="tilt-card group relative rounded-2xl bg-white p-4 border border-slate-200/80 hover:border-slate-300 shadow-2xs transition-all flex flex-col justify-between" data-tilt>
+                
+                <!-- Badge on top-left -->
+                <div class="absolute top-4 left-4 z-10">
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border bg-orange-50 text-orange-600 border-orange-100 shadow-2xs">
+                        Giảm 15%
+                    </span>
+                </div>
+
+                <!-- Product Thumbnail linked to PDP -->
+                <a href="http://localhost:8000/san-pham/xiaomi-13t-pro-5g" class="w-full h-48 rounded-2xl bg-[#F1F5F9] overflow-hidden mb-3.5 block relative">
+                    <img 
+                        src="/storage/products/xiaomi-13t-pro-5g-main.jpg" 
+                        alt="Xiaomi 13T Pro 5G" 
+                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                        onerror="this.src='/images/placeholder.svg'"
+                    >
+                </a>
+
+                <!-- Info -->
+                <div class="space-y-1.5 flex-1">
+                    <div class="flex items-center gap-1.5 text-[11px] text-amber-500 font-semibold">
+                        <i class="fa-solid fa-star text-[10px]"></i>
+                        <span>4.9 (1.2k đánh giá)</span>
+                    </div>
+
+                    <a href="http://localhost:8000/san-pham/xiaomi-13t-pro-5g" class="block">
+                        <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-1 leading-snug">
+                            Xiaomi 13T Pro 5G
+                        </h3>
+                    </a>
+
+                    <!-- Specs details matching screenshot: 16GB bộ nhớ · 512GB lưu trữ -->
+                    <div class="text-[11px] text-slate-400 font-medium truncate">
+                                                    <span>6.67" &bull; </span>
+                                                                            <span>206g &bull; </span>
+                                                <span>Chính hãng 100%</span>
+                    </div>
+                </div>
+
+                <!-- Price & Action -->
+                <div class="pt-3 mt-3 border-t border-slate-100">
+                    <div class="flex items-baseline justify-between gap-2 mb-3">
+                        <div>
+                            <span class="text-sm font-extrabold text-slate-900">
+                                12.490.000đ
+                            </span>
+                                                            <span class="text-[11px] text-slate-400 line-through ml-1.5">
+                                    14.990.000đ
+                                </span>
+                                                    </div>
+                        <span class="text-[10px] text-emerald-600 font-medium flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Còn hàng
+                        </span>
+                    </div>
+
+                    <!-- Button: + Thêm vào giỏ (Pill shape matching mockup) -->
+                    <button 
+                        type="button"
+                        onclick="addToCart(361, 1)"
+                        class="w-full py-2.5 px-4 rounded-full bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white text-xs font-bold transition-all text-center flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs hover:shadow-xs"
+                    >
+                        <span>Thêm vào giỏ</span>
+                        <span class="font-normal text-sm leading-none">+</span>
+                    </button>
+                </div>
+            </div>
+                                    <div class="tilt-card group relative rounded-2xl bg-white p-4 border border-slate-200/80 hover:border-slate-300 shadow-2xs transition-all flex flex-col justify-between" data-tilt>
+                
+                <!-- Badge on top-left -->
+                <div class="absolute top-4 left-4 z-10">
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border bg-teal-50 text-teal-700 border-teal-100 shadow-2xs">
+                        Lựa chọn của D&amp;D
+                    </span>
+                </div>
+
+                <!-- Product Thumbnail linked to PDP -->
+                <a href="http://localhost:8000/san-pham/chuot-gaming-msi-clutch-gm51-lightweight" class="w-full h-48 rounded-2xl bg-[#F1F5F9] overflow-hidden mb-3.5 block relative">
+                    <img 
+                        src="/storage/products/chuot-gaming-msi-clutch-gm51-lightweight-main.jpg" 
+                        alt="Chuột Gaming MSI Clutch GM51 Lightweight" 
+                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                        onerror="this.src='/images/placeholder.svg'"
+                    >
+                </a>
+
+                <!-- Info -->
+                <div class="space-y-1.5 flex-1">
+                    <div class="flex items-center gap-1.5 text-[11px] text-amber-500 font-semibold">
+                        <i class="fa-solid fa-star text-[10px]"></i>
+                        <span>4.9 (1.2k đánh giá)</span>
+                    </div>
+
+                    <a href="http://localhost:8000/san-pham/chuot-gaming-msi-clutch-gm51-lightweight" class="block">
+                        <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-1 leading-snug">
+                            Chuột Gaming MSI Clutch GM51 Lightweight
+                        </h3>
+                    </a>
+
+                    <!-- Specs details matching screenshot: 16GB bộ nhớ · 512GB lưu trữ -->
+                    <div class="text-[11px] text-slate-400 font-medium truncate">
+                                                                            <span>85g &bull; </span>
+                                                <span>Chính hãng 100%</span>
+                    </div>
+                </div>
+
+                <!-- Price & Action -->
+                <div class="pt-3 mt-3 border-t border-slate-100">
+                    <div class="flex items-baseline justify-between gap-2 mb-3">
+                        <div>
+                            <span class="text-sm font-extrabold text-slate-900">
+                                1.890.000đ
+                            </span>
+                                                            <span class="text-[11px] text-slate-400 line-through ml-1.5">
+                                    2.190.000đ
+                                </span>
+                                                    </div>
+                        <span class="text-[10px] text-emerald-600 font-medium flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Còn hàng
+                        </span>
+                    </div>
+
+                    <!-- Button: + Thêm vào giỏ (Pill shape matching mockup) -->
+                    <button 
+                        type="button"
+                        onclick="addToCart(295, 1)"
+                        class="w-full py-2.5 px-4 rounded-full bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white text-xs font-bold transition-all text-center flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs hover:shadow-xs"
+                    >
+                        <span>Thêm vào giỏ</span>
+                        <span class="font-normal text-sm leading-none">+</span>
+                    </button>
+                </div>
+            </div>
+                    </div>
+    </section>
+
+    <!-- ==================== 5. TRỢ LÝ AI (KHÔNG RÀNH CÔNG NGHỆ? ĐÃ CÓ D&D HIỂU BẠN) ==================== -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="rounded-3xl bg-gradient-to-br from-[#F5F3FF] via-[#F3EEFF] to-[#EDE9FE] p-8 sm:p-12 border border-purple-100 shadow-xs relative overflow-hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
+                <!-- Left promo -->
+                <div class="lg:col-span-6 space-y-4">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-100/90 text-purple-700 font-bold text-[10px] tracking-wider uppercase border border-purple-200/60">
+                        <i class="fa-solid fa-sparkles text-[10px]"></i>
+                        TRỢ LÝ AI D&D 2026
+                    </span>
+
+                    <h2 class="text-2xl sm:text-3xl lg:text-4xl font-black text-slate-900 tracking-tight leading-tight">
+                        Không rành công nghệ?<br>
+                        Đã có D&D hiểu bạn.
+                    </h2>
+
+                    <p class="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-md">
+                        Chia sẻ nhu cầu và ngân sách. Trợ lý AI sẽ giúp bạn tìm thiết bị phù hợp, chỉ trong vài phút.
+                    </p>
+
+                    <div class="pt-2">
+                        <button 
+                            type="button" 
+                            onclick="window.SmartTechAI && window.SmartTechAI.openChat();"
+                            class="px-6 py-3 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-bold shadow-md shadow-purple-600/20 transition-all flex items-center gap-2 cursor-pointer hover:-translate-y-0.5"
+                        >
+                            <span>Tìm thiết bị phù hợp</span>
+                            <span class="text-xs">&rarr;</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Right interactive suggestion card matching screenshot chat simulation -->
+                <div class="lg:col-span-6">
+                    <div class="rounded-2xl bg-white p-5 border border-slate-100 shadow-sm space-y-3.5 max-w-md ml-auto">
+                        <div class="flex items-center gap-1.5 text-emerald-600 font-semibold text-[11px]">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                            <span>Luôn sẵn sàng lắng nghe</span>
+                        </div>
+
+                        <!-- User query bubble -->
+                        <div class="p-3.5 rounded-2xl bg-slate-100/90 text-xs text-slate-800 font-medium">
+                            Tôi cần máy tính học thiết kế, ngân sách 25 triệu.
+                        </div>
+
+                        <!-- AI Response bubble -->
+                        <div class="p-3.5 rounded-2xl bg-purple-50/70 border border-purple-100/70 text-xs text-slate-800 space-y-2.5">
+                            <div class="flex items-start gap-1.5">
+                                <span class="text-purple-600 font-bold text-xs mt-0.5">✦</span>
+                                <p class="text-[11px] leading-relaxed text-slate-600">
+                                    Mình gợi ý máy có bộ nhớ từ 16GB và màn hình chuẩn màu để bạn sáng tạo thoải mái hơn.
+                                </p>
+                            </div>
+
+                            <!-- Clickable Filter Chips (Kết nối trực tiếp vào bộ lọc shop) -->
+                            <div class="flex flex-wrap gap-1.5 pt-0.5">
+                                <a 
+                                    href="http://localhost:8000/shop?category=laptop-do-hoa" 
+                                    class="px-3 py-1 rounded-full bg-white hover:bg-purple-600 hover:text-white text-slate-600 font-medium text-[10px] border border-slate-200 transition-colors shadow-2xs"
+                                >
+                                    Màn hình chuẩn màu
+                                </a>
+
+                                <a 
+                                    href="http://localhost:8000/shop?category=laptop" 
+                                    class="px-3 py-1 rounded-full bg-white hover:bg-purple-600 hover:text-white text-slate-600 font-medium text-[10px] border border-slate-200 transition-colors shadow-2xs"
+                                >
+                                    Bộ nhớ 16GB
+                                </a>
+
+                                <a 
+                                    href="http://localhost:8000/shop?weight=ultralight" 
+                                    class="px-3 py-1 rounded-full bg-white hover:bg-purple-600 hover:text-white text-slate-600 font-medium text-[10px] border border-slate-200 transition-colors shadow-2xs"
+                                >
+                                    Mỏng nhẹ
+                                </a>
+                            </div>
+                        </div>
+
+                        <div class="pt-1 text-right">
+                            <a href="http://localhost:8000/shop?category=laptop-do-hoa" class="text-xs font-semibold text-purple-700 hover:text-purple-800 flex items-center justify-end gap-1">
+                                <span>Khám phá 3 lựa chọn dành cho bạn</span>
+                                <span class="text-xs">&rarr;</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== 6. MỘT CHÚT CẢM HỨNG CÔNG NGHỆ (GÓC CÔNG NGHỆ) ==================== -->
+    <section id="goc-cong-nghe" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+            <div>
+                <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Một chút cảm hứng công nghệ.</h2>
+                <p class="text-xs text-slate-400">Gợi ý hữu ích để bạn chọn đúng và dùng thích hơn.</p>
+            </div>
+            <a href="http://localhost:8000/goc-cong-nghe" class="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1 group">
+                <span>Khám phá góc công nghệ</span>
+                <span class="text-xs group-hover:translate-x-0.5 transition-transform">&nearr;</span>
+            </a>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <!-- Article 1: Gọn một góc bàn -->
+            <a href="http://localhost:8000/goc-cong-nghe/goc-lam-viec-toi-gian" class="tilt-card rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-md transition-all group block" data-tilt>
+                <div class="h-48 bg-[#F8FAFC] overflow-hidden relative">
+                    <img 
+                        src="http://localhost:8000/images/blog-workspace.jpg" 
+                        alt="Gọn một góc bàn. Rộng một khoảng sáng tạo." 
+                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                        onerror="this.src='/images/placeholder.svg'"
+                    >
+                </div>
+                <div class="p-5 space-y-2">
+                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                        GÓC LÀM VIỆC
+                    </span>
+                    <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors leading-snug">
+                        Gọn một góc bàn.<br>Rộng một khoảng sáng tạo.
+                    </h3>
+                    <div class="pt-2 text-[11px] text-slate-400 font-medium flex items-center justify-between">
+                        <span>5 phút đọc &bull; Cảm hứng mỗi ngày</span>
+                        <span>&nearr;</span>
+                    </div>
+                </div>
+            </a>
+
+            <!-- Article 2: Chọn máy tính đầu tiên -->
+            <a href="http://localhost:8000/goc-cong-nghe/chon-may-tinh-dau-tien" class="tilt-card rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-md transition-all group block" data-tilt>
+                <div class="h-48 bg-[#F8FAFC] overflow-hidden relative">
+                    <img 
+                        src="http://localhost:8000/images/blog-first-laptop.jpg" 
+                        alt="Chọn máy tính đầu tiên: Bắt đầu từ điều bạn cần." 
+                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                        onerror="this.src='/images/placeholder.svg'"
+                    >
+                </div>
+                <div class="p-5 space-y-2">
+                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                        TƯ VẤN CHỌN MUA
+                    </span>
+                    <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors leading-snug">
+                        Chọn máy tính đầu tiên:<br>Bắt đầu từ điều bạn cần.
+                    </h3>
+                    <div class="pt-2 text-[11px] text-slate-400 font-medium flex items-center justify-between">
+                        <span>7 phút đọc &bull; Hướng dẫn chọn mua</span>
+                        <span>&nearr;</span>
+                    </div>
+                </div>
+            </a>
+
+            <!-- Article 3: Pin bền hơn -->
+            <a href="http://localhost:8000/goc-cong-nghe/pin-ben-hon-moi-ngay" class="tilt-card rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-md transition-all group block" data-tilt>
+                <div class="h-48 bg-[#F8FAFC] overflow-hidden relative">
+                    <img 
+                        src="http://localhost:8000/images/blog-battery-habits.jpg" 
+                        alt="Pin bền hơn từ những thói quen nhỏ mỗi ngày." 
+                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                        onerror="this.src='/images/placeholder.svg'"
+                    >
+                </div>
+                <div class="p-5 space-y-2">
+                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                        MẸO HAY MỖI NGÀY
+                    </span>
+                    <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors leading-snug">
+                        Pin bền hơn từ những<br>thói quen nhỏ mỗi ngày.
+                    </h3>
+                    <div class="pt-2 text-[11px] text-slate-400 font-medium flex items-center justify-between">
+                        <span>4 phút đọc &bull; Sử dụng thông minh</span>
+                        <span>&nearr;</span>
+                    </div>
+                </div>
+            </a>
+        </div>
+    </section>
+
+    <!-- ==================== 7. ĐIỀU HAY TIẾP THEO, GỬI RIÊNG BẠN (NEWSLETTER) ==================== -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="rounded-3xl bg-[#F8FAFC] border border-slate-200/70 p-8 sm:p-10 flex flex-col md:flex-row items-center justify-between gap-6 shadow-2xs">
+            <div class="space-y-1 text-center md:text-left">
+                <h3 class="text-lg font-bold text-slate-900 tracking-tight">Điều hay tiếp theo, gửi riêng bạn.</h3>
+                <p class="text-xs text-slate-400">Nhận ưu đãi mới và những gợi ý công nghệ đáng đọc. Vừa đủ hữu ích, không làm phiền.</p>
+            </div>
+
+            <div class="w-full md:w-auto max-w-md shrink-0">
+                <form onsubmit="event.preventDefault(); window.showToast('Cảm ơn bạn đã đăng ký nhận tin từ D&D.!'); this.reset();" class="flex flex-col sm:flex-row gap-2">
+                    <input 
+                        type="email" 
+                        placeholder="Địa chỉ thư điện tử của bạn" 
+                        required
+                        class="px-5 py-3 rounded-full bg-white border border-slate-200 text-slate-800 placeholder-slate-400 text-xs focus:outline-hidden focus:border-blue-500 w-full sm:w-64 shadow-2xs"
+                    >
+                    <button 
+                        type="submit" 
+                        class="px-6 py-3 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors whitespace-nowrap shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
+                    >
+                        <span>Đăng ký nhận tin</span>
+                        <span class="text-xs">&rarr;</span>
+                    </button>
+                </form>
+                <p class="text-[10px] text-slate-400 mt-2 text-center md:text-left">Bằng việc đăng ký, bạn đồng ý với Chính sách bảo mật của D&D</p>
+            </div>
+        </div>
+    </section>
+
+</div>
+
+    </main>
+
+    <!-- FOOTER matching mockup clean aesthetic -->
+    <footer class="bg-white text-slate-600 text-sm mt-16 border-t border-slate-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-10">
+                <!-- Brand Column -->
+                <div class="space-y-3">
+                    <div class="flex items-center gap-1">
+                        <span class="text-2xl font-black tracking-tight text-slate-900">D&D<span class="text-blue-600 font-extrabold text-3xl leading-none">.</span></span>
+                    </div>
+                    <p class="text-xs text-slate-500 leading-relaxed font-medium">
+                        Tinh chọn công nghệ.<br>Trọn vẹn trải nghiệm.
+                    </p>
+                    <p class="text-xs text-slate-400">
+                        Cùng bạn chọn đúng điều mình cần.
+                    </p>
+                </div>
+
+                <!-- Column: Khám phá D&D -->
+                <div>
+                    <h4 class="text-slate-900 text-xs font-bold tracking-wider mb-4">Khám phá D&D</h4>
+                    <ul class="space-y-2.5 text-xs text-slate-500">
+                        <li><a href="http://localhost:8000/shop" class="hover:text-blue-600 transition-colors">Về chúng tôi</a></li>
+                        <li><a href="http://localhost:8000/goc-cong-nghe" class="hover:text-blue-600 transition-colors">Góc công nghệ</a></li>
+                        <li><a href="http://localhost:8000/shop" class="hover:text-blue-600 transition-colors">Hệ thống cửa hàng</a></li>
+                        <li><a href="http://localhost:8000/shop" class="hover:text-blue-600 transition-colors">Cơ hội nghề nghiệp</a></li>
+                    </ul>
+                </div>
+
+                <!-- Column: Hỗ trợ khách hàng -->
+                <div>
+                    <h4 class="text-slate-900 text-xs font-bold tracking-wider mb-4">Hỗ trợ khách hàng</h4>
+                    <ul class="space-y-2.5 text-xs text-slate-500">
+                        <li><a href="http://localhost:8000/orders/track" class="hover:text-blue-600 transition-colors">Hướng dẫn mua hàng</a></li>
+                        <li><a href="http://localhost:8000/orders/track" class="hover:text-blue-600 transition-colors">Giao hàng &amp; thanh toán</a></li>
+                        <li><a href="http://localhost:8000/warranty" class="hover:text-blue-600 transition-colors">Đổi trả &amp; bảo hành</a></li>
+                        <li><a href="http://localhost:8000/warranty" class="hover:text-blue-600 transition-colors">Chính sách bảo mật</a></li>
+                    </ul>
+                </div>
+
+                <!-- Column: Luôn ở đây vì bạn -->
+                <div>
+                    <h4 class="text-slate-900 text-xs font-bold tracking-wider mb-4">Luôn ở đây vì bạn</h4>
+                    <ul class="space-y-2 text-xs text-slate-500">
+                        <li>Tư vấn: <span class="font-bold text-slate-800">1800 0000</span></li>
+                        <li>Hỗ trợ: <span class="font-bold text-slate-800">1800 0001</span></li>
+                        <li class="text-slate-400">8:00 - 21:00, mỗi ngày</li>
+                        <li class="pt-1">
+                            <button type="button" onclick="window.SmartTechAI && window.SmartTechAI.openChat()" class="text-xs text-blue-600 hover:text-blue-700 font-semibold flex items-center gap-1 cursor-pointer">
+                                <span>Kết nối với D&D</span>
+                                <span>&nearr;</span>
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Bottom Bar with Copyright & Payment Methods -->
+            <div class="border-t border-slate-100 mt-12 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-4">
+                <div>&copy; 2026 D&D Studio. Công nghệ cho cuộc sống hiện đại.</div>
+                <div class="flex items-center gap-6 text-[11px] text-slate-400">
+                    <span class="flex items-center gap-1"><i class="fa-solid fa-lock text-slate-300"></i> Thanh toán an toàn</span>
+                    <span>Thẻ ngân hàng</span>
+                    <span>Chuyển khoản</span>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- FLOATING AI CHATBOT COMPONENT (Thành viên 3) -->
+    <!-- FLOATING SPEED DIAL & AI CHATBOT WIDGET -->
+<div id="dnd-ai-widget" class="fixed bottom-6 right-6 z-50 flex flex-col items-end">
+
+    <!-- ==================== 1. SPEED DIAL 2 VÒNG TRÒN (TƯ VẤN AI & CSKH) ==================== -->
+    <div id="ai-speed-dial-menu" class="hidden flex flex-col items-end gap-3 mb-3 transition-all duration-300">
+        
+        <!-- VÒNG TRÒN 1: CSKH (CHĂM SÓC KHÁCH HÀNG) -->
+        <div class="flex items-center gap-2 group cursor-pointer" onclick="window.DndAI.openCSKH()">
+            <span class="px-3 py-1.5 rounded-xl bg-white/95 backdrop-blur-xs text-slate-800 text-xs font-bold shadow-lg border border-slate-200/80 whitespace-nowrap transition-transform group-hover:scale-105">
+                🎧 CSKH (1900 8888)
+            </span>
+            <button 
+                type="button"
+                class="w-12 h-12 rounded-full bg-gradient-to-tr from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-500/30 flex items-center justify-center hover:scale-110 active:scale-95 transition-all text-base focus:outline-hidden"
+                title="Chăm Sóc Khách Hàng"
+            >
+                <i class="fa-solid fa-headset"></i>
+            </button>
+        </div>
+
+        <!-- VÒNG TRÒN 2: TƯ VẤN AI (GEMINI) -->
+        <div class="flex items-center gap-2 group cursor-pointer" onclick="window.DndAI.openAIChatFromMenu()">
+            <span class="px-3 py-1.5 rounded-xl bg-white/95 backdrop-blur-xs text-slate-800 text-xs font-bold shadow-lg border border-slate-200/80 whitespace-nowrap transition-transform group-hover:scale-105">
+                ✨ Tư vấn AI (Gemini)
+            </span>
+            <button 
+                type="button"
+                class="w-12 h-12 rounded-full bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 text-white shadow-lg shadow-indigo-500/30 flex items-center justify-center hover:scale-110 active:scale-95 transition-all text-base focus:outline-hidden"
+                title="Tư vấn AI"
+            >
+                <i class="fa-solid fa-sparkles"></i>
+            </button>
+        </div>
+
+    </div>
+
+    <!-- ==================== 2. NÚT CHÍNH FLOATING ACTION BUTTON (FAB) ==================== -->
+    <button 
+        id="ai-chat-toggle-btn" 
+        type="button"
+        onclick="window.DndAI.toggleSpeedDial()"
+        class="relative flex items-center justify-center w-14 h-14 rounded-full bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 text-white shadow-xl shadow-indigo-500/30 hover:scale-105 active:scale-95 transition-all duration-300 focus:outline-hidden"
+        title="Trung tâm hỗ trợ khách hàng"
+    >
+        <!-- Online Indicator Badge -->
+        <span class="absolute -top-1 -right-1 flex h-4 w-4">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 border-2 border-white"></span>
+        </span>
+        <i id="ai-toggle-icon-open" class="fa-solid fa-comments text-xl transition-transform duration-300"></i>
+        <i id="ai-toggle-icon-close" class="fa-solid fa-xmark text-xl hidden transition-transform duration-300"></i>
+    </button>
+
+    <!-- ==================== 3. CỬA SỔ CSKH (CUSTOMER SUPPORT POPUP) ==================== -->
+    <div 
+        id="cskh-window" 
+        class="hidden fixed sm:absolute bottom-0 sm:bottom-20 right-0 w-full sm:w-80 bg-white sm:rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden z-50 transition-all duration-300"
+    >
+        <!-- CSKH Header -->
+        <div class="bg-gradient-to-r from-emerald-600 to-teal-700 text-white p-4 flex items-center justify-between shrink-0 shadow-sm">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white border border-white/20">
+                    <i class="fa-solid fa-headset text-sm"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-sm leading-none">Chăm Sóc Khách Hàng</h3>
+                    <p class="text-[11px] text-emerald-100 font-normal mt-1 leading-none">D&D Support 24/7</p>
+                </div>
+            </div>
+            <button type="button" onclick="window.DndAI.closeCSKH()" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white text-xs transition-colors">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <!-- CSKH Body -->
+        <div class="p-5 space-y-3 text-xs text-slate-700">
+            <!-- Hotline -->
+            <a href="tel:19008888" class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 hover:bg-emerald-50 border border-slate-200/70 hover:border-emerald-300 transition-all group">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-sm group-hover:scale-105 transition-transform">
+                        <i class="fa-solid fa-phone-volume"></i>
+                    </div>
+                    <div>
+                        <div class="font-extrabold text-slate-900 text-xs">Hotline miễn phí</div>
+                        <div class="text-[11px] text-emerald-600 font-bold">1900 8888</div>
+                    </div>
+                </div>
+                <span class="text-[10px] font-bold text-slate-400 group-hover:text-emerald-600">Gọi ngay &rarr;</span>
+            </a>
+
+            <!-- Zalo -->
+            <a href="https://zalo.me" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 hover:bg-blue-50 border border-slate-200/70 hover:border-blue-300 transition-all group">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center text-sm group-hover:scale-105 transition-transform">
+                        <i class="fa-solid fa-comment-dots"></i>
+                    </div>
+                    <div>
+                        <div class="font-extrabold text-slate-900 text-xs">Zalo Hỗ Trợ Kỹ Thuật</div>
+                        <div class="text-[11px] text-slate-500">Phản hồi trong 5 phút</div>
+                    </div>
+                </div>
+                <span class="text-[10px] font-bold text-slate-400 group-hover:text-blue-600">Nhắn tin &rarr;</span>
+            </a>
+
+            <!-- Support Details -->
+            <div class="p-3 rounded-2xl bg-slate-50 text-[11px] text-slate-500 space-y-1.5 border border-slate-200/50">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-clock text-slate-400"></i>
+                    <span>Giờ làm việc: <strong>8:00 - 21:30</strong> hàng ngày</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-shield-halved text-slate-400"></i>
+                    <span>Bảo hành chính hãng 12-36 tháng</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-envelope text-slate-400"></i>
+                    <span>Email: <strong>cskh@dnd.vn</strong></span>
+                </div>
+            </div>
+
+            <!-- Switch to AI button -->
+            <button 
+                type="button" 
+                onclick="window.DndAI.closeCSKH(); window.DndAI.openChat();"
+                class="w-full py-2.5 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-bold text-xs shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+                <i class="fa-solid fa-sparkles text-[11px]"></i>
+                <span>Cần tư vấn thông số? Hỏi AI ngay</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== 4. CỬA SỔ CHAT TRỢ LÝ AI (AI CHAT WINDOW) ==================== -->
+    <div 
+        id="ai-chat-window" 
+        class="hidden fixed sm:absolute bottom-0 sm:bottom-20 right-0 w-full sm:w-96 sm:max-w-md h-[85vh] sm:h-[550px] bg-white sm:rounded-3xl shadow-2xl border border-slate-200/80 flex flex-col overflow-hidden z-50 transition-all duration-300"
+    >
+        <!-- Chat Header -->
+        <div class="bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 text-white p-4 flex items-center justify-between shrink-0 shadow-sm">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white border border-white/30 shadow-inner">
+                    <i class="fa-solid fa-robot text-lg"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <h3 class="font-bold text-sm tracking-tight leading-none">D&D AI</h3>
+                        <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 border border-emerald-300/30">Online</span>
+                    </div>
+                    <p class="text-[11px] text-white/80 font-normal mt-1 leading-none">Tư vấn thông số kỹ thuật 24/7</p>
+                </div>
+            </div>
+            <button 
+                type="button" 
+                onclick="window.DndAI.closeChat()" 
+                class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors text-sm"
+            >
+                <i class="fa-solid fa-chevron-down"></i>
+            </button>
+        </div>
+
+        <!-- Chat Messages Container -->
+        <div id="ai-chat-messages" class="flex-1 p-4 overflow-y-auto space-y-3.5 text-xs bg-slate-50/50">
+            <!-- Bot Greeting Message -->
+            <div class="flex gap-2.5 items-start">
+                <div class="w-7 h-7 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs text-xs">
+                    <i class="fa-solid fa-sparkles text-[10px]"></i>
+                </div>
+                <div class="bg-white border border-slate-200/70 rounded-2xl rounded-tl-xs p-3 text-slate-800 shadow-xs max-w-[85%] leading-relaxed">
+                    👋 Chào bạn! Tôi là <strong>D&D AI</strong>. Bạn đang tìm Laptop văn phòng mỏng nhẹ, máy Gaming hay muốn so sánh chi tiết pin/cân nặng của sản phẩm nào không?
+                </div>
+            </div>
+
+            <!-- Quick Suggestion Chips -->
+            <div id="ai-quick-prompts" class="space-y-1.5 pt-1">
+                <p class="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Gợi ý câu hỏi nhanh:</p>
+                <div class="flex flex-wrap gap-1.5">
+                    <button type="button" onclick="window.DndAI.sendPrompt('Máy nào pin trâu dùng cả ngày tốt nhất?')" class="px-2.5 py-1 bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-600 rounded-full border border-slate-200 text-[11px] transition-colors">
+                        🔋 Máy nào pin trâu nhất?
+                    </button>
+                    <button type="button" onclick="window.DndAI.sendPrompt('Laptop siêu nhẹ dưới 1.3kg mang đi làm?')" class="px-2.5 py-1 bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-600 rounded-full border border-slate-200 text-[11px] transition-colors">
+                        🪶 Laptop siêu nhẹ &lt; 1.3kg
+                    </button>
+                    <button type="button" onclick="window.DndAI.sendPrompt('Tư vấn laptop gaming mượt mà dưới 25 triệu?')" class="px-2.5 py-1 bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-600 rounded-full border border-slate-200 text-[11px] transition-colors">
+                        🎮 Gaming dưới 25 triệu
+                    </button>
+                    <button type="button" onclick="window.DndAI.sendPrompt('So sánh MacBook Air M4 và Dell XPS 13?')" class="px-2.5 py-1 bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-600 rounded-full border border-slate-200 text-[11px] transition-colors">
+                        ⚖️ So sánh MacBook vs XPS
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chat Input Footer -->
+        <div class="p-3 bg-white border-t border-slate-100 shrink-0">
+            <form id="ai-chat-form" onsubmit="window.DndAI.handleSubmit(event)" class="flex items-center gap-2">
+                <input 
+                    type="text" 
+                    id="ai-chat-input"
+                    placeholder="Hỏi về cấu hình, pin, cân nặng..." 
+                    class="flex-1 min-h-0 h-10 py-2 px-4 text-xs bg-slate-100 focus:bg-white text-slate-900 rounded-full border border-transparent focus:border-[#7C3AED] focus:outline-hidden focus:ring-2 focus:ring-purple-500/20 transition-all placeholder:text-slate-400"
+                    autocomplete="off"
+                >
+                <button 
+                    type="submit" 
+                    id="ai-chat-send-btn"
+                    class="w-10 h-10 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white flex items-center justify-center shrink-0 hover:shadow-md hover:scale-105 active:scale-95 transition-all text-xs cursor-pointer"
+                >
+                    <i class="fa-solid fa-paper-plane"></i>
+                </button>
+            </form>
+            <div class="flex items-center justify-between text-[10px] text-slate-400 mt-2 px-1">
+                <span>Trí tuệ nhân tạo Gemini &bull; Phản hồi tự động</span>
+                <span class="hover:underline cursor-pointer" onclick="window.DndAI.clearChat()">Xóa chat</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+window.DndAI = (function() {
+    let isSpeedDialOpen = false;
+    let isChatOpen = false;
+    let isCSKHOpen = false;
+
+    let sessionId = localStorage.getItem('dnd_ai_session') || localStorage.getItem('smarttech_ai_session') || ('sess_' + Math.random().toString(36).substring(2, 12));
+    localStorage.setItem('dnd_ai_session', sessionId);
+
+    let currentProductId = null;
+
+    function setProductContext(productId) {
+        currentProductId = productId;
+    }
+
+    // Toggle Speed Dial Menu
+    function toggleSpeedDial() {
+        if (isChatOpen) {
+            closeChat();
+            return;
+        }
+        if (isCSKHOpen) {
+            closeCSKH();
+            return;
+        }
+
+        isSpeedDialOpen ? closeSpeedDial() : openSpeedDial();
+    }
+
+    function openSpeedDial() {
+        isSpeedDialOpen = true;
+        document.getElementById('ai-speed-dial-menu').classList.remove('hidden');
+        document.getElementById('ai-toggle-icon-open').classList.add('hidden');
+        document.getElementById('ai-toggle-icon-close').classList.remove('hidden');
+    }
+
+    function closeSpeedDial() {
+        isSpeedDialOpen = false;
+        document.getElementById('ai-speed-dial-menu').classList.add('hidden');
+        if (!isChatOpen && !isCSKHOpen) {
+            document.getElementById('ai-toggle-icon-open').classList.remove('hidden');
+            document.getElementById('ai-toggle-icon-close').classList.add('hidden');
+        }
+    }
+
+    // Mở Chat AI từ menu Speed Dial
+    function openAIChatFromMenu() {
+        closeSpeedDial();
+        openChat();
+    }
+
+    // Mở Chat AI trực tiếp (ví dụ từ nút Hỏi AI trên sản phẩm)
+    function openChat() {
+        isChatOpen = true;
+        isCSKHOpen = false;
+        closeSpeedDial();
+
+        document.getElementById('cskh-window').classList.add('hidden');
+        document.getElementById('ai-chat-window').classList.remove('hidden');
+
+        document.getElementById('ai-toggle-icon-open').classList.add('hidden');
+        document.getElementById('ai-toggle-icon-close').classList.remove('hidden');
+
+        const input = document.getElementById('ai-chat-input');
+        if (input) input.focus();
+        scrollToBottom();
+    }
+
+    function closeChat() {
+        isChatOpen = false;
+        document.getElementById('ai-chat-window').classList.add('hidden');
+        document.getElementById('ai-toggle-icon-open').classList.remove('hidden');
+        document.getElementById('ai-toggle-icon-close').classList.add('hidden');
+    }
+
+    // Mở popup CSKH
+    function openCSKH() {
+        isCSKHOpen = true;
+        isChatOpen = false;
+        closeSpeedDial();
+
+        document.getElementById('ai-chat-window').classList.add('hidden');
+        document.getElementById('cskh-window').classList.remove('hidden');
+
+        document.getElementById('ai-toggle-icon-open').classList.add('hidden');
+        document.getElementById('ai-toggle-icon-close').classList.remove('hidden');
+    }
+
+    function closeCSKH() {
+        isCSKHOpen = false;
+        document.getElementById('cskh-window').classList.add('hidden');
+        document.getElementById('ai-toggle-icon-open').classList.remove('hidden');
+        document.getElementById('ai-toggle-icon-close').classList.add('hidden');
+    }
+
+    function toggleChat() {
+        isChatOpen ? closeChat() : openChat();
+    }
+
+    function sendPrompt(text) {
+        const input = document.getElementById('ai-chat-input');
+        input.value = text;
+        handleSubmit(new Event('submit'));
+    }
+
+    async function handleSubmit(e) {
+        if (e) e.preventDefault();
+        const input = document.getElementById('ai-chat-input');
+        const message = input.value.trim();
+        if (!message) return;
+
+        input.value = '';
+
+        // Hiển thị tin nhắn người dùng
+        appendUserMessage(message);
+
+        // Ẩn các nút gợi ý sau lần chat đầu
+        const quickPrompts = document.getElementById('ai-quick-prompts');
+        if (quickPrompts) quickPrompts.classList.add('hidden');
+
+        // Hiển thị typing indicator
+        const typingId = appendTypingIndicator();
+        scrollToBottom();
+
+        try {
+            const res = await fetch('/api/ai/chat', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+                },
+                body: JSON.stringify({
+                    message: message,
+                    session_id: sessionId,
+                    product_id: currentProductId
+                })
+            });
+
+            const data = await res.json();
+            removeTypingIndicator(typingId);
+
+            if (data.success && data.reply) {
+                appendBotMessage(data.reply);
+            } else {
+                appendBotMessage('Dạ hiện tại em đang gặp chút gián đoạn kết nối, bạn thử hỏi lại câu hỏi khác nhé!');
+            }
+        } catch (err) {
+            removeTypingIndicator(typingId);
+            appendBotMessage('Không thể kết nối đến máy chủ AI. Vui lòng kiểm tra lại đường truyền!');
+        }
+
+        scrollToBottom();
+    }
+
+    function appendUserMessage(text) {
+        const container = document.getElementById('ai-chat-messages');
+        const div = document.createElement('div');
+        div.className = 'flex justify-end';
+        div.innerHTML = `
+            <div class="bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-2xl rounded-tr-xs p-3 shadow-xs max-w-[85%] leading-relaxed text-xs">
+                ${escapeHtml(text)}
+            </div>
+        `;
+        container.appendChild(div);
+    }
+
+    function appendBotMessage(text) {
+        const container = document.getElementById('ai-chat-messages');
+        const div = document.createElement('div');
+        div.className = 'flex gap-2.5 items-start';
+        div.innerHTML = `
+            <div class="w-7 h-7 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs text-xs">
+                <i class="fa-solid fa-sparkles text-[10px]"></i>
+            </div>
+            <div class="bg-white border border-slate-200/70 rounded-2xl rounded-tl-xs p-3 text-slate-800 shadow-xs max-w-[85%] leading-relaxed text-xs whitespace-pre-line">
+                ${formatBotMessage(text)}
+            </div>
+        `;
+        container.appendChild(div);
+    }
+
+    function appendTypingIndicator() {
+        const container = document.getElementById('ai-chat-messages');
+        const id = 'typing-' + Date.now();
+        const div = document.createElement('div');
+        div.id = id;
+        div.className = 'flex gap-2.5 items-start';
+        div.innerHTML = `
+            <div class="w-7 h-7 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0 text-xs">
+                <i class="fa-solid fa-sparkles text-[10px]"></i>
+            </div>
+            <div class="bg-white border border-slate-200/70 rounded-2xl rounded-tl-xs p-3 shadow-xs">
+                <div class="flex items-center gap-1.5">
+                    <span class="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce"></span>
+                    <span class="w-1.5 h-1.5 bg-indigo-500 rounded-full animate-bounce [animation-delay:0.2s]"></span>
+                    <span class="w-1.5 h-1.5 bg-purple-500 rounded-full animate-bounce [animation-delay:0.4s]"></span>
+                </div>
+            </div>
+        `;
+        container.appendChild(div);
+        return id;
+    }
+
+    function removeTypingIndicator(id) {
+        const el = document.getElementById(id);
+        if (el) el.remove();
+    }
+
+    function clearChat() {
+        const container = document.getElementById('ai-chat-messages');
+        container.innerHTML = `
+            <div class="flex gap-2.5 items-start">
+                <div class="w-7 h-7 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs text-xs">
+                    <i class="fa-solid fa-sparkles text-[10px]"></i>
+                </div>
+                <div class="bg-white border border-slate-200/70 rounded-2xl rounded-tl-xs p-3 text-slate-800 shadow-xs max-w-[85%] leading-relaxed">
+                    👋 Cuộc trò chuyện đã được làm mới. Em có thể hỗ trợ gì thêm cho bạn về các dòng máy công nghệ ạ?
+                </div>
+            </div>
+        `;
+    }
+
+    function scrollToBottom() {
+        const container = document.getElementById('ai-chat-messages');
+        if (container) container.scrollTop = container.scrollHeight;
+    }
+
+    function formatBotMessage(str) {
+        return escapeHtml(str)
+            .replace(/\*\*(.+?)\*\*/g, '<strong class="font-semibold text-slate-900">$1</strong>')
+            .replace(/(^|\n)\*\s+/g, '$1• ')
+            .replace(/\*([^*\n]+)\*/g, '<span class="font-medium text-slate-800">$1</span>');
+    }
+
+    function escapeHtml(str) {
+        return (str || '').replace(/[&<>"']/g, function(m) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m];
+        });
+    }
+
+    return {
+        toggleSpeedDial,
+        openSpeedDial,
+        closeSpeedDial,
+        openAIChatFromMenu,
+        openCSKH,
+        closeCSKH,
+        toggleChat,
+        openChat,
+        closeChat,
+        sendPrompt,
+        handleSubmit,
+        clearChat,
+        setProductContext
+    };
+})();
+window.SmartTechAI = window.DndAI;
+</script>
+    <!-- AUTOCOMPLETE JAVASCRIPT LOGIC -->
+    <script>
+        (function() {
+            const input = document.getElementById('autocomplete-input');
+            const dropdown = document.getElementById('autocomplete-dropdown');
+            const resultsContainer = document.getElementById('autocomplete-results');
+            const countLabel = document.getElementById('autocomplete-count');
+            const viewAllLink = document.getElementById('view-all-search');
+            const clearBtn = document.getElementById('clear-search-btn');
+            let debounceTimer = null;
+
+            if (!input || !dropdown) return;
+
+            input.addEventListener('input', function() {
+                const query = this.value.trim();
+
+                if (query.length > 0) {
+                    clearBtn.classList.remove('hidden');
+                } else {
+                    clearBtn.classList.add('hidden');
+                    dropdown.classList.add('hidden');
+                    return;
+                }
+
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(() => {
+                    fetchAutocomplete(query);
+                }, 280);
+            });
+
+            clearBtn.addEventListener('click', function() {
+                input.value = '';
+                clearBtn.classList.add('hidden');
+                dropdown.classList.add('hidden');
+                input.focus();
+            });
+
+            async function fetchAutocomplete(query) {
+                try {
+                    const res = await fetch(`/api/products/autocomplete?q=${encodeURIComponent(query)}`);
+                    const json = await res.json();
+
+                    if (!json.success || !json.results || json.results.length === 0) {
+                        resultsContainer.innerHTML = `
+                            <div class="p-6 text-center text-slate-400 text-xs">
+                                <i class="fa-solid fa-face-frown text-slate-300 text-2xl mb-2 block"></i>
+                                Không tìm thấy thiết bị nào khớp với "<strong>${escapeHtml(query)}</strong>"
+                            </div>
+                        `;
+                        countLabel.textContent = '0 kết quả';
+                        viewAllLink.href = `/shop?q=${encodeURIComponent(query)}`;
+                        dropdown.classList.remove('hidden');
+                        return;
+                    }
+
+                    countLabel.textContent = `${json.results.length} gợi ý hàng đầu`;
+                    viewAllLink.href = `/shop?q=${encodeURIComponent(query)}`;
+
+                    resultsContainer.innerHTML = json.results.map(item => `
+                        <a href="/san-pham/${encodeURIComponent(item.slug)}" class="flex items-center gap-3 p-3 hover:bg-slate-50 transition-colors group">
+                            <div class="w-12 h-12 rounded-xl bg-[#F1F5F9] flex items-center justify-center overflow-hidden shrink-0">
+                                <img src="${item.image_url}" alt="${escapeHtml(item.name)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" onerror="this.src='/images/placeholder.svg'">
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-[10px] font-bold text-blue-600 uppercase tracking-wider">${escapeHtml(item.brand || '')}</span>
+                                    <span class="text-[10px] text-slate-400">• ${escapeHtml(item.sku)}</span>
+                                </div>
+                                <h4 class="text-xs font-semibold text-slate-900 truncate group-hover:text-blue-600 transition-colors">${escapeHtml(item.name)}</h4>
+                                <div class="flex items-baseline gap-2 mt-0.5">
+                                    <span class="text-xs font-bold text-slate-900">${item.sale_price ? item.sale_price : item.price}</span>
+                                    ${item.sale_price ? `<span class="text-[10px] text-slate-400 line-through">${item.price}</span>` : ''}
+                                </div>
+                            </div>
+                            <i class="fa-solid fa-chevron-right text-slate-300 text-xs group-hover:text-blue-500 group-hover:translate-x-0.5 transition-all"></i>
+                        </a>
+                    `).join('');
+
+                    dropdown.classList.remove('hidden');
+                } catch (e) {
+                    console.error('Lỗi tìm kiếm gợi ý:', e);
+                }
+            }
+
+            // Đóng dropdown khi click ra ngoài
+            document.addEventListener('click', function(e) {
+                if (!document.getElementById('autocomplete-wrapper').contains(e.target)) {
+                    dropdown.classList.add('hidden');
+                }
+            });
+
+            function escapeHtml(str) {
+                return (str || '').replace(/[&<>"']/g, function(m) {
+                    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m];
+                });
+            }
+        })();
+    </script>
+
+    <!-- DRAWER: DANH SÁCH YÊU THÍCH & ĐÃ XEM GẦN ĐÂY (THÀNH VIÊN 3) -->
+    <div id="wishlist-backdrop" onclick="closeWishlistDrawer()" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden transition-opacity opacity-0" style="display: none;"></div>
+    <div id="wishlist-drawer" class="fixed top-0 right-0 bottom-0 w-full max-w-md bg-white shadow-2xl z-50 transform translate-x-full transition-transform duration-300 flex flex-col hidden" style="display: none; transform: translateX(100%);">
+        <!-- Drawer Header -->
+        <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-xl bg-red-50 text-red-500 flex items-center justify-center text-sm shadow-xs border border-red-100">
+                    <i class="fa-solid fa-heart"></i>
+                </div>
+                <div>
+                    <h3 class="font-extrabold text-sm text-slate-800">Bộ Sưu Tập Của Bạn</h3>
+                    <p class="text-[11px] text-slate-400">Yêu thích & Sản phẩm vừa xem</p>
+                </div>
+            </div>
+            <button type="button" onclick="closeWishlistDrawer()" class="w-8 h-8 rounded-xl hover:bg-slate-200/60 text-slate-400 hover:text-slate-600 flex items-center justify-center transition-colors cursor-pointer">
+                <i class="fa-solid fa-xmark text-sm"></i>
+            </button>
+        </div>
+
+        <!-- Drawer Tabs -->
+        <div class="flex p-2 bg-slate-100/80 border-b border-slate-200/60 text-xs font-semibold gap-1">
+            <button
+                type="button"
+                id="tab-btn-wishlist"
+                onclick="switchWishlistTab('wishlist')"
+                class="flex-1 py-2 px-3 rounded-xl bg-white text-slate-800 shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+                <i class="fa-solid fa-heart text-red-500 text-xs"></i>
+                <span>Yêu thích</span>
+                <span id="drawer-wishlist-count" class="ml-1 px-1.5 py-0.2 bg-red-100 text-red-700 text-[10px] font-bold rounded-full">0</span>
+            </button>
+            <button
+                type="button"
+                id="tab-btn-recent"
+                onclick="switchWishlistTab('recent')"
+                class="flex-1 py-2 px-3 rounded-xl text-slate-500 hover:text-slate-800 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+                <i class="fa-solid fa-clock-rotate-left text-blue-500 text-xs"></i>
+                <span>Đã xem gần đây</span>
+            </button>
+        </div>
+
+        <!-- Drawer Content List -->
+        <div id="drawer-items-list" class="flex-1 overflow-y-auto p-4 space-y-3">
+            <div class="py-12 text-center text-slate-400 text-xs">
+                <i class="fa-regular fa-heart text-4xl text-slate-300 mb-3 block"></i>
+                <p class="font-bold text-slate-600 mb-1">Chưa có sản phẩm yêu thích</p>
+                <p class="text-slate-400 mb-4">Hãy bấm vào biểu tượng trái tim ở các sản phẩm bạn ưng ý nhé.</p>
+                <a href="http://localhost:8000/shop" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-colors">
+                    Khám phá thiết bị ngay
+                </a>
+            </div>
+        </div>
+
+        <!-- Drawer Footer -->
+        <div class="p-4 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between">
+            <a href="http://localhost:8000/shop" class="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1">
+                <span>Khám phá thêm sản phẩm</span>
+                <i class="fa-solid fa-arrow-right text-[10px]"></i>
+            </a>
+            <a href="http://localhost:8000/compare" class="text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1">
+                <i class="fa-solid fa-scale-balanced text-xs text-slate-400"></i>
+                <span>Đến So Sánh</span>
+            </a>
+        </div>
+    </div>
+
+    <script>
+        let currentDrawerTab = 'wishlist';
+
+        function openWishlistDrawer(tab = 'wishlist') {
+            const backdrop = document.getElementById('wishlist-backdrop');
+            const drawer = document.getElementById('wishlist-drawer');
+            if (!drawer || !backdrop) return;
+
+            backdrop.style.display = 'block';
+            backdrop.classList.remove('hidden');
+            drawer.style.display = 'flex';
+            drawer.classList.remove('hidden');
+
+            setTimeout(() => {
+                backdrop.classList.remove('opacity-0');
+                drawer.classList.remove('translate-x-full');
+                drawer.style.transform = 'translateX(0)';
+            }, 10);
+
+            switchWishlistTab(tab);
+        }
+
+        function closeWishlistDrawer() {
+            const backdrop = document.getElementById('wishlist-backdrop');
+            const drawer = document.getElementById('wishlist-drawer');
+            if (!drawer || !backdrop) return;
+
+            backdrop.classList.add('opacity-0');
+            drawer.classList.add('translate-x-full');
+            drawer.style.transform = 'translateX(100%)';
+
+            setTimeout(() => {
+                backdrop.classList.add('hidden');
+                backdrop.style.display = 'none';
+                drawer.classList.add('hidden');
+                drawer.style.display = 'none';
+            }, 300);
+        }
+
+        function switchWishlistTab(tab) {
+            currentDrawerTab = tab;
+            const tabWishlist = document.getElementById('tab-btn-wishlist');
+            const tabRecent = document.getElementById('tab-btn-recent');
+
+            if (tab === 'wishlist') {
+                tabWishlist.className = 'flex-1 py-2 px-3 rounded-xl bg-white text-slate-800 shadow-xs transition-all flex items-center justify-center gap-1.5';
+                tabRecent.className = 'flex-1 py-2 px-3 rounded-xl text-slate-500 hover:text-slate-800 transition-all flex items-center justify-center gap-1.5';
+                loadWishlistItems();
+            } else {
+                tabRecent.className = 'flex-1 py-2 px-3 rounded-xl bg-white text-slate-800 shadow-xs transition-all flex items-center justify-center gap-1.5';
+                tabWishlist.className = 'flex-1 py-2 px-3 rounded-xl text-slate-500 hover:text-slate-800 transition-all flex items-center justify-center gap-1.5';
+                loadRecentlyViewedItems();
+            }
+        }
+
+        async function loadWishlistItems() {
+            const listEl = document.getElementById('drawer-items-list');
+            listEl.innerHTML = `
+                <div class="py-12 text-center text-slate-400 text-xs">
+                    <i class="fa-solid fa-circle-notch fa-spin text-2xl text-red-500 mb-2 block"></i>
+                    Đang tải danh sách yêu thích...
+                </div>
+            `;
+
+            try {
+                const res = await fetch('/api/wishlist');
+                const data = await res.json();
+                const items = data.items || [];
+
+                // Cập nhật badge
+                const badge = document.getElementById('wishlist-badge');
+                const countLabel = document.getElementById('drawer-wishlist-count');
+                countLabel.textContent = items.length;
+                if (items.length > 0) {
+                    badge.textContent = items.length;
+                    badge.classList.remove('hidden');
+                } else {
+                    badge.classList.add('hidden');
+                }
+
+                if (items.length === 0) {
+                    listEl.innerHTML = `
+                        <div class="py-12 text-center text-slate-400 text-xs">
+                            <i class="fa-regular fa-heart text-4xl text-slate-300 mb-3 block"></i>
+                            <p class="font-bold text-slate-600 mb-1">Chưa có sản phẩm yêu thích</p>
+                            <p class="text-slate-400 mb-4">Hãy bấm vào biểu tượng trái tim ở các sản phẩm bạn ưng ý nhé.</p>
+                            <a href="/shop" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-colors">
+                                Khám phá thiết bị ngay
+                            </a>
+                        </div>
+                    `;
+                    return;
+                }
+
+                listEl.innerHTML = items.map(item => `
+                    <div class="p-3 rounded-2xl border border-slate-100 hover:border-slate-200 bg-white shadow-2xs flex items-center gap-3 transition-all group">
+                        <div class="w-16 h-16 rounded-xl bg-[#F1F5F9] overflow-hidden flex items-center justify-center shrink-0">
+                            <img src="${item.image_url}" alt="${item.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform" onerror="this.src='/images/placeholder.svg'">
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <span class="text-[10px] font-bold text-blue-600 uppercase">${item.brand || ''}</span>
+                            <h4 class="text-xs font-bold text-slate-900 truncate mb-1">${item.name}</h4>
+                            <div class="text-xs font-black text-slate-900">${item.price}</div>
+                            <div class="flex items-center gap-2 mt-2">
+                                <a href="/shop?q=${encodeURIComponent(item.name)}" class="text-[11px] font-semibold text-blue-600 hover:underline">
+                                    Xem hàng
+                                </a>
+                                <span class="text-slate-200 text-xs">•</span>
+                                <button type="button" onclick="addToCompareFromDrawer(${item.id}, ${item.root_category_id || 0}, '${escapeHtml(item.root_category_name || '')}')" class="text-[11px] text-slate-500 hover:text-slate-800 cursor-pointer">
+                                    + So sánh
+                                </button>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            onclick="removeWishlistItem(${item.id})"
+                            class="w-7 h-7 rounded-lg hover:bg-red-50 text-slate-300 hover:text-red-500 flex items-center justify-center transition-colors shrink-0"
+                            title="Xóa khỏi yêu thích"
+                        >
+                            <i class="fa-solid fa-trash-can text-xs"></i>
+                        </button>
+                    </div>
+                `).join('');
+            } catch (e) {
+                listEl.innerHTML = `<div class="p-6 text-center text-xs text-red-500">Lỗi khi tải danh sách: ${e.message}</div>`;
+            }
+        }
+
+        async function loadRecentlyViewedItems() {
+            const listEl = document.getElementById('drawer-items-list');
+            listEl.innerHTML = `
+                <div class="py-12 text-center text-slate-400 text-xs">
+                    <i class="fa-solid fa-circle-notch fa-spin text-2xl text-blue-500 mb-2 block"></i>
+                    Đang tải sản phẩm vừa xem...
+                </div>
+            `;
+
+            try {
+                const res = await fetch('/api/recently-viewed');
+                const data = await res.json();
+                const items = data.items || [];
+
+                if (items.length === 0) {
+                    listEl.innerHTML = `
+                        <div class="py-12 text-center text-slate-400 text-xs">
+                            <i class="fa-solid fa-clock-rotate-left text-4xl text-slate-300 mb-3 block"></i>
+                            <p class="font-bold text-slate-600 mb-1">Chưa có lịch sử xem</p>
+                            <p class="text-slate-400 mb-4">Các thiết bị bạn xem qua sẽ tự động lưu lại ở đây.</p>
+                            <a href="/shop" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-colors">
+                                Khám phá thiết bị ngay
+                            </a>
+                        </div>
+                    `;
+                    return;
+                }
+
+                listEl.innerHTML = items.map(item => `
+                    <div class="p-3 rounded-2xl border border-slate-100 hover:border-slate-200 bg-white shadow-2xs flex items-center gap-3 transition-all group">
+                        <div class="w-16 h-16 rounded-xl bg-[#F1F5F9] overflow-hidden flex items-center justify-center shrink-0">
+                            <img src="${item.image_url}" alt="${item.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform" onerror="this.src='/images/placeholder.svg'">
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <span class="text-[10px] font-bold text-blue-600 uppercase">${item.brand || ''}</span>
+                            <h4 class="text-xs font-bold text-slate-900 truncate mb-1">${item.name}</h4>
+                            <div class="text-xs font-black text-slate-900">${item.price}</div>
+                            <div class="flex items-center gap-2 mt-2">
+                                <a href="/shop?q=${encodeURIComponent(item.name)}" class="text-[11px] font-semibold text-blue-600 hover:underline">
+                                    Xem hàng
+                                </a>
+                                <span class="text-slate-200 text-xs">•</span>
+                                <button type="button" onclick="addToCompareFromDrawer(${item.id}, ${item.root_category_id || 0}, '${escapeHtml(item.root_category_name || '')}')" class="text-[11px] text-slate-500 hover:text-slate-800 cursor-pointer">
+                                    + So sánh
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                listEl.innerHTML = `<div class="p-6 text-center text-xs text-red-500">Lỗi khi tải lịch sử: ${e.message}</div>`;
+            }
+        }
+
+        async function removeWishlistItem(productId) {
+            try {
+                const res = await fetch('/api/wishlist/toggle', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+                    },
+                    body: JSON.stringify({ product_id: productId })
+                });
+                loadWishlistItems();
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function addToCompareFromDrawer(productId, rootCatId, rootCatName) {
+            productId = parseInt(productId, 10);
+            if (isNaN(productId) || productId <= 0) return;
+
+            let ids = [];
+            const compareCatId = localStorage.getItem('smarttech_compare_root_id');
+            const compareCatName = localStorage.getItem('smarttech_compare_root_name') || 'khác';
+
+            try {
+                ids = JSON.parse(localStorage.getItem('smarttech_compare_ids') || '[]');
+                if (!Array.isArray(ids)) ids = [];
+            } catch (e) {
+                ids = [];
+            }
+
+            ids = ids.map(id => parseInt(id, 10)).filter(id => !isNaN(id) && id > 0);
+
+            if (ids.length > 0 && compareCatId && rootCatId && parseInt(compareCatId, 10) !== parseInt(rootCatId, 10)) {
+                const confirmChange = confirm(
+                    `Bảng so sánh hiện đang có thiết bị thuộc nhóm "${compareCatName}".\n\n` +
+                    `Hệ thống chỉ hỗ trợ so sánh giữa các thiết bị cùng nhóm danh mục (ví dụ: Máy tính với Máy tính, Điện thoại với Điện thoại).\n\n` +
+                    `Bạn có muốn tạo bảng so sánh mới cho nhóm "${rootCatName}" với thiết bị này không?`
+                );
+
+                if (!confirmChange) {
+                    return;
+                }
+
+                ids = [productId];
+                localStorage.setItem('smarttech_compare_ids', JSON.stringify(ids));
+                if (rootCatId) {
+                    localStorage.setItem('smarttech_compare_root_id', rootCatId);
+                    localStorage.setItem('smarttech_compare_root_name', rootCatName);
+                }
+                window.location.href = `/compare?ids=${productId}`;
+                return;
+            }
+
+            if (!ids.includes(productId)) {
+                if (ids.length >= 3) {
+                    alert('Bảng so sánh đã đủ 3 thiết bị. Chuyển sang bảng so sánh để quản lý.');
+                    window.location.href = `/compare?ids=${ids.join(',')}`;
+                    return;
+                }
+                ids.push(productId);
+                localStorage.setItem('smarttech_compare_ids', JSON.stringify(ids));
+                if (rootCatId) {
+                    localStorage.setItem('smarttech_compare_root_id', rootCatId);
+                    localStorage.setItem('smarttech_compare_root_name', rootCatName);
+                }
+            }
+            window.location.href = `/compare?ids=${ids.join(',')}`;
+        }
+
+        // Đóng User Dropdown khi click ra ngoài
+        document.addEventListener('click', function(e) {
+            const container = document.getElementById('user-menu-container');
+            const dropdown = document.getElementById('user-dropdown');
+            if (container && dropdown && !container.contains(e.target)) {
+                dropdown.classList.add('hidden');
+            }
+        });
+
+        // Tự động kiểm tra badge yêu thích khi load trang
+        document.addEventListener('DOMContentLoaded', function() {
+            fetch('/api/wishlist')
+                .then(r => r.json())
+                .then(data => {
+                    const badge = document.getElementById('wishlist-badge');
+                    if (data && data.items && data.items.length > 0) {
+                        badge.textContent = data.items.length;
+                        badge.classList.remove('hidden');
+                    }
+                })
+                .catch(() => {});
+        });
+
+        // Toggle User Account Dropdown
+        function toggleUserDropdown() {
+            const dropdown = document.getElementById('user-dropdown');
+            if (dropdown) {
+                dropdown.classList.toggle('hidden');
+            }
+        }
+
+        // Close user dropdown when clicking outside
+        document.addEventListener('click', function(e) {
+            const wrapper = document.getElementById('user-menu-wrapper');
+            const dropdown = document.getElementById('user-dropdown');
+            if (wrapper && dropdown && !wrapper.contains(e.target)) {
+                dropdown.classList.add('hidden');
+            }
+        });
+
+        // ⌘K / Ctrl+K shortcut to focus search input
+        document.addEventListener('keydown', function(e) {
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                const searchInput = document.getElementById('autocomplete-input');
+                if (searchInput) {
+                    searchInput.focus();
+                    searchInput.select();
+                }
+            }
+        });
+
+        // 3D Tilt Micro-interactions
+        function initTiltEffects() {
+            const tiltElements = document.querySelectorAll('.tilt-card, [data-tilt]');
+            tiltElements.forEach(card => {
+                if (card.dataset.tiltInitialized) return;
+                card.dataset.tiltInitialized = 'true';
+                
+                card.addEventListener('mousemove', e => {
+                    const rect = card.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+                    const centerX = rect.width / 2;
+                    const centerY = rect.height / 2;
+                    const rotateX = ((y - centerY) / centerY) * -5;
+                    const rotateY = ((x - centerX) / centerX) * 5;
+                    card.style.transform = `perspective(1000px) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg) translateY(-4px)`;
+                });
+                card.addEventListener('mouseleave', () => {
+                    card.style.transform = 'perspective(1000px) rotateX(0deg) rotateY(0deg) translateY(0px)';
+                });
+            });
+        }
+        document.addEventListener('DOMContentLoaded', initTiltEffects);
+        window.initTiltEffects = initTiltEffects;
+
+        // Toast Notification System
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            const toast = document.createElement('div');
+            const isSuccess = type === 'success';
+            toast.className = `flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-xl text-xs font-semibold text-white transition-all transform duration-300 translate-y-2 opacity-0 ${isSuccess ? 'bg-zinc-900 border border-zinc-700' : 'bg-rose-600 border border-rose-500'}`;
+            toast.innerHTML = `
+                <i class="fa-solid ${isSuccess ? 'fa-circle-check text-emerald-400' : 'fa-circle-exclamation text-white'} text-sm"></i>
+                <span>${message}</span>
+            `;
+
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            }, 10);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+        window.showToast = showToast;
+
+        // AJAX Add to Cart Handler
+        async function addToCart(variantId, quantity = 1) {
+            try {
+                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                const res = await fetch('/cart/add', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        variant_id: variantId,
+                        quantity: quantity
+                    })
+                });
+
+                if (res.redirected) {
+                    window.location.href = res.url;
+                    return;
+                }
+
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    const msg = Object.values(data.errors || {}).flat()[0] || data.message || 'Không thể thêm sản phẩm vào giỏ hàng.';
+                    showToast(msg, 'error');
+                    return;
+                }
+
+                const badges = document.querySelectorAll('[data-cart-count]');
+                badges.forEach(badge => {
+                    if (typeof data.cart_count !== 'undefined') {
+                        badge.textContent = data.cart_count;
+                    } else {
+                        const current = parseInt(badge.textContent.trim(), 10) || 0;
+                        badge.textContent = current + quantity;
+                    }
+                });
+
+                showToast(data.message || 'Đã thêm sản phẩm vào giỏ hàng!', 'success');
+            } catch (err) {
+                window.location.href = `/cart`;
+            }
+        }
+        window.addToCart = addToCart;
+    </script>
+
+    <!-- Global Toast Container -->
+    <div id="toast-container" class="fixed bottom-6 right-6 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+    <script>
+// ==================== HERO SLIDER + PARALLAX MICRO-INTERACTION ====================
+(function initHeroSlider() {
+    const slides = [{"key":"laptop","label":"M\u00e1y t\u00ednh","eyebrow":"M\u00e1y t\u00ednh th\u1ebf h\u1ec7 m\u1edbi. Thi\u1ebft k\u1ebf t\u1eeb t\u01b0\u01a1ng lai.","title_line1":"N\u00e2ng t\u1ea7m c\u00f4ng vi\u1ec7c.","title_line2":"Kh\u1edfi ngu\u1ed3n c\u1ea3m h\u1ee9ng.","desc_line1":"Thi\u1ebft b\u1ecb b\u1ea1n y\u00eau. Hi\u1ec7u n\u0103ng b\u1ea1n c\u1ea7n.","desc_line2":"Kh\u00e1m ph\u00e1 l\u1ef1a ch\u1ecdn ph\u00f9 h\u1ee3p cho m\u1ed7i ng\u00e0y.","cta_text":"Kh\u00e1m ph\u00e1 m\u00e1y t\u00ednh","cta_url":"http:\/\/localhost:8000\/shop?category=laptop","price":"18.990.000\u0111","note":"Tr\u1ea3 g\u00f3p 0% \u2022 B\u1ea3o h\u00e0nh ch\u00ednh h\u00e3ng 12-24 th\u00e1ng","image":"http:\/\/localhost:8000\/images\/hero-macbook-2026.jpg","alt":"M\u00e1y t\u00ednh x\u00e1ch tay th\u1ebf h\u1ec7 m\u1edbi t\u1ea1i D\u0026D."},{"key":"phone","label":"\u0110i\u1ec7n tho\u1ea1i","eyebrow":"\u0110i\u1ec7n tho\u1ea1i th\u1ebf h\u1ec7 m\u1edbi. Thi\u1ebft k\u1ebf \u0111\u1eb3ng c\u1ea5p.","title_line1":"Chu\u1ea9n m\u1ef1c nhi\u1ebfp \u1ea3nh.","title_line2":"S\u1ee9c m\u1ea1nh trong tay.","desc_line1":"M\u00e0n h\u00ecnh OLED s\u1eafc n\u00e9t, t\u1ea7n s\u1ed1 qu\u00e9t m\u01b0\u1ee3t m\u00e0.","desc_line2":"Hi\u1ec7u n\u0103ng chip flagship v\u01b0\u1ee3t tr\u1ed9i cho t\u1eebng kho\u1ea3nh kh\u1eafc.","cta_text":"Kh\u00e1m ph\u00e1 \u0111i\u1ec7n tho\u1ea1i","cta_url":"http:\/\/localhost:8000\/shop?category=dien-thoai","price":"21.990.000\u0111","note":"Thu c\u0169 \u0111\u1ed5i m\u1edbi tr\u1ee3 gi\u00e1 cao \u2022 B\u1ea3o h\u00e0nh ch\u00ednh h\u00e3ng 12 th\u00e1ng","image":"http:\/\/localhost:8000\/images\/catalog\/phone-flagship.jpg","alt":"\u0110i\u1ec7n tho\u1ea1i th\u00f4ng minh ch\u00ednh h\u00e3ng t\u1ea1i D\u0026D."},{"key":"keyboard","label":"B\u00e0n ph\u00edm","eyebrow":"B\u00e0n ph\u00edm c\u01a1 kh\u00f4ng d\u00e2y. G\u00f5 \u00eam chu\u1ea9n studio.","title_line1":"C\u1ea3m gi\u00e1c g\u00f5 tinh t\u1ebf.","title_line2":"T\u1ed1i gi\u1ea3n g\u00f3c l\u00e0m vi\u1ec7c.","desc_line1":"Khung nh\u00f4m nguy\u00ean kh\u1ed1i k\u1ebft n\u1ed1i \u0111a thi\u1ebft b\u1ecb.","desc_line2":"Ph\u1ea3n h\u1ed3i m\u01b0\u1ee3t m\u00e0, pin b\u1ec1n b\u1ec9 nhi\u1ec1u tu\u1ea7n li\u00ean t\u1ee5c.","cta_text":"Kh\u00e1m ph\u00e1 b\u00e0n ph\u00edm","cta_url":"http:\/\/localhost:8000\/shop?category=phu-kien","price":"1.890.000\u0111","note":"B\u1ea3o h\u00e0nh 1 \u0111\u1ed5i 1 ch\u00ednh h\u00e3ng \u2022 Giao nhanh 2 gi\u1edd","image":"http:\/\/localhost:8000\/images\/catalog\/accessories-kit.jpg","alt":"B\u00e0n ph\u00edm \u0026 chu\u1ed9t kh\u00f4ng d\u00e2y cao c\u1ea5p t\u1ea1i D\u0026D."},{"key":"tablet","label":"M\u00e1y t\u00ednh b\u1ea3ng","eyebrow":"M\u00e1y t\u00ednh b\u1ea3ng th\u1ebf h\u1ec7 m\u1edbi. Si\u00eau m\u1ecfng, si\u00eau m\u1ea1nh.","title_line1":"S\u00e1ng t\u1ea1o m\u1ecdi l\u00fac.","title_line2":"M\u1ecfng nh\u1eb9 t\u1eebng \u0111\u01b0\u1eddng n\u00e9t.","desc_line1":"M\u00e0n h\u00ecnh s\u1eafc n\u00e9t chu\u1ea9n m\u00e0u chuy\u00ean nghi\u1ec7p.","desc_line2":"Linh ho\u1ea1t bi\u1ebfn h\u00f3a cho h\u1ecdc t\u1eadp, thi\u1ebft k\u1ebf v\u00e0 gi\u1ea3i tr\u00ed.","cta_text":"Kh\u00e1m ph\u00e1 m\u00e1y t\u00ednh b\u1ea3ng","cta_url":"http:\/\/localhost:8000\/shop?category=may-tinh-bang","price":"14.990.000\u0111","note":"T\u1eb7ng \u01b0u \u0111\u00e3i b\u00fat \u0026 b\u00e0n ph\u00edm r\u1eddi \u2022 Tr\u1ea3 g\u00f3p 0%","image":"http:\/\/localhost:8000\/images\/catalog\/tablet-pro.jpg","alt":"M\u00e1y t\u00ednh b\u1ea3ng ch\u00ednh h\u00e3ng t\u1ea1i D\u0026D."}];
+    const track = document.getElementById('hero-slide-track');
+    const textBox = document.getElementById('hero-text-content');
+    const banner = document.getElementById('hero-banner-container');
+    if (!track || !slides.length) return;
+
+    const eyebrowEl = document.getElementById('hero-eyebrow');
+    const title1El = document.getElementById('hero-title-1');
+    const title2El = document.getElementById('hero-title-2');
+    const desc1El = document.getElementById('hero-desc-1');
+    const desc2El = document.getElementById('hero-desc-2');
+    const ctaLinkEl = document.getElementById('hero-cta-link');
+    const ctaTextEl = document.getElementById('hero-cta-text');
+    const priceEl = document.getElementById('hero-price');
+    const noteEl = document.getElementById('hero-note');
+    const pills = document.querySelectorAll('.hero-slide-pill');
+    const parallaxImgs = document.querySelectorAll('.hero-parallax-img');
+
+    let currentIndex = 0;
+    let autoplayTimer = null;
+    let textSwapTimer = null;
+
+    function updateSlidePills(index) {
+        pills.forEach((pill, i) => {
+            if (i === index) {
+                pill.className = 'hero-slide-pill px-3.5 py-1.5 rounded-full text-[11px] font-bold transition-all cursor-pointer bg-slate-900 text-white shadow-xs';
+            } else {
+                pill.className = 'hero-slide-pill px-3.5 py-1.5 rounded-full text-[11px] font-bold transition-all cursor-pointer bg-white/80 hover:bg-white text-slate-600 border border-slate-200/80';
+            }
+        });
+    }
+
+    function applySlideText(slide) {
+        if (eyebrowEl) eyebrowEl.textContent = slide.eyebrow;
+        if (title1El) title1El.textContent = slide.title_line1;
+        if (title2El) title2El.textContent = slide.title_line2;
+        if (desc1El) desc1El.textContent = slide.desc_line1;
+        if (desc2El) desc2El.textContent = slide.desc_line2;
+        if (ctaLinkEl) ctaLinkEl.href = slide.cta_url;
+        if (ctaTextEl) ctaTextEl.textContent = slide.cta_text;
+        if (priceEl) priceEl.textContent = slide.price;
+        if (noteEl) noteEl.textContent = slide.note;
+    }
+
+    function goToSlide(index, resetTimer = true) {
+        const targetIndex = ((index % slides.length) + slides.length) % slides.length;
+        if (targetIndex === currentIndex && resetTimer) return;
+        currentIndex = targetIndex;
+
+        track.style.transform = `translate3d(-${currentIndex * 100}%, 0, 0)`;
+        updateSlidePills(currentIndex);
+
+        if (textBox) {
+            clearTimeout(textSwapTimer);
+            textBox.style.opacity = '0';
+            textBox.style.transform = 'translateY(6px)';
+            textSwapTimer = setTimeout(() => {
+                applySlideText(slides[currentIndex]);
+                textBox.style.opacity = '1';
+                textBox.style.transform = 'translateY(0)';
+            }, 160);
+        } else {
+            applySlideText(slides[currentIndex]);
+        }
+
+        if (resetTimer) {
+            startAutoplay();
+        }
+    }
+
+    function startAutoplay() {
+        stopAutoplay();
+        autoplayTimer = setInterval(() => {
+            goToSlide(currentIndex + 1, false);
+        }, 5000);
+    }
+
+    function stopAutoplay() {
+        if (autoplayTimer) {
+            clearInterval(autoplayTimer);
+            autoplayTimer = null;
+        }
+    }
+
+    window.goToHeroSlide = (idx) => goToSlide(idx, true);
+    window.nextHeroSlide = () => goToSlide(currentIndex + 1, true);
+    window.prevHeroSlide = () => goToSlide(currentIndex - 1, true);
+
+    if (banner) {
+        banner.addEventListener('mouseenter', stopAutoplay);
+        banner.addEventListener('mouseleave', () => {
+            startAutoplay();
+            parallaxImgs.forEach((img) => {
+                img.style.transform = 'scale(1.03) translate3d(0, 0, 0)';
+            });
+        });
+
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            banner.addEventListener('mousemove', (e) => {
+                const activeImg = parallaxImgs[currentIndex];
+                if (!activeImg) return;
+                const rect = banner.getBoundingClientRect();
+                const x = ((e.clientX - rect.left) / rect.width - 0.5) * -14;
+                const y = ((e.clientY - rect.top) / rect.height - 0.5) * -10;
+                activeImg.style.transform = `scale(1.05) translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
+            });
+        }
+
+        let touchStartX = 0;
+        banner.addEventListener('touchstart', (e) => {
+            touchStartX = e.changedTouches[0]?.screenX || 0;
+        }, { passive: true });
+        banner.addEventListener('touchend', (e) => {
+            const touchEndX = e.changedTouches[0]?.screenX || 0;
+            const diff = touchStartX - touchEndX;
+            if (Math.abs(diff) > 45) {
+                if (diff > 0) {
+                    window.nextHeroSlide();
+                } else {
+                    window.prevHeroSlide();
+                }
+            }
+        }, { passive: true });
+    }
+
+    startAutoplay();
+})();
+
+// ==================== FEATURED PRODUCTS TAB SWITCHER ====================
+async function switchFeaturedTab(tabName, btn) {
+    // 1. Cập nhật giao diện nút tab
+    document.querySelectorAll('.tab-btn').forEach(b => {
+        b.className = 'tab-btn px-5 py-2 rounded-full text-xs font-medium transition-all bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer';
+    });
+    btn.className = 'tab-btn px-5 py-2 rounded-full text-xs font-bold transition-all bg-slate-900 text-white shadow-xs cursor-pointer';
+
+    // 2. Loading skeleton
+    const grid = document.getElementById('featured-products-grid');
+    grid.innerHTML = Array(4).fill(0).map(() => `
+        <div class="rounded-2xl bg-white p-4 border border-slate-200/80 animate-pulse space-y-3">
+            <div class="w-full h-44 bg-slate-100 rounded-2xl"></div>
+            <div class="h-3 bg-slate-100 rounded-sm w-1/3"></div>
+            <div class="h-4 bg-slate-100 rounded-sm w-3/4"></div>
+            <div class="h-4 bg-slate-100 rounded-sm w-1/2"></div>
+        </div>
+    `).join('');
+
+    const badges = ['Bán chạy', 'Tiết kiệm 2 triệu', 'Giảm 15%', 'Lựa chọn của D&D'];
+    const badgeColors = [
+        'bg-blue-50 text-blue-600 border-blue-100',
+        'bg-amber-50 text-amber-700 border-amber-100',
+        'bg-orange-50 text-orange-600 border-orange-100',
+        'bg-teal-50 text-teal-700 border-teal-100',
+    ];
+
+    // 3. Gọi API lấy sản phẩm theo tab
+    try {
+        const res = await fetch(`/api/products/featured-tabs?tab=${encodeURIComponent(tabName)}`);
+        const data = await res.json();
+
+        if (data.success && data.products) {
+            grid.innerHTML = data.products.map((p, idx) => `
+                <div class="tilt-card group relative rounded-2xl bg-white p-4 border border-slate-200/80 hover:border-slate-300 shadow-2xs transition-all flex flex-col justify-between" data-tilt>
+                    <div class="absolute top-4 left-4 z-10">
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${badgeColors[idx % badgeColors.length]} shadow-2xs">
+                            ${badges[idx % badges.length]}
+                        </span>
+                    </div>
+
+                    <a href="/san-pham/${p.slug}" class="w-full h-48 rounded-2xl bg-[#F1F5F9] overflow-hidden mb-3.5 block relative">
+                        <img 
+                            src="${p.image_url}" 
+                            alt="${p.name}" 
+                            class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                            onerror="this.src='/images/placeholder.svg'"
+                        >
+                    </a>
+
+                    <div class="space-y-1.5 flex-1">
+                        <div class="flex items-center gap-1.5 text-[11px] text-amber-500 font-semibold">
+                            <i class="fa-solid fa-star text-[10px]"></i>
+                            <span>4.9 (1.2k đánh giá)</span>
+                        </div>
+
+                        <a href="/san-pham/${p.slug}" class="block">
+                            <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-1 leading-snug">
+                                ${p.name}
+                            </h3>
+                        </a>
+
+                        <div class="text-[11px] text-slate-400 font-medium truncate">
+                            ${p.screen_size ? `<span>${p.screen_size}" &bull; </span>` : ''}
+                            ${p.weight_grams ? `<span>${p.weight_grams < 1000 ? p.weight_grams + 'g' : (p.weight_grams/1000).toFixed(1) + 'kg'} &bull; </span>` : ''}
+                            <span>Chính hãng 100%</span>
+                        </div>
+                    </div>
+
+                    <div class="pt-3 mt-3 border-t border-slate-100">
+                        <div class="flex items-baseline justify-between gap-2 mb-3">
+                            <div>
+                                <span class="text-sm font-extrabold text-slate-900">${p.price_formatted}</span>
+                                ${p.is_on_sale ? `<span class="text-[11px] text-slate-400 line-through ml-1.5">${p.base_price_formatted}</span>` : ''}
+                            </div>
+                            <span class="text-[10px] text-emerald-600 font-medium flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Còn hàng
+                            </span>
+                        </div>
+
+                        <button 
+                            type="button"
+                            onclick="addToCart(${p.default_variant_id || p.id}, 1)"
+                            class="w-full py-2.5 px-4 rounded-full bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white text-xs font-bold transition-all text-center flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs hover:shadow-xs"
+                        >
+                            <span>Thêm vào giỏ</span>
+                            <span class="font-normal text-sm leading-none">+</span>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+
+            // Re-bind 3D tilt effects
+            if (window.initTiltEffects) window.initTiltEffects();
+        }
+    } catch (e) {
+        console.error('Lỗi khi chuyển tab sản phẩm:', e);
+    }
+}
+</script>
+</body>
+</html>
