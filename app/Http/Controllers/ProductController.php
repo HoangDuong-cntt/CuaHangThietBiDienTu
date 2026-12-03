@@ -94,7 +94,11 @@ class ProductController extends Controller
             ->with([
                 'brand',
                 'category',
-                'variants' => fn ($q) => $q->where('is_active', true),
+                'variants' => fn ($q) => $q->where('is_active', true)->with([
+                    'branchInventories' => fn ($bq) => $bq->where('stock_quantity', '>', 0)
+                        ->whereHas('branch', fn ($br) => $br->where('is_active', true))
+                        ->with('branch'),
+                ]),
                 'images' => fn ($q) => $q->orderBy('sort_order'),
                 'specifications.specification.group',
             ])

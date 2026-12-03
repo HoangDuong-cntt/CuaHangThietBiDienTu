@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Mail\OrderConfirmationMail;
+use App\Models\Branch;
 use App\Models\UserAddress;
+use App\Services\BranchInventoryService;
 use App\Services\CartService;
 use App\Services\CouponService;
 use App\Services\OrderService;
@@ -13,6 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -25,6 +28,7 @@ class CheckoutController extends Controller
         private readonly CouponService $couponService,
         private readonly OrderService $orderService,
         private readonly ShippingService $shippingService,
+        private readonly BranchInventoryService $branchInventoryService,
         private readonly VnpayService $vnpayService,
     ) {}
 
@@ -42,14 +46,43 @@ class CheckoutController extends Controller
             ->where('user_id', $request->user()->getKey())
             ->orderByDesc('is_default')
             ->get();
-        $storeOrigin = $this->shippingService->originAddress();
         $defaultAddressId = old('address_id', $addresses->firstWhere('is_default', true)?->id ?? $addresses->first()?->id);
         $selectedAddress = $defaultAddressId ? $addresses->firstWhere('id', (int) $defaultAddressId) : null;
-        $destProvince = (string) old('province', $selectedAddress?->province ?? $storeOrigin['province']);
+        $fallbackOrigin = $this->shippingService->originAddress();
+        $destProvince = (string) old('province', $selectedAddress?->province ?? $fallbackOrigin['province']);
+
+        $preferredBranchId = old('branch_id') ? (int) old('branch_id') : null;
+        $selectedBranch = $this->shippingService->resolveBestBranch(
+            $destProvince,
+            $items,
+            $preferredBranchId,
+            $this->branchInventoryService,
+        );
+        $storeOrigin = $this->shippingService->originAddress($selectedBranch);
+
+        $branchOptions = [];
+        if (Schema::hasTable('branches')) {
+            $branchOptions = Branch::query()
+                ->active()
+                ->orderByDesc('is_default')
+                ->orderBy('id')
+                ->get()
+                ->map(fn (Branch $b): array => [
+                    'id' => $b->id,
+                    'code' => $b->code,
+                    'name' => $b->name,
+                    'province' => $b->province,
+                    'full_address' => $b->full_address,
+                    'is_default' => $b->is_default,
+                    'has_stock' => $this->branchInventoryService->hasSufficientStock($b, $items),
+                ])
+                ->values()
+                ->all();
+        }
 
         $subtotal = (float) $items->sum('lineTotal');
         $weightGrams = $this->shippingService->calculateWeightGrams($items);
-        $shippingQuotes = $this->shippingService->quoteAllMethods($destProvince, $weightGrams, $subtotal);
+        $shippingQuotes = $this->shippingService->quoteAllMethods($destProvince, $weightGrams, $subtotal, $selectedBranch);
         $selectedShippingMethod = (string) $request->old('shipping_method', 'standard');
 
         if (! array_key_exists($selectedShippingMethod, $shippingQuotes) || ! $shippingQuotes[$selectedShippingMethod]['available']) {
@@ -80,6 +113,8 @@ class CheckoutController extends Controller
             'coupon' => $coupon,
             'discountAmount' => $coupon?->discountAmount ?? 0,
             'storeOrigin' => $storeOrigin,
+            'selectedBranchId' => $selectedBranch?->id,
+            'branchOptions' => $branchOptions,
             'shippingMethods' => $shippingQuotes,
             'selectedShippingMethod' => $selectedShippingMethod,
             'shippingFee' => $shippingQuotes[$selectedShippingMethod]['fee'],
@@ -99,8 +134,8 @@ class CheckoutController extends Controller
             return response()->json(['message' => 'Giỏ hàng đang trống.'], 422);
         }
 
-        $origin = $this->shippingService->originAddress();
-        $destProvince = $origin['province'];
+        $fallbackOrigin = $this->shippingService->originAddress();
+        $destProvince = $fallbackOrigin['province'];
 
         if ($request->filled('address_id')) {
             $address = UserAddress::query()
@@ -114,12 +149,22 @@ class CheckoutController extends Controller
             $destProvince = $request->string('province')->toString();
         }
 
+        $preferredBranchId = $request->filled('branch_id') ? $request->integer('branch_id') : null;
+        $branch = $this->shippingService->resolveBestBranch(
+            $destProvince,
+            $items,
+            $preferredBranchId,
+            $this->branchInventoryService,
+        );
+        $origin = $this->shippingService->originAddress($branch);
+
         $subtotal = (float) $items->sum('lineTotal');
         $weightGrams = $this->shippingService->calculateWeightGrams($items);
-        $quotes = $this->shippingService->quoteAllMethods($destProvince, $weightGrams, $subtotal);
+        $quotes = $this->shippingService->quoteAllMethods($destProvince, $weightGrams, $subtotal, $branch);
 
         return response()->json([
             'origin' => $origin,
+            'branch_id' => $branch?->id,
             'dest_province' => $destProvince,
             'weight_grams' => $weightGrams,
             'quotes' => $quotes,
@@ -167,6 +212,7 @@ class CheckoutController extends Controller
     {
         $validated = $request->validate([
             'address_id' => ['nullable', 'integer', 'exists:user_addresses,id'],
+            'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             'receiver_name' => ['required_without:address_id', 'nullable', 'string', 'max:255'],
             'receiver_phone' => ['required_without:address_id', 'nullable', 'string', 'max:20'],
             'province' => ['required_without:address_id', 'nullable', 'string', 'max:100'],
