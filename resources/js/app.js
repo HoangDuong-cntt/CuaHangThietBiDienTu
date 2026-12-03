@@ -44,6 +44,14 @@ function scheduleCartUpdate(input) {
     cartUpdateTimers.set(form, timer);
 }
 
+document.addEventListener('change', (event) => {
+    const input = event.target.closest('[data-auto-cart-update] input[name="quantity"]');
+
+    if (input) {
+        scheduleCartUpdate(input);
+    }
+});
+
 document.addEventListener('submit', async (event) => {
     const form = event.target.closest('[data-ajax-cart], [data-cart-add]');
 

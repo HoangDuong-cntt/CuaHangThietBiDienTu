@@ -7,6 +7,7 @@ use App\Models\StoreSetting;
 use App\Services\VietnamAddressService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class StoreSettingController extends Controller
@@ -19,6 +20,7 @@ class StoreSettingController extends Controller
         abort_unless($request->user()?->isAdmin(), 403, 'Chỉ Quản trị viên (Admin) mới có quyền cấu hình địa chỉ cửa hàng.');
 
         $weightSettings = StoreSetting::weightSettings();
+        $bankTransferDetails = StoreSetting::bankTransferDetails();
 
         return view('admin.settings.store', [
             'title' => 'Địa chỉ cửa hàng & Vận chuyển',
@@ -29,6 +31,12 @@ class StoreSettingController extends Controller
             'weightFreeThresholdGrams' => $weightSettings['free_threshold_grams'],
             'weightDefaultItemGrams' => $weightSettings['default_item_grams'],
             'zones' => StoreSetting::shippingZones(),
+            'bankTransferDetails' => $bankTransferDetails,
+            'bankTransferQrUrl' => $bankTransferDetails['qr_image_path'] !== ''
+                && Storage::disk('public')->exists($bankTransferDetails['qr_image_path'])
+                    ? asset('storage/'.$bankTransferDetails['qr_image_path'])
+                : null,
+            'sepayWebhookConfigured' => filled(config('services.sepay.webhook_secret')),
         ]);
     }
 
@@ -49,6 +57,10 @@ class StoreSettingController extends Controller
             'freeship_discount_amount' => ['required', 'integer', 'min:0'],
             'weight_free_threshold_grams' => ['sometimes', 'required', 'integer', 'min:0'],
             'weight_default_item_grams' => ['sometimes', 'required', 'integer', 'min:100'],
+            'bank_transfer_bank_name' => ['nullable', 'string', 'max:100'],
+            'bank_transfer_account_number' => ['nullable', 'string', 'max:50'],
+            'bank_transfer_account_name' => ['nullable', 'string', 'max:255'],
+            'bank_transfer_qr' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'zones' => ['sometimes', 'array'],
             'zones.*.extra_kg_fee' => ['required_with:zones', 'integer', 'min:0'],
             'zones.*.fees' => ['required_with:zones', 'array'],
@@ -68,6 +80,20 @@ class StoreSettingController extends Controller
         ]);
 
         $normalizedProvince = VietnamAddressService::normalizeTo34($validated['store_province']);
+        $currentBankTransferDetails = StoreSetting::bankTransferDetails();
+        $newQrImagePath = null;
+
+        if ($request->hasFile('bank_transfer_qr')) {
+            $storedQrImagePath = $request->file('bank_transfer_qr')->store('bank-transfer', 'public');
+
+            if (! is_string($storedQrImagePath) || $storedQrImagePath === '') {
+                return back()->withInput()->withErrors([
+                    'bank_transfer_qr' => 'Không thể lưu ảnh mã QR. Vui lòng thử lại.',
+                ]);
+            }
+
+            $newQrImagePath = $storedQrImagePath;
+        }
 
         $settingsToSave = [
             'store_name' => trim($validated['store_name']),
@@ -77,6 +103,10 @@ class StoreSettingController extends Controller
             'store_street_address' => trim($validated['store_street_address']),
             'freeship_min_subtotal' => (int) $validated['freeship_min_subtotal'],
             'freeship_discount_amount' => (int) $validated['freeship_discount_amount'],
+            'bank_transfer_bank_name' => trim((string) ($validated['bank_transfer_bank_name'] ?? '')),
+            'bank_transfer_account_number' => trim((string) ($validated['bank_transfer_account_number'] ?? '')),
+            'bank_transfer_account_name' => trim((string) ($validated['bank_transfer_account_name'] ?? '')),
+            'bank_transfer_qr_image_path' => $newQrImagePath ?? $currentBankTransferDetails['qr_image_path'],
         ];
 
         if (array_key_exists('weight_free_threshold_grams', $validated)) {
@@ -118,6 +148,10 @@ class StoreSettingController extends Controller
 
         StoreSetting::setMany($settingsToSave);
 
-        return back()->with('success', 'Đã cập nhật địa chỉ cửa hàng và chính sách vận chuyển thành công!');
+        if ($newQrImagePath !== null && $currentBankTransferDetails['qr_image_path'] !== '') {
+            Storage::disk('public')->delete($currentBankTransferDetails['qr_image_path']);
+        }
+
+        return back()->with('success', 'Đã cập nhật cấu hình cửa hàng, vận chuyển và chuyển khoản thành công!');
     }
 }

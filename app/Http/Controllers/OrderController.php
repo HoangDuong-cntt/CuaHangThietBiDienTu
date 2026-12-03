@@ -6,10 +6,12 @@ use App\Mail\OrderStatusUpdatedMail;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\ProductVariant;
+use App\Models\StoreSetting;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -34,7 +36,19 @@ class OrderController extends Controller
             ->where('user_id', $request->user()->getKey())
             ->firstOrFail();
 
-        return view('store.orders.show', ['order' => $order]);
+        $bankTransferDetails = $order->payment_method === 'bank_transfer'
+            ? StoreSetting::bankTransferDetails()
+            : null;
+
+        return view('store.orders.show', [
+            'order' => $order,
+            'bankTransferDetails' => $bankTransferDetails,
+            'bankTransferQrUrl' => $bankTransferDetails !== null
+                && $bankTransferDetails['qr_image_path'] !== ''
+                && Storage::disk('public')->exists($bankTransferDetails['qr_image_path'])
+                    ? asset('storage/'.$bankTransferDetails['qr_image_path'])
+                    : null,
+        ]);
     }
 
     public function cancel(Request $request, string $orderCode): RedirectResponse
@@ -56,6 +70,12 @@ class OrderController extends Controller
             if (! in_array($order->status, ['pending', 'confirmed'], true)) {
                 throw ValidationException::withMessages([
                     'cancel_reason' => 'Đơn hàng này không còn có thể hủy.',
+                ]);
+            }
+
+            if ($order->payment_method === 'bank_transfer' && $order->payment_status === 'paid') {
+                throw ValidationException::withMessages([
+                    'cancel_reason' => 'Đơn hàng đã thanh toán chuyển khoản. Vui lòng liên hệ cửa hàng để được hỗ trợ hủy hoặc hoàn tiền.',
                 ]);
             }
 

@@ -53,4 +53,8 @@ return [
         'return_url' => env('VNPAY_RETURN_URL', env('APP_URL').'/payments/vnpay/return'),
     ],
 
+    'sepay' => [
+        'webhook_secret' => env('SEPAY_WEBHOOK_SECRET'),
+    ],
+
 ];

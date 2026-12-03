@@ -7,6 +7,7 @@ use App\Models\UserAddress;
 use App\Services\CartService;
 use App\Services\CouponService;
 use App\Services\OrderService;
+use App\Services\SepayPaymentService;
 use App\Services\ShippingService;
 use App\Services\VnpayService;
 use Illuminate\Http\JsonResponse;
@@ -24,6 +25,7 @@ class CheckoutController extends Controller
         private readonly CartService $cartService,
         private readonly CouponService $couponService,
         private readonly OrderService $orderService,
+        private readonly SepayPaymentService $sepayPaymentService,
         private readonly ShippingService $shippingService,
         private readonly VnpayService $vnpayService,
     ) {}
@@ -85,6 +87,7 @@ class CheckoutController extends Controller
             'shippingFee' => $shippingQuotes[$selectedShippingMethod]['fee'],
             'addresses' => $addresses,
             'vnpayEnabled' => $this->vnpayService->isConfigured(),
+            'bankTransferEnabled' => $this->sepayPaymentService->isConfigured(),
         ]);
     }
 
@@ -175,7 +178,7 @@ class CheckoutController extends Controller
             'street_address' => ['required_without:address_id', 'nullable', 'string', 'max:255'],
             'note' => ['nullable', 'string', 'max:2000'],
             'shipping_method' => ['required', 'string', Rule::in(array_keys(config('store.shipping_methods', [])))],
-            'payment_method' => ['required', 'in:cod,vnpay'],
+            'payment_method' => ['required', 'in:cod,vnpay,bank_transfer'],
         ], [
             'address_id.integer' => 'Địa chỉ nhận hàng đã chọn không hợp lệ.',
             'address_id.exists' => 'Địa chỉ nhận hàng đã chọn không tồn tại.',
@@ -210,6 +213,12 @@ class CheckoutController extends Controller
             ])->withInput();
         }
 
+        if ($validated['payment_method'] === 'bank_transfer' && ! $this->sepayPaymentService->isConfigured()) {
+            return back()->withErrors([
+                'payment_method' => 'Phương thức chuyển khoản QR chưa được cấu hình đầy đủ.',
+            ])->withInput();
+        }
+
         $order = $this->orderService->placeOrder($request->user(), $validated);
         $request->session()->forget(self::COUPON_SESSION_KEY);
         Mail::to($request->user()->email)->queue(new OrderConfirmationMail($order));
@@ -218,6 +227,12 @@ class CheckoutController extends Controller
             $transaction = $order->paymentTransactions->last();
 
             return redirect()->away($this->vnpayService->paymentUrl($order, $transaction, (string) $request->ip()));
+        }
+
+        if ($order->payment_method === 'bank_transfer') {
+            return redirect()
+                ->route('orders.show', ['orderCode' => $order->order_code])
+                ->with('status', 'Đơn hàng đã tạo. Vui lòng chuyển khoản theo thông tin và mã QR bên dưới.');
         }
 
         return redirect()

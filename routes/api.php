@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AiAssistantController;
 use App\Http\Controllers\Api\CouponApiController;
+use App\Http\Controllers\Api\SepayWebhookController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\ProductComparisonController;
 use Illuminate\Http\Request;
@@ -10,6 +11,10 @@ use Illuminate\Support\Facades\Route;
 Route::get('/user', function (Request $request) {
     return $request->user();
 })->middleware('auth:sanctum');
+
+Route::post('/payments/sepay/webhook', [SepayWebhookController::class, 'receive'])
+    ->middleware('throttle:120,1')
+    ->name('payments.sepay.webhook');
 
 // Trợ lý AI (Gemini)
 Route::prefix('ai')->group(function () {
