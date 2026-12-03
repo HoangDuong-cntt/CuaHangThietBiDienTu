@@ -8,68 +8,68 @@
     <!-- ==================== 1. HERO SECTION SLIDER (MAY TINH -> DIEN THOAI -> BAN PHIM -> MAY TINH BANG) ==================== -->
     <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         @php
-            $heroSlides = [
-                [
-                    'key' => 'laptop',
-                    'label' => 'Máy tính',
-                    'eyebrow' => 'Máy tính thế hệ mới. Thiết kế từ tương lai.',
-                    'title_line1' => 'Nâng tầm công việc.',
-                    'title_line2' => 'Khởi nguồn cảm hứng.',
-                    'desc_line1' => 'Thiết bị bạn yêu. Hiệu năng bạn cần.',
-                    'desc_line2' => 'Khám phá lựa chọn phù hợp cho mỗi ngày.',
-                    'cta_text' => 'Khám phá máy tính',
-                    'cta_url' => route('shop.index', ['category' => 'laptop']),
-                    'price' => '18.990.000đ',
-                    'note' => 'Trả góp 0% • Bảo hành chính hãng 12-24 tháng',
-                    'image' => asset('images/hero-macbook-2026.jpg'),
-                    'alt' => 'Máy tính xách tay thế hệ mới tại D&D.',
-                ],
-                [
-                    'key' => 'phone',
-                    'label' => 'Điện thoại',
-                    'eyebrow' => 'Điện thoại thế hệ mới. Thiết kế đẳng cấp.',
-                    'title_line1' => 'Chuẩn mực nhiếp ảnh.',
-                    'title_line2' => 'Sức mạnh trong tay.',
-                    'desc_line1' => 'Màn hình OLED sắc nét, tần số quét mượt mà.',
-                    'desc_line2' => 'Hiệu năng chip flagship vượt trội cho từng khoảnh khắc.',
-                    'cta_text' => 'Khám phá điện thoại',
-                    'cta_url' => route('shop.index', ['category' => 'dien-thoai']),
-                    'price' => '21.990.000đ',
-                    'note' => 'Thu cũ đổi mới trợ giá cao • Bảo hành chính hãng 12 tháng',
-                    'image' => asset('images/catalog/phone-flagship.jpg'),
-                    'alt' => 'Điện thoại thông minh chính hãng tại D&D.',
-                ],
-                [
-                    'key' => 'keyboard',
-                    'label' => 'Bàn phím',
-                    'eyebrow' => 'Bàn phím cơ không dây. Gõ êm chuẩn studio.',
-                    'title_line1' => 'Cảm giác gõ tinh tế.',
-                    'title_line2' => 'Tối giản góc làm việc.',
-                    'desc_line1' => 'Khung nhôm nguyên khối kết nối đa thiết bị.',
-                    'desc_line2' => 'Phản hồi mượt mà, pin bền bỉ nhiều tuần liên tục.',
-                    'cta_text' => 'Khám phá bàn phím',
-                    'cta_url' => route('shop.index', ['category' => 'phu-kien']),
-                    'price' => '1.890.000đ',
-                    'note' => 'Bảo hành 1 đổi 1 chính hãng • Giao nhanh 2 giờ',
-                    'image' => asset('images/catalog/accessories-kit.jpg'),
-                    'alt' => 'Bàn phím & chuột không dây cao cấp tại D&D.',
-                ],
-                [
-                    'key' => 'tablet',
-                    'label' => 'Máy tính bảng',
-                    'eyebrow' => 'Máy tính bảng thế hệ mới. Siêu mỏng, siêu mạnh.',
-                    'title_line1' => 'Sáng tạo mọi lúc.',
-                    'title_line2' => 'Mỏng nhẹ từng đường nét.',
-                    'desc_line1' => 'Màn hình sắc nét chuẩn màu chuyên nghiệp.',
-                    'desc_line2' => 'Linh hoạt biến hóa cho học tập, thiết kế và giải trí.',
-                    'cta_text' => 'Khám phá máy tính bảng',
-                    'cta_url' => route('shop.index', ['category' => 'may-tinh-bang']),
-                    'price' => '14.990.000đ',
-                    'note' => 'Tặng ưu đãi bút & bàn phím rời • Trả góp 0%',
-                    'image' => asset('images/catalog/tablet-pro.jpg'),
-                    'alt' => 'Máy tính bảng chính hãng tại D&D.',
-                ],
-            ];
+        $heroSlides = [
+        [
+        'key' => 'laptop',
+        'label' => 'Máy tính',
+        'eyebrow' => 'Máy tính thế hệ mới. Thiết kế từ tương lai.',
+        'title_line1' => 'Nâng tầm công việc.',
+        'title_line2' => 'Khởi nguồn cảm hứng.',
+        'desc_line1' => 'Thiết bị bạn yêu. Hiệu năng bạn cần.',
+        'desc_line2' => 'Khám phá lựa chọn phù hợp cho mỗi ngày.',
+        'cta_text' => 'Khám phá máy tính',
+        'cta_url' => route('shop.index', ['category' => 'laptop']),
+        'price' => '18.990.000đ',
+        'note' => 'Trả góp 0% • Bảo hành chính hãng 12-24 tháng',
+        'image' => asset('images/hero-macbook-2026.jpg'),
+        'alt' => 'Máy tính xách tay thế hệ mới tại D&D.',
+        ],
+        [
+        'key' => 'phone',
+        'label' => 'Điện thoại',
+        'eyebrow' => 'Điện thoại thế hệ mới. Thiết kế đẳng cấp.',
+        'title_line1' => 'Chuẩn mực nhiếp ảnh.',
+        'title_line2' => 'Sức mạnh trong tay.',
+        'desc_line1' => 'Màn hình OLED sắc nét, tần số quét mượt mà.',
+        'desc_line2' => 'Hiệu năng chip flagship vượt trội cho từng khoảnh khắc.',
+        'cta_text' => 'Khám phá điện thoại',
+        'cta_url' => route('shop.index', ['category' => 'dien-thoai']),
+        'price' => '21.990.000đ',
+        'note' => 'Thu cũ đổi mới trợ giá cao • Bảo hành chính hãng 12 tháng',
+        'image' => asset('images/catalog/phone-flagship.jpg'),
+        'alt' => 'Điện thoại thông minh chính hãng tại D&D.',
+        ],
+        [
+        'key' => 'keyboard',
+        'label' => 'Bàn phím',
+        'eyebrow' => 'Bàn phím cơ không dây. Gõ êm chuẩn studio.',
+        'title_line1' => 'Cảm giác gõ tinh tế.',
+        'title_line2' => 'Tối giản góc làm việc.',
+        'desc_line1' => 'Khung nhôm nguyên khối kết nối đa thiết bị.',
+        'desc_line2' => 'Phản hồi mượt mà, pin bền bỉ nhiều tuần liên tục.',
+        'cta_text' => 'Khám phá bàn phím',
+        'cta_url' => route('shop.index', ['category' => 'phu-kien']),
+        'price' => '1.890.000đ',
+        'note' => 'Bảo hành 1 đổi 1 chính hãng • Giao nhanh 2 giờ',
+        'image' => asset('images/catalog/accessories-kit.jpg'),
+        'alt' => 'Bàn phím & chuột không dây cao cấp tại D&D.',
+        ],
+        [
+        'key' => 'tablet',
+        'label' => 'Máy tính bảng',
+        'eyebrow' => 'Máy tính bảng thế hệ mới. Siêu mỏng, siêu mạnh.',
+        'title_line1' => 'Sáng tạo mọi lúc.',
+        'title_line2' => 'Mỏng nhẹ từng đường nét.',
+        'desc_line1' => 'Màn hình sắc nét chuẩn màu chuyên nghiệp.',
+        'desc_line2' => 'Linh hoạt biến hóa cho học tập, thiết kế và giải trí.',
+        'cta_text' => 'Khám phá máy tính bảng',
+        'cta_url' => route('shop.index', ['category' => 'may-tinh-bang']),
+        'price' => '14.990.000đ',
+        'note' => 'Tặng ưu đãi bút & bàn phím rời • Trả góp 0%',
+        'image' => asset('images/catalog/tablet-pro.jpg'),
+        'alt' => 'Máy tính bảng chính hãng tại D&D.',
+        ],
+        ];
         @endphp
 
         <div id="hero-banner-container" class="relative overflow-hidden rounded-3xl bg-[#F5F7FA] border border-slate-200/60 shadow-xs">
@@ -96,20 +96,18 @@
                         </p>
 
                         <div class="flex flex-wrap items-center gap-3.5 pt-2">
-                            <a 
+                            <a
                                 id="hero-cta-link"
-                                href="{{ $heroSlides[0]['cta_url'] }}" 
-                                class="px-7 py-3.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all shadow-md shadow-blue-600/20 flex items-center gap-2 hover:-translate-y-0.5"
-                            >
+                                href="{{ $heroSlides[0]['cta_url'] }}"
+                                class="px-7 py-3.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all shadow-md shadow-blue-600/20 flex items-center gap-2 hover:-translate-y-0.5">
                                 <span id="hero-cta-text">{{ $heroSlides[0]['cta_text'] }}</span>
                                 <span class="text-xs">&rarr;</span>
                             </a>
 
-                            <button 
-                                type="button" 
+                            <button
+                                type="button"
                                 onclick="window.SmartTechAI && window.SmartTechAI.openChat();"
-                                class="px-6 py-3.5 rounded-full bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold border border-slate-200/90 shadow-2xs transition-all flex items-center gap-2 cursor-pointer hover:-translate-y-0.5"
-                            >
+                                class="px-6 py-3.5 rounded-full bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold border border-slate-200/90 shadow-2xs transition-all flex items-center gap-2 cursor-pointer hover:-translate-y-0.5">
                                 <i class="fa-solid fa-headset text-slate-400 text-xs"></i>
                                 <span>Tư vấn chọn máy</span>
                             </button>
@@ -129,14 +127,13 @@
                     <!-- Slide Navigation Pills (MacBook | iPhone | Bàn phím | Máy tính bảng) -->
                     <div class="flex flex-wrap items-center gap-2 pt-2" role="tablist" aria-label="Sản phẩm nổi bật">
                         @foreach($heroSlides as $idx => $slide)
-                            <button
-                                type="button"
-                                onclick="window.goToHeroSlide({{ $idx }})"
-                                data-hero-dot="{{ $idx }}"
-                                class="hero-slide-pill px-3.5 py-1.5 rounded-full text-[11px] font-bold transition-all cursor-pointer {{ $idx === 0 ? 'bg-slate-900 text-white shadow-xs' : 'bg-white/80 hover:bg-white text-slate-600 border border-slate-200/80' }}"
-                            >
-                                {{ $slide['label'] }}
-                            </button>
+                        <button
+                            type="button"
+                            onclick="window.goToHeroSlide({ $idx })"
+                            data-hero-dot="{{ $idx }}"
+                            class="hero-slide-pill px-3.5 py-1.5 rounded-full text-[11px] font-bold transition-all cursor-pointer {{ $idx === 0 ? 'bg-slate-900 text-white shadow-xs' : 'bg-white/80 hover:bg-white text-slate-600 border border-slate-200/80' }}">
+                            {{ $slide['label'] }}
+                        </button>
                         @endforeach
                     </div>
                 </div>
@@ -146,13 +143,12 @@
                     <!-- Sliding Track -->
                     <div id="hero-slide-track" class="absolute inset-0 flex w-full h-full transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]">
                         @foreach($heroSlides as $idx => $slide)
-                            <div class="w-full h-full shrink-0 relative overflow-hidden">
-                                <img
-                                    src="{{ $slide['image'] }}"
-                                    alt="{{ $slide['alt'] }}"
-                                    class="hero-parallax-img w-full h-full object-cover object-center transition-transform duration-500 ease-out scale-[1.03] will-change-transform"
-                                >
-                            </div>
+                        <div class="w-full h-full shrink-0 relative overflow-hidden">
+                            <img
+                                src="{{ $slide['image'] }}"
+                                alt="{{ $slide['alt'] }}"
+                                class="hero-parallax-img w-full h-full object-cover object-center transition-transform duration-500 ease-out scale-[1.03] will-change-transform">
+                        </div>
                         @endforeach
                     </div>
 
@@ -166,16 +162,14 @@
                             type="button"
                             onclick="window.prevHeroSlide()"
                             class="w-9 h-9 rounded-full dnd-glass hover:bg-white text-slate-700 hover:text-blue-600 flex items-center justify-center transition-all shadow-xs cursor-pointer"
-                            aria-label="Slide trước"
-                        >
+                            aria-label="Slide trước">
                             <i class="fa-solid fa-chevron-left text-xs"></i>
                         </button>
                         <button
                             type="button"
                             onclick="window.nextHeroSlide()"
                             class="w-9 h-9 rounded-full dnd-glass hover:bg-white text-slate-700 hover:text-blue-600 flex items-center justify-center transition-all shadow-xs cursor-pointer"
-                            aria-label="Slide tiếp theo"
-                        >
+                            aria-label="Slide tiếp theo">
                             <i class="fa-solid fa-chevron-right text-xs"></i>
                         </button>
                     </div>
@@ -249,11 +243,10 @@
 
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
             <!-- Máy tính xách tay -->
-            <a 
+            <a
                 href="{{ route('shop.index', ['category' => 'laptop']) }}"
                 class="tilt-card group p-5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-blue-300 shadow-2xs transition-all flex flex-col items-center text-center"
-                data-tilt
-            >
+                data-tilt>
                 <div class="w-12 h-12 rounded-xl bg-slate-50 group-hover:bg-blue-600 text-slate-600 group-hover:text-white flex items-center justify-center text-xl mb-3 transition-colors shadow-2xs">
                     <i class="fa-solid fa-laptop"></i>
                 </div>
@@ -263,11 +256,10 @@
             </a>
 
             <!-- Điện thoại -->
-            <a 
+            <a
                 href="{{ route('shop.index', ['category' => 'dien-thoai']) }}"
                 class="tilt-card group p-5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-blue-300 shadow-2xs transition-all flex flex-col items-center text-center"
-                data-tilt
-            >
+                data-tilt>
                 <div class="w-12 h-12 rounded-xl bg-slate-50 group-hover:bg-blue-600 text-slate-600 group-hover:text-white flex items-center justify-center text-xl mb-3 transition-colors shadow-2xs">
                     <i class="fa-solid fa-mobile-screen-button"></i>
                 </div>
@@ -277,11 +269,10 @@
             </a>
 
             <!-- Máy tính bảng -->
-            <a 
+            <a
                 href="{{ route('shop.index', ['category' => 'may-tinh-bang']) }}"
                 class="tilt-card group p-5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-blue-300 shadow-2xs transition-all flex flex-col items-center text-center"
-                data-tilt
-            >
+                data-tilt>
                 <div class="w-12 h-12 rounded-xl bg-slate-50 group-hover:bg-blue-600 text-slate-600 group-hover:text-white flex items-center justify-center text-xl mb-3 transition-colors shadow-2xs">
                     <i class="fa-solid fa-tablet-screen-button"></i>
                 </div>
@@ -291,11 +282,10 @@
             </a>
 
             <!-- Màn hình -->
-            <a 
+            <a
                 href="{{ route('shop.index', ['category' => 'laptop-do-hoa']) }}"
                 class="tilt-card group p-5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-blue-300 shadow-2xs transition-all flex flex-col items-center text-center"
-                data-tilt
-            >
+                data-tilt>
                 <div class="w-12 h-12 rounded-xl bg-slate-50 group-hover:bg-blue-600 text-slate-600 group-hover:text-white flex items-center justify-center text-xl mb-3 transition-colors shadow-2xs">
                     <i class="fa-solid fa-desktop"></i>
                 </div>
@@ -305,11 +295,10 @@
             </a>
 
             <!-- Âm thanh -->
-            <a 
+            <a
                 href="{{ route('shop.index', ['category' => 'am-thanh']) }}"
                 class="tilt-card group p-5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-blue-300 shadow-2xs transition-all flex flex-col items-center text-center"
-                data-tilt
-            >
+                data-tilt>
                 <div class="w-12 h-12 rounded-xl bg-slate-50 group-hover:bg-blue-600 text-slate-600 group-hover:text-white flex items-center justify-center text-xl mb-3 transition-colors shadow-2xs">
                     <i class="fa-solid fa-headphones"></i>
                 </div>
@@ -319,11 +308,10 @@
             </a>
 
             <!-- Phụ kiện -->
-            <a 
+            <a
                 href="{{ route('shop.index', ['category' => 'phu-kien']) }}"
                 class="tilt-card group p-5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-blue-300 shadow-2xs transition-all flex flex-col items-center text-center"
-                data-tilt
-            >
+                data-tilt>
                 <div class="w-12 h-12 rounded-xl bg-slate-50 group-hover:bg-blue-600 text-slate-600 group-hover:text-white flex items-center justify-center text-xl mb-3 transition-colors shadow-2xs">
                     <i class="fa-solid fa-computer-mouse"></i>
                 </div>
@@ -349,36 +337,32 @@
 
         <!-- Filter Tabs matching screenshot: Nổi bật | Học tập & làm việc | Sáng tạo nội dung | Giải trí (Pill shape) -->
         <div class="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none mb-6">
-            <button 
-                type="button" 
+            <button
+                type="button"
                 onclick="switchFeaturedTab('featured', this)"
                 class="tab-btn px-5 py-2 rounded-full text-xs font-bold transition-all bg-slate-900 text-white shadow-xs cursor-pointer"
-                data-tab="featured"
-            >
+                data-tab="featured">
                 Nổi bật
             </button>
-            <button 
-                type="button" 
+            <button
+                type="button"
                 onclick="switchFeaturedTab('study', this)"
                 class="tab-btn px-5 py-2 rounded-full text-xs font-medium transition-all bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
-                data-tab="study"
-            >
+                data-tab="study">
                 Học tập &amp; làm việc
             </button>
-            <button 
-                type="button" 
+            <button
+                type="button"
                 onclick="switchFeaturedTab('creative', this)"
                 class="tab-btn px-5 py-2 rounded-full text-xs font-medium transition-all bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
-                data-tab="creative"
-            >
+                data-tab="creative">
                 Sáng tạo nội dung
             </button>
-            <button 
-                type="button" 
+            <button
+                type="button"
                 onclick="switchFeaturedTab('entertainment', this)"
                 class="tab-btn px-5 py-2 rounded-full text-xs font-medium transition-all bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
-                data-tab="entertainment"
-            >
+                data-tab="entertainment">
                 Giải trí
             </button>
         </div>
@@ -386,13 +370,13 @@
         <!-- Featured Products Grid (4 columns with 3D Tilt micro-interaction) -->
         <div id="featured-products-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             @php
-                $badges = ['Bán chạy', 'Tiết kiệm 2 triệu', 'Giảm 15%', 'Lựa chọn của D&D'];
-                $badgeColors = [
-                    'bg-blue-50 text-blue-600 border-blue-100',
-                    'bg-amber-50 text-amber-700 border-amber-100',
-                    'bg-orange-50 text-orange-600 border-orange-100',
-                    'bg-teal-50 text-teal-700 border-teal-100',
-                ];
+            $badges = ['Bán chạy', 'Tiết kiệm 2 triệu', 'Giảm 15%', 'Lựa chọn của D&D'];
+            $badgeColors = [
+            'bg-blue-50 text-blue-600 border-blue-100',
+            'bg-amber-50 text-amber-700 border-amber-100',
+            'bg-orange-50 text-orange-600 border-orange-100',
+            'bg-teal-50 text-teal-700 border-teal-100',
+            ];
             @endphp
 
             @foreach($featuredProducts as $index => $product)
@@ -402,7 +386,7 @@
                 $isWishlisted = in_array($product['id'], $wishlistProductIds ?? [], true);
             @endphp
             <div class="tilt-card group relative rounded-2xl bg-white p-4 border border-slate-200/80 hover:border-slate-300 shadow-2xs transition-all flex flex-col justify-between" data-tilt>
-                
+
                 <!-- Badge on top-left -->
                 <div class="absolute top-6 left-6 z-10">
                     <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border {{ $badgeColor }} shadow-2xs">
@@ -424,12 +408,11 @@
 
                 <!-- Product Thumbnail linked to PDP -->
                 <a href="{{ route('products.show', $product['slug']) }}" class="w-full h-48 rounded-2xl bg-[#F1F5F9] overflow-hidden mb-3.5 block relative">
-                    <img 
-                        src="{{ $product['image_url'] }}" 
-                        alt="{{ $product['name'] }}" 
+                    <img
+                        src="{{ $product['image_url'] }}"
+                        alt="{{ $product['name'] }}"
                         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
-                        onerror="this.src='/images/placeholder.svg'"
-                    >
+                        onerror="this.src='/images/placeholder.svg'">
                 </a>
 
                 <!-- Info -->
@@ -448,12 +431,12 @@
                     <!-- Specs details matching screenshot: 16GB bộ nhớ · 512GB lưu trữ -->
                     <div class="text-[11px] text-slate-400 font-medium truncate">
                         @if(!empty($product['screen_size']))
-                            <span>{{ $product['screen_size'] }}" &bull; </span>
+                        <span>{{ $product['screen_size'] }}" &bull; </span>
                         @endif
                         @if(!empty($product['weight_grams']))
-                            <span>{{ $product['weight_grams'] < 1000 ? $product['weight_grams'].'g' : number_format($product['weight_grams']/1000, 1).'kg' }} &bull; </span>
+                        <span>{{ $product['weight_grams'] < 1000 ? $product['weight_grams'].'g' : number_format($product['weight_grams']/1000, 1).'kg' }} &bull; </span>
                         @endif
-                        <span>Chính hãng 100%</span>
+                        <span>{{ $product['warranty_months'] > 0 ? $product['warranty_months'] . ' tháng bảo hành' : 'Không bảo hành' }}</span>
                     </div>
                 </div>
 
@@ -465,9 +448,9 @@
                                 {{ $product['price_formatted'] }}
                             </span>
                             @if($product['is_on_sale'])
-                                <span class="text-[11px] text-slate-400 line-through ml-1.5">
-                                    {{ $product['base_price_formatted'] }}
-                                </span>
+                            <span class="text-[11px] text-slate-400 line-through ml-1.5">
+                                {{ $product['base_price_formatted'] }}
+                            </span>
                             @endif
                         </div>
                         <span class="text-[10px] text-emerald-600 font-medium flex items-center gap-1">
@@ -476,11 +459,10 @@
                     </div>
 
                     <!-- Button: + Thêm vào giỏ (Pill shape matching mockup) -->
-                    <button 
+                    <button
                         type="button"
                         onclick="addToCart({{ $product['default_variant_id'] ?? $product['id'] }}, 1)"
-                        class="w-full py-2.5 px-4 rounded-full bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white text-xs font-bold transition-all text-center flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs hover:shadow-xs"
-                    >
+                        class="w-full py-2.5 px-4 rounded-full bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white text-xs font-bold transition-all text-center flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs hover:shadow-xs">
                         <span>Thêm vào giỏ</span>
                         <span class="font-normal text-sm leading-none">+</span>
                     </button>
@@ -511,11 +493,10 @@
                     </p>
 
                     <div class="pt-2">
-                        <button 
-                            type="button" 
+                        <button
+                            type="button"
                             onclick="window.SmartTechAI && window.SmartTechAI.openChat();"
-                            class="px-6 py-3 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-bold shadow-md shadow-purple-600/20 transition-all flex items-center gap-2 cursor-pointer hover:-translate-y-0.5"
-                        >
+                            class="px-6 py-3 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-bold shadow-md shadow-purple-600/20 transition-all flex items-center gap-2 cursor-pointer hover:-translate-y-0.5">
                             <span>Tìm thiết bị phù hợp</span>
                             <span class="text-xs">&rarr;</span>
                         </button>
@@ -546,24 +527,21 @@
 
                             <!-- Clickable Filter Chips (Kết nối trực tiếp vào bộ lọc shop) -->
                             <div class="flex flex-wrap gap-1.5 pt-0.5">
-                                <a 
-                                    href="{{ route('shop.index', ['category' => 'laptop-do-hoa']) }}" 
-                                    class="px-3 py-1 rounded-full bg-white hover:bg-purple-600 hover:text-white text-slate-600 font-medium text-[10px] border border-slate-200 transition-colors shadow-2xs"
-                                >
+                                <a
+                                    href="{{ route('shop.index', ['category' => 'laptop-do-hoa']) }}"
+                                    class="px-3 py-1 rounded-full bg-white hover:bg-purple-600 hover:text-white text-slate-600 font-medium text-[10px] border border-slate-200 transition-colors shadow-2xs">
                                     Màn hình chuẩn màu
                                 </a>
 
-                                <a 
-                                    href="{{ route('shop.index', ['category' => 'laptop']) }}" 
-                                    class="px-3 py-1 rounded-full bg-white hover:bg-purple-600 hover:text-white text-slate-600 font-medium text-[10px] border border-slate-200 transition-colors shadow-2xs"
-                                >
+                                <a
+                                    href="{{ route('shop.index', ['category' => 'laptop']) }}"
+                                    class="px-3 py-1 rounded-full bg-white hover:bg-purple-600 hover:text-white text-slate-600 font-medium text-[10px] border border-slate-200 transition-colors shadow-2xs">
                                     Bộ nhớ 16GB
                                 </a>
 
-                                <a 
-                                    href="{{ route('shop.index', ['weight' => 'ultralight']) }}" 
-                                    class="px-3 py-1 rounded-full bg-white hover:bg-purple-600 hover:text-white text-slate-600 font-medium text-[10px] border border-slate-200 transition-colors shadow-2xs"
-                                >
+                                <a
+                                    href="{{ route('shop.index', ['weight' => 'ultralight']) }}"
+                                    class="px-3 py-1 rounded-full bg-white hover:bg-purple-600 hover:text-white text-slate-600 font-medium text-[10px] border border-slate-200 transition-colors shadow-2xs">
                                     Mỏng nhẹ
                                 </a>
                             </div>
@@ -598,12 +576,11 @@
             <!-- Article 1: Gọn một góc bàn -->
             <a href="{{ route('tech-corner.show', 'minimalist-workspace') }}" class="tilt-card rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-md transition-all group block" data-tilt>
                 <div class="h-48 bg-[#F8FAFC] overflow-hidden relative">
-                    <img 
-                        src="{{ asset('images/blog-workspace.jpg') }}" 
-                        alt="Gọn một góc bàn. Rộng một khoảng sáng tạo." 
+                    <img
+                        src="{{ asset('images/blog-workspace.jpg') }}"
+                        alt="Gọn một góc bàn. Rộng một khoảng sáng tạo."
                         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
-                        onerror="this.src='/images/placeholder.svg'"
-                    >
+                        onerror="this.src='/images/placeholder.svg'">
                 </div>
                 <div class="p-5 space-y-2">
                     <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
@@ -622,12 +599,11 @@
             <!-- Article 2: Chọn máy tính đầu tiên -->
             <a href="{{ route('tech-corner.show', 'choosing-your-first-computer') }}" class="tilt-card rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-md transition-all group block" data-tilt>
                 <div class="h-48 bg-[#F8FAFC] overflow-hidden relative">
-                    <img 
-                        src="{{ asset('images/blog-first-laptop.jpg') }}" 
-                        alt="Chọn máy tính đầu tiên: Bắt đầu từ điều bạn cần." 
+                    <img
+                        src="{{ asset('images/blog-first-laptop.jpg') }}"
+                        alt="Chọn máy tính đầu tiên: Bắt đầu từ điều bạn cần."
                         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
-                        onerror="this.src='/images/placeholder.svg'"
-                    >
+                        onerror="this.src='/images/placeholder.svg'">
                 </div>
                 <div class="p-5 space-y-2">
                     <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
@@ -646,12 +622,11 @@
             <!-- Article 3: Pin bền hơn -->
             <a href="{{ route('tech-corner.show', 'everyday-battery-care') }}" class="tilt-card rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-md transition-all group block" data-tilt>
                 <div class="h-48 bg-[#F8FAFC] overflow-hidden relative">
-                    <img 
-                        src="{{ asset('images/blog-battery-habits.jpg') }}" 
-                        alt="Pin bền hơn từ những thói quen nhỏ mỗi ngày." 
+                    <img
+                        src="{{ asset('images/blog-battery-habits.jpg') }}"
+                        alt="Pin bền hơn từ những thói quen nhỏ mỗi ngày."
                         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
-                        onerror="this.src='/images/placeholder.svg'"
-                    >
+                        onerror="this.src='/images/placeholder.svg'">
                 </div>
                 <div class="p-5 space-y-2">
                     <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
@@ -679,16 +654,14 @@
 
             <div class="w-full md:w-auto max-w-md shrink-0">
                 <form onsubmit="event.preventDefault(); window.showToast('Cảm ơn bạn đã đăng ký nhận tin từ D&D.!'); this.reset();" class="flex flex-col sm:flex-row gap-2">
-                    <input 
-                        type="email" 
-                        placeholder="Địa chỉ thư điện tử của bạn" 
+                    <input
+                        type="email"
+                        placeholder="Địa chỉ thư điện tử của bạn"
                         required
-                        class="px-5 py-3 rounded-full bg-white border border-slate-200 text-slate-800 placeholder-slate-400 text-xs focus:outline-hidden focus:border-blue-500 w-full sm:w-64 shadow-2xs"
-                    >
-                    <button 
-                        type="submit" 
-                        class="px-6 py-3 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors whitespace-nowrap shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
-                    >
+                        class="px-5 py-3 rounded-full bg-white border border-slate-200 text-slate-800 placeholder-slate-400 text-xs focus:outline-hidden focus:border-blue-500 w-full sm:w-64 shadow-2xs">
+                    <button
+                        type="submit"
+                        class="px-6 py-3 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors whitespace-nowrap shadow-xs cursor-pointer flex items-center justify-center gap-1.5">
                         <span>Đăng ký nhận tin</span>
                         <span class="text-xs">&rarr;</span>
                     </button>
@@ -702,147 +675,151 @@
 
 @push('scripts')
 <script>
-// ==================== HERO SLIDER + PARALLAX MICRO-INTERACTION ====================
-(function initHeroSlider() {
-    const slides = @json($heroSlides);
-    const track = document.getElementById('hero-slide-track');
-    const textBox = document.getElementById('hero-text-content');
-    const banner = document.getElementById('hero-banner-container');
-    if (!track || !slides.length) return;
+    // ==================== HERO SLIDER + PARALLAX MICRO-INTERACTION ====================
+    (function initHeroSlider() {
+        const slides = @json($heroSlides);
+        const track = document.getElementById('hero-slide-track');
+        const textBox = document.getElementById('hero-text-content');
+        const banner = document.getElementById('hero-banner-container');
+        if (!track || !slides.length) return;
 
-    const eyebrowEl = document.getElementById('hero-eyebrow');
-    const title1El = document.getElementById('hero-title-1');
-    const title2El = document.getElementById('hero-title-2');
-    const desc1El = document.getElementById('hero-desc-1');
-    const desc2El = document.getElementById('hero-desc-2');
-    const ctaLinkEl = document.getElementById('hero-cta-link');
-    const ctaTextEl = document.getElementById('hero-cta-text');
-    const priceEl = document.getElementById('hero-price');
-    const noteEl = document.getElementById('hero-note');
-    const pills = document.querySelectorAll('.hero-slide-pill');
-    const parallaxImgs = document.querySelectorAll('.hero-parallax-img');
+        const eyebrowEl = document.getElementById('hero-eyebrow');
+        const title1El = document.getElementById('hero-title-1');
+        const title2El = document.getElementById('hero-title-2');
+        const desc1El = document.getElementById('hero-desc-1');
+        const desc2El = document.getElementById('hero-desc-2');
+        const ctaLinkEl = document.getElementById('hero-cta-link');
+        const ctaTextEl = document.getElementById('hero-cta-text');
+        const priceEl = document.getElementById('hero-price');
+        const noteEl = document.getElementById('hero-note');
+        const pills = document.querySelectorAll('.hero-slide-pill');
+        const parallaxImgs = document.querySelectorAll('.hero-parallax-img');
 
-    let currentIndex = 0;
-    let autoplayTimer = null;
-    let textSwapTimer = null;
+        let currentIndex = 0;
+        let autoplayTimer = null;
+        let textSwapTimer = null;
 
-    function updateSlidePills(index) {
-        pills.forEach((pill, i) => {
-            if (i === index) {
-                pill.className = 'hero-slide-pill px-3.5 py-1.5 rounded-full text-[11px] font-bold transition-all cursor-pointer bg-slate-900 text-white shadow-xs';
-            } else {
-                pill.className = 'hero-slide-pill px-3.5 py-1.5 rounded-full text-[11px] font-bold transition-all cursor-pointer bg-white/80 hover:bg-white text-slate-600 border border-slate-200/80';
-            }
-        });
-    }
-
-    function applySlideText(slide) {
-        if (eyebrowEl) eyebrowEl.textContent = slide.eyebrow;
-        if (title1El) title1El.textContent = slide.title_line1;
-        if (title2El) title2El.textContent = slide.title_line2;
-        if (desc1El) desc1El.textContent = slide.desc_line1;
-        if (desc2El) desc2El.textContent = slide.desc_line2;
-        if (ctaLinkEl) ctaLinkEl.href = slide.cta_url;
-        if (ctaTextEl) ctaTextEl.textContent = slide.cta_text;
-        if (priceEl) priceEl.textContent = slide.price;
-        if (noteEl) noteEl.textContent = slide.note;
-    }
-
-    function goToSlide(index, resetTimer = true) {
-        const targetIndex = ((index % slides.length) + slides.length) % slides.length;
-        if (targetIndex === currentIndex && resetTimer) return;
-        currentIndex = targetIndex;
-
-        track.style.transform = `translate3d(-${currentIndex * 100}%, 0, 0)`;
-        updateSlidePills(currentIndex);
-
-        if (textBox) {
-            clearTimeout(textSwapTimer);
-            textBox.style.opacity = '0';
-            textBox.style.transform = 'translateY(6px)';
-            textSwapTimer = setTimeout(() => {
-                applySlideText(slides[currentIndex]);
-                textBox.style.opacity = '1';
-                textBox.style.transform = 'translateY(0)';
-            }, 160);
-        } else {
-            applySlideText(slides[currentIndex]);
-        }
-
-        if (resetTimer) {
-            startAutoplay();
-        }
-    }
-
-    function startAutoplay() {
-        stopAutoplay();
-        autoplayTimer = setInterval(() => {
-            goToSlide(currentIndex + 1, false);
-        }, 5000);
-    }
-
-    function stopAutoplay() {
-        if (autoplayTimer) {
-            clearInterval(autoplayTimer);
-            autoplayTimer = null;
-        }
-    }
-
-    window.goToHeroSlide = (idx) => goToSlide(idx, true);
-    window.nextHeroSlide = () => goToSlide(currentIndex + 1, true);
-    window.prevHeroSlide = () => goToSlide(currentIndex - 1, true);
-
-    if (banner) {
-        banner.addEventListener('mouseenter', stopAutoplay);
-        banner.addEventListener('mouseleave', () => {
-            startAutoplay();
-            parallaxImgs.forEach((img) => {
-                img.style.transform = 'scale(1.03) translate3d(0, 0, 0)';
-            });
-        });
-
-        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            banner.addEventListener('mousemove', (e) => {
-                const activeImg = parallaxImgs[currentIndex];
-                if (!activeImg) return;
-                const rect = banner.getBoundingClientRect();
-                const x = ((e.clientX - rect.left) / rect.width - 0.5) * -14;
-                const y = ((e.clientY - rect.top) / rect.height - 0.5) * -10;
-                activeImg.style.transform = `scale(1.05) translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
-            });
-        }
-
-        let touchStartX = 0;
-        banner.addEventListener('touchstart', (e) => {
-            touchStartX = e.changedTouches[0]?.screenX || 0;
-        }, { passive: true });
-        banner.addEventListener('touchend', (e) => {
-            const touchEndX = e.changedTouches[0]?.screenX || 0;
-            const diff = touchStartX - touchEndX;
-            if (Math.abs(diff) > 45) {
-                if (diff > 0) {
-                    window.nextHeroSlide();
+        function updateSlidePills(index) {
+            pills.forEach((pill, i) => {
+                if (i === index) {
+                    pill.className = 'hero-slide-pill px-3.5 py-1.5 rounded-full text-[11px] font-bold transition-all cursor-pointer bg-slate-900 text-white shadow-xs';
                 } else {
-                    window.prevHeroSlide();
+                    pill.className = 'hero-slide-pill px-3.5 py-1.5 rounded-full text-[11px] font-bold transition-all cursor-pointer bg-white/80 hover:bg-white text-slate-600 border border-slate-200/80';
                 }
+            });
+        }
+
+        function applySlideText(slide) {
+            if (eyebrowEl) eyebrowEl.textContent = slide.eyebrow;
+            if (title1El) title1El.textContent = slide.title_line1;
+            if (title2El) title2El.textContent = slide.title_line2;
+            if (desc1El) desc1El.textContent = slide.desc_line1;
+            if (desc2El) desc2El.textContent = slide.desc_line2;
+            if (ctaLinkEl) ctaLinkEl.href = slide.cta_url;
+            if (ctaTextEl) ctaTextEl.textContent = slide.cta_text;
+            if (priceEl) priceEl.textContent = slide.price;
+            if (noteEl) noteEl.textContent = slide.note;
+        }
+
+        function goToSlide(index, resetTimer = true) {
+            const targetIndex = ((index % slides.length) + slides.length) % slides.length;
+            if (targetIndex === currentIndex && resetTimer) return;
+            currentIndex = targetIndex;
+
+            track.style.transform = `translate3d(-${currentIndex * 100}%, 0, 0)`;
+            updateSlidePills(currentIndex);
+
+            if (textBox) {
+                clearTimeout(textSwapTimer);
+                textBox.style.opacity = '0';
+                textBox.style.transform = 'translateY(6px)';
+                textSwapTimer = setTimeout(() => {
+                    applySlideText(slides[currentIndex]);
+                    textBox.style.opacity = '1';
+                    textBox.style.transform = 'translateY(0)';
+                }, 160);
+            } else {
+                applySlideText(slides[currentIndex]);
             }
-        }, { passive: true });
-    }
 
-    startAutoplay();
-})();
+            if (resetTimer) {
+                startAutoplay();
+            }
+        }
 
-// ==================== FEATURED PRODUCTS TAB SWITCHER ====================
-async function switchFeaturedTab(tabName, btn) {
-    // 1. Cập nhật giao diện nút tab
-    document.querySelectorAll('.tab-btn').forEach(b => {
-        b.className = 'tab-btn px-5 py-2 rounded-full text-xs font-medium transition-all bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer';
-    });
-    btn.className = 'tab-btn px-5 py-2 rounded-full text-xs font-bold transition-all bg-slate-900 text-white shadow-xs cursor-pointer';
+        function startAutoplay() {
+            stopAutoplay();
+            autoplayTimer = setInterval(() => {
+                goToSlide(currentIndex + 1, false);
+            }, 5000);
+        }
 
-    // 2. Loading skeleton
-    const grid = document.getElementById('featured-products-grid');
-    grid.innerHTML = Array(4).fill(0).map(() => `
+        function stopAutoplay() {
+            if (autoplayTimer) {
+                clearInterval(autoplayTimer);
+                autoplayTimer = null;
+            }
+        }
+
+        window.goToHeroSlide = (idx) => goToSlide(idx, true);
+        window.nextHeroSlide = () => goToSlide(currentIndex + 1, true);
+        window.prevHeroSlide = () => goToSlide(currentIndex - 1, true);
+
+        if (banner) {
+            banner.addEventListener('mouseenter', stopAutoplay);
+            banner.addEventListener('mouseleave', () => {
+                startAutoplay();
+                parallaxImgs.forEach((img) => {
+                    img.style.transform = 'scale(1.03) translate3d(0, 0, 0)';
+                });
+            });
+
+            if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                banner.addEventListener('mousemove', (e) => {
+                    const activeImg = parallaxImgs[currentIndex];
+                    if (!activeImg) return;
+                    const rect = banner.getBoundingClientRect();
+                    const x = ((e.clientX - rect.left) / rect.width - 0.5) * -14;
+                    const y = ((e.clientY - rect.top) / rect.height - 0.5) * -10;
+                    activeImg.style.transform = `scale(1.05) translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
+                });
+            }
+
+            let touchStartX = 0;
+            banner.addEventListener('touchstart', (e) => {
+                touchStartX = e.changedTouches[0]?.screenX || 0;
+            }, {
+                passive: true
+            });
+            banner.addEventListener('touchend', (e) => {
+                const touchEndX = e.changedTouches[0]?.screenX || 0;
+                const diff = touchStartX - touchEndX;
+                if (Math.abs(diff) > 45) {
+                    if (diff > 0) {
+                        window.nextHeroSlide();
+                    } else {
+                        window.prevHeroSlide();
+                    }
+                }
+            }, {
+                passive: true
+            });
+        }
+
+        startAutoplay();
+    })();
+
+    // ==================== FEATURED PRODUCTS TAB SWITCHER ====================
+    async function switchFeaturedTab(tabName, btn) {
+        // 1. Cập nhật giao diện nút tab
+        document.querySelectorAll('.tab-btn').forEach(b => {
+            b.className = 'tab-btn px-5 py-2 rounded-full text-xs font-medium transition-all bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer';
+        });
+        btn.className = 'tab-btn px-5 py-2 rounded-full text-xs font-bold transition-all bg-slate-900 text-white shadow-xs cursor-pointer';
+
+        // 2. Loading skeleton
+        const grid = document.getElementById('featured-products-grid');
+        grid.innerHTML = Array(4).fill(0).map(() => `
         <div class="rounded-2xl bg-white p-4 border border-slate-200/80 animate-pulse space-y-3">
             <div class="w-full h-44 bg-slate-100 rounded-2xl"></div>
             <div class="h-3 bg-slate-100 rounded-sm w-1/3"></div>
@@ -911,7 +888,7 @@ async function switchFeaturedTab(tabName, btn) {
                         <div class="text-[11px] text-slate-400 font-medium truncate">
                             ${p.screen_size ? `<span>${p.screen_size}" &bull; </span>` : ''}
                             ${p.weight_grams ? `<span>${p.weight_grams < 1000 ? p.weight_grams + 'g' : (p.weight_grams/1000).toFixed(1) + 'kg'} &bull; </span>` : ''}
-                            <span>Chính hãng 100%</span>
+                            <span>${p.warranty_months > 0 ? `${p.warranty_months} tháng bảo hành` : 'Không bảo hành'}</span>
                         </div>
                     </div>
 
@@ -943,10 +920,7 @@ async function switchFeaturedTab(tabName, btn) {
             // Re-bind 3D tilt effects
             if (window.initTiltEffects) window.initTiltEffects();
         }
-    } catch (e) {
-        console.error('Lỗi khi chuyển tab sản phẩm:', e);
     }
-}
 </script>
 @endpush
 @endsection

@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Mail\OrderStatusUpdatedMail;
 use App\Models\Order;
 use App\Models\PaymentTransaction;
 use App\Models\User;
 use App\Services\VnpayService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class VnpayPaymentTest extends TestCase
@@ -63,6 +65,8 @@ class VnpayPaymentTest extends TestCase
 
     public function test_valid_callback_confirms_payment_once(): void
     {
+        Mail::fake();
+
         $transaction = $this->createVnpayTransaction();
         config(['services.vnpay.hash_secret' => 'sandbox-secret']);
         $parameters = $this->signedSuccessParameters($transaction->transaction_ref);
@@ -74,15 +78,28 @@ class VnpayPaymentTest extends TestCase
         $this->assertDatabaseHas('orders', [
             'id' => $transaction->order_id,
             'payment_status' => 'paid',
+            'status' => 'confirmed',
         ]);
         $this->assertDatabaseHas('payment_transactions', [
             'id' => $transaction->id,
             'status' => 'success',
         ]);
+        $this->assertDatabaseHas('order_status_histories', [
+            'order_id' => $transaction->order_id,
+            'status' => 'confirmed',
+            'description' => 'Đơn hàng được tự động xác nhận sau khi thanh toán VNPay thành công.',
+            'changed_by' => null,
+        ]);
+        Mail::assertQueued(
+            OrderStatusUpdatedMail::class,
+            fn (OrderStatusUpdatedMail $mail): bool => $mail->order->is($result['order'])
+                && $mail->order->status === 'confirmed',
+        );
 
         $duplicate = $service->handleCallback($parameters);
 
         $this->assertSame('02', $duplicate['response_code']);
+        Mail::assertQueued(OrderStatusUpdatedMail::class, 1);
     }
 
     public function test_callback_with_changed_amount_is_rejected(): void

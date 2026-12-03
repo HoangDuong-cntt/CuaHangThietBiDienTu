@@ -71,6 +71,22 @@
                 <button class="button button-primary" type="submit">Thử thanh toán VNPay lại</button>
             </form>
         @endif
+        @if ($order->payment_method === 'bank_transfer' && $order->payment_status !== 'paid' && $order->status === 'pending' && $bankTransferDetails)
+            <div class="mt-5 rounded-2xl border border-blue-100 bg-blue-50 p-5">
+                <h3 class="font-bold text-slate-900">Thanh toán chuyển khoản</h3>
+                @if ($bankTransferQrUrl)
+                    <img src="{{ $bankTransferQrUrl }}" alt="Mã QR nhận chuyển khoản" class="mx-auto my-4 h-56 w-56 rounded-xl bg-white object-contain p-2">
+                @endif
+                <dl class="space-y-2 text-sm">
+                    <div class="flex justify-between gap-4"><dt>Ngân hàng</dt><dd class="text-right font-semibold">{{ $bankTransferDetails['bank_name'] }}</dd></div>
+                    <div class="flex justify-between gap-4"><dt>Số tài khoản</dt><dd class="text-right font-semibold">{{ $bankTransferDetails['account_number'] }}</dd></div>
+                    <div class="flex justify-between gap-4"><dt>Chủ tài khoản</dt><dd class="text-right font-semibold">{{ $bankTransferDetails['account_name'] }}</dd></div>
+                    <div class="flex justify-between gap-4"><dt>Số tiền</dt><dd class="text-right font-semibold">{{ number_format($order->total_amount, 0, ',', '.') }} ₫</dd></div>
+                    <div class="flex justify-between gap-4"><dt>Nội dung chuyển khoản</dt><dd class="text-right font-bold text-blue-700">{{ $order->order_code }}</dd></div>
+                </dl>
+                <p class="mt-3 text-xs text-slate-600">Vui lòng chuyển đúng số tiền và ghi chính xác mã đơn trong nội dung. Trang sẽ cập nhật thanh toán sau khi SePay xác nhận giao dịch.</p>
+            </div>
+        @endif
         @if (in_array($order->status, ['pending', 'confirmed'], true))
             <form action="{{ route('orders.cancel', $order->order_code) }}" method="POST" class="mt-4" onsubmit="return confirm('Bạn có chắc chắn muốn hủy đơn hàng này?')">
                 @csrf

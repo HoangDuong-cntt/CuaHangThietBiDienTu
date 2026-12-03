@@ -497,6 +497,9 @@
                                         💻 {{ $product->screen_size }}"
                                     </span>
                                 @endif
+                                <span class="px-2 py-0.5 rounded-md bg-blue-50 border border-blue-100 text-blue-700" title="Thời hạn bảo hành">
+                                    🛡️ {{ $product->warranty_months > 0 ? $product->warranty_months . ' tháng bảo hành' : 'Không bảo hành' }}
+                                </span>
                             </div>
                         </div>
 

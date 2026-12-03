@@ -31,37 +31,118 @@
             </select>
         </form>
     </div>
-    <div class="table-wrap card">
-        <table class="data-table">
-            <thead>
-                <tr>
-                    <th>Mã đơn</th>
-                    <th>Khách hàng</th>
-                    <th>Chi nhánh</th>
-                    <th>Ngày đặt</th>
-                    <th>Thanh toán</th>
-                    <th>Trạng thái</th>
-                    <th>Tổng tiền</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse ($orders as $order)
+    @if (session('status'))
+        <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{{ session('status') }}</div>
+    @endif
+    @if ($errors->any())
+        <div class="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+            @foreach ($errors->all() as $error)
+                <p>{{ $error }}</p>
+            @endforeach
+        </div>
+    @endif
+    <form id="bulk-confirm-form" action="{{ route('admin.orders.bulk-confirm') }}" method="POST">
+        @csrf
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <label class="inline-flex items-center gap-2 text-sm text-slate-600">
+                <input id="select-all-orders" type="checkbox" class="rounded border-slate-300">
+                Chọn tất cả đơn đủ điều kiện trên trang
+            </label>
+            <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+                Xác nhận đơn đã chọn
+            </button>
+        </div>
+        <div class="table-wrap card">
+            <table class="data-table">
+                <thead>
                     <tr>
-                        <td><strong>{{ $order->order_code }}</strong></td>
-                        <td>{{ $order->user->name }}<small>{{ $order->receiver_phone }}</small></td>
-                        <td>{{ $order->branch?->name ?? 'Mặc định' }}</td>
-                        <td>{{ $order->created_at->format('d/m/Y H:i') }}</td>
-                        <td>{{ strtoupper($order->payment_method) }} / {{ $order->payment_status }}</td>
-                        <td><span class="status-pill status-{{ $order->status }}">{{ str($order->status)->replace('_', ' ')->title() }}</span></td>
-                        <td>{{ number_format($order->total_amount, 0, ',', '.') }} ₫</td>
-                        <td><a class="text-link" href="{{ route('admin.orders.show', $order->order_code) }}">Chi tiết</a></td>
+                        <th><span class="sr-only">Chọn đơn</span></th>
+                        <th>Mã đơn</th>
+                        <th>Khách hàng</th>
+                        <th>Ngày đặt</th>
+                        <th>Thanh toán</th>
+                        <th>Trạng thái</th>
+                        <th>Tổng tiền</th>
+                        <th></th>
                     </tr>
-                @empty
-                    <tr><td colspan="8" class="table-empty">Chưa có đơn hàng.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
+                </thead>
+                <tbody>
+                    @forelse ($orders as $order)
+                        @php
+                            $canBulkConfirm = $order->status === 'pending'
+                                && (
+                                    ! in_array($order->payment_method, ['vnpay', 'bank_transfer'], true)
+                                    || $order->payment_status === 'paid'
+                                );
+                        @endphp
+                        <tr>
+                            <td>
+                                <input
+                                    type="checkbox"
+                                    name="order_ids[]"
+                                    value="{{ $order->id }}"
+                                    class="order-select-checkbox rounded border-slate-300"
+                                    aria-label="Chọn đơn {{ $order->order_code }}"
+                                    @disabled(! $canBulkConfirm)
+                                >
+                            </td>
+                            <td><strong>{{ $order->order_code }}</strong></td>
+                            <td>{{ $order->user->name }}<small>{{ $order->receiver_phone }}</small></td>
+                            <td>{{ $order->created_at->format('d/m/Y H:i') }}</td>
+                            <td>{{ strtoupper($order->payment_method) }} / {{ $order->payment_status }}</td>
+                            <td><span class="status-pill status-{{ $order->status }}">{{ str($order->status)->replace('_', ' ')->title() }}</span></td>
+                            <td>{{ number_format($order->total_amount, 0, ',', '.') }} ₫</td>
+                            <td><a class="text-link" href="{{ route('admin.orders.show', $order->order_code) }}">Chi tiết</a></td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="8" class="table-empty">Chưa có đơn hàng.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </form>
     <div class="pagination-wrap">{{ $orders->links() }}</div>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const form = document.getElementById('bulk-confirm-form');
+            const selectAll = document.getElementById('select-all-orders');
+
+            if (!form || !selectAll) {
+                return;
+            }
+
+            const checkboxes = Array.from(form.querySelectorAll('.order-select-checkbox'));
+
+            selectAll.addEventListener('change', () => {
+                checkboxes.forEach((checkbox) => {
+                    if (!checkbox.disabled) {
+                        checkbox.checked = selectAll.checked;
+                    }
+                });
+                selectAll.indeterminate = false;
+            });
+
+            checkboxes.forEach((checkbox) => {
+                checkbox.addEventListener('change', () => {
+                    const selectable = checkboxes.filter((item) => !item.disabled);
+                    const selectedCount = selectable.filter((item) => item.checked).length;
+                    selectAll.checked = selectable.length > 0 && selectedCount === selectable.length;
+                    selectAll.indeterminate = selectedCount > 0 && selectedCount < selectable.length;
+                });
+            });
+
+            form.addEventListener('submit', (event) => {
+                if (!checkboxes.some((checkbox) => checkbox.checked)) {
+                    event.preventDefault();
+                    window.alert('Vui lòng chọn ít nhất một đơn hàng có thể xác nhận.');
+
+                    return;
+                }
+
+                if (!window.confirm('Xác nhận các đơn hàng đã chọn?')) {
+                    event.preventDefault();
+                }
+            });
+        });
+    </script>
 @endsection

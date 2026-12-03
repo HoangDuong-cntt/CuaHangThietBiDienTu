@@ -199,6 +199,7 @@ class ProductFilterService
             'weight_grams' => $p->weight_grams,
             'battery_mah' => $p->battery_mah,
             'screen_size' => $p->screen_size,
+            'warranty_months' => $p->warranty_months,
             'image_url' => $p->images->first()?->image_url ?? '/images/placeholder.svg',
         ])->all();
     }
