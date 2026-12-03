@@ -200,25 +200,24 @@ class OrderService
                 'receiver_name' => $address->receiver_name,
                 'receiver_phone' => $address->receiver_phone,
                 'province' => $address->province,
-                'shipping_address' => implode(', ', [
-                    $address->street_address,
-                    $address->ward,
-                    $address->district,
-                    $address->province,
-                ]),
+                'shipping_address' => $address->full_address,
             ];
         }
+
+        $province = (string) ($checkoutData['province'] ?? '');
+        $district = (string) ($checkoutData['district'] ?? '');
+        $parts = array_filter([
+            $checkoutData['street_address'] ?? '',
+            $checkoutData['ward'] ?? '',
+            $district !== '' && $district !== $province ? $district : '',
+            $province,
+        ]);
 
         return [
             'receiver_name' => $checkoutData['receiver_name'],
             'receiver_phone' => $checkoutData['receiver_phone'],
-            'province' => (string) $checkoutData['province'],
-            'shipping_address' => implode(', ', [
-                $checkoutData['street_address'],
-                $checkoutData['ward'],
-                $checkoutData['district'],
-                $checkoutData['province'],
-            ]),
+            'province' => $province,
+            'shipping_address' => implode(', ', $parts),
         ];
     }
 

@@ -139,7 +139,15 @@ Route::middleware('auth')->group(function () {
     Route::get('/api/user/addresses', [AddressController::class, 'apiList'])->name('api.user.addresses');
     Route::get('/api/user/addresses/preview-sync', [AddressController::class, 'previewSync'])->name('api.user.addresses.preview-sync');
     Route::post('/api/user/addresses/convert', [AddressController::class, 'convert'])->name('api.user.addresses.convert');
-    Route::post('/api/user/addresses/parse-convert', [AddressController::class, 'parseConvert'])->name('api.user.addresses.parse-convert');
+
+    // API Danh mục hành chính Việt Nam (Proxy + Cache từ provinces.open-api.vn)
+    Route::prefix('/api/locations')->name('api.locations.')->group(function () {
+        Route::get('/v2/provinces', [AddressController::class, 'provincesV2'])->name('v2.provinces');
+        Route::get('/v2/provinces/{code}/wards', [AddressController::class, 'wardsV2'])->whereNumber('code')->name('v2.wards');
+        Route::get('/v1/provinces', [AddressController::class, 'provincesV1'])->name('v1.provinces');
+        Route::get('/v1/provinces/{code}/districts', [AddressController::class, 'districtsV1'])->whereNumber('code')->name('v1.districts');
+        Route::get('/v1/districts/{code}/wards', [AddressController::class, 'wardsV1'])->whereNumber('code')->name('v1.wards');
+    });
 });
 
 // =========================================================================
