@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\BrandController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\CouponController;
@@ -266,4 +267,12 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     // Cấu hình Địa chỉ Cửa hàng & Vận chuyển (Chỉ Admin)
     Route::get('/settings/store', [StoreSettingController::class, 'edit'])->name('settings.store.edit');
     Route::put('/settings/store', [StoreSettingController::class, 'update'])->name('settings.store.update');
+
+    // Quản lý Đa chi nhánh & Tồn kho chi nhánh (Chỉ Admin)
+    Route::get('/branches', [BranchController::class, 'index'])->name('branches.index');
+    Route::post('/branches', [BranchController::class, 'store'])->name('branches.store');
+    Route::put('/branches/{branch}', [BranchController::class, 'update'])->name('branches.update');
+    Route::patch('/branches/{branch}/default', [BranchController::class, 'setDefault'])->name('branches.default');
+    Route::get('/branches/{branch}/inventory', [BranchController::class, 'inventory'])->name('branches.inventory');
+    Route::put('/branches/{branch}/inventory', [BranchController::class, 'updateInventory'])->name('branches.inventory.update');
 });

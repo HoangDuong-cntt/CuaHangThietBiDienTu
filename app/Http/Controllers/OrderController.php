@@ -6,6 +6,7 @@ use App\Mail\OrderStatusUpdatedMail;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\ProductVariant;
+use App\Services\BranchInventoryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -59,12 +60,16 @@ class OrderController extends Controller
                 ]);
             }
 
-            foreach ($order->items()->orderBy('product_variant_id')->get() as $item) {
-                ProductVariant::query()
-                    ->whereKey($item->product_variant_id)
-                    ->lockForUpdate()
-                    ->firstOrFail()
-                    ->increment('stock_quantity', $item->quantity);
+            if ($order->branch_id) {
+                app(BranchInventoryService::class)->restoreStock($order);
+            } else {
+                foreach ($order->items()->orderBy('product_variant_id')->get() as $item) {
+                    ProductVariant::query()
+                        ->whereKey($item->product_variant_id)
+                        ->lockForUpdate()
+                        ->firstOrFail()
+                        ->increment('stock_quantity', $item->quantity);
+                }
             }
 
             $isPaidVnpay = $order->payment_method === 'vnpay'

@@ -19,6 +19,7 @@ class OrderService
         private readonly CartService $cartService,
         private readonly CouponService $couponService,
         private readonly ShippingService $shippingService,
+        private readonly BranchInventoryService $branchInventoryService,
     ) {}
 
     /**
@@ -105,11 +106,20 @@ class OrderService
                 );
             }
 
-            $weightGrams = $this->shippingService->calculateWeightGrams(
-                collect($lockedItems)->map(static fn (array $row): array => [
-                    'variant' => $row[1],
-                    'quantity' => $row[0]->quantity,
-                ]),
+            $itemsForBranch = collect($lockedItems)->map(static fn (array $row): array => [
+                'variant' => $row[1],
+                'quantity' => $row[0]->quantity,
+            ]);
+
+            $weightGrams = $this->shippingService->calculateWeightGrams($itemsForBranch);
+            $preferredBranchId = isset($checkoutData['branch_id']) && $checkoutData['branch_id'] !== ''
+                ? (int) $checkoutData['branch_id']
+                : null;
+            $branch = $this->shippingService->resolveBestBranch(
+                $address['province'],
+                $itemsForBranch,
+                $preferredBranchId,
+                $this->branchInventoryService,
             );
 
             $shippingQuote = $this->shippingService->calculateForMethod(
@@ -117,12 +127,14 @@ class OrderService
                 $address['province'],
                 $weightGrams,
                 (float) $this->fromMinorUnits($subtotalMinorUnits),
+                $branch,
             );
 
             $shippingFeeMinorUnits = $shippingQuote['fee'] * 100;
             $order = Order::query()->create([
                 'order_code' => 'ST'.now()->format('ymd').Str::upper(Str::random(8)),
                 'user_id' => $user->getKey(),
+                'branch_id' => $branch?->id,
                 'receiver_name' => $address['receiver_name'],
                 'receiver_phone' => $address['receiver_phone'],
                 'shipping_address' => $address['shipping_address'],
@@ -157,9 +169,15 @@ class OrderService
                 ]);
             }
 
+            if ($branch !== null) {
+                $this->branchInventoryService->deductStock($branch, $itemsForBranch);
+            }
+
             foreach ($lockedItems as [$cartItem, $variant, $unitPrice]) {
-                $variant->decrement('stock_quantity', $cartItem->quantity);
-                $variant->forceFill(['last_sold_at' => now()])->save();
+                if ($branch === null) {
+                    $variant->decrement('stock_quantity', $cartItem->quantity);
+                    $variant->forceFill(['last_sold_at' => now()])->save();
+                }
 
                 OrderItem::query()->create([
                     'order_id' => $order->id,

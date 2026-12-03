@@ -173,9 +173,27 @@
                 </div>
                 <p class="text-xs text-slate-500 mb-3">
                     <i class="fa-solid fa-warehouse text-slate-400 mr-1"></i>
-                    Giao từ: <strong class="text-slate-700">{{ $storeOrigin['full_address'] }}</strong>
+                    Giao từ: <strong class="text-slate-700" data-origin-branch-text>{{ $storeOrigin['name'] }} — {{ $storeOrigin['full_address'] }}</strong>
                     &bull; Khối lượng ước tính: <strong class="text-slate-700" data-cart-weight>{{ number_format($weightGrams / 1000, 1) }} kg</strong>
                 </p>
+
+                @if (! empty($branchOptions))
+                    <div class="mb-3 space-y-1.5">
+                        <label class="block text-xs font-bold text-slate-700" for="branch_id">Chi nhánh xuất hàng</label>
+                        <select id="branch_id" name="branch_id" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm">
+                            <option value="">Tự động chọn chi nhánh gần nhất còn đủ hàng</option>
+                            @foreach ($branchOptions as $branchOpt)
+                                <option
+                                    value="{{ $branchOpt['id'] }}"
+                                    @selected(old('branch_id') == $branchOpt['id'])
+                                    @disabled(! $branchOpt['has_stock'])
+                                >
+                                    {{ $branchOpt['name'] }} ({{ $branchOpt['province'] }}) — {{ $branchOpt['has_stock'] ? 'Còn đủ hàng' : 'Không đủ hàng' }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
                 <label class="field-label">Chọn dịch vụ giao hàng</label>
                 <div class="space-y-2.5" id="shipping-method-list">
                     @foreach ($shippingMethods as $methodKey => $method)
@@ -504,6 +522,8 @@
     loadCheckoutProvinces34();
 
     // ===== Dynamic Shipping Quote (Zone + Weight + Freeship) =====
+    const branchSelect = document.getElementById('branch_id');
+    const originBranchTextEl = document.querySelector('[data-origin-branch-text]');
     const shippingList = document.getElementById('shipping-method-list');
     const shippingRadios = Array.from(form.querySelectorAll('input[name="shipping_method"]'));
     const shippingFeeEl = document.querySelector('[data-shipping-fee]');
@@ -566,6 +586,9 @@
         const payload = usingSaved
             ? { address_id: addressSelect.value }
             : { province: provinceSelect ? provinceSelect.value.trim() : '' };
+        if (branchSelect && branchSelect.value.trim() !== '') {
+            payload.branch_id = branchSelect.value;
+        }
 
         try {
             const res = await fetch('{{ route('checkout.shipping-quote') }}', {
@@ -580,6 +603,9 @@
 
             if (!res.ok) return;
             const data = await res.json();
+            if (originBranchTextEl && data.origin) {
+                originBranchTextEl.textContent = `${data.origin.name} — ${data.origin.full_address}`;
+            }
             const quotes = data.quotes || {};
 
             shippingRadios.forEach((radio) => {
@@ -642,6 +668,9 @@
     });
     if (addressSelect) {
         addressSelect.addEventListener('change', refreshShippingQuote);
+    }
+    if (branchSelect) {
+        branchSelect.addEventListener('change', refreshShippingQuote);
     }
     if (provinceSelect) {
         provinceSelect.addEventListener('change', async () => {
