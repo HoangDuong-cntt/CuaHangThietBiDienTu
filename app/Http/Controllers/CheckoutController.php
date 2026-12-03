@@ -170,7 +170,7 @@ class CheckoutController extends Controller
             'receiver_name' => ['required_without:address_id', 'nullable', 'string', 'max:255'],
             'receiver_phone' => ['required_without:address_id', 'nullable', 'string', 'max:20'],
             'province' => ['required_without:address_id', 'nullable', 'string', 'max:100'],
-            'district' => ['required_without:address_id', 'nullable', 'string', 'max:100'],
+            'district' => ['nullable', 'string', 'max:100'],
             'ward' => ['required_without:address_id', 'nullable', 'string', 'max:100'],
             'street_address' => ['required_without:address_id', 'nullable', 'string', 'max:255'],
             'note' => ['nullable', 'string', 'max:2000'],
