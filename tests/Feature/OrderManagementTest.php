@@ -175,6 +175,126 @@ class OrderManagementTest extends TestCase
         Mail::assertNothingQueued();
     }
 
+    public function test_admin_can_bulk_confirm_eligible_pending_orders_only(): void
+    {
+        Mail::fake();
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $codOrder = Order::factory()->create([
+            'user_id' => User::factory()->create()->id,
+            'status' => 'pending',
+            'payment_method' => 'cod',
+            'payment_status' => 'unpaid',
+        ]);
+        $paidVnpayOrder = Order::factory()->create([
+            'user_id' => User::factory()->create()->id,
+            'status' => 'pending',
+            'payment_method' => 'vnpay',
+            'payment_status' => 'paid',
+        ]);
+        $unpaidVnpayOrder = Order::factory()->create([
+            'user_id' => User::factory()->create()->id,
+            'status' => 'pending',
+            'payment_method' => 'vnpay',
+            'payment_status' => 'unpaid',
+        ]);
+        $unpaidBankTransferOrder = Order::factory()->create([
+            'user_id' => User::factory()->create()->id,
+            'status' => 'pending',
+            'payment_method' => 'bank_transfer',
+            'payment_status' => 'unpaid',
+        ]);
+        $confirmedOrder = Order::factory()->create([
+            'status' => 'confirmed',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.orders.index'))
+            ->assertOk()
+            ->assertSee(route('admin.orders.bulk-confirm'))
+            ->assertSee('Chọn tất cả đơn đủ điều kiện trên trang');
+
+        $this->actingAs($admin)
+            ->from(route('admin.orders.index'))
+            ->post(route('admin.orders.bulk-confirm'), [
+                'order_ids' => [
+                    $codOrder->id,
+                    $paidVnpayOrder->id,
+                    $unpaidVnpayOrder->id,
+                    $unpaidBankTransferOrder->id,
+                    $confirmedOrder->id,
+                ],
+            ])
+            ->assertRedirect(route('admin.orders.index'))
+            ->assertSessionHas('status', 'Đã xác nhận 2 đơn hàng. Đã bỏ qua 3 đơn không còn ở trạng thái chờ hoặc chưa thanh toán trước.');
+
+        $this->assertSame('confirmed', $codOrder->fresh()->status);
+        $this->assertSame('confirmed', $paidVnpayOrder->fresh()->status);
+        $this->assertSame('pending', $unpaidVnpayOrder->fresh()->status);
+        $this->assertSame('pending', $unpaidBankTransferOrder->fresh()->status);
+        $this->assertSame('confirmed', $confirmedOrder->fresh()->status);
+        $this->assertDatabaseHas('order_status_histories', [
+            'order_id' => $codOrder->id,
+            'status' => 'confirmed',
+            'changed_by' => $admin->id,
+        ]);
+        $this->assertDatabaseHas('order_status_histories', [
+            'order_id' => $paidVnpayOrder->id,
+            'status' => 'confirmed',
+            'changed_by' => $admin->id,
+        ]);
+        Mail::assertQueued(OrderStatusUpdatedMail::class, fn (OrderStatusUpdatedMail $mail): bool => $mail->order->is($codOrder));
+        Mail::assertQueued(OrderStatusUpdatedMail::class, fn (OrderStatusUpdatedMail $mail): bool => $mail->order->is($paidVnpayOrder));
+        Mail::assertNotQueued(OrderStatusUpdatedMail::class, fn (OrderStatusUpdatedMail $mail): bool => $mail->order->is($unpaidVnpayOrder));
+        Mail::assertNotQueued(OrderStatusUpdatedMail::class, fn (OrderStatusUpdatedMail $mail): bool => $mail->order->is($unpaidBankTransferOrder));
+        Mail::assertNotQueued(OrderStatusUpdatedMail::class, fn (OrderStatusUpdatedMail $mail): bool => $mail->order->is($confirmedOrder));
+    }
+
+    public function test_unpaid_bank_transfer_order_cannot_be_confirmed_individually(): void
+    {
+        Mail::fake();
+
+        $order = Order::factory()->create([
+            'payment_method' => 'bank_transfer',
+            'payment_status' => 'unpaid',
+        ]);
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)
+            ->from(route('admin.orders.show', $order->order_code))
+            ->patch(route('admin.orders.status.update', $order->order_code), [
+                'status' => 'confirmed',
+            ])
+            ->assertRedirect(route('admin.orders.show', $order->order_code))
+            ->assertSessionHasErrors('status');
+
+        $this->assertSame('pending', $order->fresh()->status);
+        Mail::assertNothingQueued();
+    }
+
+    public function test_customer_cannot_cancel_a_paid_bank_transfer_order(): void
+    {
+        Mail::fake();
+
+        $customer = User::factory()->create();
+        $order = Order::factory()->create([
+            'user_id' => $customer->id,
+            'payment_method' => 'bank_transfer',
+            'payment_status' => 'paid',
+        ]);
+
+        $this->actingAs($customer)
+            ->from(route('orders.show', ['orderCode' => $order->order_code]))
+            ->post(route('orders.cancel', $order->order_code), [
+                'cancel_reason' => 'Không còn nhu cầu',
+            ])
+            ->assertRedirect(route('orders.show', ['orderCode' => $order->order_code]))
+            ->assertSessionHasErrors('cancel_reason');
+
+        $this->assertSame('pending', $order->fresh()->status);
+        Mail::assertNothingQueued();
+    }
+
     public function test_confirming_order_queues_status_email_to_customer(): void
     {
         Mail::fake();

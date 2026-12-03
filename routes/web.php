@@ -204,6 +204,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::get('/orders', [OrderManagementController::class, 'index'])->name('orders.index');
         Route::get('/orders/{orderCode}/invoice', [OrderManagementController::class, 'invoice'])->name('orders.invoice');
         Route::get('/orders/{orderCode}', [OrderManagementController::class, 'show'])->name('orders.show');
+        Route::post('/orders/bulk-confirm', [OrderManagementController::class, 'bulkConfirm'])->name('orders.bulk-confirm');
         Route::patch('/orders/{orderCode}/status', [OrderManagementController::class, 'updateStatus'])->name('orders.status.update');
         Route::post('/orders/{orderCode}/refund', [OrderManagementController::class, 'refund'])->name('orders.refund');
     });

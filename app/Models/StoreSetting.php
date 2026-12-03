@@ -94,6 +94,21 @@ class StoreSetting extends Model
     }
 
     /**
+     * Lấy thông tin nhận chuyển khoản và ảnh QR do cửa hàng tải lên.
+     *
+     * @return array{bank_name: string, account_number: string, account_name: string, qr_image_path: string}
+     */
+    public static function bankTransferDetails(): array
+    {
+        return [
+            'bank_name' => (string) self::getValue('bank_transfer_bank_name', ''),
+            'account_number' => (string) self::getValue('bank_transfer_account_number', ''),
+            'account_name' => (string) self::getValue('bank_transfer_account_name', ''),
+            'qr_image_path' => (string) self::getValue('bank_transfer_qr_image_path', ''),
+        ];
+    }
+
+    /**
      * Lấy bảng cước vận chuyển theo 4 tuyến khu vực (ưu tiên cấu hình Admin đã lưu, fallback config/store.php).
      *
      * @return array<string, array{

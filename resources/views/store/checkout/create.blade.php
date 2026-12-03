@@ -266,6 +266,13 @@
                         <small>{{ $vnpayEnabled ? 'Thanh toán qua VNPay Sandbox.' : 'Phương thức thanh toán trực tuyến hiện chưa khả dụng.' }}</small>
                     </span>
                 </label>
+                <label class="payment-option">
+                    <input type="radio" name="payment_method" value="bank_transfer" @disabled(! $bankTransferEnabled)>
+                    <span>
+                        <strong>Chuyển khoản ngân hàng bằng QR</strong>
+                        <small>{{ $bankTransferEnabled ? 'SePay tự xác nhận sau khi nhận đủ tiền và đúng mã đơn.' : 'Phương thức chưa được cấu hình.' }}</small>
+                    </span>
+                </label>
             </section>
 
             <section class="form-section">
