@@ -65,6 +65,35 @@ class AiAssistantController extends Controller
     }
 
     /**
+     * API tạo tóm tắt AI Summary xem trước từ form Admin trước khi lưu sản phẩm mới
+     */
+    public function previewSummary(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'product_name' => ['required', 'string', 'max:255'],
+            'brand' => ['nullable', 'string', 'max:100'],
+            'category' => ['nullable', 'string', 'max:100'],
+            'category_id' => ['nullable', 'integer'],
+            'base_price' => ['nullable', 'numeric', 'min:0'],
+            'sale_price' => ['nullable', 'numeric', 'min:0'],
+            'warranty_months' => ['nullable', 'integer', 'min:0'],
+            'weight_grams' => ['nullable', 'integer', 'min:0'],
+            'battery_mah' => ['nullable', 'integer', 'min:0'],
+            'battery_wh' => ['nullable', 'numeric', 'min:0'],
+            'screen_size' => ['nullable', 'numeric', 'min:0'],
+            'description' => ['nullable', 'string'],
+            'specs' => ['nullable', 'array'],
+        ]);
+
+        $summary = $this->geminiService->previewProductSummary($validated);
+
+        return response()->json([
+            'success' => true,
+            'summary' => $summary,
+        ]);
+    }
+
+    /**
      * API tự động sinh bài viết mô tả sản phẩm (Dành cho Admin)
      */
     public function generateDescription(Request $request): JsonResponse

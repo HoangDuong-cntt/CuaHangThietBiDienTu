@@ -7,7 +7,7 @@
     $restrictColors = $isEditing && $allowedColors->isNotEmpty();
     $savedSpecifications = $product->productSpecifications->keyBy('specification_id');
     $plainDescription = html_entity_decode(
-        trim(strip_tags(str_replace(['</p>', '<br>', '<br/>', '<br />'], ["\n", "\n", "\n", "\n"], (string) old('description', $product->description)))),
+        trim(strip_tags(str_replace(['</p>', '</h3>', '</li>', '<br>', '<br/>', '<br />'], ["\n", "\n", "\n", "\n", "\n", "\n"], (string) old('description', $product->description)))),
         ENT_QUOTES,
         'UTF-8'
     );
@@ -50,8 +50,54 @@
             <label class="text-xs font-semibold text-slate-700">Kích thước màn hình (inch) <input type="number" name="screen_size" min="0" step="0.01" value="{{ old('screen_size', $product->screen_size) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
             <label class="text-xs font-semibold text-slate-700">Tổng đã bán <input type="number" name="total_sold" min="0" required value="{{ old('total_sold', $product->total_sold ?? 0) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
             <label class="flex items-center gap-2 self-end pb-2 text-sm font-semibold text-slate-700"><input type="checkbox" name="is_active" value="1" @checked(old('is_active', $product->is_active ?? true)) class="rounded border-slate-300 text-blue-600"> Đang hiển thị / kinh doanh</label>
-            <label class="text-xs font-semibold text-slate-700 md:col-span-2">Mô tả <textarea name="description" rows="5" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal">{{ $plainDescription }}</textarea></label>
-            <label class="text-xs font-semibold text-slate-700 md:col-span-2">Tóm tắt AI (JSON) <textarea name="ai_summary_json" rows="4" placeholder='{"pros":[],"cons":[],"target_users":""}' class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs font-normal">{{ old('ai_summary_json', $product->ai_summary ? json_encode($product->ai_summary, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) : '') }}</textarea><span class="mt-1 block font-normal text-slate-500">Để trống nếu chưa có. Nội dung phải là JSON hợp lệ.</span></label>
+            <div class="md:col-span-2">
+                <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                    <label for="product-description-input" class="text-xs font-semibold text-slate-700">Mô tả</label>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="ai-description-status" class="hidden text-[11px] font-medium text-slate-500"></span>
+                        <button
+                            type="button"
+                            id="btn-ai-generate-description"
+                            data-url="/api/ai/generate-description"
+                            class="inline-flex items-center gap-1.5 rounded-lg border border-purple-200 bg-purple-50 px-3 py-1.5 text-xs font-bold text-purple-700 transition-colors hover:bg-purple-600 hover:text-white cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                        >
+                            <i class="fa-solid fa-wand-magic-sparkles text-[11px]"></i>
+                            <span>Viết mô tả bằng AI</span>
+                        </button>
+                    </div>
+                </div>
+                <textarea id="product-description-input" name="description" rows="6" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal">{{ $plainDescription }}</textarea>
+                <span class="mt-1 block text-[11px] font-normal text-slate-500">Có thể tự nhập hoặc bấm "Viết mô tả bằng AI" để Gemini soạn sẵn theo tên máy, hãng và thông số đang nhập.</span>
+            </div>
+
+            <div class="md:col-span-2 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label for="ai-summary-json-input" class="text-xs font-semibold text-slate-700">Tóm tắt AI (JSON)</label>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="ai-summary-status" class="hidden text-[11px] font-medium text-slate-500"></span>
+                        <button
+                            type="button"
+                            id="btn-ai-clear-summary"
+                            class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                        >
+                            Xóa JSON
+                        </button>
+                        <button
+                            type="button"
+                            id="btn-ai-generate-summary"
+                            data-summary-url="{{ $isEditing ? '/api/ai/summary/'.$product->id : '/api/ai/summary-preview' }}"
+                            data-is-editing="{{ $isEditing ? '1' : '0' }}"
+                            class="inline-flex items-center gap-1.5 rounded-lg border border-purple-200 bg-purple-50 px-3 py-1.5 text-xs font-bold text-purple-700 transition-colors hover:bg-purple-600 hover:text-white cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                        >
+                            <i class="fa-solid fa-sparkles text-[11px]"></i>
+                            <span>{{ $isEditing ? 'Tạo AI Summary' : 'Tạo AI Summary (Xem trước)' }}</span>
+                        </button>
+                    </div>
+                </div>
+                <textarea id="ai-summary-json-input" name="ai_summary_json" rows="5" placeholder='{"pros":[],"cons":[],"target_users":""}' class="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs font-normal">{{ old('ai_summary_json', $product->ai_summary ? json_encode($product->ai_summary, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) : '') }}</textarea>
+                <div id="ai-summary-preview" class="hidden rounded-xl border border-purple-100 bg-purple-50/50 p-3.5 text-xs text-slate-700 space-y-2"></div>
+                <span class="block text-[11px] font-normal text-slate-500">Để trống nếu chưa có. Bấm "Tạo AI Summary" để Gemini tự phân tích ưu/nhược điểm và đối tượng phù hợp, hoặc chỉnh sửa trực tiếp JSON bên trên.</span>
+            </div>
         </div>
     </section>
 
@@ -723,6 +769,255 @@
                 alert('Tất cả tổ hợp biến thể đã tồn tại trong danh sách.');
             }
         });
+    })();
+
+    // ===== Trợ lý AI viết mô tả & tạo AI Summary =====
+    (function () {
+        const descBtn = document.getElementById('btn-ai-generate-description');
+        const descInput = document.getElementById('product-description-input');
+        const descStatus = document.getElementById('ai-description-status');
+
+        const summaryBtn = document.getElementById('btn-ai-generate-summary');
+        const clearSummaryBtn = document.getElementById('btn-ai-clear-summary');
+        const summaryInput = document.getElementById('ai-summary-json-input');
+        const summaryStatus = document.getElementById('ai-summary-status');
+        const summaryPreview = document.getElementById('ai-summary-preview');
+
+        if (!descBtn || !descInput || !summaryBtn || !summaryInput) return;
+
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+        const setStatus = (el, text, tone = 'muted') => {
+            if (!el) return;
+            if (!text) {
+                el.textContent = '';
+                el.classList.add('hidden');
+                return;
+            }
+            const toneClass = {
+                muted: 'text-slate-500',
+                success: 'text-emerald-600',
+                error: 'text-rose-600',
+            }[tone] || 'text-slate-500';
+            el.className = `text-[11px] font-semibold ${toneClass}`;
+            el.textContent = text;
+            el.classList.remove('hidden');
+        };
+
+        const setButtonLoading = (btn, loading, defaultHtml, loadingLabel) => {
+            btn.disabled = loading;
+            btn.innerHTML = loading
+                ? `<i class="fa-solid fa-spinner fa-spin text-[11px]"></i><span>${loadingLabel}</span>`
+                : defaultHtml;
+        };
+
+        const collectFormPayload = () => {
+            const nameInput = document.querySelector('[name="name"]');
+            const categorySelect = document.getElementById('category-select');
+            const brandSelect = document.querySelector('[name="brand_id"]');
+
+            const productName = (nameInput?.value || '').trim();
+            const brandText = brandSelect && brandSelect.value !== ''
+                ? brandSelect.options[brandSelect.selectedIndex]?.textContent?.trim() || ''
+                : '';
+            const categoryText = categorySelect && categorySelect.value !== ''
+                ? (categorySelect.options[categorySelect.selectedIndex]?.textContent || '').replace(/^↳\s*/, '').trim()
+                : '';
+
+            const specs = {};
+            if (categoryText) specs['Danh mục'] = categoryText;
+
+            const basePrice = document.querySelector('[name="base_price"]')?.value;
+            if (basePrice) specs['Giá niêm yết'] = `${Number(basePrice).toLocaleString('vi-VN')} VNĐ`;
+            const salePrice = document.querySelector('[name="sale_price"]')?.value;
+            if (salePrice) specs['Giá khuyến mãi'] = `${Number(salePrice).toLocaleString('vi-VN')} VNĐ`;
+            const weight = document.querySelector('[name="weight_grams"]')?.value;
+            if (weight) specs['Trọng lượng'] = `${weight} g`;
+            const batteryMah = document.querySelector('[name="battery_mah"]')?.value;
+            if (batteryMah) specs['Pin (mAh)'] = `${batteryMah} mAh`;
+            const batteryWh = document.querySelector('[name="battery_wh"]')?.value;
+            if (batteryWh) specs['Pin (Wh)'] = `${batteryWh} Wh`;
+            const screenSize = document.querySelector('[name="screen_size"]')?.value;
+            if (screenSize) specs['Màn hình'] = `${screenSize} inch`;
+
+            document.querySelectorAll('#specification-groups .specification-group:not([hidden]) input[name^="specifications["]').forEach((input) => {
+                const val = input.value.trim();
+                if (!val) return;
+                const label = input.closest('label')?.childNodes[0]?.textContent?.trim() || 'Thông số';
+                specs[label] = val;
+            });
+
+            return {
+                product_name: productName,
+                brand: brandText,
+                category: categoryText,
+                category_id: categorySelect?.value ? Number(categorySelect.value) : null,
+                base_price: basePrice ? Number(basePrice) : null,
+                sale_price: salePrice ? Number(salePrice) : null,
+                warranty_months: document.querySelector('[name="warranty_months"]')?.value ? Number(document.querySelector('[name="warranty_months"]').value) : 12,
+                weight_grams: weight ? Number(weight) : null,
+                battery_mah: batteryMah ? Number(batteryMah) : null,
+                battery_wh: batteryWh ? Number(batteryWh) : null,
+                screen_size: screenSize ? Number(screenSize) : null,
+                description: descInput.value.trim() || null,
+                specs,
+            };
+        };
+
+        const htmlToReadableText = (html) => {
+            const normalized = String(html || '')
+                .replace(/<h[1-6][^>]*>/gi, '\n\n')
+                .replace(/<\/h[1-6]>/gi, '\n')
+                .replace(/<li[^>]*>/gi, '\n• ')
+                .replace(/<\/(p|div|ul|ol|li)>/gi, '\n')
+                .replace(/<br\s*\/?>/gi, '\n');
+            const doc = new DOMParser().parseFromString(normalized, 'text/html');
+            return (doc.body.textContent || '')
+                .replace(/[ \t]+\n/g, '\n')
+                .replace(/\n{3,}/g, '\n\n')
+                .trim();
+        };
+
+        const escapeHtml = (str) => String(str || '').replace(/[&<>"']/g, (ch) => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#039;',
+        }[ch]));
+
+        const renderSummaryPreview = () => {
+            if (!summaryPreview) return;
+            const raw = summaryInput.value.trim();
+            if (!raw) {
+                summaryPreview.innerHTML = '';
+                summaryPreview.classList.add('hidden');
+                return;
+            }
+
+            try {
+                const parsed = JSON.parse(raw);
+                if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                    throw new Error('Invalid shape');
+                }
+                const targetUsers = parsed.target_users ? `<p><strong class="text-purple-800">Phù hợp nhất với:</strong> ${escapeHtml(parsed.target_users)}</p>` : '';
+                const pros = Array.isArray(parsed.pros) && parsed.pros.length
+                    ? `<div><div class="font-bold text-emerald-700 mb-1">Ưu điểm nổi trội</div><ul class="space-y-1 text-slate-700">${parsed.pros.map((item) => `<li>• ${escapeHtml(item)}</li>`).join('')}</ul></div>`
+                    : '';
+                const cons = Array.isArray(parsed.cons) && parsed.cons.length
+                    ? `<div><div class="font-bold text-rose-700 mb-1">Lưu ý / Nhược điểm</div><ul class="space-y-1 text-slate-700">${parsed.cons.map((item) => `<li>• ${escapeHtml(item)}</li>`).join('')}</ul></div>`
+                    : '';
+
+                if (!targetUsers && !pros && !cons) {
+                    summaryPreview.classList.add('hidden');
+                    return;
+                }
+
+                summaryPreview.innerHTML = `
+                    <div class="flex items-center justify-between border-b border-purple-200/70 pb-2">
+                        <span class="font-bold text-purple-800"><i class="fa-solid fa-eye mr-1"></i>Xem trước hiển thị trên web</span>
+                    </div>
+                    ${targetUsers}
+                    <div class="grid gap-3 md:grid-cols-2">${pros}${cons}</div>
+                `;
+                summaryPreview.classList.remove('hidden');
+            } catch (e) {
+                summaryPreview.innerHTML = '<span class="font-semibold text-rose-600">JSON chưa hợp lệ — vui lòng kiểm tra lại cú pháp dấu ngoặc hoặc dấu phẩy.</span>';
+                summaryPreview.classList.remove('hidden');
+            }
+        };
+
+        const descDefaultHtml = descBtn.innerHTML;
+        descBtn.addEventListener('click', async () => {
+            const payload = collectFormPayload();
+            if (!payload.product_name) {
+                setStatus(descStatus, 'Vui lòng nhập Tên sản phẩm trước.', 'error');
+                document.querySelector('[name="name"]')?.focus();
+                return;
+            }
+
+            setStatus(descStatus, 'Đang gọi Gemini AI...', 'muted');
+            setButtonLoading(descBtn, true, descDefaultHtml, 'Đang tạo mô tả...');
+
+            try {
+                const res = await fetch(descBtn.dataset.url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                    body: JSON.stringify({
+                        product_name: payload.product_name,
+                        brand: payload.brand,
+                        specs: payload.specs,
+                    }),
+                });
+                const json = await res.json();
+                if (!res.ok || !json.success) {
+                    throw new Error(json.message || 'Không thể tạo mô tả.');
+                }
+
+                descInput.value = htmlToReadableText(json.description);
+                setStatus(descStatus, 'Đã tạo mô tả xong — nhớ bấm Lưu sản phẩm để ghi lại.', 'success');
+            } catch (e) {
+                setStatus(descStatus, e.message || 'Lỗi kết nối khi gọi Gemini.', 'error');
+            } finally {
+                setButtonLoading(descBtn, false, descDefaultHtml, '');
+            }
+        });
+
+        const summaryDefaultHtml = summaryBtn.innerHTML;
+        summaryBtn.addEventListener('click', async () => {
+            const isEditing = summaryBtn.dataset.isEditing === '1';
+            const payload = collectFormPayload();
+
+            if (!isEditing && !payload.product_name) {
+                setStatus(summaryStatus, 'Vui lòng nhập Tên sản phẩm trước.', 'error');
+                document.querySelector('[name="name"]')?.focus();
+                return;
+            }
+
+            setStatus(summaryStatus, 'Đang phân tích thông số bằng Gemini...', 'muted');
+            setButtonLoading(summaryBtn, true, summaryDefaultHtml, 'Đang phân tích...');
+
+            try {
+                const res = await fetch(summaryBtn.dataset.summaryUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                    body: isEditing ? JSON.stringify({}) : JSON.stringify(payload),
+                });
+                const json = await res.json();
+                if (!res.ok || !json.success || !json.summary) {
+                    throw new Error(json.message || 'Không thể tạo AI Summary.');
+                }
+
+                summaryInput.value = JSON.stringify(json.summary, null, 2);
+                renderSummaryPreview();
+                setStatus(
+                    summaryStatus,
+                    isEditing ? 'Đã tạo và lưu AI Summary vào CSDL.' : 'Đã tạo bản xem trước — bấm Lưu sản phẩm để lưu.',
+                    'success'
+                );
+            } catch (e) {
+                setStatus(summaryStatus, e.message || 'Lỗi kết nối khi gọi Gemini.', 'error');
+            } finally {
+                setButtonLoading(summaryBtn, false, summaryDefaultHtml, '');
+            }
+        });
+
+        clearSummaryBtn?.addEventListener('click', () => {
+            summaryInput.value = '';
+            setStatus(summaryStatus, '');
+            renderSummaryPreview();
+        });
+
+        summaryInput.addEventListener('input', renderSummaryPreview);
+        renderSummaryPreview();
     })();
 </script>
 @endsection

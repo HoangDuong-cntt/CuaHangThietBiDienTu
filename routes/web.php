@@ -13,6 +13,8 @@ use App\Http\Controllers\Admin\RolePermissionController;
 use App\Http\Controllers\Admin\SpecificationController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Admin\StoreSettingController;
+use App\Http\Controllers\AiAssistantController;
+use App\Http\Controllers\Api\CouponApiController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\LoginController;
@@ -49,6 +51,37 @@ Route::get('/products/{slug}', [ProductController::class, 'show'])->name('produc
 Route::get('/compare', [ProductComparisonController::class, 'index'])->name('compare.index');
 Route::get('/tech-corner', [TechCornerController::class, 'index'])->name('tech-corner.index');
 Route::get('/tech-corner/{slug}', [TechCornerController::class, 'show'])->name('tech-corner.show');
+
+// =========================================================================
+// ENDPOINTS JSON / AJAX NỘI BỘ (AI, TÌM KIẾM, SO SÁNH, WISHLIST, COUPON)
+// =========================================================================
+Route::prefix('api')->group(function () {
+    // Trợ lý AI (Gemini)
+    Route::prefix('ai')->group(function () {
+        Route::post('/chat', [AiAssistantController::class, 'chat']);
+        Route::post('/summary-preview', [AiAssistantController::class, 'previewSummary']);
+        Route::post('/summary/{productId}', [AiAssistantController::class, 'summary']);
+        Route::post('/generate-description', [AiAssistantController::class, 'generateDescription']);
+    });
+
+    // Tìm kiếm, Bộ lọc & So sánh
+    Route::prefix('products')->group(function () {
+        Route::get('/autocomplete', [CatalogController::class, 'autocomplete']);
+        Route::get('/featured-tabs', [CatalogController::class, 'apiFeaturedTabs']);
+        Route::get('/filter', [CatalogController::class, 'filterJson']);
+        Route::get('/compare', [ProductComparisonController::class, 'apiCompare']);
+        Route::get('/compare-search', [ProductComparisonController::class, 'searchForCompare']);
+    });
+
+    // Yêu thích (Wishlist) & Xem gần đây (Recently Viewed)
+    Route::get('/wishlist', [CatalogController::class, 'getWishlist']);
+    Route::post('/wishlist/toggle', [CatalogController::class, 'toggleWishlist']);
+    Route::post('/recently-viewed/record', [CatalogController::class, 'recordRecentlyViewed']);
+    Route::get('/recently-viewed', [CatalogController::class, 'getRecentlyViewed']);
+
+    // Động cơ Khuyến mãi (Voucher / Coupon API cho Giỏ hàng & Checkout)
+    Route::post('/coupons/apply', [CouponApiController::class, 'apply'])->name('api.coupons.apply');
+});
 
 // =========================================================================
 // PHÂN HỆ GIỎ HÀNG, THANH TOÁN & ĐƠN HÀNG (THÀNH VIÊN 4)
