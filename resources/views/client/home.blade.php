@@ -381,17 +381,30 @@
 
             @foreach($featuredProducts as $index => $product)
             @php
-            $badgeText = $badges[$index % count($badges)];
-            $badgeColor = $badgeColors[$index % count($badgeColors)];
+                $badgeText = $badges[$index % count($badges)];
+                $badgeColor = $badgeColors[$index % count($badgeColors)];
+                $isWishlisted = in_array($product['id'], $wishlistProductIds ?? [], true);
             @endphp
             <div class="tilt-card group relative rounded-2xl bg-white p-4 border border-slate-200/80 hover:border-slate-300 shadow-2xs transition-all flex flex-col justify-between" data-tilt>
 
                 <!-- Badge on top-left -->
-                <div class="absolute top-4 left-4 z-10">
+                <div class="absolute top-6 left-6 z-10">
                     <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border {{ $badgeColor }} shadow-2xs">
                         {{ $badgeText }}
                     </span>
                 </div>
+
+                <!-- Wishlist Toggle Button -->
+                <button
+                    type="button"
+                    data-wishlist-btn="{{ $product['id'] }}"
+                    aria-pressed="{{ $isWishlisted ? 'true' : 'false' }}"
+                    onclick="toggleWishlist({{ $product['id'] }}, this)"
+                    class="absolute top-6 right-6 z-10 w-8 h-8 rounded-full bg-white/85 backdrop-blur-xs text-slate-400 hover:text-rose-500 hover:bg-white flex items-center justify-center shadow-xs border border-slate-200/80 transition-colors cursor-pointer"
+                    title="{{ $isWishlisted ? 'Bỏ khỏi yêu thích' : 'Thêm vào yêu thích' }}"
+                >
+                    <i class="{{ $isWishlisted ? 'fa-solid text-red-500' : 'fa-regular text-slate-400' }} fa-heart text-xs"></i>
+                </button>
 
                 <!-- Product Thumbnail linked to PDP -->
                 <a href="{{ route('products.show', $product['slug']) }}" class="w-full h-48 rounded-2xl bg-[#F1F5F9] overflow-hidden mb-3.5 block relative">
@@ -815,27 +828,41 @@
         </div>
     `).join('');
 
-        const badges = ['Bán chạy', 'Tiết kiệm 2 triệu', 'Giảm 15%', 'Lựa chọn của D&D'];
-        const badgeColors = [
-            'bg-blue-50 text-blue-600 border-blue-100',
-            'bg-amber-50 text-amber-700 border-amber-100',
-            'bg-orange-50 text-orange-600 border-orange-100',
-            'bg-teal-50 text-teal-700 border-teal-100',
-        ];
+    const badges = ['Bán chạy', 'Tiết kiệm 2 triệu', 'Giảm 15%', 'Lựa chọn của D&D'];
+    const badgeColors = [
+        'bg-blue-50 text-blue-600 border-blue-100',
+        'bg-amber-50 text-amber-700 border-amber-100',
+        'bg-orange-50 text-orange-600 border-orange-100',
+        'bg-teal-50 text-teal-700 border-teal-100',
+    ];
 
-        // 3. Gọi API lấy sản phẩm theo tab
-        try {
-            const res = await fetch(`/api/products/featured-tabs?tab=${encodeURIComponent(tabName)}`);
-            const data = await res.json();
+    // 3. Gọi API lấy sản phẩm theo tab
+    try {
+        const res = await fetch(`/api/products/featured-tabs?tab=${encodeURIComponent(tabName)}`);
+        const data = await res.json();
 
-            if (data.success && data.products) {
-                grid.innerHTML = data.products.map((p, idx) => `
+        if (data.success && data.products) {
+            const wishlistIds = window.__wishlistProductIds || [];
+            grid.innerHTML = data.products.map((p, idx) => {
+                const isWishlisted = wishlistIds.includes(parseInt(p.id, 10));
+                return `
                 <div class="tilt-card group relative rounded-2xl bg-white p-4 border border-slate-200/80 hover:border-slate-300 shadow-2xs transition-all flex flex-col justify-between" data-tilt>
-                    <div class="absolute top-4 left-4 z-10">
+                    <div class="absolute top-6 left-6 z-10">
                         <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${badgeColors[idx % badgeColors.length]} shadow-2xs">
                             ${badges[idx % badges.length]}
                         </span>
                     </div>
+
+                    <button
+                        type="button"
+                        data-wishlist-btn="${p.id}"
+                        aria-pressed="${isWishlisted ? 'true' : 'false'}"
+                        onclick="toggleWishlist(${p.id}, this)"
+                        class="absolute top-6 right-6 z-10 w-8 h-8 rounded-full bg-white/85 backdrop-blur-xs text-slate-400 hover:text-rose-500 hover:bg-white flex items-center justify-center shadow-xs border border-slate-200/80 transition-colors cursor-pointer"
+                        title="${isWishlisted ? 'Bỏ khỏi yêu thích' : 'Thêm vào yêu thích'}"
+                    >
+                        <i class="${isWishlisted ? 'fa-solid text-red-500' : 'fa-regular text-slate-400'} fa-heart text-xs"></i>
+                    </button>
 
                     <a href="/products/${p.slug}" class="w-full h-48 rounded-2xl bg-[#F1F5F9] overflow-hidden mb-3.5 block relative">
                         <img 
@@ -886,13 +913,12 @@
                         </button>
                     </div>
                 </div>
-            `).join('');
+            `;
+            }).join('');
 
-                // Re-bind 3D tilt effects
-                if (window.initTiltEffects) window.initTiltEffects();
-            }
-        } catch (e) {
-            console.error('Lỗi khi chuyển tab sản phẩm:', e);
+            if (window.syncWishlistButtons) window.syncWishlistButtons();
+            // Re-bind 3D tilt effects
+            if (window.initTiltEffects) window.initTiltEffects();
         }
     }
 </script>

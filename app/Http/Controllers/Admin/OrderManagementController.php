@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Mail\OrderStatusUpdatedMail;
+use App\Models\Branch;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\ProductVariant;
+use App\Services\BranchInventoryService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,16 +35,21 @@ class OrderManagementController extends Controller
 
         $validated = $request->validate([
             'status' => ['nullable', 'in:pending,confirmed,shipping,delivered,completed,cancelled'],
+            'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
         ]);
 
         $orders = Order::query()
-            ->with('user')
+            ->with(['user', 'branch'])
             ->when($validated['status'] ?? null, fn ($query, string $status) => $query->where('status', $status))
+            ->when($validated['branch_id'] ?? null, fn ($query, $branchId) => $query->where('branch_id', (int) $branchId))
             ->latest()
             ->paginate(15)
             ->withQueryString();
 
-        return view('admin.orders.index', ['orders' => $orders]);
+        return view('admin.orders.index', [
+            'orders' => $orders,
+            'branches' => Branch::query()->orderByDesc('is_default')->orderBy('id')->get(),
+        ]);
     }
 
     public function show(Request $request, string $orderCode): View
@@ -50,7 +57,7 @@ class OrderManagementController extends Controller
         $this->authorizeStaff($request);
 
         $order = Order::query()
-            ->with(['user', 'items.variant.product', 'statusHistories.changedBy', 'paymentTransactions'])
+            ->with(['user', 'branch', 'items.variant.product', 'statusHistories.changedBy', 'paymentTransactions'])
             ->where('order_code', $orderCode)
             ->firstOrFail();
 
@@ -120,14 +127,18 @@ class OrderManagementController extends Controller
             }
 
             if ($nextStatus === 'cancelled') {
-                $items = $order->items()->orderBy('product_variant_id')->get();
+                if ($order->branch_id) {
+                    app(BranchInventoryService::class)->restoreStock($order);
+                } else {
+                    $items = $order->items()->orderBy('product_variant_id')->get();
 
-                foreach ($items as $item) {
-                    ProductVariant::query()
-                        ->whereKey($item->product_variant_id)
-                        ->lockForUpdate()
-                        ->firstOrFail()
-                        ->increment('stock_quantity', $item->quantity);
+                    foreach ($items as $item) {
+                        ProductVariant::query()
+                            ->whereKey($item->product_variant_id)
+                            ->lockForUpdate()
+                            ->firstOrFail()
+                            ->increment('stock_quantity', $item->quantity);
+                    }
                 }
 
                 $order->paymentTransactions()

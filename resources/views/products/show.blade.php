@@ -115,10 +115,24 @@
                         @endif
                         <span>{{ $product->brand?->name }}</span>
                     </a>
-                    <div class="flex items-center gap-3 text-xs text-slate-500">
+                    <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
                         <span>Mã SKU: <strong id="skuDisplay" class="text-slate-800 font-mono">{{ $product->sku_master }}</strong></span>
                         <span>•</span>
                         <span>Đã bán: <strong class="text-slate-800">{{ $product->total_sold }}</strong></span>
+                        @php
+                            $isWishlisted = in_array($product->id, $wishlistProductIds ?? [], true);
+                        @endphp
+                        <button
+                            type="button"
+                            data-wishlist-btn="{{ $product->id }}"
+                            aria-pressed="{{ $isWishlisted ? 'true' : 'false' }}"
+                            onclick="toggleWishlist({{ $product->id }}, this)"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold transition-colors cursor-pointer {{ $isWishlisted ? 'border-rose-200 bg-rose-50 text-rose-600' : 'border-slate-200 bg-white text-slate-600 hover:border-rose-200 hover:text-rose-600' }}"
+                            title="{{ $isWishlisted ? 'Bỏ khỏi yêu thích' : 'Thêm vào yêu thích' }}"
+                        >
+                            <i class="{{ $isWishlisted ? 'fa-solid text-red-500' : 'fa-regular text-slate-400' }} fa-heart text-xs"></i>
+                            <span data-wishlist-label>{{ $isWishlisted ? 'Đã yêu thích' : 'Yêu thích' }}</span>
+                        </button>
                     </div>
                 </div>
 
@@ -256,6 +270,27 @@
                         <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                         <span id="stockText">Còn hàng ({{ $product->variants->first()?->stock_quantity ?? 10 }} máy sẵn tại kho)</span>
                     </span>
+                </div>
+
+                <!-- Branch Stock Availability (Multi-Branch) -->
+                @php
+                    $initialBranchStocks = $initialVariant?->branchInventories ?? collect();
+                @endphp
+                <div id="branchStockBox" class="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-xs space-y-2 {{ $initialBranchStocks->isEmpty() ? 'hidden' : '' }}">
+                    <div class="font-bold text-slate-700 flex items-center gap-1.5">
+                        <i class="fa-solid fa-store text-blue-600"></i>
+                        <span>Chi nhánh có sẵn hàng:</span>
+                    </div>
+                    <ul id="branchStockList" class="space-y-1.5 text-slate-600">
+                        @foreach($initialBranchStocks as $inv)
+                            @if($inv->branch)
+                                <li class="flex items-center justify-between gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-100">
+                                    <span><strong class="text-slate-800">{{ $inv->branch->name }}</strong> ({{ $inv->branch->province }})</span>
+                                    <span class="font-bold text-emerald-600 shrink-0">Còn {{ $inv->stock_quantity }}</span>
+                                </li>
+                            @endif
+                        @endforeach
+                    </ul>
                 </div>
 
                 <!-- Action CTA Buttons (Connecting clean for Member 4) -->
@@ -609,6 +644,25 @@
             stockText.textContent = `Còn hàng (${currentVariant.stock_quantity} máy sẵn tại kho)`;
         } else {
             stockText.textContent = 'Tạm hết hàng (Đặt trước giao sau 48h)';
+        }
+
+        // Update Branch stock list
+        const branchBox = document.getElementById('branchStockBox');
+        const branchList = document.getElementById('branchStockList');
+        if (branchBox && branchList) {
+            const branchInvs = (currentVariant.branch_inventories || []).filter(inv => inv && inv.branch && inv.stock_quantity > 0);
+            if (branchInvs.length > 0) {
+                branchList.innerHTML = branchInvs.map(inv => `
+                    <li class="flex items-center justify-between gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-100">
+                        <span><strong class="text-slate-800">${inv.branch.name}</strong> (${inv.branch.province})</span>
+                        <span class="font-bold text-emerald-600 shrink-0">Còn ${inv.stock_quantity}</span>
+                    </li>
+                `).join('');
+                branchBox.classList.remove('hidden');
+            } else {
+                branchList.innerHTML = '';
+                branchBox.classList.add('hidden');
+            }
         }
 
         // ★ Rebuild the gallery thumbnails for this variant's images

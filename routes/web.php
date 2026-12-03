@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\BrandController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\CouponController;
@@ -13,6 +14,8 @@ use App\Http\Controllers\Admin\RolePermissionController;
 use App\Http\Controllers\Admin\SpecificationController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Admin\StoreSettingController;
+use App\Http\Controllers\AiAssistantController;
+use App\Http\Controllers\Api\CouponApiController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\LoginController;
@@ -49,6 +52,37 @@ Route::get('/products/{slug}', [ProductController::class, 'show'])->name('produc
 Route::get('/compare', [ProductComparisonController::class, 'index'])->name('compare.index');
 Route::get('/tech-corner', [TechCornerController::class, 'index'])->name('tech-corner.index');
 Route::get('/tech-corner/{slug}', [TechCornerController::class, 'show'])->name('tech-corner.show');
+
+// =========================================================================
+// ENDPOINTS JSON / AJAX NỘI BỘ (AI, TÌM KIẾM, SO SÁNH, WISHLIST, COUPON)
+// =========================================================================
+Route::prefix('api')->group(function () {
+    // Trợ lý AI (Gemini)
+    Route::prefix('ai')->group(function () {
+        Route::post('/chat', [AiAssistantController::class, 'chat']);
+        Route::post('/summary-preview', [AiAssistantController::class, 'previewSummary']);
+        Route::post('/summary/{productId}', [AiAssistantController::class, 'summary']);
+        Route::post('/generate-description', [AiAssistantController::class, 'generateDescription']);
+    });
+
+    // Tìm kiếm, Bộ lọc & So sánh
+    Route::prefix('products')->group(function () {
+        Route::get('/autocomplete', [CatalogController::class, 'autocomplete']);
+        Route::get('/featured-tabs', [CatalogController::class, 'apiFeaturedTabs']);
+        Route::get('/filter', [CatalogController::class, 'filterJson']);
+        Route::get('/compare', [ProductComparisonController::class, 'apiCompare']);
+        Route::get('/compare-search', [ProductComparisonController::class, 'searchForCompare']);
+    });
+
+    // Yêu thích (Wishlist) & Xem gần đây (Recently Viewed)
+    Route::get('/wishlist', [CatalogController::class, 'getWishlist']);
+    Route::post('/wishlist/toggle', [CatalogController::class, 'toggleWishlist']);
+    Route::post('/recently-viewed/record', [CatalogController::class, 'recordRecentlyViewed']);
+    Route::get('/recently-viewed', [CatalogController::class, 'getRecentlyViewed']);
+
+    // Động cơ Khuyến mãi (Voucher / Coupon API cho Giỏ hàng & Checkout)
+    Route::post('/coupons/apply', [CouponApiController::class, 'apply'])->name('api.coupons.apply');
+});
 
 // =========================================================================
 // PHÂN HỆ GIỎ HÀNG, THANH TOÁN & ĐƠN HÀNG (THÀNH VIÊN 4)
@@ -140,7 +174,15 @@ Route::middleware('auth')->group(function () {
     Route::get('/api/user/addresses', [AddressController::class, 'apiList'])->name('api.user.addresses');
     Route::get('/api/user/addresses/preview-sync', [AddressController::class, 'previewSync'])->name('api.user.addresses.preview-sync');
     Route::post('/api/user/addresses/convert', [AddressController::class, 'convert'])->name('api.user.addresses.convert');
-    Route::post('/api/user/addresses/parse-convert', [AddressController::class, 'parseConvert'])->name('api.user.addresses.parse-convert');
+
+    // API Danh mục hành chính Việt Nam (Proxy + Cache từ provinces.open-api.vn)
+    Route::prefix('/api/locations')->name('api.locations.')->group(function () {
+        Route::get('/v2/provinces', [AddressController::class, 'provincesV2'])->name('v2.provinces');
+        Route::get('/v2/provinces/{code}/wards', [AddressController::class, 'wardsV2'])->whereNumber('code')->name('v2.wards');
+        Route::get('/v1/provinces', [AddressController::class, 'provincesV1'])->name('v1.provinces');
+        Route::get('/v1/provinces/{code}/districts', [AddressController::class, 'districtsV1'])->whereNumber('code')->name('v1.districts');
+        Route::get('/v1/districts/{code}/wards', [AddressController::class, 'wardsV1'])->whereNumber('code')->name('v1.wards');
+    });
 });
 
 // =========================================================================
@@ -266,4 +308,12 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     // Cấu hình Địa chỉ Cửa hàng & Vận chuyển (Chỉ Admin)
     Route::get('/settings/store', [StoreSettingController::class, 'edit'])->name('settings.store.edit');
     Route::put('/settings/store', [StoreSettingController::class, 'update'])->name('settings.store.update');
+
+    // Quản lý Đa chi nhánh & Tồn kho chi nhánh (Chỉ Admin)
+    Route::get('/branches', [BranchController::class, 'index'])->name('branches.index');
+    Route::post('/branches', [BranchController::class, 'store'])->name('branches.store');
+    Route::put('/branches/{branch}', [BranchController::class, 'update'])->name('branches.update');
+    Route::patch('/branches/{branch}/default', [BranchController::class, 'setDefault'])->name('branches.default');
+    Route::get('/branches/{branch}/inventory', [BranchController::class, 'inventory'])->name('branches.inventory');
+    Route::put('/branches/{branch}/inventory', [BranchController::class, 'updateInventory'])->name('branches.inventory.update');
 });

@@ -5,11 +5,16 @@ namespace App\Http\Controllers;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
+use App\Services\CustomerCollectionService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class ProductController extends Controller
 {
+    public function __construct(
+        protected CustomerCollectionService $collectionService
+    ) {}
+
     /**
      * Display a listing of products with filters.
      */
@@ -81,7 +86,7 @@ class ProductController extends Controller
     /**
      * Display the specified product detail page.
      */
-    public function show(string $slug): View
+    public function show(Request $request, string $slug): View
     {
         $product = Product::query()
             ->where('slug', $slug)
@@ -89,11 +94,17 @@ class ProductController extends Controller
             ->with([
                 'brand',
                 'category',
-                'variants' => fn ($q) => $q->where('is_active', true),
+                'variants' => fn ($q) => $q->where('is_active', true)->with([
+                    'branchInventories' => fn ($bq) => $bq->where('stock_quantity', '>', 0)
+                        ->whereHas('branch', fn ($br) => $br->where('is_active', true))
+                        ->with('branch'),
+                ]),
                 'images' => fn ($q) => $q->orderBy('sort_order'),
                 'specifications.specification.group',
             ])
             ->firstOrFail();
+
+        $this->collectionService->recordRecentlyViewed($request, $product->id);
 
         // Group specifications by group name
         $specificationsByGroup = $product->specifications

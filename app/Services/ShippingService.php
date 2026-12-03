@@ -2,19 +2,110 @@
 
 namespace App\Services;
 
+use App\Models\Branch;
 use App\Models\ProductVariant;
 use App\Models\StoreSetting;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class ShippingService
 {
+    private const ZONE_PRIORITY = [
+        'same_province' => 1,
+        'same_region' => 2,
+        'adjacent_region' => 3,
+        'cross_region' => 4,
+    ];
+
     /**
-     * Lấy địa chỉ kho xuất hàng hiện tại của cửa hàng.
+     * Chọn chi nhánh xuất hàng tối ưu nhất (ưu tiên còn đủ hàng và gần tỉnh nhận hàng nhất).
      *
-     * @return array{name: string, phone: string, province: string, ward: string, street_address: string, full_address: string}
+     * @param  iterable<int, mixed>  $items
      */
-    public function originAddress(): array
+    public function resolveBestBranch(
+        string $destProvince,
+        iterable $items = [],
+        ?int $preferredBranchId = null,
+        ?BranchInventoryService $inventoryService = null
+    ): ?Branch {
+        if (! Schema::hasTable('branches')) {
+            return null;
+        }
+
+        if ($preferredBranchId !== null && $preferredBranchId > 0) {
+            $preferred = Branch::query()->active()->find($preferredBranchId);
+            if ($preferred !== null) {
+                return $preferred;
+            }
+        }
+
+        $branches = Branch::query()
+            ->active()
+            ->orderByDesc('is_default')
+            ->orderBy('id')
+            ->get();
+
+        if ($branches->isEmpty()) {
+            return null;
+        }
+
+        $inventoryService ??= app(BranchInventoryService::class);
+        $hasItems = false;
+        foreach ($items as $_) {
+            $hasItems = true;
+            break;
+        }
+
+        $bestBranch = null;
+        $bestScore = null;
+
+        foreach ($branches as $branch) {
+            $hasStock = ! $hasItems || $inventoryService->hasSufficientStock($branch, $items);
+            $zone = $this->detectZone($branch->province, $destProvince);
+            $score = [
+                $hasStock ? 0 : 1,
+                self::ZONE_PRIORITY[$zone] ?? 99,
+                $branch->is_default ? 0 : 1,
+                $branch->id,
+            ];
+
+            if ($bestScore === null || $score < $bestScore) {
+                $bestScore = $score;
+                $bestBranch = $branch;
+            }
+        }
+
+        return $bestBranch;
+    }
+
+    /**
+     * Lấy địa chỉ kho xuất hàng hiện tại (theo chi nhánh chỉ định hoặc chi nhánh mặc định/StoreSetting).
+     *
+     * @return array{id?: int|null, code?: string|null, name: string, phone: string, province: string, ward: string, street_address: string, full_address: string}
+     */
+    public function originAddress(?Branch $branch = null): array
     {
+        if ($branch === null && Schema::hasTable('branches')) {
+            $branch = Branch::query()
+                ->active()
+                ->orderByDesc('is_default')
+                ->orderBy('id')
+                ->first();
+        }
+
+        if ($branch !== null) {
+            return [
+                'id' => $branch->id,
+                'code' => $branch->code,
+                'name' => $branch->name,
+                'phone' => $branch->phone,
+                'province' => $branch->province,
+                'ward' => $branch->ward,
+                'street_address' => $branch->street_address,
+                'full_address' => $branch->full_address,
+            ];
+        }
+
         return StoreSetting::originAddress();
     }
 
@@ -94,9 +185,9 @@ class ShippingService
      *     fee: int
      * }>
      */
-    public function quoteAllMethods(string $destProvince, int $weightGrams, float $subtotal): array
+    public function quoteAllMethods(string $destProvince, int $weightGrams, float $subtotal, ?Branch $branch = null): array
     {
-        $origin = $this->originAddress();
+        $origin = $this->originAddress($branch);
         $zone = $this->detectZone($origin['province'], $destProvince);
         $zones = StoreSetting::shippingZones();
         $zoneConfig = $zones[$zone] ?? $zones['cross_region'] ?? config('store.zones.cross_region');
@@ -175,8 +266,9 @@ class ShippingService
         string $destProvince,
         int $weightGrams,
         float $subtotal,
+        ?Branch $branch = null,
     ): array {
-        $quotes = $this->quoteAllMethods($destProvince, $weightGrams, $subtotal);
+        $quotes = $this->quoteAllMethods($destProvince, $weightGrams, $subtotal, $branch);
         $quote = $quotes[$shippingMethod] ?? null;
 
         if ($quote === null) {
@@ -186,8 +278,9 @@ class ShippingService
         }
 
         if (! $quote['available']) {
+            $origin = $this->originAddress($branch);
             throw ValidationException::withMessages([
-                'shipping_method' => "Gói {$quote['label']} chỉ hỗ trợ giao nội tỉnh ({$this->originAddress()['province']}).",
+                'shipping_method' => "Gói {$quote['label']} chỉ hỗ trợ giao nội tỉnh ({$origin['province']}).",
             ]);
         }
 

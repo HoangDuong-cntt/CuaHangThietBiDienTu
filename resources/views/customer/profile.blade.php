@@ -432,7 +432,7 @@
                 </button>
             </div>
 
-            <!-- Segmented Mode Selector: 34 Tỉnh thành vs 63 Tỉnh thành vs Dán nhanh -->
+            <!-- Segmented Mode Selector: 34 Tỉnh thành vs 63 Tỉnh thành -->
             <div class="flex rounded-xl bg-slate-100 p-1 text-xs font-semibold gap-1">
                 <button type="button"
                         @click="setMode('34')"
@@ -447,42 +447,6 @@
                     <i class="fa-solid fa-wand-magic-sparkles text-emerald-600 text-[10px]"></i>
                     <span>Đổi từ 63 Tỉnh Cũ</span>
                 </button>
-                <button type="button"
-                        @click="setMode('paste')"
-                        :class="mode === 'paste' ? 'bg-white text-blue-600 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'"
-                        class="flex-1 py-1.5 px-2 rounded-lg transition-all text-center cursor-pointer flex items-center justify-center gap-1">
-                    <i class="fa-solid fa-paste text-blue-500 text-[10px]"></i>
-                    <span>Dán nhanh địa chỉ</span>
-                </button>
-            </div>
-
-            <!-- TAB DÁN NHANH ĐỊA CHỈ (Chuẩn 34 tỉnh) -->
-            <div x-show="mode === 'paste'" class="p-4 rounded-2xl bg-blue-50/50 border border-blue-200/80 space-y-3">
-                <div class="flex items-center justify-between">
-                    <label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-                        Dán địa chỉ (Tự động quy đổi sang 34 tỉnh)
-                    </label>
-                    <span class="text-[10px] font-bold text-blue-600 bg-blue-100/80 px-2 py-0.5 rounded-full border border-blue-200">
-                        Chuẩn 34 tỉnh
-                    </span>
-                </div>
-                <div class="flex gap-2">
-                    <input type="text"
-                           x-model="quickPasteText"
-                           @keydown.enter.prevent="convertQuickPaste()"
-                           placeholder="VD: Số 123 Đường 30/4, Phường Phú Cường, TP. Thủ Dầu Một, Bình Dương"
-                           class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm bg-white focus:border-blue-600 outline-none shadow-2xs">
-                    <button type="button"
-                            @click="convertQuickPaste()"
-                            :disabled="!quickPasteText.trim()"
-                            class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold transition-all shadow-sm shrink-0 cursor-pointer flex items-center gap-1.5">
-                        <i class="fa-solid fa-bolt text-xs"></i>
-                        <span>Quy đổi ngay</span>
-                    </button>
-                </div>
-                <p class="text-[11px] text-slate-500">
-                    Hệ thống sẽ tự động bóc tách cấu trúc và chuyển đổi thành Tỉnh/Thành phố mới cùng mô hình 2 cấp sau sáp nhập.
-                </p>
             </div>
 
             <form :action="editMode ? '/profile/addresses/' + currentAddress.id : '{{ route('addresses.store') }}'"
@@ -512,16 +476,16 @@
                 </div>
 
                 <!-- MODE 1: CHUẨN 34 TỈNH THÀNH -->
-                <div x-show="mode === '34' || mode === 'paste'" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div x-show="mode === '34'" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                             Tỉnh / Thành phố mới <span class="text-rose-500">*</span>
                         </label>
-                        <select :name="(mode === '34' || mode === 'paste') ? 'province' : null"
+                        <select :name="mode === '34' ? 'province' : null"
                                 x-model="currentAddress.province"
                                 @change="onProvince34Change($event.target.value)"
-                                :disabled="mode !== '34' && mode !== 'paste'"
-                                :required="mode === '34' || mode === 'paste'"
+                                :disabled="mode !== '34'"
+                                :required="mode === '34'"
                                 class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50/50 hover:bg-white focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10 outline-none transition-all">
                             <option value="">-- Chọn Tỉnh / Thành phố --</option>
                             <template x-for="p in provinces34" :key="p.code || p.name">
@@ -534,12 +498,12 @@
                         <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                             Phường / Xã <span class="text-rose-500">*</span>
                         </label>
-                        <select :name="(mode === '34' || mode === 'paste') ? 'ward' : null"
+                        <select :name="mode === '34' ? 'ward' : null"
                                 x-model="currentAddress.ward"
-                                :disabled="(mode !== '34' && mode !== 'paste') || wards34.length === 0"
-                                :required="mode === '34' || mode === 'paste'"
+                                :disabled="mode !== '34' || loadingWards34 || wards34.length === 0"
+                                :required="mode === '34'"
                                 class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50/50 hover:bg-white focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10 outline-none transition-all disabled:opacity-50">
-                            <option value="" x-text="wards34.length === 0 ? '-- Chọn Tỉnh trước --' : '-- Chọn Phường / Xã --'"></option>
+                            <option value="" x-text="loadingWards34 ? 'Đang tải Phường / Xã...' : (wards34.length === 0 ? '-- Chọn Tỉnh trước --' : '-- Chọn Phường / Xã --')"></option>
                             <template x-for="w in wards34" :key="w.code || w.name">
                                 <option :value="w.name" x-text="w.name" :selected="currentAddress.ward === w.name"></option>
                             </template>
@@ -561,8 +525,8 @@
                                     :required="mode === '63'"
                                     class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50/50 hover:bg-white focus:bg-white focus:border-blue-600 outline-none">
                                 <option value="">-- Chọn Tỉnh --</option>
-                                <template x-for="p in provinces63" :key="p.Id">
-                                    <option :value="p.Name" x-text="p.Name" :selected="currentAddress.province === p.Name"></option>
+                                <template x-for="p in provinces63" :key="p.code">
+                                    <option :value="p.name" x-text="p.name" :selected="currentAddress.province === p.name"></option>
                                 </template>
                             </select>
                         </div>
@@ -574,12 +538,12 @@
                             <select :name="mode === '63' ? 'district' : null"
                                     x-model="currentAddress.district"
                                     @change="onDistrict63Change($event.target.value)"
-                                    :disabled="mode !== '63' || districts63.length === 0"
+                                    :disabled="mode !== '63' || loadingDistricts63 || districts63.length === 0"
                                     :required="mode === '63'"
                                     class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50/50 hover:bg-white focus:bg-white focus:border-blue-600 outline-none disabled:opacity-50">
-                                <option value="" x-text="districts63.length === 0 ? '-- Chọn Tỉnh trước --' : '-- Chọn Huyện --'"></option>
-                                <template x-for="d in districts63" :key="d.Id">
-                                    <option :value="d.Name" x-text="d.Name" :selected="currentAddress.district === d.Name"></option>
+                                <option value="" x-text="loadingDistricts63 ? 'Đang tải...' : (districts63.length === 0 ? '-- Chọn Tỉnh trước --' : '-- Chọn Huyện --')"></option>
+                                <template x-for="d in districts63" :key="d.code">
+                                    <option :value="d.name" x-text="d.name" :selected="currentAddress.district === d.name"></option>
                                 </template>
                             </select>
                         </div>
@@ -591,18 +555,20 @@
                             <select :name="mode === '63' ? 'ward' : null"
                                     x-model="currentAddress.ward"
                                     @change="onWard63Change($event.target.value)"
-                                    :disabled="mode !== '63' || wards63.length === 0"
+                                    :disabled="mode !== '63' || loadingWards63 || wards63.length === 0"
                                     :required="mode === '63'"
                                     class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50/50 hover:bg-white focus:bg-white focus:border-blue-600 outline-none disabled:opacity-50">
-                                <option value="" x-text="wards63.length === 0 ? '-- Chọn Huyện trước --' : '-- Chọn Phường --'"></option>
-                                <template x-for="w in wards63" :key="w.Id">
-                                    <option :value="w.Name" x-text="w.Name" :selected="currentAddress.ward === w.Name"></option>
+                                <option value="" x-text="loadingWards63 ? 'Đang tải...' : (wards63.length === 0 ? '-- Chọn Huyện trước --' : '-- Chọn Phường --')"></option>
+                                <template x-for="w in wards63" :key="w.code">
+                                    <option :value="w.name" x-text="w.name" :selected="currentAddress.ward === w.name"></option>
                                 </template>
                             </select>
                         </div>
                     </div>
 
                     <!-- Live Converted Result -->
+                    <div x-show="locationError" class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium" x-text="locationError"></div>
+
                     <div x-show="liveConverted.full_address" class="p-3.5 rounded-2xl bg-emerald-50/80 border border-emerald-200/90 text-xs space-y-2.5 shadow-2xs">
                         <div class="flex items-center justify-between gap-2">
                             <span class="font-bold text-emerald-900 flex items-center gap-1.5">
@@ -689,12 +655,17 @@ function registerAddressManager() {
             },
             provinces34: [],
             wards34: [],
+            wards34Cache: {},
             provinces63: [],
             districts63: [],
             wards63: [],
+            selectedWard63Code: null,
+            loadingWards34: false,
+            loadingDistricts63: false,
+            loadingWards63: false,
+            locationError: '',
 
             // Live conversion state
-            quickPasteText: '',
             liveConverted: {
                 province: '',
                 district: '',
@@ -709,8 +680,37 @@ function registerAddressManager() {
                 this.fetchData34();
             },
 
+            async fetchWithFallback(localUrl, directUrl, extractList = (d) => d) {
+                try {
+                    const res = await fetch(localUrl);
+                    if (res.ok) {
+                        const json = await res.json();
+                        if (json.success && Array.isArray(json.data) && json.data.length > 0) {
+                            this.locationError = '';
+                            return json.data;
+                        }
+                    }
+                } catch (_) {}
+
+                try {
+                    const directRes = await fetch(directUrl);
+                    if (directRes.ok) {
+                        const directJson = await directRes.json();
+                        const list = extractList(directJson);
+                        if (Array.isArray(list) && list.length > 0) {
+                            this.locationError = '';
+                            return list;
+                        }
+                    }
+                } catch (_) {}
+
+                this.locationError = 'Không thể tải danh sách địa chỉ. Vui lòng kiểm tra kết nối mạng và thử lại.';
+                return [];
+            },
+
             async setMode(m) {
                 this.mode = m;
+                this.locationError = '';
                 if (m === '34' && this.provinces34.length === 0) {
                     await this.fetchData34();
                 } else if (m === '63') {
@@ -723,21 +723,43 @@ function registerAddressManager() {
 
             async fetchData34() {
                 if (this.provinces34.length > 0) return;
-                try {
-                    const res = await fetch('/data/vietnam-34-provinces.json');
-                    this.provinces34 = await res.json();
-                } catch (err) {
-                    console.error('Lỗi đọc dữ liệu 34 tỉnh thành:', err);
-                }
+                this.provinces34 = await this.fetchWithFallback(
+                    '{{ route('api.locations.v2.provinces') }}',
+                    'https://provinces.open-api.vn/api/v2/p/'
+                );
             },
 
             async fetchData63() {
                 if (this.provinces63.length > 0) return;
+                this.provinces63 = await this.fetchWithFallback(
+                    '{{ route('api.locations.v1.provinces') }}',
+                    'https://provinces.open-api.vn/api/v1/p/'
+                );
+            },
+
+            async loadWards34(provinceCode) {
+                if (!provinceCode) {
+                    this.wards34 = [];
+                    return;
+                }
+                if (this.wards34Cache[provinceCode]) {
+                    this.wards34 = [...this.wards34Cache[provinceCode]];
+                    return;
+                }
+                this.loadingWards34 = true;
                 try {
-                    const res = await fetch('/data/vietnam-provinces.json');
-                    this.provinces63 = await res.json();
-                } catch (err) {
-                    console.error('Lỗi đọc dữ liệu 63 tỉnh thành:', err);
+                    const url = '{{ route('api.locations.v2.wards', ['code' => '__CODE__']) }}'.replace('__CODE__', provinceCode);
+                    const wards = await this.fetchWithFallback(
+                        url,
+                        `https://provinces.open-api.vn/api/v2/p/${provinceCode}?depth=2`,
+                        (d) => (d && Array.isArray(d.wards) ? d.wards : [])
+                    );
+                    if (wards.length > 0) {
+                        this.wards34Cache[provinceCode] = wards;
+                    }
+                    this.wards34 = [...wards];
+                } finally {
+                    this.loadingWards34 = false;
                 }
             },
 
@@ -773,6 +795,7 @@ function registerAddressManager() {
                             province: this.currentAddress.province,
                             district: this.currentAddress.district,
                             ward: this.currentAddress.ward,
+                            ward_code: this.selectedWard63Code,
                             street_address: this.currentAddress.street_address
                         })
                     });
@@ -782,27 +805,6 @@ function registerAddressManager() {
                     }
                 } catch (err) {
                     console.error('Lỗi chuyển đổi địa chỉ realtime:', err);
-                }
-            },
-
-            async convertQuickPaste() {
-                if (!this.quickPasteText.trim()) return;
-                try {
-                    const res = await fetch('{{ route('api.user.addresses.parse-convert') }}', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': document.querySelector('input[name="_token"]')?.value || '{{ csrf_token() }}'
-                        },
-                        body: JSON.stringify({ raw_address: this.quickPasteText })
-                    });
-                    const json = await res.json();
-                    if (json.success) {
-                        this.liveConverted = json.data.converted;
-                        await this.applyConvertedTo34();
-                    }
-                } catch (err) {
-                    console.error('Lỗi bóc tách địa chỉ nhanh:', err);
                 }
             },
 
@@ -818,17 +820,17 @@ function registerAddressManager() {
                     this.currentAddress.street_address = this.liveConverted.street_address;
                 }
 
-                // Cập nhật danh sách xã/phường cho Tỉnh 34 mới
+                // Tải danh sách xã/phường cho Tỉnh 34 mới
                 const p = this.provinces34.find(item => item.name === this.liveConverted.province);
-                if (p && p.wards) {
-                    this.wards34 = [...p.wards];
+                if (p && p.code) {
+                    await this.loadWards34(p.code);
                     if (this.currentAddress.ward && !this.wards34.some(w => w.name === this.currentAddress.ward)) {
                         this.wards34.unshift({ code: 'converted', name: this.currentAddress.ward });
                     }
                 }
             },
 
-            onProvince34Change(provinceName) {
+            async onProvince34Change(provinceName) {
                 this.currentAddress.province = provinceName;
                 this.currentAddress.district = provinceName;
                 this.currentAddress.ward = '';
@@ -836,15 +838,16 @@ function registerAddressManager() {
 
                 if (!provinceName) return;
                 const p = this.provinces34.find(item => item.name === provinceName);
-                if (p && p.wards) {
-                    this.wards34 = p.wards;
+                if (p && p.code) {
+                    await this.loadWards34(p.code);
                 }
             },
 
-            onProvince63Change(provinceName) {
+            async onProvince63Change(provinceName) {
                 this.currentAddress.province = provinceName;
                 this.currentAddress.district = '';
                 this.currentAddress.ward = '';
+                this.selectedWard63Code = null;
                 this.districts63 = [];
                 this.wards63 = [];
 
@@ -852,31 +855,54 @@ function registerAddressManager() {
                     this.updateLiveConversion();
                     return;
                 }
-                const prov = this.provinces63.find(p => p.Name === provinceName);
-                if (prov && prov.Districts) {
-                    this.districts63 = prov.Districts;
+                const prov = this.provinces63.find(p => p.name === provinceName);
+                if (prov && prov.code) {
+                    this.loadingDistricts63 = true;
+                    try {
+                        const url = '{{ route('api.locations.v1.districts', ['code' => '__CODE__']) }}'.replace('__CODE__', prov.code);
+                        this.districts63 = await this.fetchWithFallback(
+                            url,
+                            `https://provinces.open-api.vn/api/v1/p/${prov.code}?depth=2`,
+                            (d) => (d && Array.isArray(d.districts) ? d.districts : [])
+                        );
+                    } finally {
+                        this.loadingDistricts63 = false;
+                    }
                 }
                 this.updateLiveConversion();
             },
 
-            onDistrict63Change(districtName) {
+            async onDistrict63Change(districtName) {
                 this.currentAddress.district = districtName;
                 this.currentAddress.ward = '';
+                this.selectedWard63Code = null;
                 this.wards63 = [];
 
                 if (!districtName) {
                     this.updateLiveConversion();
                     return;
                 }
-                const dist = this.districts63.find(d => d.Name === districtName);
-                if (dist && dist.Wards) {
-                    this.wards63 = dist.Wards;
+                const dist = this.districts63.find(d => d.name === districtName);
+                if (dist && dist.code) {
+                    this.loadingWards63 = true;
+                    try {
+                        const url = '{{ route('api.locations.v1.wards', ['code' => '__CODE__']) }}'.replace('__CODE__', dist.code);
+                        this.wards63 = await this.fetchWithFallback(
+                            url,
+                            `https://provinces.open-api.vn/api/v1/d/${dist.code}?depth=2`,
+                            (d) => (d && Array.isArray(d.wards) ? d.wards : [])
+                        );
+                    } finally {
+                        this.loadingWards63 = false;
+                    }
                 }
                 this.updateLiveConversion();
             },
 
             onWard63Change(wardName) {
                 this.currentAddress.ward = wardName;
+                const ward = this.wards63.find(w => w.name === wardName);
+                this.selectedWard63Code = ward ? ward.code : null;
                 this.updateLiveConversion();
             },
 
@@ -893,7 +919,7 @@ function registerAddressManager() {
                     street_address: '',
                     is_default: false
                 };
-                this.quickPasteText = '';
+                this.selectedWard63Code = null;
                 this.liveConverted = { province: '', district: '', ward: '', street_address: '', full_address: '', note: '', is_changed: false };
                 this.wards34 = [];
                 this.districts63 = [];
@@ -905,7 +931,7 @@ function registerAddressManager() {
             async openEditModal(addr) {
                 this.editMode = true;
                 this.currentAddress = { ...addr };
-                this.quickPasteText = '';
+                this.selectedWard63Code = null;
                 this.liveConverted = { province: '', district: '', ward: '', street_address: '', full_address: '', note: '', is_changed: false };
                 this.showAddressModal = true;
                 this.mode = '34'; // Luôn ưu tiên hiển thị theo chuẩn 34 Tỉnh thành
@@ -918,10 +944,10 @@ function registerAddressManager() {
                     p34 = this.provinces34.find(item => item.name.toLowerCase().includes(slug));
                 }
 
-                if (p34) {
+                if (p34 && p34.code) {
                     this.currentAddress.province = p34.name;
                     this.currentAddress.district = p34.name;
-                    this.wards34 = [...(p34.wards || [])];
+                    await this.loadWards34(p34.code);
 
                     if (addr.ward && !this.wards34.some(w => w.name === addr.ward)) {
                         this.wards34.unshift({ code: 'saved', name: addr.ward });

@@ -71,6 +71,28 @@ class ProductVariant extends Model
         return $this->hasMany(ProductImage::class, 'variant_id')->orderBy('sort_order');
     }
 
+    /**
+     * @return HasMany<BranchInventory, $this>
+     */
+    public function branchInventories(): HasMany
+    {
+        return $this->hasMany(BranchInventory::class, 'product_variant_id');
+    }
+
+    /**
+     * Đồng bộ tổng tồn kho của biến thể từ các chi nhánh đang hoạt động.
+     */
+    public function syncTotalStockQuantity(): int
+    {
+        $total = (int) $this->branchInventories()
+            ->whereHas('branch', static fn (Builder $q): Builder => $q->where('is_active', true))
+            ->sum('stock_quantity');
+
+        $this->forceFill(['stock_quantity' => $total])->save();
+
+        return $total;
+    }
+
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);

@@ -57,7 +57,7 @@
                                     data-province="{{ $address->province }}"
                                     @selected(old('address_id', $address->is_default ? $address->id : null) == $address->id)
                                 >
-                                    {{ $address->receiver_name }} - {{ $address->receiver_phone }}: {{ $address->street_address }}, {{ $address->ward }}, {{ $address->district }}, {{ $address->province }}
+                                    {{ $address->receiver_name }} - {{ $address->receiver_phone }}: {{ $address->full_address }}
                                 </option>
                             @endforeach
                         </select>
@@ -125,55 +125,41 @@
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1.5" for="ward">
-                                Phường / xã <span class="text-rose-500">*</span>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5" for="province">
+                                Tỉnh / thành phố (34 tỉnh) <span class="text-rose-500">*</span>
                             </label>
-                            <input
-                                id="ward"
-                                name="ward"
-                                value="{{ old('ward') }}"
-                                placeholder="VD: Phường Bến Thành"
-                                data-required-field="Vui lòng nhập phường / xã."
-                                class="{{ $errors->has('ward') ? '!border-rose-400 !bg-rose-50/30' : '' }}"
+                            <select
+                                id="province"
+                                name="province"
+                                data-old-province="{{ old('province') }}"
+                                data-required-field="Vui lòng chọn tỉnh / thành phố."
+                                class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm {{ $errors->has('province') ? '!border-rose-400 !bg-rose-50/30' : '' }}"
                             >
-                            <p class="field-error text-[11px] font-medium text-rose-600 mt-1 {{ $errors->has('ward') ? '' : 'hidden' }}" data-error-for="ward">
-                                @error('ward'){{ $message }}@enderror
+                                <option value="">-- Chọn Tỉnh / Thành phố --</option>
+                            </select>
+                            <p class="field-error text-[11px] font-medium text-rose-600 mt-1 {{ $errors->has('province') ? '' : 'hidden' }}" data-error-for="province">
+                                @error('province'){{ $message }}@enderror
                             </p>
                         </div>
 
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1.5" for="district">
-                                Quận / huyện <span class="text-rose-500">*</span>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5" for="ward">
+                                Phường / xã <span class="text-rose-500">*</span>
                             </label>
-                            <input
-                                id="district"
-                                name="district"
-                                value="{{ old('district') }}"
-                                placeholder="VD: Quận 1"
-                                data-required-field="Vui lòng nhập quận / huyện."
-                                class="{{ $errors->has('district') ? '!border-rose-400 !bg-rose-50/30' : '' }}"
+                            <select
+                                id="ward"
+                                name="ward"
+                                data-old-ward="{{ old('ward') }}"
+                                data-required-field="Vui lòng chọn phường / xã."
+                                class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm disabled:opacity-50 {{ $errors->has('ward') ? '!border-rose-400 !bg-rose-50/30' : '' }}"
+                                disabled
                             >
-                            <p class="field-error text-[11px] font-medium text-rose-600 mt-1 {{ $errors->has('district') ? '' : 'hidden' }}" data-error-for="district">
-                                @error('district'){{ $message }}@enderror
+                                <option value="">-- Chọn Tỉnh trước --</option>
+                            </select>
+                            <p class="field-error text-[11px] font-medium text-rose-600 mt-1 {{ $errors->has('ward') ? '' : 'hidden' }}" data-error-for="ward">
+                                @error('ward'){{ $message }}@enderror
                             </p>
                         </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1.5" for="province">
-                            Tỉnh / thành phố <span class="text-rose-500">*</span>
-                        </label>
-                        <input
-                            id="province"
-                            name="province"
-                            value="{{ old('province') }}"
-                            placeholder="VD: TP. Hồ Chí Minh"
-                            data-required-field="Vui lòng nhập tỉnh / thành phố."
-                            class="{{ $errors->has('province') ? '!border-rose-400 !bg-rose-50/30' : '' }}"
-                        >
-                        <p class="field-error text-[11px] font-medium text-rose-600 mt-1 {{ $errors->has('province') ? '' : 'hidden' }}" data-error-for="province">
-                            @error('province'){{ $message }}@enderror
-                        </p>
                     </div>
                 </div>
             </section>
@@ -187,9 +173,27 @@
                 </div>
                 <p class="text-xs text-slate-500 mb-3">
                     <i class="fa-solid fa-warehouse text-slate-400 mr-1"></i>
-                    Giao từ: <strong class="text-slate-700">{{ $storeOrigin['full_address'] }}</strong>
+                    Giao từ: <strong class="text-slate-700" data-origin-branch-text>{{ $storeOrigin['name'] }} — {{ $storeOrigin['full_address'] }}</strong>
                     &bull; Khối lượng ước tính: <strong class="text-slate-700" data-cart-weight>{{ number_format($weightGrams / 1000, 1) }} kg</strong>
                 </p>
+
+                @if (! empty($branchOptions))
+                    <div class="mb-3 space-y-1.5">
+                        <label class="block text-xs font-bold text-slate-700" for="branch_id">Chi nhánh xuất hàng</label>
+                        <select id="branch_id" name="branch_id" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm">
+                            <option value="">Tự động chọn chi nhánh gần nhất còn đủ hàng</option>
+                            @foreach ($branchOptions as $branchOpt)
+                                <option
+                                    value="{{ $branchOpt['id'] }}"
+                                    @selected(old('branch_id') == $branchOpt['id'])
+                                    @disabled(! $branchOpt['has_stock'])
+                                >
+                                    {{ $branchOpt['name'] }} ({{ $branchOpt['province'] }}) — {{ $branchOpt['has_stock'] ? 'Còn đủ hàng' : 'Không đủ hàng' }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
                 <label class="field-label">Chọn dịch vụ giao hàng</label>
                 <div class="space-y-2.5" id="shipping-method-list">
                     @foreach ($shippingMethods as $methodKey => $method)
@@ -364,6 +368,116 @@
         }
     }
 
+    const provinceSelect = document.getElementById('province');
+    const wardSelect = document.getElementById('ward');
+    let provincesV2List = [];
+    const wardsV2Cache = {};
+
+    function ensureSelectOption(selectEl, value) {
+        if (!selectEl || !value) return;
+        const exists = Array.from(selectEl.options).some((opt) => opt.value === value);
+        if (!exists) {
+            const opt = document.createElement('option');
+            opt.value = value;
+            opt.textContent = value;
+            selectEl.appendChild(opt);
+        }
+        selectEl.value = value;
+    }
+
+    async function fetchLocationListWithFallback(localUrl, directUrl, extractList = (d) => d) {
+        try {
+            const res = await fetch(localUrl);
+            if (res.ok) {
+                const json = await res.json();
+                if (json.success && Array.isArray(json.data) && json.data.length > 0) {
+                    return json.data;
+                }
+            }
+        } catch (_) {}
+
+        try {
+            const directRes = await fetch(directUrl);
+            if (directRes.ok) {
+                const directJson = await directRes.json();
+                const list = extractList(directJson);
+                if (Array.isArray(list) && list.length > 0) {
+                    return list;
+                }
+            }
+        } catch (_) {}
+
+        return [];
+    }
+
+    async function loadCheckoutProvinces34() {
+        if (!provinceSelect) return;
+        try {
+            provincesV2List = await fetchLocationListWithFallback(
+                '{{ route('api.locations.v2.provinces') }}',
+                'https://provinces.open-api.vn/api/v2/p/'
+            );
+
+            const currentVal = provinceSelect.value || provinceSelect.dataset.oldProvince || '';
+            provinceSelect.innerHTML = '<option value="">-- Chọn Tỉnh / Thành phố --</option>';
+            provincesV2List.forEach((p) => {
+                const opt = document.createElement('option');
+                opt.value = p.name;
+                opt.textContent = p.name;
+                opt.dataset.code = p.code;
+                provinceSelect.appendChild(opt);
+            });
+
+            if (currentVal) {
+                ensureSelectOption(provinceSelect, currentVal);
+                const matched = provincesV2List.find((p) => p.name === currentVal);
+                if (matched) {
+                    await loadCheckoutWards34(matched.code, wardSelect?.value || wardSelect?.dataset.oldWard || '');
+                }
+            }
+        } catch (err) {
+            console.error('Lỗi tải danh sách 34 tỉnh thành:', err);
+        }
+    }
+
+    async function loadCheckoutWards34(provinceCode, selectedWard = '') {
+        if (!wardSelect) return;
+        if (!provinceCode) {
+            wardSelect.innerHTML = '<option value="">-- Chọn Tỉnh trước --</option>';
+            wardSelect.disabled = true;
+            return;
+        }
+
+        let wards = wardsV2Cache[provinceCode];
+        if (!wards) {
+            wardSelect.innerHTML = '<option value="">Đang tải Phường / Xã...</option>';
+            wardSelect.disabled = true;
+            const url = '{{ route('api.locations.v2.wards', ['code' => '__CODE__']) }}'.replace('__CODE__', provinceCode);
+            wards = await fetchLocationListWithFallback(
+                url,
+                `https://provinces.open-api.vn/api/v2/p/${provinceCode}?depth=2`,
+                (d) => (d && Array.isArray(d.wards) ? d.wards : [])
+            );
+            if (wards.length > 0) {
+                wardsV2Cache[provinceCode] = wards;
+            }
+        }
+
+        wardSelect.innerHTML = '<option value="">-- Chọn Phường / Xã --</option>';
+        wards.forEach((w) => {
+            const opt = document.createElement('option');
+            opt.value = w.name;
+            opt.textContent = w.name;
+            wardSelect.appendChild(opt);
+        });
+
+        const usingSaved = Boolean(addressSelect && addressSelect.value.trim() !== '');
+        wardSelect.disabled = usingSaved || wards.length === 0;
+        if (selectedWard) {
+            ensureSelectOption(wardSelect, selectedWard);
+        }
+    }
+
     function syncSavedAddressState() {
         const usingSaved = Boolean(addressSelect && addressSelect.value.trim() !== '');
         const selectedAddress = addressSelect?.selectedOptions[0];
@@ -372,7 +486,6 @@
             receiver_phone: selectedAddress?.dataset.receiverPhone,
             street_address: selectedAddress?.dataset.streetAddress,
             ward: selectedAddress?.dataset.ward,
-            district: selectedAddress?.dataset.district,
             province: selectedAddress?.dataset.province,
         };
 
@@ -383,9 +496,16 @@
         requiredInputs.forEach((input) => {
             input.disabled = usingSaved;
             if (usingSaved && savedValues[input.name] !== undefined) {
-                input.value = savedValues[input.name];
+                if (input.tagName === 'SELECT') {
+                    ensureSelectOption(input, savedValues[input.name]);
+                } else {
+                    input.value = savedValues[input.name];
+                }
             }
         });
+        if (!usingSaved && wardSelect && provinceSelect) {
+            wardSelect.disabled = provinceSelect.value.trim() === '';
+        }
         if (savedAddressHint) {
             savedAddressHint.classList.toggle('hidden', !usingSaved);
         }
@@ -399,9 +519,11 @@
         addressSelect.addEventListener('change', syncSavedAddressState);
         syncSavedAddressState();
     }
+    loadCheckoutProvinces34();
 
     // ===== Dynamic Shipping Quote (Zone + Weight + Freeship) =====
-    const provinceInput = document.getElementById('province');
+    const branchSelect = document.getElementById('branch_id');
+    const originBranchTextEl = document.querySelector('[data-origin-branch-text]');
     const shippingList = document.getElementById('shipping-method-list');
     const shippingRadios = Array.from(form.querySelectorAll('input[name="shipping_method"]'));
     const shippingFeeEl = document.querySelector('[data-shipping-fee]');
@@ -463,7 +585,10 @@
         const usingSaved = Boolean(addressSelect && addressSelect.value.trim() !== '');
         const payload = usingSaved
             ? { address_id: addressSelect.value }
-            : { province: provinceInput ? provinceInput.value.trim() : '' };
+            : { province: provinceSelect ? provinceSelect.value.trim() : '' };
+        if (branchSelect && branchSelect.value.trim() !== '') {
+            payload.branch_id = branchSelect.value;
+        }
 
         try {
             const res = await fetch('{{ route('checkout.shipping-quote') }}', {
@@ -478,6 +603,9 @@
 
             if (!res.ok) return;
             const data = await res.json();
+            if (originBranchTextEl && data.origin) {
+                originBranchTextEl.textContent = `${data.origin.name} — ${data.origin.full_address}`;
+            }
             const quotes = data.quotes || {};
 
             shippingRadios.forEach((radio) => {
@@ -541,15 +669,21 @@
     if (addressSelect) {
         addressSelect.addEventListener('change', refreshShippingQuote);
     }
-    if (provinceInput) {
-        provinceInput.addEventListener('input', () => {
+    if (branchSelect) {
+        branchSelect.addEventListener('change', refreshShippingQuote);
+    }
+    if (provinceSelect) {
+        provinceSelect.addEventListener('change', async () => {
+            const matched = provincesV2List.find((p) => p.name === provinceSelect.value);
+            await loadCheckoutWards34(matched ? matched.code : null);
             clearTimeout(quoteTimer);
-            quoteTimer = setTimeout(refreshShippingQuote, 350);
+            quoteTimer = setTimeout(refreshShippingQuote, 150);
         });
     }
 
     requiredInputs.forEach((input) => {
-        input.addEventListener('input', () => {
+        const evt = input.tagName === 'SELECT' ? 'change' : 'input';
+        input.addEventListener(evt, () => {
             if (input.value.trim() !== '') {
                 clearFieldError(input);
             }
