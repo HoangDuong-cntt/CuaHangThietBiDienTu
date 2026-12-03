@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\OrderManagementController;
+use App\Http\Controllers\Admin\ProductImportController;
 use App\Http\Controllers\Admin\ProductManagementController;
 use App\Http\Controllers\Admin\ProductQuickLookupController;
 use App\Http\Controllers\Admin\ReviewController as AdminReviewController;
@@ -214,6 +215,13 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     // Quản lý sản phẩm, biến thể và thông số kỹ thuật.
     Route::middleware('permission:manage_products')->group(function () {
         Route::get('/products', [ProductManagementController::class, 'index'])->name('products.index');
+        Route::post('/products/brand/bulk', [ProductManagementController::class, 'bulkAssignBrand'])->name('products.brand.bulk');
+        Route::get('/products/import/template', [ProductImportController::class, 'template'])->name('products.import.template');
+        Route::get('/products/import', [ProductImportController::class, 'create'])->name('products.import.create');
+        Route::post('/products/import/preview', [ProductImportController::class, 'preview'])->name('products.import.preview');
+        Route::put('/products/import/preview', [ProductImportController::class, 'correct'])->name('products.import.correct');
+        Route::get('/products/import/errors', [ProductImportController::class, 'errors'])->name('products.import.errors');
+        Route::post('/products/import/confirm', [ProductImportController::class, 'confirm'])->name('products.import.confirm');
         Route::get('/products/create', [ProductManagementController::class, 'create'])->name('products.create');
         Route::post('/products', [ProductManagementController::class, 'store'])->name('products.store');
         Route::get('/products/{product}/edit', [ProductManagementController::class, 'edit'])->name('products.edit');

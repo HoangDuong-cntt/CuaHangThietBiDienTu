@@ -207,7 +207,7 @@
                             @endif
                         </div>
                         <div class="text-[11px] text-slate-400 mt-0.5 flex justify-between items-center">
-                            <span>Bảo hành {{ $product->warranty_months }} tháng</span>
+                            <span>{{ $product->warranty_months > 0 ? 'Bảo hành ' . $product->warranty_months . ' tháng' : 'Không bảo hành' }}</span>
                             <span class="text-emerald-600 font-semibold">Còn {{ $product->variants->sum('stock_quantity') }} máy</span>
                         </div>
                     </div>

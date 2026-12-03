@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Models\Product;
+use App\Models\RecentlyViewed;
+use App\Models\Wishlist;
 use App\Services\CustomerCollectionService;
 use App\Services\ProductFilterService;
 use Illuminate\Http\JsonResponse;

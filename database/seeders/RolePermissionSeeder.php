@@ -25,6 +25,8 @@ class RolePermissionSeeder extends Seeder
 
             // Quản lý sản phẩm & danh mục
             ['name' => 'manage_products', 'group_name' => 'Sản phẩm', 'description' => 'Thêm, sửa, xóa sản phẩm, biến thể, ảnh và thông số kỹ thuật'],
+            ['name' => 'create_products', 'group_name' => 'Sản phẩm', 'description' => 'Thêm sản phẩm mới qua nhập Excel'],
+            ['name' => 'edit_products', 'group_name' => 'Sản phẩm', 'description' => 'Cập nhật sản phẩm qua nhập Excel'],
             ['name' => 'manage_categories', 'group_name' => 'Sản phẩm', 'description' => 'Quản lý danh mục và thương hiệu'],
 
             // Quản lý đơn hàng & Kho
@@ -82,5 +84,9 @@ class RolePermissionSeeder extends Seeder
             'view_inventory',
         ])->pluck('id');
         $warehouseRole->permissions()->sync($warehousePermissions);
+
+        foreach (Role::whereHas('permissions', fn ($query) => $query->where('name', 'manage_products'))->get() as $role) {
+            $role->permissions()->syncWithoutDetaching(Permission::whereIn('name', ['create_products', 'edit_products'])->pluck('id'));
+        }
     }
 }

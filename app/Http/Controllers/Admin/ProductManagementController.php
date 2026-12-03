@@ -11,6 +11,7 @@ use App\Models\SpecificationGroup;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -32,7 +33,8 @@ class ProductManagementController extends Controller
                         ->orWhere('sku_master', 'like', "%{$search}%");
                 });
             })
-            ->when($request->filled('brand_id'), fn (Builder $query) => $query->where('brand_id', $request->integer('brand_id')))
+            ->when($request->filled('brand_id') && $request->input('brand_id') !== 'none', fn (Builder $query) => $query->where('brand_id', $request->integer('brand_id')))
+            ->when($request->input('brand_id') === 'none', fn (Builder $query) => $query->whereNull('brand_id'))
             ->latest('id')
             ->paginate(15)
             ->withQueryString();
@@ -41,6 +43,19 @@ class ProductManagementController extends Controller
             'products' => $products,
             'brands' => Brand::orderBy('name')->get(),
         ]);
+    }
+
+    public function bulkAssignBrand(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'product_ids' => ['required', 'array', 'min:1'],
+            'product_ids.*' => ['required', 'integer', 'exists:products,id'],
+            'brand_id' => ['nullable', 'integer', 'exists:brands,id'],
+        ]);
+
+        Product::whereIn('id', $validated['product_ids'])->update(['brand_id' => $validated['brand_id'] ?? null]);
+
+        return back()->with('success', 'Đã cập nhật thương hiệu cho '.count($validated['product_ids']).' sản phẩm.');
     }
 
     public function create(): View
@@ -155,7 +170,7 @@ class ProductManagementController extends Controller
             'slug' => ['nullable', 'string', 'max:255', Rule::unique('products', 'slug')->ignore($productId)],
             'sku_master' => ['required', 'string', 'max:100', Rule::unique('products', 'sku_master')->ignore($productId)],
             'category_id' => ['required', 'integer', 'exists:categories,id'],
-            'brand_id' => ['required', 'integer', 'exists:brands,id'],
+            'brand_id' => ['nullable', 'integer', 'exists:brands,id'],
             'base_price' => ['required', 'numeric', 'min:0'],
             'sale_price' => ['nullable', 'numeric', 'min:0', 'lte:base_price'],
             'warranty_months' => ['required', 'integer', 'min:0', 'max:600'],
@@ -181,10 +196,8 @@ class ProductManagementController extends Controller
             'variants.*.stock_quantity' => ['required', 'integer', 'min:0'],
             'variants.*.low_stock_threshold' => ['required', 'integer', 'min:0'],
             'variants.*.is_active' => ['nullable', 'boolean'],
-            'variants.*.remove_images.*' => ['nullable', 'boolean'],
-            'variants.*.images.main' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
-            'variants.*.images.back' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
-            'variants.*.images.ports' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'variants.*.remove_images' => ['nullable', 'array'],
+            'variants.*.remove_images.*' => ['nullable', 'integer', 'exists:product_images,id'],
             'specifications' => ['nullable', 'array'],
             'specifications.*' => ['nullable', 'string', 'max:255'],
         ];
@@ -201,6 +214,20 @@ class ProductManagementController extends Controller
                 'max:100',
                 Rule::unique('product_variants', 'sku')->ignore($variantData['id'] ?? null),
             ];
+        }
+
+        foreach ($request->allFiles()['variants'] ?? [] as $index => $variantFiles) {
+            foreach (['main', 'back', 'ports'] as $angle) {
+                $files = $variantFiles['images'][$angle] ?? null;
+                $fileRules = ['image', 'mimes:jpg,jpeg,png,webp', 'max:5120'];
+
+                if ($files instanceof UploadedFile) {
+                    $rules["variants.{$index}.images.{$angle}"] = ['nullable', ...$fileRules];
+                } elseif (is_array($files)) {
+                    $rules["variants.{$index}.images.{$angle}"] = ['nullable', 'array'];
+                    $rules["variants.{$index}.images.{$angle}.*"] = $fileRules;
+                }
+            }
         }
 
         return $request->validate($rules, [
@@ -334,23 +361,28 @@ class ProductManagementController extends Controller
             ]);
             $product->variants()->save($variant);
 
-            foreach (['main', 'back', 'ports'] as $sortOrder => $angle) {
-                $file = $request->file("variants.{$index}.images.{$angle}");
-                if ($file === null) {
-                    if ($request->boolean("variants.{$index}.remove_images.{$angle}")) {
-                        $variant->images()->where('angle_type', $angle)->delete();
+            $removeImageIds = collect($variantData['remove_images'] ?? [])->filter()->map(fn ($id): int => (int) $id);
+            if ($removeImageIds->isNotEmpty()) {
+                $variant->images()->whereIn('id', $removeImageIds)->delete();
+            }
+
+            foreach (['main', 'back', 'ports'] as $angle) {
+                $uploadedFiles = $request->file("variants.{$index}.images.{$angle}", []);
+                $uploadedFiles = $uploadedFiles instanceof UploadedFile ? [$uploadedFiles] : $uploadedFiles;
+                $sortOrder = (int) $variant->images()->max('sort_order');
+
+                foreach (is_array($uploadedFiles) ? $uploadedFiles : [] as $file) {
+                    if (! $file instanceof UploadedFile) {
+                        continue;
                     }
 
-                    continue;
+                    $variant->images()->create([
+                        'product_id' => $product->id,
+                        'image_url' => '/storage/'.$file->store('products', 'public'),
+                        'angle_type' => $angle,
+                        'sort_order' => ++$sortOrder,
+                    ]);
                 }
-
-                $image = $variant->images()->firstOrNew(['angle_type' => $angle]);
-                $image->fill([
-                    'product_id' => $product->id,
-                    'image_url' => '/storage/'.$file->store('products', 'public'),
-                    'sort_order' => $sortOrder + 1,
-                ]);
-                $image->save();
             }
         }
     }

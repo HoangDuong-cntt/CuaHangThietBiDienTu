@@ -40,10 +40,10 @@
             <label class="text-xs font-semibold text-slate-700">Slug <input name="slug" value="{{ old('slug', $product->slug) }}" placeholder="Để trống để tạo tự động" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
             <label class="text-xs font-semibold text-slate-700">SKU sản phẩm <input name="sku_master" required value="{{ old('sku_master', $product->sku_master) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm font-normal"></label>
             <label class="text-xs font-semibold text-slate-700">Danh mục <select name="category_id" id="category-select" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"><option value="">Chọn danh mục</option>@foreach($categories as $category)<option value="{{ $category->id }}" data-parent-id="{{ $category->parent_id ?? '' }}" @selected(old('category_id', $product->category_id) == $category->id)>{{ $category->parent_id ? '↳ ' : '' }}{{ $category->name }}</option>@endforeach</select></label>
-            <label class="text-xs font-semibold text-slate-700">Thương hiệu <select name="brand_id" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"><option value="">Chọn thương hiệu</option>@foreach($brands as $brand)<option value="{{ $brand->id }}" @selected(old('brand_id', $product->brand_id) == $brand->id)>{{ $brand->name }}</option>@endforeach</select></label>
+            <label class="text-xs font-semibold text-slate-700">Thương hiệu <select name="brand_id" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"><option value="">Không có thương hiệu</option>@foreach($brands as $brand)<option value="{{ $brand->id }}" @selected(old('brand_id', $product->brand_id) == $brand->id)>{{ $brand->name }}</option>@endforeach</select></label>
             <label class="text-xs font-semibold text-slate-700">Giá niêm yết (₫) <input type="number" id="base-price-input" name="base_price" required min="0" step="1" value="{{ old('base_price', $product->base_price) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
             <label class="text-xs font-semibold text-slate-700">Giá khuyến mãi (₫) <input type="number" name="sale_price" min="0" step="1" value="{{ old('sale_price', $product->sale_price) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
-            <label class="text-xs font-semibold text-slate-700">Bảo hành (tháng) <input type="number" name="warranty_months" required min="0" value="{{ old('warranty_months', $product->warranty_months ?? 12) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
+            <label class="text-xs font-semibold text-slate-700">Thời hạn bảo hành (tháng) <input type="number" name="warranty_months" required min="0" max="600" value="{{ old('warranty_months', $product->warranty_months ?? 12) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"><span class="mt-1 block text-[10px] font-normal text-slate-500">Nhập 0 nếu sản phẩm không có bảo hành.</span></label>
             <label class="text-xs font-semibold text-slate-700">Khối lượng (gram) <input type="number" name="weight_grams" min="0" value="{{ old('weight_grams', $product->weight_grams) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
             <label class="text-xs font-semibold text-slate-700">Dung lượng pin (mAh) <input type="number" name="battery_mah" min="0" value="{{ old('battery_mah', $product->battery_mah) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
             <label class="text-xs font-semibold text-slate-700">Dung lượng pin (Wh) <input type="number" name="battery_wh" min="0" step="0.01" value="{{ old('battery_wh', $product->battery_wh) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
@@ -162,7 +162,7 @@
         <div id="variant-list" class="space-y-4">
             @foreach($displayVariants as $index => $variant)
                 @php
-                    $variantImages = $variant->exists ? ($existingImages->get($variant->id, collect())->keyBy('angle_type')) : collect();
+                    $variantImages = $variant->exists ? ($existingImages->get($variant->id, collect())->groupBy('angle_type')) : collect();
                     $isLockedVariant = $variant->id && in_array((int) $variant->id, $lockedVariantIds, true);
                     $hexValue = old("variants.{$index}.color_hex", $variant->color_hex);
                     $pickerHex = preg_match('/^#[0-9A-Fa-f]{6}$/', (string) $hexValue) ? $hexValue : '#111827';
@@ -245,17 +245,17 @@
                                 </div>
                                 <label class="mt-2 flex cursor-pointer flex-col items-center justify-center rounded-md bg-slate-50 px-2 py-3 text-center hover:bg-slate-100">
                                     <span class="text-[11px] font-medium text-slate-600">Kéo thả ảnh vào đây hoặc <span class="text-blue-600 underline">chọn file</span></span>
-                                    <span class="mt-0.5 text-[10px] font-normal text-slate-400">JPG, PNG, WebP · Tối đa 5 MB</span>
-                                    <input type="file" name="variants[{{ $index }}][images][{{ $angle }}]" accept="image/jpeg,image/png,image/webp" class="dropzone-input sr-only">
+                                    <input type="file" name="variants[{{ $index }}][images][{{ $angle }}][]" accept="image/jpeg,image/png,image/webp" multiple class="dropzone-input sr-only">
                                 </label>
-                                <img src="" alt="Preview" class="dropzone-preview hidden mt-2 h-24 w-full rounded-md bg-slate-50 object-contain border border-slate-200">
-                                <span class="dropzone-filename hidden mt-1 block truncate text-[11px] font-normal text-emerald-700"></span>
-                                @if($variantImages->has($angle))
-                                    <img src="{{ $variantImages[$angle]->image_url }}" alt="{{ $label }}" class="mt-2 h-24 w-full rounded-md bg-slate-50 object-contain">
-                                    <span class="mt-2 flex items-center gap-1.5 font-normal text-rose-700">
-                                        <input type="checkbox" name="variants[{{ $index }}][remove_images][{{ $angle }}]" value="1" class="rounded border-slate-300"> Xóa ảnh hiện tại nếu không tải ảnh thay thế
-                                    </span>
-                                @endif
+                                <div class="dropzone-previews mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3"></div>
+                                @foreach($variantImages->get($angle, collect()) as $savedImage)
+                                    <div class="mt-2 flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 p-2">
+                                        <img src="{{ $savedImage->image_url }}" alt="{{ $label }}" class="h-16 w-16 rounded bg-white object-contain">
+                                        <label class="flex items-center gap-1.5 text-[11px] font-normal text-rose-700">
+                                            <input type="checkbox" name="variants[{{ $index }}][remove_images][]" value="{{ $savedImage->id }}" class="rounded border-slate-300"> Xóa ảnh này
+                                        </label>
+                                    </div>
+                                @endforeach
                             </div>
                         @endforeach
                     </div>
@@ -359,11 +359,9 @@
                     </div>
                     <label class="mt-2 flex cursor-pointer flex-col items-center justify-center rounded-md bg-slate-50 px-2 py-3 text-center hover:bg-slate-100">
                         <span class="text-[11px] font-medium text-slate-600">Kéo thả ảnh vào đây hoặc <span class="text-blue-600 underline">chọn file</span></span>
-                        <span class="mt-0.5 text-[10px] font-normal text-slate-400">JPG, PNG, WebP · Tối đa 5 MB</span>
-                        <input type="file" name="variants[__INDEX__][images][{{ $angle }}]" accept="image/jpeg,image/png,image/webp" class="dropzone-input sr-only">
+                    <input type="file" name="variants[__INDEX__][images][{{ $angle }}][]" accept="image/jpeg,image/png,image/webp" multiple class="dropzone-input sr-only">
                     </label>
-                    <img src="" alt="Preview" class="dropzone-preview hidden mt-2 h-24 w-full rounded-md bg-slate-50 object-contain border border-slate-200">
-                    <span class="dropzone-filename hidden mt-1 block truncate text-[11px] font-normal text-emerald-700"></span>
+                    <div class="dropzone-previews mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3"></div>
                 </div>
             @endforeach
         </div>
@@ -505,43 +503,73 @@
         showSpecifications();
 
         // ===== Drag & Drop Upload & Preview =====
-        const setDropzoneFile = (box, file) => {
+        const dropzoneFiles = new WeakMap();
+        let draggedPreview = null;
+
+        const renderDropzoneFiles = (box, files) => {
             const input = box.querySelector('.dropzone-input');
-            const preview = box.querySelector('.dropzone-preview');
-            const filenameEl = box.querySelector('.dropzone-filename');
+            const previews = box.querySelector('.dropzone-previews');
             const clearBtn = box.querySelector('.clear-dropzone');
+            const transfer = new DataTransfer();
 
-            if (!file) {
-                input.value = '';
-                preview.src = '';
-                preview.classList.add('hidden');
-                filenameEl.textContent = '';
-                filenameEl.classList.add('hidden');
-                clearBtn.classList.add('hidden');
-                return;
-            }
+            files.forEach((file) => transfer.items.add(file));
+            input.files = transfer.files;
+            dropzoneFiles.set(box, files);
+            previews.querySelectorAll('img').forEach((image) => URL.revokeObjectURL(image.src));
+            previews.replaceChildren();
 
-            if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-                alert('Chỉ hỗ trợ ảnh JPG, PNG hoặc WebP.');
-                return;
-            }
+            files.forEach((file, index) => {
+                const item = document.createElement('div');
+                item.className = 'dropzone-preview-item relative cursor-grab rounded-md border border-slate-200 bg-slate-50 p-1 active:cursor-grabbing';
+                item.draggable = true;
+                item.dataset.fileIndex = String(index);
+                item.title = 'Kéo để sắp xếp ảnh';
 
-            const dt = new DataTransfer();
-            dt.items.add(file);
-            input.files = dt.files;
+                const image = document.createElement('img');
+                image.src = URL.createObjectURL(file);
+                image.alt = file.name;
+                image.className = 'h-20 w-full rounded bg-white object-contain';
 
-            preview.src = URL.createObjectURL(file);
-            preview.classList.remove('hidden');
-            filenameEl.textContent = `Đã chọn: ${file.name}`;
-            filenameEl.classList.remove('hidden');
-            clearBtn.classList.remove('hidden');
+                const filename = document.createElement('span');
+                filename.className = 'mt-1 block truncate text-[10px] font-normal text-slate-600';
+                filename.textContent = file.name;
+
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.className = 'absolute right-1 top-1 rounded-full bg-slate-900/80 px-1.5 text-xs font-bold text-white';
+                remove.dataset.removeFileIndex = String(index);
+                remove.setAttribute('aria-label', `Bỏ ảnh ${file.name}`);
+                remove.textContent = '×';
+
+                item.append(image, filename, remove);
+                previews.append(item);
+            });
+
+            clearBtn.classList.toggle('hidden', files.length === 0);
+        };
+
+        const setDropzoneFiles = (box, incomingFiles, append = false) => {
+            const input = box.querySelector('.dropzone-input');
+            const currentFiles = dropzoneFiles.get(box) || Array.from(input.files || []);
+            const acceptedFiles = Array.from(incomingFiles).filter((file) => {
+                const validType = ['image/jpeg', 'image/png', 'image/webp'].includes(file.type);
+                const validSize = file.size <= 5 * 1024 * 1024;
+
+                if (!validType || !validSize) {
+                    alert(!validType ? 'Chỉ hỗ trợ ảnh JPG, PNG hoặc WebP.' : `Ảnh ${file.name} vượt quá 5 MB.`);
+                    return false;
+                }
+
+                return true;
+            });
+
+            renderDropzoneFiles(box, append ? [...currentFiles, ...acceptedFiles] : acceptedFiles);
         };
 
         list.addEventListener('change', (event) => {
             if (!event.target.matches('.dropzone-input')) return;
             const box = event.target.closest('.dropzone-box');
-            const file = event.target.files?.[0] || null;
-            setDropzoneFile(box, file);
+            setDropzoneFiles(box, event.target.files || [], true);
         });
 
         list.addEventListener('click', (event) => {
@@ -575,7 +603,16 @@
 
             const clearBtn = event.target.closest('.clear-dropzone');
             if (clearBtn) {
-                setDropzoneFile(clearBtn.closest('.dropzone-box'), null);
+                setDropzoneFiles(clearBtn.closest('.dropzone-box'), []);
+                return;
+            }
+
+            const removePreview = event.target.closest('[data-remove-file-index]');
+            if (removePreview) {
+                const box = removePreview.closest('.dropzone-box');
+                const files = dropzoneFiles.get(box) || [];
+                files.splice(Number(removePreview.dataset.removeFileIndex), 1);
+                renderDropzoneFiles(box, files);
                 return;
             }
 
@@ -590,8 +627,8 @@
 
                 const sourceFiles = {};
                 sourceCard.querySelectorAll('.dropzone-box').forEach((box) => {
-                    const file = box.querySelector('.dropzone-input')?.files?.[0];
-                    if (file) sourceFiles[box.dataset.angle] = file;
+                    const files = dropzoneFiles.get(box) || Array.from(box.querySelector('.dropzone-input')?.files || []);
+                    if (files.length > 0) sourceFiles[box.dataset.angle] = files;
                 });
 
                 if (Object.keys(sourceFiles).length === 0) {
@@ -605,9 +642,9 @@
                     const cardColor = (card.querySelector('[name$="[color_name]"]')?.value || '').trim().toLowerCase();
                     if (cardColor !== colorName) return;
 
-                    Object.entries(sourceFiles).forEach(([angle, file]) => {
+                    Object.entries(sourceFiles).forEach(([angle, files]) => {
                         const targetBox = card.querySelector(`.dropzone-box[data-angle="${angle}"]`);
-                        if (targetBox) setDropzoneFile(targetBox, file);
+                        if (targetBox) setDropzoneFiles(targetBox, files);
                     });
                     syncedCount++;
                 });
@@ -617,6 +654,10 @@
         });
 
         list.addEventListener('dragover', (event) => {
+            if (event.target.closest('.dropzone-preview-item')) {
+                event.preventDefault();
+                return;
+            }
             const box = event.target.closest('.dropzone-box');
             if (!box) return;
             event.preventDefault();
@@ -629,13 +670,38 @@
             box.classList.remove('border-blue-500', 'bg-blue-50/60');
         });
 
+        list.addEventListener('dragstart', (event) => {
+            const item = event.target.closest('.dropzone-preview-item');
+            if (!item) return;
+            draggedPreview = item;
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', item.dataset.fileIndex);
+        });
+
         list.addEventListener('drop', (event) => {
+            const targetPreview = event.target.closest('.dropzone-preview-item');
+            if (targetPreview && draggedPreview && targetPreview.closest('.dropzone-box') === draggedPreview.closest('.dropzone-box')) {
+                event.preventDefault();
+                const box = targetPreview.closest('.dropzone-box');
+                const files = dropzoneFiles.get(box) || [];
+                const fromIndex = Number(draggedPreview.dataset.fileIndex);
+                const toIndex = Number(targetPreview.dataset.fileIndex);
+                const [movedFile] = files.splice(fromIndex, 1);
+                files.splice(toIndex, 0, movedFile);
+                draggedPreview = null;
+                renderDropzoneFiles(box, files);
+                return;
+            }
+
             const box = event.target.closest('.dropzone-box');
             if (!box) return;
             event.preventDefault();
             box.classList.remove('border-blue-500', 'bg-blue-50/60');
-            const file = event.dataTransfer?.files?.[0];
-            if (file) setDropzoneFile(box, file);
+            if (event.dataTransfer?.files?.length) setDropzoneFiles(box, event.dataTransfer.files, true);
+        });
+
+        list.addEventListener('dragend', () => {
+            draggedPreview = null;
         });
 
         // ===== Variant Matrix Generator =====
