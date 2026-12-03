@@ -3,18 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
-use App\Models\RecentlyViewed;
-use App\Models\Wishlist;
+use App\Services\CustomerCollectionService;
 use App\Services\ProductFilterService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class CatalogController extends Controller
 {
     public function __construct(
-        protected ProductFilterService $filterService
+        protected ProductFilterService $filterService,
+        protected CustomerCollectionService $collectionService
     ) {}
 
     /**
@@ -225,65 +224,32 @@ class CatalogController extends Controller
     }
 
     /**
-     * API Bật / Tắt yêu thích sản phẩm (Wishlist)
+     * API Bật / Tắt yêu thích sản phẩm (Wishlist - Bắt buộc đăng nhập)
      */
     public function toggleWishlist(Request $request): JsonResponse
     {
+        $user = $request->user();
+        if ($user === null) {
+            return response()->json([
+                'success' => false,
+                'requires_auth' => true,
+                'message' => 'Vui lòng đăng nhập để thêm sản phẩm vào danh sách yêu thích.',
+                'redirect' => route('login'),
+            ], 401);
+        }
+
         $validated = $request->validate([
             'product_id' => ['required', 'integer', 'exists:products,id'],
         ]);
 
-        $productId = $validated['product_id'];
-        $userId = $request->user()?->id;
-
-        if ($userId) {
-            $existing = Wishlist::where('user_id', $userId)
-                ->where('product_id', $productId)
-                ->first();
-
-            if ($existing) {
-                $existing->delete();
-
-                return response()->json([
-                    'success' => true,
-                    'is_favorited' => false,
-                    'message' => 'Đã xóa khỏi danh sách yêu thích.',
-                ]);
-            }
-
-            Wishlist::create([
-                'user_id' => $userId,
-                'product_id' => $productId,
-            ]);
-
-            return response()->json([
-                'success' => true,
-                'is_favorited' => true,
-                'message' => 'Đã thêm vào danh sách yêu thích.',
-            ]);
-        }
-
-        // Lưu tạm vào Session cho khách vãng lai
-        $sessionWishlist = $request->hasSession() ? $request->session()->get('guest_wishlist', []) : [];
-        $index = array_search($productId, $sessionWishlist, true);
-
-        if ($index !== false) {
-            unset($sessionWishlist[$index]);
-            $isFavorited = false;
-        } else {
-            $sessionWishlist[] = $productId;
-            $isFavorited = true;
-        }
-
-        if ($request->hasSession()) {
-            $request->session()->put('guest_wishlist', array_values($sessionWishlist));
-        }
+        $result = $this->collectionService->toggleWishlist($user, (int) $validated['product_id']);
 
         return response()->json([
             'success' => true,
-            'is_favorited' => $isFavorited,
-            'count' => count($sessionWishlist),
-            'message' => $isFavorited ? 'Đã thêm vào yêu thích.' : 'Đã xóa khỏi yêu thích.',
+            'is_favorited' => $result['is_favorited'],
+            'count' => $result['count'],
+            'wishlist_ids' => $result['wishlist_ids'],
+            'message' => $result['is_favorited'] ? 'Đã thêm vào danh sách yêu thích.' : 'Đã xóa khỏi danh sách yêu thích.',
         ]);
     }
 
@@ -292,41 +258,11 @@ class CatalogController extends Controller
      */
     public function getWishlist(Request $request): JsonResponse
     {
-        $userId = $request->user()?->id;
-
-        if ($userId) {
-            $productIds = Wishlist::where('user_id', $userId)
-                ->pluck('product_id')
-                ->toArray();
-        } else {
-            $productIds = $request->hasSession() ? $request->session()->get('guest_wishlist', []) : [];
-        }
-
-        if (empty($productIds)) {
-            return response()->json([
-                'success' => true,
-                'items' => [],
-                'count' => 0,
-            ]);
-        }
-
-        $items = Product::with(['brand', 'images', 'category'])
-            ->whereIn('id', $productIds)
-            ->get()
-            ->map(fn ($p) => [
-                'id' => $p->id,
-                'name' => $p->name,
-                'slug' => $p->slug,
-                'brand' => $p->brand?->name,
-                'category' => $p->category?->name,
-                'root_category_id' => $p->category?->getRoot()->id,
-                'root_category_name' => $p->category?->getRoot()->name,
-                'price' => number_format($p->current_price, 0, ',', '.').' đ',
-                'image_url' => $p->images->first()?->image_url ?? '/images/placeholder.svg',
-            ])->values();
+        $items = $this->collectionService->getWishlistItems($request);
 
         return response()->json([
             'success' => true,
+            'authenticated' => $request->user() !== null,
             'items' => $items,
             'count' => count($items),
         ]);
@@ -342,19 +278,10 @@ class CatalogController extends Controller
             'session_id' => ['nullable', 'string'],
         ]);
 
-        $productId = $validated['product_id'];
-        $sessionId = $validated['session_id'] ?? $request->session()->getId() ?? (string) Str::uuid();
-        $userId = $request->user()?->id;
-
-        RecentlyViewed::updateOrCreate(
-            [
-                'product_id' => $productId,
-                'user_id' => $userId,
-                'session_id' => $userId ? null : $sessionId,
-            ],
-            [
-                'viewed_at' => now(),
-            ]
+        $this->collectionService->recordRecentlyViewed(
+            $request,
+            (int) $validated['product_id'],
+            $validated['session_id'] ?? null
         );
 
         return response()->json(['success' => true]);
@@ -365,34 +292,12 @@ class CatalogController extends Controller
      */
     public function getRecentlyViewed(Request $request): JsonResponse
     {
-        $userId = $request->user()?->id;
-        $sessionId = $request->hasSession() ? $request->session()->getId() : 'guest';
-
-        $query = RecentlyViewed::with(['product.brand', 'product.images', 'product.category'])
-            ->orderByDesc('viewed_at')
-            ->limit(8);
-
-        if ($userId) {
-            $query->where('user_id', $userId);
-        } else {
-            $query->where('session_id', $sessionId);
-        }
-
-        $items = $query->get()->map(fn ($rv) => [
-            'id' => $rv->product?->id,
-            'name' => $rv->product?->name,
-            'slug' => $rv->product?->slug,
-            'brand' => $rv->product?->brand?->name,
-            'category' => $rv->product?->category?->name,
-            'root_category_id' => $rv->product?->category?->getRoot()->id,
-            'root_category_name' => $rv->product?->category?->getRoot()->name,
-            'price' => $rv->product ? number_format($rv->product->current_price, 0, ',', '.').' đ' : '',
-            'image_url' => $rv->product?->images->first()?->image_url ?? '/images/placeholder.svg',
-        ])->filter(fn ($item) => ! empty($item['id']))->values();
+        $items = $this->collectionService->getRecentlyViewedItems($request);
 
         return response()->json([
             'success' => true,
             'items' => $items,
+            'count' => count($items),
         ]);
     }
 }

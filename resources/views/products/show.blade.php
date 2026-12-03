@@ -114,10 +114,24 @@
                         @endif
                         <span>{{ $product->brand?->name }}</span>
                     </a>
-                    <div class="flex items-center gap-3 text-xs text-slate-500">
+                    <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
                         <span>Mã SKU: <strong id="skuDisplay" class="text-slate-800 font-mono">{{ $product->sku_master }}</strong></span>
                         <span>•</span>
                         <span>Đã bán: <strong class="text-slate-800">{{ $product->total_sold }}</strong></span>
+                        @php
+                            $isWishlisted = in_array($product->id, $wishlistProductIds ?? [], true);
+                        @endphp
+                        <button
+                            type="button"
+                            data-wishlist-btn="{{ $product->id }}"
+                            aria-pressed="{{ $isWishlisted ? 'true' : 'false' }}"
+                            onclick="toggleWishlist({{ $product->id }}, this)"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold transition-colors cursor-pointer {{ $isWishlisted ? 'border-rose-200 bg-rose-50 text-rose-600' : 'border-slate-200 bg-white text-slate-600 hover:border-rose-200 hover:text-rose-600' }}"
+                            title="{{ $isWishlisted ? 'Bỏ khỏi yêu thích' : 'Thêm vào yêu thích' }}"
+                        >
+                            <i class="{{ $isWishlisted ? 'fa-solid text-red-500' : 'fa-regular text-slate-400' }} fa-heart text-xs"></i>
+                            <span data-wishlist-label>{{ $isWishlisted ? 'Đã yêu thích' : 'Yêu thích' }}</span>
+                        </button>
                     </div>
                 </div>
 

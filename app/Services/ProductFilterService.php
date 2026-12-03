@@ -208,6 +208,16 @@ class ProductFilterService
      */
     public function getFilterFacets(): array
     {
+        $priceStats = Product::where('is_active', true)
+            ->selectRaw('MIN(CASE WHEN sale_price IS NOT NULL AND sale_price > 0 THEN sale_price ELSE base_price END) as min_price')
+            ->selectRaw('MAX(CASE WHEN sale_price IS NOT NULL AND sale_price > 0 THEN sale_price ELSE base_price END) as max_price')
+            ->first();
+
+        $minBound = $priceStats?->min_price !== null ? (float) $priceStats->min_price : 0.0;
+        $maxBound = ($priceStats?->max_price !== null && (float) $priceStats->max_price > 0)
+            ? (float) $priceStats->max_price
+            : 100000000.0;
+
         return [
             'categories' => Category::where('is_visible', true)
                 ->whereNull('parent_id')
@@ -220,8 +230,8 @@ class ProductFilterService
                 ->orderBy('name')
                 ->get(),
             'price_bounds' => [
-                'min' => (float) Product::where('is_active', true)->min('sale_price') ?? 0,
-                'max' => (float) Product::where('is_active', true)->max('base_price') ?? 100000000,
+                'min' => $minBound,
+                'max' => $maxBound,
             ],
         ];
     }
