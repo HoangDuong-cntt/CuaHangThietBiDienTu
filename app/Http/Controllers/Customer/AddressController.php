@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Customer\AddressRequest;
+use App\Services\ProvinceOpenApiService;
 use App\Services\VietnamAddressService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -219,11 +220,14 @@ class AddressController extends Controller
      */
     public function convert(Request $request): JsonResponse
     {
+        $wardCode = $request->filled('ward_code') ? $request->integer('ward_code') : null;
+
         $converted = VietnamAddressService::convert63To34(
             $request->input('province'),
             $request->input('district'),
             $request->input('ward'),
-            $request->input('street_address')
+            $request->input('street_address'),
+            $wardCode
         );
 
         return response()->json([
@@ -233,16 +237,57 @@ class AddressController extends Controller
     }
 
     /**
-     * API bóc tách chuỗi địa chỉ tự do và chuyển đổi sang chuẩn 34 tỉnh realtime.
+     * API lấy danh sách 34 tỉnh/thành phố mới (v2).
      */
-    public function parseConvert(Request $request): JsonResponse
+    public function provincesV2(): JsonResponse
     {
-        $raw = $request->input('raw_address', '');
-        $converted = VietnamAddressService::parseAndConvertAddress($raw);
-
         return response()->json([
             'success' => true,
-            'data' => $converted,
+            'data' => ProvinceOpenApiService::getProvinces34(),
+        ]);
+    }
+
+    /**
+     * API lấy danh sách phường/xã theo mã tỉnh mới (v2).
+     */
+    public function wardsV2(int $code): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'data' => ProvinceOpenApiService::getWards34ByProvinceCode($code),
+        ]);
+    }
+
+    /**
+     * API lấy danh sách 63 tỉnh/thành phố cũ (v1).
+     */
+    public function provincesV1(): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'data' => ProvinceOpenApiService::getProvinces63(),
+        ]);
+    }
+
+    /**
+     * API lấy danh sách quận/huyện cũ theo mã tỉnh (v1).
+     */
+    public function districtsV1(int $code): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'data' => ProvinceOpenApiService::getDistricts63ByProvinceCode($code),
+        ]);
+    }
+
+    /**
+     * API lấy danh sách phường/xã cũ theo mã quận/huyện (v1).
+     */
+    public function wardsV1(int $code): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'data' => ProvinceOpenApiService::getWards63ByDistrictCode($code),
         ]);
     }
 

@@ -33,3 +33,6 @@ Thumbs.db
 *_THANH_VIEN_*.md
 *.lock
 composer.lock
+~$*.xlsx
+reports/
+scripts/

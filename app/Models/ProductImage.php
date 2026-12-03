@@ -83,6 +83,18 @@ class ProductImage extends Model
             $filename = $value !== null ? basename($value) : '';
             $hasPublicStorage = is_dir(public_path('storage'));
 
+            if ($productSlug !== null) {
+                foreach ($this->storageCandidatesForProduct($productSlug) as $storageCandidate) {
+                    if (! Storage::disk('public')->exists("products/{$storageCandidate}")) {
+                        continue;
+                    }
+
+                    if ($hasPublicStorage || ! is_file(public_path("uploads/products/{$storageCandidate}"))) {
+                        return "/storage/products/{$storageCandidate}";
+                    }
+                }
+            }
+
             if ($filename !== '' && Storage::disk('public')->exists("products/{$filename}") && ($hasPublicStorage || ! is_file(public_path("uploads/products/{$filename}")))) {
                 return "/storage/products/{$filename}";
             }

@@ -15,6 +15,13 @@
             <h1>Đơn hàng</h1>
         </div>
         <form action="{{ route('admin.orders.index') }}" method="GET" class="filter-form">
+            <label class="sr-only" for="branch_id">Lọc chi nhánh</label>
+            <select id="branch_id" name="branch_id" onchange="this.form.submit()">
+                <option value="">Tất cả chi nhánh</option>
+                @foreach (($branches ?? []) as $branch)
+                    <option value="{{ $branch->id }}" @selected((int) request('branch_id') === $branch->id)>{{ $branch->name }}</option>
+                @endforeach
+            </select>
             <label class="sr-only" for="status">Lọc trạng thái</label>
             <select id="status" name="status" onchange="this.form.submit()">
                 <option value="">Tất cả trạng thái</option>

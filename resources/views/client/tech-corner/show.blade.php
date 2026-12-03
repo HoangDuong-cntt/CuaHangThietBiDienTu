@@ -202,6 +202,9 @@
                             <div class="text-[10px] font-bold uppercase tracking-wider text-blue-600 mb-1">
                                 {{ $product->brand?->name ?? 'D&D.' }}
                             </div>
+                            <div class="mb-1 text-[10px] font-semibold text-blue-700">
+                                <i class="fa-solid fa-shield-halved mr-1"></i>{{ $product->warranty_months > 0 ? $product->warranty_months . ' tháng bảo hành' : 'Không bảo hành' }}
+                            </div>
                             <a href="{{ route('products.show', $product->slug) }}" class="block mb-2">
                                 <h3 class="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-2 leading-snug">
                                     {{ $product->name }}

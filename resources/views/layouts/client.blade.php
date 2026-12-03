@@ -244,9 +244,9 @@
                         <i class="fa-solid fa-scale-balanced text-[10px]"></i>
                         <span>So sánh</span>
                     </a>
-                    <button type="button" onclick="window.openWishlistDrawer && window.openWishlistDrawer()" class="hover:text-red-500 transition-colors flex items-center gap-1 text-[11px] text-slate-400 cursor-pointer" title="Yêu thích">
-                        <i class="fa-regular fa-heart text-[10px]"></i>
-                        <span id="wishlist-badge" class="hidden px-1 bg-red-500 text-[8px] font-bold text-white rounded-full"></span>
+                    <button type="button" onclick="window.openWishlistDrawer && window.openWishlistDrawer()" class="hover:text-red-500 transition-colors flex items-center gap-1 text-[11px] {{ ($wishlistCount ?? 0) > 0 ? 'text-red-500 font-semibold' : 'text-slate-400' }} cursor-pointer" title="Bộ sưu tập yêu thích & đã xem">
+                        <i id="wishlist-header-icon" class="{{ ($wishlistCount ?? 0) > 0 ? 'fa-solid fa-heart text-red-500' : 'fa-regular fa-heart' }} text-[10px]"></i>
+                        <span id="wishlist-badge" class="{{ ($wishlistCount ?? 0) > 0 ? '' : 'hidden' }} px-1 bg-red-500 text-[8px] font-bold text-white rounded-full">{{ ($wishlistCount ?? 0) > 0 ? $wishlistCount : '' }}</span>
                     </button>
                 </div>
             </div>
@@ -457,7 +457,7 @@
             >
                 <i class="fa-solid fa-heart text-red-500 text-xs"></i>
                 <span>Yêu thích</span>
-                <span id="drawer-wishlist-count" class="ml-1 px-1.5 py-0.2 bg-red-100 text-red-700 text-[10px] font-bold rounded-full">0</span>
+                <span id="drawer-wishlist-count" class="ml-1 px-1.5 py-0.2 bg-red-100 text-red-700 text-[10px] font-bold rounded-full">{{ $wishlistCount ?? 0 }}</span>
             </button>
             <button
                 type="button"
@@ -467,19 +467,38 @@
             >
                 <i class="fa-solid fa-clock-rotate-left text-blue-500 text-xs"></i>
                 <span>Đã xem gần đây</span>
+                <span id="drawer-recent-count" class="hidden ml-1 px-1.5 py-0.2 bg-blue-100 text-blue-700 text-[10px] font-bold rounded-full">0</span>
             </button>
         </div>
 
         <!-- Drawer Content List -->
         <div id="drawer-items-list" class="flex-1 overflow-y-auto p-4 space-y-3">
-            <div class="py-12 text-center text-slate-400 text-xs">
-                <i class="fa-regular fa-heart text-4xl text-slate-300 mb-3 block"></i>
-                <p class="font-bold text-slate-600 mb-1">Chưa có sản phẩm yêu thích</p>
-                <p class="text-slate-400 mb-4">Hãy bấm vào biểu tượng trái tim ở các sản phẩm bạn ưng ý nhé.</p>
-                <a href="{{ route('shop.index') }}" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-colors">
-                    Khám phá thiết bị ngay
-                </a>
-            </div>
+            @guest
+                <div class="py-12 text-center text-slate-400 text-xs">
+                    <div class="w-16 h-16 rounded-2xl bg-rose-50 text-rose-500 flex items-center justify-center text-2xl mx-auto mb-3 border border-rose-100">
+                        <i class="fa-solid fa-heart-circle-exclamation"></i>
+                    </div>
+                    <p class="font-bold text-slate-700 mb-1">Đăng nhập để lưu yêu thích</p>
+                    <p class="text-slate-400 max-w-xs mx-auto mb-4">Chỉ tài khoản đã đăng nhập mới có thể thêm và đồng bộ sản phẩm yêu thích.</p>
+                    <div class="flex items-center justify-center gap-2">
+                        <a href="{{ route('login') }}" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-colors">
+                            Đăng nhập ngay
+                        </a>
+                        <a href="{{ route('register') }}" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition-colors">
+                            Đăng ký
+                        </a>
+                    </div>
+                </div>
+            @else
+                <div class="py-12 text-center text-slate-400 text-xs">
+                    <i class="fa-regular fa-heart text-4xl text-slate-300 mb-3 block"></i>
+                    <p class="font-bold text-slate-600 mb-1">Chưa có sản phẩm yêu thích</p>
+                    <p class="text-slate-400 mb-4">Hãy bấm vào biểu tượng trái tim ở các sản phẩm bạn ưng ý nhé.</p>
+                    <a href="{{ route('shop.index') }}" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-colors">
+                        Khám phá thiết bị ngay
+                    </a>
+                </div>
+            @endguest
         </div>
 
         <!-- Drawer Footer -->
@@ -497,6 +516,137 @@
 
     <script>
         let currentDrawerTab = 'wishlist';
+        window.__isCustomerAuthenticated = @json(auth()->check());
+        window.__loginUrl = @json(route('login'));
+        window.__registerUrl = @json(route('register'));
+        window.__wishlistProductIds = @json($wishlistProductIds ?? []).map(id => parseInt(id, 10)).filter(id => !isNaN(id));
+
+        function escapeDrawerHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, function(m) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m];
+            });
+        }
+
+        function updateWishlistCountUI(count) {
+            const safeCount = Math.max(0, parseInt(count, 10) || 0);
+            const badge = document.getElementById('wishlist-badge');
+            const headerIcon = document.getElementById('wishlist-header-icon');
+            const countLabel = document.getElementById('drawer-wishlist-count');
+
+            if (countLabel) {
+                countLabel.textContent = safeCount;
+            }
+            if (badge) {
+                badge.textContent = safeCount > 0 ? String(safeCount) : '';
+                badge.classList.toggle('hidden', safeCount === 0);
+            }
+            if (headerIcon) {
+                headerIcon.className = safeCount > 0
+                    ? 'fa-solid fa-heart text-red-500 text-[10px]'
+                    : 'fa-regular fa-heart text-[10px]';
+            }
+        }
+
+        function syncWishlistButtons() {
+            const ids = window.__wishlistProductIds || [];
+            document.querySelectorAll('[data-wishlist-btn]').forEach(btn => {
+                const pid = parseInt(btn.getAttribute('data-wishlist-btn'), 10);
+                const active = ids.includes(pid);
+                const icon = btn.querySelector('i');
+                const label = btn.querySelector('[data-wishlist-label]');
+
+                btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+                btn.title = active ? 'Bỏ khỏi yêu thích' : 'Thêm vào yêu thích';
+
+                if (icon) {
+                    icon.className = active
+                        ? 'fa-solid fa-heart text-xs text-red-500'
+                        : 'fa-regular fa-heart text-xs text-slate-400';
+                }
+                if (label) {
+                    label.textContent = active ? 'Đã yêu thích' : 'Yêu thích';
+                    btn.classList.toggle('border-rose-200', active);
+                    btn.classList.toggle('bg-rose-50', active);
+                    btn.classList.toggle('text-rose-600', active);
+                    btn.classList.toggle('border-slate-200', !active);
+                    btn.classList.toggle('bg-white', !active);
+                    btn.classList.toggle('text-slate-600', !active);
+                }
+            });
+        }
+
+        function promptWishlistLogin(message = 'Vui lòng đăng nhập để thêm sản phẩm vào danh sách yêu thích.') {
+            if (window.showToast) {
+                window.showToast(message, 'error');
+            }
+            const drawer = document.getElementById('wishlist-drawer');
+            if (drawer && drawer.classList.contains('hidden')) {
+                openWishlistDrawer('wishlist');
+            } else {
+                switchWishlistTab('wishlist');
+            }
+        }
+
+        window.toggleWishlist = async function(productId, btn) {
+            const pid = parseInt(productId, 10);
+            if (isNaN(pid) || pid <= 0) return;
+
+            if (!window.__isCustomerAuthenticated) {
+                promptWishlistLogin();
+                return;
+            }
+
+            if (btn) btn.disabled = true;
+
+            try {
+                const res = await fetch('/api/wishlist/toggle', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+                    },
+                    body: JSON.stringify({ product_id: pid })
+                });
+                const data = await res.json();
+                if (res.status === 401 || data.requires_auth) {
+                    window.__isCustomerAuthenticated = false;
+                    promptWishlistLogin(data.message || 'Vui lòng đăng nhập để thêm sản phẩm vào danh sách yêu thích.');
+                    return;
+                }
+                if (!res.ok || !data.success) {
+                    throw new Error(data.message || 'Không thể cập nhật danh sách yêu thích.');
+                }
+
+                if (Array.isArray(data.wishlist_ids)) {
+                    window.__wishlistProductIds = data.wishlist_ids.map(id => parseInt(id, 10));
+                } else if (data.is_favorited) {
+                    if (!window.__wishlistProductIds.includes(pid)) {
+                        window.__wishlistProductIds.unshift(pid);
+                    }
+                } else {
+                    window.__wishlistProductIds = window.__wishlistProductIds.filter(id => id !== pid);
+                }
+
+                syncWishlistButtons();
+                updateWishlistCountUI(typeof data.count !== 'undefined' ? data.count : window.__wishlistProductIds.length);
+
+                const drawer = document.getElementById('wishlist-drawer');
+                if (drawer && !drawer.classList.contains('hidden') && currentDrawerTab === 'wishlist') {
+                    loadWishlistItems();
+                }
+
+                if (window.showToast && data.message) {
+                    window.showToast(data.message, 'success');
+                }
+            } catch (e) {
+                if (window.showToast) {
+                    window.showToast(e.message || 'Có lỗi xảy ra khi cập nhật yêu thích.', 'error');
+                }
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        };
 
         function openWishlistDrawer(tab = 'wishlist') {
             const backdrop = document.getElementById('wishlist-backdrop');
@@ -540,18 +690,90 @@
             const tabRecent = document.getElementById('tab-btn-recent');
 
             if (tab === 'wishlist') {
-                tabWishlist.className = 'flex-1 py-2 px-3 rounded-xl bg-white text-slate-800 shadow-xs transition-all flex items-center justify-center gap-1.5';
-                tabRecent.className = 'flex-1 py-2 px-3 rounded-xl text-slate-500 hover:text-slate-800 transition-all flex items-center justify-center gap-1.5';
+                tabWishlist.className = 'flex-1 py-2 px-3 rounded-xl bg-white text-slate-800 shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer';
+                tabRecent.className = 'flex-1 py-2 px-3 rounded-xl text-slate-500 hover:text-slate-800 transition-all flex items-center justify-center gap-1.5 cursor-pointer';
                 loadWishlistItems();
             } else {
-                tabRecent.className = 'flex-1 py-2 px-3 rounded-xl bg-white text-slate-800 shadow-xs transition-all flex items-center justify-center gap-1.5';
-                tabWishlist.className = 'flex-1 py-2 px-3 rounded-xl text-slate-500 hover:text-slate-800 transition-all flex items-center justify-center gap-1.5';
+                tabRecent.className = 'flex-1 py-2 px-3 rounded-xl bg-white text-slate-800 shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer';
+                tabWishlist.className = 'flex-1 py-2 px-3 rounded-xl text-slate-500 hover:text-slate-800 transition-all flex items-center justify-center gap-1.5 cursor-pointer';
                 loadRecentlyViewedItems();
             }
         }
 
+        function renderCollectionCard(item, options = {}) {
+            const detailUrl = `/products/${encodeURIComponent(item.slug)}`;
+            const safeName = escapeDrawerHtml(item.name);
+            const safeBrand = escapeDrawerHtml(item.brand || '');
+            const safeRootCat = escapeDrawerHtml(item.root_category_name || '');
+            const safePrice = escapeDrawerHtml(item.price || '');
+            const safeImg = escapeDrawerHtml(item.image_url || '/images/placeholder.svg');
+
+            return `
+                <div class="p-3 rounded-2xl border border-slate-100 hover:border-slate-200 bg-white shadow-2xs flex items-center gap-3 transition-all group">
+                    <a href="${detailUrl}" class="w-16 h-16 rounded-xl bg-[#F1F5F9] overflow-hidden flex items-center justify-center shrink-0">
+                        <img src="${safeImg}" alt="${safeName}" class="w-full h-full object-cover group-hover:scale-105 transition-transform" onerror="this.src='/images/placeholder.svg'">
+                    </a>
+                    <div class="flex-1 min-w-0">
+                        <span class="text-[10px] font-bold text-blue-600 uppercase">${safeBrand}</span>
+                        <a href="${detailUrl}" class="block">
+                            <h4 class="text-xs font-bold text-slate-900 truncate mb-1 group-hover:text-blue-600 transition-colors">${safeName}</h4>
+                        </a>
+                        <div class="text-xs font-black text-slate-900">${safePrice}</div>
+                        <div class="flex items-center gap-2 mt-2">
+                            <a href="${detailUrl}" class="text-[11px] font-semibold text-blue-600 hover:underline">
+                                Xem chi tiết
+                            </a>
+                            <span class="text-slate-200 text-xs">•</span>
+                            <button type="button" onclick="addToCompareFromDrawer(${item.id}, ${item.root_category_id || 0}, '${safeRootCat}')" class="text-[11px] text-slate-500 hover:text-slate-800 cursor-pointer">
+                                + So sánh
+                            </button>
+                        </div>
+                    </div>
+                    ${options.showRemove ? `
+                        <button
+                            type="button"
+                            onclick="removeWishlistItem(${item.id})"
+                            class="w-7 h-7 rounded-lg hover:bg-red-50 text-slate-300 hover:text-red-500 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                            title="Xóa khỏi yêu thích"
+                        >
+                            <i class="fa-solid fa-trash-can text-xs"></i>
+                        </button>
+                    ` : ''}
+                </div>
+            `;
+        }
+
+        function renderWishlistLoginPrompt() {
+            return `
+                <div class="py-12 text-center text-slate-400 text-xs">
+                    <div class="w-16 h-16 rounded-2xl bg-rose-50 text-rose-500 flex items-center justify-center text-2xl mx-auto mb-3 border border-rose-100">
+                        <i class="fa-solid fa-heart-circle-exclamation"></i>
+                    </div>
+                    <p class="font-bold text-slate-700 mb-1">Đăng nhập để lưu yêu thích</p>
+                    <p class="text-slate-400 max-w-xs mx-auto mb-4">Chỉ tài khoản đã đăng nhập mới có thể thêm và đồng bộ sản phẩm yêu thích.</p>
+                    <div class="flex items-center justify-center gap-2">
+                        <a href="${escapeDrawerHtml(window.__loginUrl || '/login')}" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-colors">
+                            Đăng nhập ngay
+                        </a>
+                        <a href="${escapeDrawerHtml(window.__registerUrl || '/register')}" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition-colors">
+                            Đăng ký
+                        </a>
+                    </div>
+                </div>
+            `;
+        }
+
         async function loadWishlistItems() {
             const listEl = document.getElementById('drawer-items-list');
+
+            if (!window.__isCustomerAuthenticated) {
+                window.__wishlistProductIds = [];
+                syncWishlistButtons();
+                updateWishlistCountUI(0);
+                listEl.innerHTML = renderWishlistLoginPrompt();
+                return;
+            }
+
             listEl.innerHTML = `
                 <div class="py-12 text-center text-slate-400 text-xs">
                     <i class="fa-solid fa-circle-notch fa-spin text-2xl text-red-500 mb-2 block"></i>
@@ -562,18 +784,19 @@
             try {
                 const res = await fetch('/api/wishlist');
                 const data = await res.json();
+                if (!data.authenticated) {
+                    window.__isCustomerAuthenticated = false;
+                    window.__wishlistProductIds = [];
+                    syncWishlistButtons();
+                    updateWishlistCountUI(0);
+                    listEl.innerHTML = renderWishlistLoginPrompt();
+                    return;
+                }
                 const items = data.items || [];
 
-                // Cập nhật badge
-                const badge = document.getElementById('wishlist-badge');
-                const countLabel = document.getElementById('drawer-wishlist-count');
-                countLabel.textContent = items.length;
-                if (items.length > 0) {
-                    badge.textContent = items.length;
-                    badge.classList.remove('hidden');
-                } else {
-                    badge.classList.add('hidden');
-                }
+                window.__wishlistProductIds = items.map(item => parseInt(item.id, 10)).filter(id => !isNaN(id));
+                syncWishlistButtons();
+                updateWishlistCountUI(items.length);
 
                 if (items.length === 0) {
                     listEl.innerHTML = `
@@ -589,42 +812,15 @@
                     return;
                 }
 
-                listEl.innerHTML = items.map(item => `
-                    <div class="p-3 rounded-2xl border border-slate-100 hover:border-slate-200 bg-white shadow-2xs flex items-center gap-3 transition-all group">
-                        <div class="w-16 h-16 rounded-xl bg-[#F1F5F9] overflow-hidden flex items-center justify-center shrink-0">
-                            <img src="${item.image_url}" alt="${item.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform" onerror="this.src='/images/placeholder.svg'">
-                        </div>
-                        <div class="flex-1 min-w-0">
-                            <span class="text-[10px] font-bold text-blue-600 uppercase">${item.brand || ''}</span>
-                            <h4 class="text-xs font-bold text-slate-900 truncate mb-1">${item.name}</h4>
-                            <div class="text-xs font-black text-slate-900">${item.price}</div>
-                            <div class="flex items-center gap-2 mt-2">
-                                <a href="/shop?q=${encodeURIComponent(item.name)}" class="text-[11px] font-semibold text-blue-600 hover:underline">
-                                    Xem hàng
-                                </a>
-                                <span class="text-slate-200 text-xs">•</span>
-                                <button type="button" onclick="addToCompareFromDrawer(${item.id}, ${item.root_category_id || 0}, '${escapeHtml(item.root_category_name || '')}')" class="text-[11px] text-slate-500 hover:text-slate-800 cursor-pointer">
-                                    + So sánh
-                                </button>
-                            </div>
-                        </div>
-                        <button
-                            type="button"
-                            onclick="removeWishlistItem(${item.id})"
-                            class="w-7 h-7 rounded-lg hover:bg-red-50 text-slate-300 hover:text-red-500 flex items-center justify-center transition-colors shrink-0"
-                            title="Xóa khỏi yêu thích"
-                        >
-                            <i class="fa-solid fa-trash-can text-xs"></i>
-                        </button>
-                    </div>
-                `).join('');
+                listEl.innerHTML = items.map(item => renderCollectionCard(item, { showRemove: true })).join('');
             } catch (e) {
-                listEl.innerHTML = `<div class="p-6 text-center text-xs text-red-500">Lỗi khi tải danh sách: ${e.message}</div>`;
+                listEl.innerHTML = `<div class="p-6 text-center text-xs text-red-500">Lỗi khi tải danh sách: ${escapeDrawerHtml(e.message)}</div>`;
             }
         }
 
         async function loadRecentlyViewedItems() {
             const listEl = document.getElementById('drawer-items-list');
+            const recentBadge = document.getElementById('drawer-recent-count');
             listEl.innerHTML = `
                 <div class="py-12 text-center text-slate-400 text-xs">
                     <i class="fa-solid fa-circle-notch fa-spin text-2xl text-blue-500 mb-2 block"></i>
@@ -636,6 +832,11 @@
                 const res = await fetch('/api/recently-viewed');
                 const data = await res.json();
                 const items = data.items || [];
+
+                if (recentBadge) {
+                    recentBadge.textContent = items.length;
+                    recentBadge.classList.toggle('hidden', items.length === 0);
+                }
 
                 if (items.length === 0) {
                     listEl.innerHTML = `
@@ -651,46 +852,14 @@
                     return;
                 }
 
-                listEl.innerHTML = items.map(item => `
-                    <div class="p-3 rounded-2xl border border-slate-100 hover:border-slate-200 bg-white shadow-2xs flex items-center gap-3 transition-all group">
-                        <div class="w-16 h-16 rounded-xl bg-[#F1F5F9] overflow-hidden flex items-center justify-center shrink-0">
-                            <img src="${item.image_url}" alt="${item.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform" onerror="this.src='/images/placeholder.svg'">
-                        </div>
-                        <div class="flex-1 min-w-0">
-                            <span class="text-[10px] font-bold text-blue-600 uppercase">${item.brand || ''}</span>
-                            <h4 class="text-xs font-bold text-slate-900 truncate mb-1">${item.name}</h4>
-                            <div class="text-xs font-black text-slate-900">${item.price}</div>
-                            <div class="flex items-center gap-2 mt-2">
-                                <a href="/shop?q=${encodeURIComponent(item.name)}" class="text-[11px] font-semibold text-blue-600 hover:underline">
-                                    Xem hàng
-                                </a>
-                                <span class="text-slate-200 text-xs">•</span>
-                                <button type="button" onclick="addToCompareFromDrawer(${item.id}, ${item.root_category_id || 0}, '${escapeHtml(item.root_category_name || '')}')" class="text-[11px] text-slate-500 hover:text-slate-800 cursor-pointer">
-                                    + So sánh
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                `).join('');
+                listEl.innerHTML = items.map(item => renderCollectionCard(item, { showRemove: false })).join('');
             } catch (e) {
-                listEl.innerHTML = `<div class="p-6 text-center text-xs text-red-500">Lỗi khi tải lịch sử: ${e.message}</div>`;
+                listEl.innerHTML = `<div class="p-6 text-center text-xs text-red-500">Lỗi khi tải lịch sử: ${escapeDrawerHtml(e.message)}</div>`;
             }
         }
 
         async function removeWishlistItem(productId) {
-            try {
-                const res = await fetch('/api/wishlist/toggle', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
-                    },
-                    body: JSON.stringify({ product_id: productId })
-                });
-                loadWishlistItems();
-            } catch (e) {
-                console.error(e);
-            }
+            await window.toggleWishlist(productId);
         }
 
         function addToCompareFromDrawer(productId, rootCatId, rootCatName) {
@@ -756,15 +925,20 @@
             }
         });
 
-        // Tự động kiểm tra badge yêu thích khi load trang
+        // Tự động đồng bộ badge & nút yêu thích khi load trang
         document.addEventListener('DOMContentLoaded', function() {
+            syncWishlistButtons();
+            if (!window.__isCustomerAuthenticated) {
+                updateWishlistCountUI(0);
+                return;
+            }
             fetch('/api/wishlist')
                 .then(r => r.json())
                 .then(data => {
-                    const badge = document.getElementById('wishlist-badge');
-                    if (data && data.items && data.items.length > 0) {
-                        badge.textContent = data.items.length;
-                        badge.classList.remove('hidden');
+                    if (data && data.authenticated && Array.isArray(data.items)) {
+                        window.__wishlistProductIds = data.items.map(item => parseInt(item.id, 10)).filter(id => !isNaN(id));
+                        syncWishlistButtons();
+                        updateWishlistCountUI(data.items.length);
                     }
                 })
                 .catch(() => {});

@@ -68,7 +68,8 @@
                     @foreach($initialImages as $index => $img)
                         <button
                             type="button"
-                            onclick="selectGalleryImage('{{ $img->image_url }}', '{{ $img->angle_type }}', {{ $img->variant_id ?? 'null' }}, this)"
+                            onclick="selectGalleryImage(this.dataset.imageUrl, this.dataset.angle, this.dataset.variantId, this)"
+                            data-image-url="{{ $img->image_url }}"
                             data-variant-id="{{ $img->variant_id ?? '' }}"
                             data-angle="{{ $img->angle_type }}"
                             class="gallery-thumb-btn shrink-0 w-16 h-16 rounded-xl border-2 overflow-hidden bg-[#F1F5F9] transition cursor-pointer {{ $index === 0 ? 'border-blue-600 shadow-2xs' : 'border-slate-200 hover:border-slate-400' }}"
@@ -87,7 +88,7 @@
                     </div>
                     <div>
                         <div class="font-bold text-slate-800">Bảo hành chính hãng</div>
-                        <div class="text-slate-500 text-[11px]">{{ $product->warranty_months }} tháng toàn quốc</div>
+                        <div class="text-slate-500 text-[11px]">{{ $product->warranty_months > 0 ? $product->warranty_months . ' tháng toàn quốc' : 'Không bảo hành' }}</div>
                     </div>
                 </div>
                 <div class="flex items-center gap-2.5 bg-white p-3.5 rounded-2xl border border-slate-200/80">
@@ -114,10 +115,24 @@
                         @endif
                         <span>{{ $product->brand?->name }}</span>
                     </a>
-                    <div class="flex items-center gap-3 text-xs text-slate-500">
+                    <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
                         <span>Mã SKU: <strong id="skuDisplay" class="text-slate-800 font-mono">{{ $product->sku_master }}</strong></span>
                         <span>•</span>
                         <span>Đã bán: <strong class="text-slate-800">{{ $product->total_sold }}</strong></span>
+                        @php
+                            $isWishlisted = in_array($product->id, $wishlistProductIds ?? [], true);
+                        @endphp
+                        <button
+                            type="button"
+                            data-wishlist-btn="{{ $product->id }}"
+                            aria-pressed="{{ $isWishlisted ? 'true' : 'false' }}"
+                            onclick="toggleWishlist({{ $product->id }}, this)"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold transition-colors cursor-pointer {{ $isWishlisted ? 'border-rose-200 bg-rose-50 text-rose-600' : 'border-slate-200 bg-white text-slate-600 hover:border-rose-200 hover:text-rose-600' }}"
+                            title="{{ $isWishlisted ? 'Bỏ khỏi yêu thích' : 'Thêm vào yêu thích' }}"
+                        >
+                            <i class="{{ $isWishlisted ? 'fa-solid text-red-500' : 'fa-regular text-slate-400' }} fa-heart text-xs"></i>
+                            <span data-wishlist-label>{{ $isWishlisted ? 'Đã yêu thích' : 'Yêu thích' }}</span>
+                        </button>
                     </div>
                 </div>
 
@@ -145,6 +160,7 @@
                     @if($product->battery_mah || $product->battery_wh)
                         <span class="text-slate-600"><i class="fa-solid fa-battery-three-quarters text-slate-400 mr-1"></i> Pin: <strong>{{ $product->battery_mah ? $product->battery_mah . 'mAh' : $product->battery_wh . 'Wh' }}</strong></span>
                     @endif
+                    <span class="font-semibold text-blue-700"><i class="fa-solid fa-shield-halved mr-1"></i> Bảo hành: <strong>{{ $product->warranty_months > 0 ? $product->warranty_months . ' tháng' : 'Không bảo hành' }}</strong></span>
                 </div>
 
                 <!-- Live Price Card -->
@@ -201,7 +217,7 @@
                             @foreach($colors as $index => $c)
                                 <button
                                     type="button"
-                                    onclick="selectColor('{{ $c->color_name }}', this)"
+                                    onclick="selectColor(this.dataset.color, this)"
                                     class="color-btn flex items-center gap-2.5 px-4 py-2.5 rounded-xl border-2 text-xs font-bold transition {{ ($initialVariant?->color_name ?? $colors->first()?->color_name) === $c->color_name ? 'border-blue-600 bg-blue-50/50 text-blue-700 shadow-xs' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300' }}"
                                     data-color="{{ $c->color_name }}"
                                 >
@@ -234,7 +250,7 @@
                                 @endphp
                                 <button
                                     type="button"
-                                    onclick="selectConfig('{{ $cfg->ram ?? '' }}', '{{ $cfg->storage ?? '' }}', this)"
+                                    onclick="selectConfig(this.dataset.ram, this.dataset.storage, this)"
                                     class="variant-btn flex flex-col items-start px-4 py-2.5 rounded-xl border-2 text-xs font-bold transition text-left {{ $cfgKey === $initialConfigKey ? 'border-blue-600 bg-blue-50/50 text-blue-700 shadow-xs' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300' }}"
                                     data-config-key="{{ $cfgKey }}"
                                     data-ram="{{ $cfg->ram ?? '' }}"
@@ -254,7 +270,27 @@
                         <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                         <span id="stockText">Còn hàng ({{ $product->variants->first()?->stock_quantity ?? 10 }} máy sẵn tại kho)</span>
                     </span>
-                    <span class="text-slate-400">• Đặt online nhận hàng trong 2 giờ</span>
+                </div>
+
+                <!-- Branch Stock Availability (Multi-Branch) -->
+                @php
+                    $initialBranchStocks = $initialVariant?->branchInventories ?? collect();
+                @endphp
+                <div id="branchStockBox" class="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-xs space-y-2 {{ $initialBranchStocks->isEmpty() ? 'hidden' : '' }}">
+                    <div class="font-bold text-slate-700 flex items-center gap-1.5">
+                        <i class="fa-solid fa-store text-blue-600"></i>
+                        <span>Chi nhánh có sẵn hàng:</span>
+                    </div>
+                    <ul id="branchStockList" class="space-y-1.5 text-slate-600">
+                        @foreach($initialBranchStocks as $inv)
+                            @if($inv->branch)
+                                <li class="flex items-center justify-between gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-100">
+                                    <span><strong class="text-slate-800">{{ $inv->branch->name }}</strong> ({{ $inv->branch->province }})</span>
+                                    <span class="font-bold text-emerald-600 shrink-0">Còn {{ $inv->stock_quantity }}</span>
+                                </li>
+                            @endif
+                        @endforeach
+                    </ul>
                 </div>
 
                 <!-- Action CTA Buttons (Connecting clean for Member 4) -->
@@ -417,7 +453,7 @@
                             @endif
                             <div class="px-4 py-2.5 flex justify-between gap-4">
                                 <span class="text-slate-500 font-medium">Thời hạn bảo hành</span>
-                                <span class="text-slate-900 font-bold text-right">{{ $product->warranty_months }} Tháng</span>
+                                <span class="text-slate-900 font-bold text-right">{{ $product->warranty_months > 0 ? $product->warranty_months . ' tháng' : 'Không bảo hành' }}</span>
                             </div>
                         </div>
                     </div>
@@ -456,10 +492,18 @@
 @endsection
 
 @push('scripts')
+<div
+    id="product-page-data"
+    data-variants="{{ $product->variants->toJson() }}"
+    data-images="{{ $product->images->toJson() }}"
+    data-cart-url="{{ route('cart.index') }}"
+    hidden
+></div>
 <script>
-    // ===== Embedded JSON data from Laravel =====
-    const variants = @json($product->variants);
-    const images = @json($product->images);
+    const productPageData = document.getElementById('product-page-data');
+    const variants = JSON.parse(productPageData.dataset.variants);
+    const images = JSON.parse(productPageData.dataset.images);
+    const cartUrl = productPageData.dataset.cartUrl;
     let currentVariant = variants.length > 0 ? variants[0] : null;
     let currentAngleFilter = 'all';
 
@@ -600,6 +644,25 @@
             stockText.textContent = `Còn hàng (${currentVariant.stock_quantity} máy sẵn tại kho)`;
         } else {
             stockText.textContent = 'Tạm hết hàng (Đặt trước giao sau 48h)';
+        }
+
+        // Update Branch stock list
+        const branchBox = document.getElementById('branchStockBox');
+        const branchList = document.getElementById('branchStockList');
+        if (branchBox && branchList) {
+            const branchInvs = (currentVariant.branch_inventories || []).filter(inv => inv && inv.branch && inv.stock_quantity > 0);
+            if (branchInvs.length > 0) {
+                branchList.innerHTML = branchInvs.map(inv => `
+                    <li class="flex items-center justify-between gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-100">
+                        <span><strong class="text-slate-800">${inv.branch.name}</strong> (${inv.branch.province})</span>
+                        <span class="font-bold text-emerald-600 shrink-0">Còn ${inv.stock_quantity}</span>
+                    </li>
+                `).join('');
+                branchBox.classList.remove('hidden');
+            } else {
+                branchList.innerHTML = '';
+                branchBox.classList.add('hidden');
+            }
         }
 
         // ★ Rebuild the gallery thumbnails for this variant's images
@@ -774,9 +837,9 @@
                 })
             });
 
-            window.location.href = '{{ route('cart.index') }}';
+            window.location.href = cartUrl;
         } catch (e) {
-            window.location.href = '{{ route('cart.index') }}';
+            window.location.href = cartUrl;
         }
     }
 

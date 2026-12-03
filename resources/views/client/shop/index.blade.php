@@ -105,47 +105,195 @@
                         </div>
                     </div>
 
-                    <!-- 3. Khoảng Giá (Price Filter) -->
+                    <!-- 3. Khoảng Giá (Price Filter + Hi-Tech Dual Range Slider) -->
+                    @php
+                        $toMillions = static function (mixed $raw): ?float {
+                            if ($raw === null || $raw === '' || ! is_numeric($raw)) {
+                                return null;
+                            }
+                            $value = (float) $raw;
+                            $millions = $value >= 1000 ? $value / 1000000 : $value;
+
+                            return round(max(0.0, $millions), 1);
+                        };
+                        $formatMillions = static fn (float $value): string => fmod($value, 1.0) === 0.0
+                            ? (string) (int) $value
+                            : rtrim(rtrim(number_format($value, 1, '.', ''), '0'), '.');
+                        $formatVndFromMillions = static fn (float $millions): string => number_format((int) round($millions * 1000000), 0, ',', '.').' đ';
+
+                        $catalogMaxMillions = max(10, (int) ceil(($priceBounds['max'] ?? 100000000) / 1000000));
+                        $parsedMinMillions = $toMillions(request('min_price'));
+                        $parsedMaxMillions = $toMillions(request('max_price'));
+
+                        $sliderMin = 0;
+                        $sliderMax = max($catalogMaxMillions, (int) ceil($parsedMinMillions ?? 0), (int) ceil($parsedMaxMillions ?? 0));
+
+                        $sliderMinValue = $parsedMinMillions !== null ? min(max((float) $sliderMin, $parsedMinMillions), (float) $sliderMax) : (float) $sliderMin;
+                        $sliderMaxValue = $parsedMaxMillions !== null ? max($sliderMinValue, min($parsedMaxMillions, (float) $sliderMax)) : (float) $sliderMax;
+
+                        $sliderSpan = max(1.0, (float) ($sliderMax - $sliderMin));
+                        $fillLeftPct = (($sliderMinValue - $sliderMin) / $sliderSpan) * 100;
+                        $fillWidthPct = (($sliderMaxValue - $sliderMinValue) / $sliderSpan) * 100;
+                        $hasCustomPriceFilter = request()->filled('min_price') || request()->filled('max_price');
+                        $scaleMarks = [
+                            $sliderMin,
+                            round($sliderMax * 0.25, 1),
+                            round($sliderMax * 0.5, 1),
+                            round($sliderMax * 0.75, 1),
+                            $sliderMax,
+                        ];
+                    @endphp
                     <div class="pt-4 border-t border-slate-100">
-                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Khoảng Giá (VNĐ)</h4>
-                        <div class="grid grid-cols-2 gap-2 text-xs mb-2.5">
-                            <div>
-                                <label class="text-[10px] text-slate-400 block mb-1">Từ (triệu):</label>
-                                <input
-                                    type="number"
-                                    name="min_price"
-                                    value="{{ request('min_price') }}"
-                                    placeholder="0"
-                                    class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:border-blue-500 focus:outline-hidden"
-                                >
+                        <div class="flex items-center justify-between mb-3">
+                            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                                <i class="fa-solid fa-gauge-high text-blue-500"></i>
+                                <span>Khoảng Giá</span>
+                            </h4>
+                            @if($hasCustomPriceFilter)
+                                <a href="{{ route('shop.index', request()->except('page', 'min_price', 'max_price')) }}" class="text-[10px] font-bold text-blue-600 hover:text-rose-500 transition-colors">
+                                    Đặt lại giá
+                                </a>
+                            @else
+                                <span class="text-[10px] font-semibold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">Triệu VNĐ</span>
+                            @endif
+                        </div>
+
+                        <!-- Light Studio Tech Telemetry Slider Panel -->
+                        <div
+                            id="price-slider-root"
+                            data-bound-min="{{ $sliderMin }}"
+                            data-bound-max="{{ $sliderMax }}"
+                            class="relative overflow-hidden rounded-2xl bg-[#F8FAFC] p-3.5 border border-slate-200/80 shadow-2xs mb-3"
+                        >
+                            <!-- Subtle D&D ambient blue glow -->
+                            <div class="pointer-events-none absolute -top-10 -right-10 w-24 h-24 rounded-full bg-blue-100/70 blur-2xl"></div>
+
+                            <!-- Micro Status Bar -->
+                            <div class="relative z-10 flex items-center justify-between mb-2.5">
+                                <div class="flex items-center gap-1.5">
+                                    <span id="price-range-dot" class="w-1.5 h-1.5 rounded-full {{ $hasCustomPriceFilter ? 'bg-blue-600 animate-pulse' : 'bg-emerald-500' }}"></span>
+                                    <span class="text-[9px] font-bold uppercase tracking-[0.12em] text-slate-400">Ngân sách chọn</span>
+                                </div>
+                                <span id="price-range-status" class="text-[9px] font-bold px-2 py-0.5 rounded-full {{ $hasCustomPriceFilter ? 'bg-blue-50 text-blue-700 border border-blue-200/80' : 'bg-white text-slate-500 border border-slate-200' }}">
+                                    {{ $hasCustomPriceFilter ? 'Tùy chỉnh' : 'Toàn dải' }}
+                                </span>
                             </div>
-                            <div>
-                                <label class="text-[10px] text-slate-400 block mb-1">Đến (triệu):</label>
-                                <input
-                                    type="number"
-                                    name="max_price"
-                                    value="{{ request('max_price') }}"
-                                    placeholder="100"
-                                    class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:border-blue-500 focus:outline-hidden"
-                                >
+
+                            <!-- Studio Readout Cards -->
+                            <div class="relative z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 mb-3">
+                                <div id="price-card-min" class="price-telemetry-card rounded-xl bg-white border border-slate-200/80 px-2.5 py-2 shadow-2xs min-w-0">
+                                    <span class="block text-[9px] font-semibold uppercase tracking-wider text-slate-400">Từ mức</span>
+                                    <span id="price-range-label-min" class="block text-xs font-extrabold text-slate-900 tabular-nums truncate mt-0.5">{{ $formatMillions($sliderMinValue) }} triệu</span>
+                                    <span id="price-range-sub-min" class="block text-[10px] font-sans font-semibold text-blue-600 tabular-nums truncate">{{ $formatVndFromMillions($sliderMinValue) }}</span>
+                                </div>
+
+                                <div class="w-5 h-5 rounded-full bg-white border border-slate-200/80 flex items-center justify-center text-slate-400 text-[9px] shadow-2xs">
+                                    <i class="fa-solid fa-arrows-left-right"></i>
+                                </div>
+
+                                <div id="price-card-max" class="price-telemetry-card rounded-xl bg-white border border-slate-200/80 px-2.5 py-2 shadow-2xs min-w-0 text-right">
+                                    <span class="block text-[9px] font-semibold uppercase tracking-wider text-slate-400">Đến mức</span>
+                                    <span id="price-range-label-max" class="block text-xs font-extrabold text-slate-900 tabular-nums truncate mt-0.5">{{ $formatMillions($sliderMaxValue) }} triệu</span>
+                                    <span id="price-range-sub-max" class="block text-[10px] font-sans font-semibold text-blue-600 tabular-nums truncate">{{ $formatVndFromMillions($sliderMaxValue) }}</span>
+                                </div>
+                            </div>
+
+                            <!-- Precision Glowing Dual Track -->
+                            <div class="relative z-10 px-0.5">
+                                <div class="price-range-slider">
+                                    <div class="price-range-track"></div>
+                                    <div
+                                        id="price-slider-fill"
+                                        class="price-range-fill"
+                                        style="left: {{ number_format($fillLeftPct, 2, '.', '') }}%; width: {{ number_format($fillWidthPct, 2, '.', '') }}%;"
+                                    ></div>
+                                    <input
+                                        type="range"
+                                        id="price-slider-min"
+                                        min="{{ $sliderMin }}"
+                                        max="{{ $sliderMax }}"
+                                        step="0.5"
+                                        value="{{ $formatMillions($sliderMinValue) }}"
+                                        aria-label="Giá tối thiểu theo triệu đồng"
+                                        class="price-range-input"
+                                    >
+                                    <input
+                                        type="range"
+                                        id="price-slider-max"
+                                        min="{{ $sliderMin }}"
+                                        max="{{ $sliderMax }}"
+                                        step="0.5"
+                                        value="{{ $formatMillions($sliderMaxValue) }}"
+                                        aria-label="Giá tối đa theo triệu đồng"
+                                        class="price-range-input"
+                                    >
+                                </div>
+
+                                <!-- Precision Calibration Ruler -->
+                                <div class="flex items-start justify-between mt-1.5 px-0.5">
+                                    @foreach($scaleMarks as $tickValue)
+                                        <div class="flex flex-col items-center">
+                                            <span class="w-px h-1.5 bg-slate-300 mb-0.5"></span>
+                                            <span class="text-[9px] font-sans font-semibold text-slate-400 tabular-nums">{{ $formatMillions((float) $tickValue) }}</span>
+                                        </div>
+                                    @endforeach
+                                </div>
                             </div>
                         </div>
-                        <button type="submit" class="w-full py-2 bg-slate-100 hover:bg-blue-600 hover:text-white text-slate-700 text-xs font-semibold rounded-full transition-colors cursor-pointer">
-                            Áp dụng giá
+
+                        <!-- Synchronized Precision Inputs -->
+                        <div class="grid grid-cols-2 gap-2 text-xs mb-2.5">
+                            <div>
+                                <label for="price-input-min" class="text-[10px] font-medium text-slate-400 block mb-1">Từ mức:</label>
+                                <div class="relative flex items-center">
+                                    <input
+                                        type="number"
+                                        id="price-input-min"
+                                        name="min_price"
+                                        min="0"
+                                        step="any"
+                                        value="{{ request('min_price') }}"
+                                        placeholder="{{ $sliderMin }}"
+                                        class="price-number-input w-full min-h-0 pl-3 pr-7 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold tabular-nums text-slate-900 focus:border-blue-500 focus:outline-hidden"
+                                    >
+                                    <span class="pointer-events-none absolute right-2.5 text-[10px] font-bold text-slate-400">tr</span>
+                                </div>
+                            </div>
+                            <div>
+                                <label for="price-input-max" class="text-[10px] font-medium text-slate-400 block mb-1">Đến mức:</label>
+                                <div class="relative flex items-center">
+                                    <input
+                                        type="number"
+                                        id="price-input-max"
+                                        name="max_price"
+                                        min="0"
+                                        step="any"
+                                        value="{{ request('max_price') }}"
+                                        placeholder="{{ $sliderMax }}"
+                                        class="price-number-input w-full min-h-0 pl-3 pr-7 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold tabular-nums text-slate-900 focus:border-blue-500 focus:outline-hidden"
+                                    >
+                                    <span class="pointer-events-none absolute right-2.5 text-[10px] font-bold text-slate-400">tr</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-full shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-sliders text-[10px]"></i>
+                            <span>Áp dụng khoảng giá</span>
                         </button>
 
                         <!-- Quick Price Chips -->
-                        <div class="grid grid-cols-2 gap-1.5 mt-2 text-[10px]">
-                            <a href="{{ route('shop.index', array_merge(request()->except('page', 'min_price', 'max_price'), ['max_price' => 15])) }}" class="px-2 py-1 rounded-md text-center border transition-colors {{ request('max_price') == 15 && !request('min_price') ? 'bg-blue-50 text-blue-700 font-bold border-blue-200' : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border-slate-200/60' }}">
+                        <div class="grid grid-cols-2 gap-1.5 mt-2.5 text-[11px]">
+                            <a href="{{ route('shop.index', array_merge(request()->except('page', 'min_price', 'max_price'), ['max_price' => 15])) }}" class="px-2.5 py-1.5 rounded-full text-center font-semibold border transition-all {{ request('max_price') == 15 && !request('min_price') ? 'bg-blue-50 text-blue-700 font-bold border-blue-200' : 'bg-slate-50 text-slate-600 hover:bg-blue-50/70 hover:text-blue-700 hover:border-blue-200 border-slate-200/70' }}">
                                 &lt; 15 triệu
                             </a>
-                            <a href="{{ route('shop.index', array_merge(request()->except('page', 'min_price', 'max_price'), ['min_price' => 15, 'max_price' => 25])) }}" class="px-2 py-1 rounded-md text-center border transition-colors {{ request('min_price') == 15 && request('max_price') == 25 ? 'bg-blue-50 text-blue-700 font-bold border-blue-200' : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border-slate-200/60' }}">
+                            <a href="{{ route('shop.index', array_merge(request()->except('page', 'min_price', 'max_price'), ['min_price' => 15, 'max_price' => 25])) }}" class="px-2.5 py-1.5 rounded-full text-center font-semibold border transition-all {{ request('min_price') == 15 && request('max_price') == 25 ? 'bg-blue-50 text-blue-700 font-bold border-blue-200' : 'bg-slate-50 text-slate-600 hover:bg-blue-50/70 hover:text-blue-700 hover:border-blue-200 border-slate-200/70' }}">
                                 15 - 25 triệu
                             </a>
-                            <a href="{{ route('shop.index', array_merge(request()->except('page', 'min_price', 'max_price'), ['min_price' => 25, 'max_price' => 40])) }}" class="px-2 py-1 rounded-md text-center border transition-colors {{ request('min_price') == 25 && request('max_price') == 40 ? 'bg-blue-50 text-blue-700 font-bold border-blue-200' : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border-slate-200/60' }}">
+                            <a href="{{ route('shop.index', array_merge(request()->except('page', 'min_price', 'max_price'), ['min_price' => 25, 'max_price' => 40])) }}" class="px-2.5 py-1.5 rounded-full text-center font-semibold border transition-all {{ request('min_price') == 25 && request('max_price') == 40 ? 'bg-blue-50 text-blue-700 font-bold border-blue-200' : 'bg-slate-50 text-slate-600 hover:bg-blue-50/70 hover:text-blue-700 hover:border-blue-200 border-slate-200/70' }}">
                                 25 - 40 triệu
                             </a>
-                            <a href="{{ route('shop.index', array_merge(request()->except('page', 'min_price', 'max_price'), ['min_price' => 40])) }}" class="px-2 py-1 rounded-md text-center border transition-colors {{ request('min_price') == 40 && !request('max_price') ? 'bg-blue-50 text-blue-700 font-bold border-blue-200' : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border-slate-200/60' }}">
+                            <a href="{{ route('shop.index', array_merge(request()->except('page', 'min_price', 'max_price'), ['min_price' => 40])) }}" class="px-2.5 py-1.5 rounded-full text-center font-semibold border transition-all {{ request('min_price') == 40 && !request('max_price') ? 'bg-blue-50 text-blue-700 font-bold border-blue-200' : 'bg-slate-50 text-slate-600 hover:bg-blue-50/70 hover:text-blue-700 hover:border-blue-200 border-slate-200/70' }}">
                                 &gt; 40 triệu
                             </a>
                         </div>
@@ -293,14 +441,19 @@
                             @endif
                         </div>
 
+                        @php
+                            $isWishlisted = in_array($product->id, $wishlistProductIds ?? [], true);
+                        @endphp
                         <!-- Wishlist Toggle Button -->
                         <button 
                             type="button" 
+                            data-wishlist-btn="{{ $product->id }}"
+                            aria-pressed="{{ $isWishlisted ? 'true' : 'false' }}"
                             onclick="toggleWishlist({{ $product->id }}, this)" 
                             class="absolute top-6 right-6 z-10 w-8 h-8 rounded-full bg-white/85 backdrop-blur-xs text-slate-400 hover:text-rose-500 hover:bg-white flex items-center justify-center shadow-xs border border-slate-200/80 transition-colors cursor-pointer"
-                            title="Thêm vào yêu thích"
+                            title="{{ $isWishlisted ? 'Bỏ khỏi yêu thích' : 'Thêm vào yêu thích' }}"
                         >
-                            <i class="fa-regular fa-heart text-xs"></i>
+                            <i class="{{ $isWishlisted ? 'fa-solid text-red-500' : 'fa-regular text-slate-400' }} fa-heart text-xs"></i>
                         </button>
 
                         <!-- Product Thumbnail -->
@@ -344,6 +497,9 @@
                                         💻 {{ $product->screen_size }}"
                                     </span>
                                 @endif
+                                <span class="px-2 py-0.5 rounded-md bg-blue-50 border border-blue-100 text-blue-700" title="Thời hạn bảo hành">
+                                    🛡️ {{ $product->warranty_months > 0 ? $product->warranty_months . ' tháng bảo hành' : 'Không bảo hành' }}
+                                </span>
                             </div>
                         </div>
 
@@ -408,6 +564,146 @@
 
 @push('scripts')
 <script>
+document.addEventListener('DOMContentLoaded', function() {
+    initPriceRangeSlider();
+});
+
+function initPriceRangeSlider() {
+    const root = document.getElementById('price-slider-root');
+    const minRange = document.getElementById('price-slider-min');
+    const maxRange = document.getElementById('price-slider-max');
+    const fill = document.getElementById('price-slider-fill');
+    const labelMin = document.getElementById('price-range-label-min');
+    const labelMax = document.getElementById('price-range-label-max');
+    const subMin = document.getElementById('price-range-sub-min');
+    const subMax = document.getElementById('price-range-sub-max');
+    const cardMin = document.getElementById('price-card-min');
+    const cardMax = document.getElementById('price-card-max');
+    const statusBadge = document.getElementById('price-range-status');
+    const statusDot = document.getElementById('price-range-dot');
+    const minInput = document.getElementById('price-input-min');
+    const maxInput = document.getElementById('price-input-max');
+
+    if (!root || !minRange || !maxRange || !fill || !labelMin || !labelMax || !minInput || !maxInput) {
+        return;
+    }
+
+    const boundMin = parseFloat(root.dataset.boundMin || '0');
+    const boundMax = parseFloat(root.dataset.boundMax || '100');
+    const span = Math.max(1, boundMax - boundMin);
+
+    function normalizeToMillions(raw) {
+        if (raw === '' || raw === null || raw === undefined) return null;
+        const parsed = parseFloat(raw);
+        if (Number.isNaN(parsed) || parsed < 0) return null;
+        const millions = parsed >= 1000 ? parsed / 1000000 : parsed;
+        return Math.round(millions * 10) / 10;
+    }
+
+    function formatValue(val) {
+        const rounded = Math.round(val * 10) / 10;
+        return Number.isInteger(rounded) ? String(rounded) : String(rounded);
+    }
+
+    function formatVnd(millions) {
+        const vnd = Math.round(millions * 1000000);
+        return vnd.toLocaleString('vi-VN') + ' đ';
+    }
+
+    function setCardHighlight(target) {
+        if (cardMin) cardMin.classList.toggle('is-active', target === 'min');
+        if (cardMax) cardMax.classList.toggle('is-active', target === 'max');
+    }
+
+    function updateVisuals(minVal, maxVal) {
+        const clampedMin = Math.min(Math.max(minVal, boundMin), boundMax);
+        const clampedMax = Math.max(clampedMin, Math.min(maxVal, boundMax));
+        const leftPct = ((clampedMin - boundMin) / span) * 100;
+        const widthPct = ((clampedMax - clampedMin) / span) * 100;
+
+        fill.style.left = `${leftPct}%`;
+        fill.style.width = `${widthPct}%`;
+        labelMin.textContent = `${formatValue(clampedMin)} triệu`;
+        labelMax.textContent = `${formatValue(clampedMax)} triệu`;
+        if (subMin) subMin.textContent = formatVnd(clampedMin);
+        if (subMax) subMax.textContent = formatVnd(clampedMax);
+
+        if (statusBadge) {
+            const isCustom = clampedMin > boundMin || clampedMax < boundMax;
+            statusBadge.textContent = isCustom ? 'Tùy chỉnh' : 'Toàn dải';
+            statusBadge.className = isCustom
+                ? 'text-[9px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80'
+                : 'text-[9px] font-bold px-2 py-0.5 rounded-full bg-white text-slate-500 border border-slate-200';
+            if (statusDot) {
+                statusDot.className = isCustom
+                    ? 'w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse'
+                    : 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+            }
+        }
+
+        // Allow left thumb to remain draggable when both thumbs meet near the upper bound.
+        if (clampedMin >= clampedMax - 0.5 && clampedMin >= boundMin + span * 0.8) {
+            minRange.style.zIndex = '4';
+            maxRange.style.zIndex = '3';
+        } else {
+            minRange.style.zIndex = '3';
+            maxRange.style.zIndex = '4';
+        }
+    }
+
+    minRange.addEventListener('pointerdown', () => setCardHighlight('min'));
+    maxRange.addEventListener('pointerdown', () => setCardHighlight('max'));
+    window.addEventListener('pointerup', () => setCardHighlight(null));
+
+    minRange.addEventListener('input', function() {
+        let minVal = parseFloat(minRange.value);
+        const maxVal = parseFloat(maxRange.value);
+        if (minVal > maxVal) {
+            minVal = maxVal;
+            minRange.value = String(minVal);
+        }
+        minInput.value = minVal <= boundMin ? '' : formatValue(minVal);
+        setCardHighlight('min');
+        updateVisuals(minVal, maxVal);
+    });
+
+    maxRange.addEventListener('input', function() {
+        const minVal = parseFloat(minRange.value);
+        let maxVal = parseFloat(maxRange.value);
+        if (maxVal < minVal) {
+            maxVal = minVal;
+            maxRange.value = String(maxVal);
+        }
+        maxInput.value = maxVal >= boundMax ? '' : formatValue(maxVal);
+        setCardHighlight('max');
+        updateVisuals(minVal, maxVal);
+    });
+
+    function syncSlidersFromInputs(source) {
+        const parsedMin = normalizeToMillions(minInput.value);
+        const parsedMax = normalizeToMillions(maxInput.value);
+
+        const nextMin = parsedMin === null ? boundMin : Math.min(Math.max(parsedMin, boundMin), boundMax);
+        let nextMax = parsedMax === null ? boundMax : Math.min(Math.max(parsedMax, boundMin), boundMax);
+
+        if (nextMax < nextMin) {
+            nextMax = nextMin;
+        }
+
+        minRange.value = String(nextMin);
+        maxRange.value = String(nextMax);
+        setCardHighlight(source);
+        updateVisuals(nextMin, nextMax);
+    }
+
+    minInput.addEventListener('input', () => syncSlidersFromInputs('min'));
+    maxInput.addEventListener('input', () => syncSlidersFromInputs('max'));
+    minInput.addEventListener('blur', () => setCardHighlight(null));
+    maxInput.addEventListener('blur', () => setCardHighlight(null));
+
+    updateVisuals(parseFloat(minRange.value), parseFloat(maxRange.value));
+}
+
 function handleSortChange(sortValue) {
     if (!sortValue) return;
     const params = new URLSearchParams(window.location.search);
@@ -471,28 +767,6 @@ function addToCompare(productId, rootCatId, rootCatName) {
     }
 
     window.location.href = `/compare?ids=${ids.join(',')}`;
-}
-
-function toggleWishlist(productId, btn) {
-    fetch('/api/wishlist/toggle', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
-        },
-        body: JSON.stringify({ product_id: productId })
-    })
-    .then(r => r.json())
-    .then(data => {
-        if (data.success) {
-            const icon = btn.querySelector('i');
-            if (data.is_favorited) {
-                icon.className = 'fa-solid fa-heart text-xs text-red-500';
-            } else {
-                icon.className = 'fa-regular fa-heart text-xs text-slate-400';
-            }
-        }
-    });
 }
 </script>
 @endpush

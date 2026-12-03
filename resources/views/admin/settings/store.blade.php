@@ -79,8 +79,13 @@
                 </div>
                 <div>
                     <label for="store_ward" class="block text-xs font-bold text-slate-700 mb-1.5">Phường / Xã</label>
-                    <input type="text" id="store_ward" name="store_ward" value="{{ old('store_ward', $origin['ward']) }}" required
-                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10 outline-none">
+                    <select id="store_ward"
+                            name="store_ward"
+                            data-old-ward="{{ old('store_ward', $origin['ward']) }}"
+                            required
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10 outline-none disabled:opacity-50">
+                        <option value="{{ old('store_ward', $origin['ward']) }}">{{ old('store_ward', $origin['ward']) ?: '-- Chọn Phường / Xã --' }}</option>
+                    </select>
                 </div>
             </div>
 
@@ -239,4 +244,107 @@
         </div>
     </form>
 </div>
+
+<script>
+(function initStoreAddressSelectors() {
+    const provinceSelect = document.getElementById('store_province');
+    const wardSelect = document.getElementById('store_ward');
+    if (!provinceSelect || !wardSelect) return;
+
+    let provincesV2 = [];
+    const wardsCache = {};
+
+    function ensureOption(selectEl, value) {
+        if (!value) return;
+        const exists = Array.from(selectEl.options).some((opt) => opt.value === value);
+        if (!exists) {
+            const opt = document.createElement('option');
+            opt.value = value;
+            opt.textContent = value;
+            selectEl.appendChild(opt);
+        }
+        selectEl.value = value;
+    }
+
+    async function fetchWithFallback(localUrl, directUrl, extractList = (d) => d) {
+        try {
+            const res = await fetch(localUrl);
+            if (res.ok) {
+                const json = await res.json();
+                if (json.success && Array.isArray(json.data) && json.data.length > 0) {
+                    return json.data;
+                }
+            }
+        } catch (_) {}
+
+        try {
+            const directRes = await fetch(directUrl);
+            if (directRes.ok) {
+                const directJson = await directRes.json();
+                const list = extractList(directJson);
+                if (Array.isArray(list) && list.length > 0) {
+                    return list;
+                }
+            }
+        } catch (_) {}
+
+        return [];
+    }
+
+    async function loadWardsByProvinceName(provinceName, selectedWard = '') {
+        const matched = provincesV2.find((p) => p.name === provinceName);
+        if (!matched || !matched.code) {
+            if (selectedWard) {
+                ensureOption(wardSelect, selectedWard);
+            }
+            return;
+        }
+
+        const code = matched.code;
+        let wards = wardsCache[code];
+        if (!wards) {
+            wardSelect.innerHTML = '<option value="">Đang tải Phường / Xã...</option>';
+            wardSelect.disabled = true;
+            const url = '{{ route('api.locations.v2.wards', ['code' => '__CODE__']) }}'.replace('__CODE__', code);
+            wards = await fetchWithFallback(
+                url,
+                `https://provinces.open-api.vn/api/v2/p/${code}?depth=2`,
+                (d) => (d && Array.isArray(d.wards) ? d.wards : [])
+            );
+            if (wards.length > 0) {
+                wardsCache[code] = wards;
+            }
+        }
+
+        wardSelect.innerHTML = '<option value="">-- Chọn Phường / Xã --</option>';
+        wards.forEach((w) => {
+            const opt = document.createElement('option');
+            opt.value = w.name;
+            opt.textContent = w.name;
+            wardSelect.appendChild(opt);
+        });
+        wardSelect.disabled = false;
+
+        if (selectedWard) {
+            ensureOption(wardSelect, selectedWard);
+        }
+    }
+
+    (async function bootstrap() {
+        provincesV2 = await fetchWithFallback(
+            '{{ route('api.locations.v2.provinces') }}',
+            'https://provinces.open-api.vn/api/v2/p/'
+        );
+
+        const initialWard = wardSelect.dataset.oldWard || wardSelect.value || '';
+        if (provinceSelect.value) {
+            await loadWardsByProvinceName(provinceSelect.value, initialWard);
+        }
+    })();
+
+    provinceSelect.addEventListener('change', async () => {
+        await loadWardsByProvinceName(provinceSelect.value, '');
+    });
+})();
+</script>
 @endsection

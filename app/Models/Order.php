@@ -15,6 +15,7 @@ class Order extends Model
         'order_code',
         'user_id',
         'coupon_id',
+        'branch_id',
         'receiver_name',
         'receiver_phone',
         'shipping_address',
@@ -45,6 +46,11 @@ class Order extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
     }
 
     public function items(): HasMany

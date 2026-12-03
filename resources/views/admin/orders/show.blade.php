@@ -49,6 +49,9 @@
             <h2>Nhận hàng & thanh toán</h2>
             <p><strong>{{ $order->receiver_name }}</strong> · {{ $order->receiver_phone }}</p>
             <p>{{ $order->shipping_address }}</p>
+            @if ($order->branch)
+                <p>Chi nhánh xuất hàng: <strong>{{ $order->branch->name }}</strong> ({{ $order->branch->province }})</p>
+            @endif
             <p>{{ $order->shipping_method }} · {{ number_format($order->shipping_fee, 0, ',', '.') }} ₫</p>
             <p>{{ strtoupper($order->payment_method) }} · {{ $order->payment_status }}</p>
             @if ($order->note)

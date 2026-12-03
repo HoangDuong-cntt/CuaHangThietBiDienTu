@@ -29,23 +29,112 @@ class GeminiService
      */
     public function generateProductSummary(Product $product): array
     {
-        $specsText = $this->buildSpecsText($product);
+        return $this->resolveSummary([
+            'name' => $product->name,
+            'brand' => $product->brand?->name,
+            'category' => $product->category?->name,
+            'category_id' => $product->category_id,
+            'base_price' => $product->base_price,
+            'sale_price' => $product->sale_price,
+            'warranty_months' => $product->warranty_months,
+            'weight_grams' => $product->weight_grams,
+            'battery_mah' => $product->battery_mah,
+            'battery_wh' => $product->battery_wh,
+            'screen_size' => $product->screen_size,
+            'specs_text' => $this->buildSpecsText($product),
+            'description' => $product->description,
+        ]);
+    }
 
-        $prompt = <<<PROMPT
+    /**
+     * Tạo bản xem trước AI Summary từ dữ liệu form chưa lưu (dành cho Admin khi tạo sản phẩm mới)
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{pros: array<string>, cons: array<string>, target_users: string}
+     */
+    public function previewProductSummary(array $data): array
+    {
+        $specLines = [];
+        foreach ((array) ($data['specs'] ?? []) as $key => $val) {
+            $trimmed = trim((string) $val);
+            if ($trimmed !== '') {
+                $specLines[] = "- {$key}: {$trimmed}";
+            }
+        }
+
+        return $this->resolveSummary([
+            'name' => (string) ($data['product_name'] ?? ''),
+            'brand' => $data['brand'] ?? null,
+            'category' => $data['category'] ?? null,
+            'category_id' => isset($data['category_id']) ? (int) $data['category_id'] : null,
+            'base_price' => $data['base_price'] ?? null,
+            'sale_price' => $data['sale_price'] ?? null,
+            'warranty_months' => (int) ($data['warranty_months'] ?? 12),
+            'weight_grams' => isset($data['weight_grams']) ? (int) $data['weight_grams'] : null,
+            'battery_mah' => isset($data['battery_mah']) ? (int) $data['battery_mah'] : null,
+            'battery_wh' => isset($data['battery_wh']) ? (float) $data['battery_wh'] : null,
+            'screen_size' => isset($data['screen_size']) ? (float) $data['screen_size'] : null,
+            'specs_text' => implode("\n", $specLines),
+            'description' => $data['description'] ?? null,
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     * @return array{pros: array<string>, cons: array<string>, target_users: string}
+     */
+    protected function resolveSummary(array $context): array
+    {
+        $prompt = $this->buildSummaryPrompt($context);
+        $response = $this->callGemini($prompt, true);
+
+        if ($response !== null) {
+            $parsed = $this->parseJson($response);
+            if (isset($parsed['pros'], $parsed['cons'], $parsed['target_users'])) {
+                return [
+                    'pros' => (array) $parsed['pros'],
+                    'cons' => (array) $parsed['cons'],
+                    'target_users' => (string) $parsed['target_users'],
+                ];
+            }
+        }
+
+        // Fallback tự động thông minh nếu chưa có API Key hoặc mạng lỗi
+        return $this->fallbackSummaryFromContext($context);
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    protected function buildSummaryPrompt(array $context): string
+    {
+        $name = (string) ($context['name'] ?? '');
+        $brand = (string) ($context['brand'] ?? '');
+        $category = (string) ($context['category'] ?? '');
+        $basePrice = (string) ($context['base_price'] ?? '');
+        $salePrice = (string) ($context['sale_price'] ?? '');
+        $weightGrams = (string) ($context['weight_grams'] ?? '');
+        $batteryMah = (string) ($context['battery_mah'] ?? '');
+        $batteryWh = (string) ($context['battery_wh'] ?? '');
+        $screenSize = (string) ($context['screen_size'] ?? '');
+        $specsText = (string) ($context['specs_text'] ?? '');
+        $description = (string) ($context['description'] ?? '');
+
+        return <<<PROMPT
 Bạn là chuyên gia tư vấn công nghệ tại cửa hàng thiết bị điện tử D&D.. Hãy phân tích thông số kỹ thuật và tạo tóm tắt đánh giá cho sản phẩm sau:
 
-Tên sản phẩm: {$product->name}
-Hãng: {$product->brand?->name}
-Danh mục: {$product->category?->name}
-Giá niêm yết: {$product->base_price} VNĐ
-Giá khuyến mãi: {$product->sale_price} VNĐ
-Trọng lượng: {$product->weight_grams} g
-Dung lượng pin: {$product->battery_mah} mAh ({$product->battery_wh} Wh)
-Kích thước màn hình: {$product->screen_size} inch
+Tên sản phẩm: {$name}
+Hãng: {$brand}
+Danh mục: {$category}
+Giá niêm yết: {$basePrice} VNĐ
+Giá khuyến mãi: {$salePrice} VNĐ
+Trọng lượng: {$weightGrams} g
+Dung lượng pin: {$batteryMah} mAh ({$batteryWh} Wh)
+Kích thước màn hình: {$screenSize} inch
 Thông số chi tiết:
 {$specsText}
 
-Mô tả hiện tại: {$product->description}
+Mô tả hiện tại: {$description}
 
 Yêu cầu xuất ra định dạng JSON DUY NHẤT theo cấu trúc chính xác sau (không thêm markdown backtick hay bất cứ từ nào khác ngoài JSON):
 {
@@ -61,22 +150,6 @@ Yêu cầu xuất ra định dạng JSON DUY NHẤT theo cấu trúc chính xác
   "target_users": "Câu miêu tả ngắn gọn nhóm khách hàng phù hợp nhất (ví dụ: Sinh viên, nhân viên văn phòng cần máy mỏng nhẹ, pin trâu...)"
 }
 PROMPT;
-
-        $response = $this->callGemini($prompt, true);
-
-        if ($response !== null) {
-            $parsed = $this->parseJson($response);
-            if (isset($parsed['pros'], $parsed['cons'], $parsed['target_users'])) {
-                return [
-                    'pros' => (array) $parsed['pros'],
-                    'cons' => (array) $parsed['cons'],
-                    'target_users' => (string) $parsed['target_users'],
-                ];
-            }
-        }
-
-        // Fallback tự động thông minh nếu chưa có API Key hoặc mạng lỗi
-        return $this->fallbackProductSummary($product);
     }
 
     /**
@@ -289,31 +362,39 @@ PROMPT;
     /**
      * Fallback tóm tắt sản phẩm dựa trên thông số nếu chưa có key Gemini
      *
+     * @param  array<string, mixed>  $context
      * @return array{pros: array<string>, cons: array<string>, target_users: string}
      */
-    protected function fallbackProductSummary(Product $product): array
+    protected function fallbackSummaryFromContext(array $context): array
     {
         $pros = [];
         $cons = [];
 
-        if ($product->weight_grams && $product->weight_grams < 1300) {
-            $pros[] = 'Trọng lượng siêu nhẹ chỉ '.number_format($product->weight_grams / 1000, 2).'kg, tính cơ động cực kỳ cao.';
-        } elseif ($product->weight_grams && $product->weight_grams > 2200) {
-            $cons[] = 'Trọng lượng '.number_format($product->weight_grams / 1000, 2).'kg khá đầm tay, cần balo trợ lực khi mang theo thường xuyên.';
+        $weightGrams = ! empty($context['weight_grams']) ? (int) $context['weight_grams'] : null;
+        $batteryWh = ! empty($context['battery_wh']) ? (float) $context['battery_wh'] : null;
+        $batteryMah = ! empty($context['battery_mah']) ? (int) $context['battery_mah'] : null;
+        $screenSize = ! empty($context['screen_size']) ? (float) $context['screen_size'] : null;
+        $warrantyMonths = isset($context['warranty_months']) ? (int) $context['warranty_months'] : 12;
+        $categoryId = isset($context['category_id']) ? (int) $context['category_id'] : null;
+
+        if ($weightGrams && $weightGrams < 1300) {
+            $pros[] = 'Trọng lượng siêu nhẹ chỉ '.number_format($weightGrams / 1000, 2).'kg, tính cơ động cực kỳ cao.';
+        } elseif ($weightGrams && $weightGrams > 2200) {
+            $cons[] = 'Trọng lượng '.number_format($weightGrams / 1000, 2).'kg khá đầm tay, cần balo trợ lực khi mang theo thường xuyên.';
         }
 
-        if ($product->battery_wh && $product->battery_wh >= 70) {
-            $pros[] = "Viên pin khủng {$product->battery_wh}Wh mang lại thời lượng sử dụng vượt trội cho cả ngày làm việc.";
-        } elseif ($product->battery_mah && $product->battery_mah >= 5000) {
-            $pros[] = "Dung lượng pin lớn {$product->battery_mah}mAh đáp ứng trọn vẹn nhu cầu sử dụng cường độ cao.";
+        if ($batteryWh && $batteryWh >= 70) {
+            $pros[] = "Viên pin khủng {$batteryWh}Wh mang lại thời lượng sử dụng vượt trội cho cả ngày làm việc.";
+        } elseif ($batteryMah && $batteryMah >= 5000) {
+            $pros[] = "Dung lượng pin lớn {$batteryMah}mAh đáp ứng trọn vẹn nhu cầu sử dụng cường độ cao.";
         }
 
-        if ($product->screen_size && $product->screen_size >= 15.6) {
-            $pros[] = "Màn hình rộng {$product->screen_size} inch đem lại không gian làm việc và giải trí thoải mái.";
+        if ($screenSize && $screenSize >= 15.6) {
+            $pros[] = "Màn hình rộng {$screenSize} inch đem lại không gian làm việc và giải trí thoải mái.";
         }
 
         if (empty($pros)) {
-            $pros[] = 'Thiết kế sang trọng, độ hoàn thiện cao, bảo hành chính hãng '.$product->warranty_months.' tháng.';
+            $pros[] = 'Thiết kế sang trọng, độ hoàn thiện cao, bảo hành chính hãng '.$warrantyMonths.' tháng.';
             $pros[] = 'Cấu hình cân đối, đáp ứng tốt nhu cầu học tập, làm việc và giải trí.';
         }
 
@@ -321,7 +402,7 @@ PROMPT;
             $cons[] = 'Nên sử dụng củ sạc nhanh và phụ kiện chính hãng để đạt hiệu suất tối ưu.';
         }
 
-        $targetUsers = match ($product->category_id) {
+        $targetUsers = match ($categoryId) {
             2 => 'Sinh viên, nhân viên văn phòng và người thường xuyên di chuyển cần thiết bị mỏng nhẹ, pin tốt.',
             3 => 'Game thủ, lập trình viên và người dùng cần hiệu năng xử lý đồ họa mạnh mẽ.',
             4 => 'Kỹ sư đồ họa, dựng video chuyên nghiệp và người dùng máy trạm cao cấp.',
