@@ -526,6 +526,7 @@
                 return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m];
             });
         }
+        window.escapeHtml = escapeDrawerHtml;
 
         function updateWishlistCountUI(count) {
             const safeCount = Math.max(0, parseInt(count, 10) || 0);
@@ -1008,7 +1009,7 @@
             toast.className = `flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-xl text-xs font-semibold text-white transition-all transform duration-300 translate-y-2 opacity-0 ${isSuccess ? 'bg-zinc-900 border border-zinc-700' : 'bg-rose-600 border border-rose-500'}`;
             toast.innerHTML = `
                 <i class="fa-solid ${isSuccess ? 'fa-circle-check text-emerald-400' : 'fa-circle-exclamation text-white'} text-sm"></i>
-                <span>${message}</span>
+                <span>${escapeDrawerHtml(message)}</span>
             `;
 
             container.appendChild(toast);

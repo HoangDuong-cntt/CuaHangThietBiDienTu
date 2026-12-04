@@ -26,6 +26,7 @@
             <h1>{{ $order->user->name }}</h1>
         </div>
         <div class="page-actions">
+            <a class="button button-primary" href="{{ route('admin.orders.edit', $order->order_code) }}">Chỉnh sửa đơn hàng</a>
             <a class="button button-secondary" href="{{ route('admin.orders.invoice', $order->order_code) }}">Tải hóa đơn PDF</a>
             <a class="button button-secondary" href="{{ route('admin.orders.index') }}">Quay lại danh sách</a>
         </div>

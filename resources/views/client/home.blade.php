@@ -850,8 +850,16 @@
 
         if (data.success && data.products) {
             const wishlistIds = window.__wishlistProductIds || [];
+            const esc = window.escapeHtml || ((val) => String(val ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m])));
             grid.innerHTML = data.products.map((p, idx) => {
-                const isWishlisted = wishlistIds.includes(parseInt(p.id, 10));
+                const pid = parseInt(p.id, 10) || 0;
+                const variantId = parseInt(p.default_variant_id || p.id, 10) || 0;
+                const isWishlisted = wishlistIds.includes(pid);
+                const safeSlug = encodeURIComponent(String(p.slug || ''));
+                const safeName = esc(p.name);
+                const safeImg = esc(p.image_url || '/images/placeholder.svg');
+                const safePrice = esc(p.price_formatted);
+                const safeBasePrice = esc(p.base_price_formatted);
                 return `
                 <div class="tilt-card group relative rounded-2xl bg-white p-4 border border-slate-200/80 hover:border-slate-300 shadow-2xs transition-all flex flex-col justify-between" data-tilt>
                     <div class="absolute top-6 left-6 z-10">
@@ -862,19 +870,19 @@
 
                     <button
                         type="button"
-                        data-wishlist-btn="${p.id}"
+                        data-wishlist-btn="${pid}"
                         aria-pressed="${isWishlisted ? 'true' : 'false'}"
-                        onclick="toggleWishlist(${p.id}, this)"
+                        onclick="toggleWishlist(${pid}, this)"
                         class="absolute top-6 right-6 z-10 w-8 h-8 rounded-full bg-white/85 backdrop-blur-xs text-slate-400 hover:text-rose-500 hover:bg-white flex items-center justify-center shadow-xs border border-slate-200/80 transition-colors cursor-pointer"
                         title="${isWishlisted ? 'Bỏ khỏi yêu thích' : 'Thêm vào yêu thích'}"
                     >
                         <i class="${isWishlisted ? 'fa-solid text-red-500' : 'fa-regular text-slate-400'} fa-heart text-xs"></i>
                     </button>
 
-                    <a href="/products/${p.slug}" class="w-full h-48 rounded-2xl bg-[#F1F5F9] overflow-hidden mb-3.5 block relative">
+                    <a href="/products/${safeSlug}" class="w-full h-48 rounded-2xl bg-[#F1F5F9] overflow-hidden mb-3.5 block relative">
                         <img 
-                            src="${p.image_url}" 
-                            alt="${p.name}" 
+                            src="${safeImg}" 
+                            alt="${safeName}" 
                             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                             onerror="this.src='/images/placeholder.svg'"
                         >
@@ -891,24 +899,24 @@
                             <span>Chưa có đánh giá</span>
                         </div>`}
 
-                        <a href="/products/${p.slug}" class="block">
+                        <a href="/products/${safeSlug}" class="block">
                             <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-1 leading-snug">
-                                ${p.name}
+                                ${safeName}
                             </h3>
                         </a>
 
                         <div class="text-[11px] text-slate-400 font-medium truncate">
-                            ${p.screen_size ? `<span>${p.screen_size}" &bull; </span>` : ''}
-                            ${p.weight_grams ? `<span>${p.weight_grams < 1000 ? p.weight_grams + 'g' : (p.weight_grams/1000).toFixed(1) + 'kg'} &bull; </span>` : ''}
-                            <span>${p.warranty_months > 0 ? `${p.warranty_months} tháng bảo hành` : 'Không bảo hành'}</span>
+                            ${p.screen_size ? `<span>${esc(p.screen_size)}" &bull; </span>` : ''}
+                            ${p.weight_grams ? `<span>${p.weight_grams < 1000 ? esc(p.weight_grams) + 'g' : (Number(p.weight_grams)/1000).toFixed(1) + 'kg'} &bull; </span>` : ''}
+                            <span>${p.warranty_months > 0 ? `${parseInt(p.warranty_months, 10)} tháng bảo hành` : 'Không bảo hành'}</span>
                         </div>
                     </div>
 
                     <div class="pt-3 mt-3 border-t border-slate-100">
                         <div class="flex items-baseline justify-between gap-2 mb-3">
                             <div>
-                                <span class="text-sm font-extrabold text-slate-900">${p.price_formatted}</span>
-                                ${p.is_on_sale ? `<span class="text-[11px] text-slate-400 line-through ml-1.5">${p.base_price_formatted}</span>` : ''}
+                                <span class="text-sm font-extrabold text-slate-900">${safePrice}</span>
+                                ${p.is_on_sale ? `<span class="text-[11px] text-slate-400 line-through ml-1.5">${safeBasePrice}</span>` : ''}
                             </div>
                             <span class="text-[10px] text-emerald-600 font-medium flex items-center gap-1">
                                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Còn hàng
@@ -917,7 +925,7 @@
 
                         <button 
                             type="button"
-                            onclick="addToCart(${p.default_variant_id || p.id}, 1)"
+                            onclick="addToCart(${variantId}, 1)"
                             class="w-full py-2.5 px-4 rounded-full bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white text-xs font-bold transition-all text-center flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs hover:shadow-xs"
                         >
                             <span>Thêm vào giỏ</span>

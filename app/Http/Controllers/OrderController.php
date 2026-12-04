@@ -7,7 +7,7 @@ use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\ProductVariant;
 use App\Models\StoreSetting;
-use App\Services\BranchInventoryService;
+use App\Services\AtomicStockService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -91,11 +91,12 @@ class OrderController extends Controller
             $isPaidVnpay = $order->payment_method === 'vnpay'
                 && $order->payment_status === 'paid';
 
-            $order->update([
+            $order->forceFill([
                 'status' => 'cancelled',
                 'cancel_reason' => $validated['cancel_reason'],
                 'payment_status' => $isPaidVnpay ? 'refund_pending' : $order->payment_status,
-            ]);
+                'version' => ((int) $order->version) + 1,
+            ])->save();
 
             if ($order->payment_method === 'vnpay' && $order->payment_status !== 'refund_pending') {
                 $order->paymentTransactions()
@@ -112,6 +113,8 @@ class OrderController extends Controller
 
             return $order;
         }, attempts: 3);
+
+        app(AtomicStockService::class)->restoreOrderStock($order, includeBranchKeys: false);
 
         Mail::to($order->user->email)->queue(new OrderStatusUpdatedMail($order));
 
