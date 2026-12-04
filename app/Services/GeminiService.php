@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\AiChatLog;
 use App\Models\Product;
+use App\Support\HtmlSanitizer;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -229,8 +230,12 @@ Yêu cầu:
 - Giọng văn chuyên nghiệp, kích thích mua sắm, tối ưu hóa công cụ tìm kiếm.
 PROMPT;
 
-        return $this->callGemini($prompt, false)
-            ?? "<p><strong>{$productName}</strong> là thiết bị công nghệ chính hãng từ {$brand}, mang lại hiệu năng tối ưu và trải nghiệm đỉnh cao cho người dùng.</p>";
+        $safeName = e($productName);
+        $safeBrand = e((string) $brand);
+        $generated = $this->callGemini($prompt, false)
+            ?? "<p><strong>{$safeName}</strong> là thiết bị công nghệ chính hãng từ {$safeBrand}, mang lại hiệu năng tối ưu và trải nghiệm đỉnh cao cho người dùng.</p>";
+
+        return (string) HtmlSanitizer::clean($generated);
     }
 
     /**

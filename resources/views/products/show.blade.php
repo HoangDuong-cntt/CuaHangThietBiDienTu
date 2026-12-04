@@ -390,7 +390,7 @@
                 </h3>
                 <div class="prose prose-slate max-w-none text-sm leading-relaxed text-slate-700 space-y-4">
                     @if($product->description && $product->description !== strip_tags($product->description))
-                        {!! $product->description !!}
+                        {!! \App\Support\HtmlSanitizer::clean($product->description) !!}
                     @elseif($product->description)
                         <p>{!! nl2br(e($product->description)) !!}</p>
                     @endif
@@ -651,11 +651,14 @@
         const branchList = document.getElementById('branchStockList');
         if (branchBox && branchList) {
             const branchInvs = (currentVariant.branch_inventories || []).filter(inv => inv && inv.branch && inv.stock_quantity > 0);
+            const esc = (val) => window.escapeHtml
+                ? window.escapeHtml(val)
+                : String(val ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m]));
             if (branchInvs.length > 0) {
                 branchList.innerHTML = branchInvs.map(inv => `
                     <li class="flex items-center justify-between gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-100">
-                        <span><strong class="text-slate-800">${inv.branch.name}</strong> (${inv.branch.province})</span>
-                        <span class="font-bold text-emerald-600 shrink-0">Còn ${inv.stock_quantity}</span>
+                        <span><strong class="text-slate-800">${esc(inv.branch.name)}</strong> (${esc(inv.branch.province)})</span>
+                        <span class="font-bold text-emerald-600 shrink-0">Còn ${parseInt(inv.stock_quantity, 10) || 0}</span>
                     </li>
                 `).join('');
                 branchBox.classList.remove('hidden');
