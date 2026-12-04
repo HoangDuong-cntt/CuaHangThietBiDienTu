@@ -150,13 +150,19 @@ class Product extends Model
     }
 
     /**
-     * Điểm đánh giá trung bình (1.0 - 5.0) làm tròn 1 chữ số thập phân.
+     * Điểm đánh giá trung bình (1.0 - 5.0) làm tròn 1 chữ số thập phân, trả về 0.0 nếu chưa có đánh giá.
      */
     public function getAverageRatingAttribute(): float
     {
+        if (array_key_exists('average_rating', $this->attributes)) {
+            return $this->attributes['average_rating'] !== null
+                ? round((float) $this->attributes['average_rating'], 1)
+                : 0.0;
+        }
+
         $avg = $this->approvedReviews()->avg('rating');
 
-        return $avg ? round((float) $avg, 1) : 5.0;
+        return $avg !== null ? round((float) $avg, 1) : 0.0;
     }
 
     /**
@@ -164,6 +170,10 @@ class Product extends Model
      */
     public function getReviewsCountAttribute(): int
     {
+        if (array_key_exists('reviews_count', $this->attributes)) {
+            return (int) $this->attributes['reviews_count'];
+        }
+
         return $this->approvedReviews()->count();
     }
 

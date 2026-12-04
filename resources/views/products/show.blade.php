@@ -141,15 +141,21 @@
                 </h1>
 
                 <!-- Rating and Key Specs bar -->
+                @php
+                    $reviewsCount = $product->reviews_count;
+                    $averageRating = $product->average_rating;
+                @endphp
                 <div class="flex flex-wrap items-center gap-4 text-xs pt-1 border-b border-slate-100 pb-4">
-                    <div class="flex items-center text-amber-400 gap-1">
-                        <i class="fa-solid fa-star"></i>
-                        <i class="fa-solid fa-star"></i>
-                        <i class="fa-solid fa-star"></i>
-                        <i class="fa-solid fa-star"></i>
-                        <i class="fa-solid fa-star-half-stroke"></i>
-                        <span class="font-bold text-slate-700 ml-1">4.9 / 5.0</span>
-                    </div>
+                    <a href="#reviews-section" class="flex items-center gap-1.5 hover:opacity-80 transition">
+                        @if($reviewsCount > 0)
+                            <x-star-rating :rating="$averageRating" size-class="text-xs" />
+                            <span class="font-bold text-slate-700 ml-0.5">{{ number_format($averageRating, 1) }} / 5.0</span>
+                            <span class="text-slate-400">({{ $reviewsCount }} đánh giá)</span>
+                        @else
+                            <x-star-rating :rating="0" size-class="text-xs" />
+                            <span class="font-medium text-slate-400 ml-0.5">Chưa có đánh giá</span>
+                        @endif
+                    </a>
                     <span class="text-slate-300">|</span>
                     @if($product->screen_size)
                         <span class="text-slate-600"><i class="fa-solid fa-tv text-slate-400 mr-1"></i> Màn hình: <strong>{{ $product->screen_size }}"</strong></span>

@@ -18,7 +18,7 @@ class CouponApiController extends Controller
     {
         $code = (string) $request->string('code');
         $subtotal = (float) $request->input('subtotal', 0);
-        $userId = $request->integer('user_id') ?: $request->user()?->id;
+        $userId = $request->user()?->id;
 
         $result = $this->couponService->validateAndCalculate($code, $subtotal, $userId);
 

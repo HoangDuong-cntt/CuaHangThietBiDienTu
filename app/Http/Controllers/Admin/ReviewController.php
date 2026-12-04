@@ -50,14 +50,13 @@ class ReviewController extends Controller
         $reviews = $query->paginate(15)->withQueryString();
 
         // Thống kê KPI
+        $approvedAvg = Review::query()->where('status', 'approved')->avg('rating');
         $stats = [
             'total' => Review::query()->count(),
             'pending' => Review::query()->where('status', 'pending')->count(),
             'approved' => Review::query()->where('status', 'approved')->count(),
             'hidden' => Review::query()->where('status', 'hidden')->count(),
-            'average_rating' => (float) (Review::query()->where('status', 'approved')->avg('rating')
-                ? round(Review::query()->where('status', 'approved')->avg('rating'), 1)
-                : 5.0),
+            'average_rating' => $approvedAvg !== null ? round((float) $approvedAvg, 1) : 0.0,
         ];
 
         return view('admin.reviews.index', compact('reviews', 'stats', 'status', 'rating', 'search'));

@@ -37,16 +37,7 @@ class BranchController extends Controller
     {
         abort_unless($request->user()?->isAdmin(), 403);
 
-        $validated = $request->validate([
-            'code' => ['required', 'string', 'max:30', 'unique:branches,code'],
-            'name' => ['required', 'string', 'max:150'],
-            'phone' => ['required', 'string', 'max:20'],
-            'province' => ['required', 'string', 'max:100'],
-            'ward' => ['required', 'string', 'max:100'],
-            'street_address' => ['required', 'string', 'max:255'],
-            'is_default' => ['nullable', 'boolean'],
-            'is_active' => ['nullable', 'boolean'],
-        ]);
+        $validated = $this->validateBranchRequest($request);
 
         $isDefault = $request->boolean('is_default');
         if (Branch::query()->count() === 0) {
@@ -59,7 +50,7 @@ class BranchController extends Controller
             }
 
             Branch::query()->create([
-                'code' => strtoupper(trim($validated['code'])),
+                'code' => $validated['code'],
                 'name' => trim($validated['name']),
                 'phone' => trim($validated['phone']),
                 'province' => VietnamAddressService::normalizeTo34($validated['province']),
@@ -77,16 +68,7 @@ class BranchController extends Controller
     {
         abort_unless($request->user()?->isAdmin(), 403);
 
-        $validated = $request->validate([
-            'code' => ['required', 'string', 'max:30', Rule::unique('branches', 'code')->ignore($branch->id)],
-            'name' => ['required', 'string', 'max:150'],
-            'phone' => ['required', 'string', 'max:20'],
-            'province' => ['required', 'string', 'max:100'],
-            'ward' => ['required', 'string', 'max:100'],
-            'street_address' => ['required', 'string', 'max:255'],
-            'is_default' => ['nullable', 'boolean'],
-            'is_active' => ['nullable', 'boolean'],
-        ]);
+        $validated = $this->validateBranchRequest($request, $branch);
 
         $isDefault = $request->boolean('is_default') || $branch->is_default;
         $isActive = $isDefault ? true : $request->boolean('is_active');
@@ -97,7 +79,7 @@ class BranchController extends Controller
             }
 
             $branch->update([
-                'code' => strtoupper(trim($validated['code'])),
+                'code' => $validated['code'],
                 'name' => trim($validated['name']),
                 'phone' => trim($validated['phone']),
                 'province' => VietnamAddressService::normalizeTo34($validated['province']),
@@ -109,6 +91,34 @@ class BranchController extends Controller
         });
 
         return back()->with('success', "Đã cập nhật chi nhánh {$branch->name}.");
+    }
+
+    /**
+     * Chuẩn hóa mã chi nhánh (viết hoa, cắt khoảng trắng) trước khi kiểm tra unique.
+     *
+     * @return array<string, mixed>
+     */
+    private function validateBranchRequest(Request $request, ?Branch $branch = null): array
+    {
+        $request->merge([
+            'code' => strtoupper(trim((string) $request->input('code', ''))),
+        ]);
+
+        $uniqueRule = Rule::unique('branches', 'code');
+        if ($branch !== null) {
+            $uniqueRule->ignore($branch->id);
+        }
+
+        return $request->validate([
+            'code' => ['required', 'string', 'max:30', $uniqueRule],
+            'name' => ['required', 'string', 'max:150'],
+            'phone' => ['required', 'string', 'max:20'],
+            'province' => ['required', 'string', 'max:100'],
+            'ward' => ['required', 'string', 'max:100'],
+            'street_address' => ['required', 'string', 'max:255'],
+            'is_default' => ['nullable', 'boolean'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
     }
 
     public function setDefault(Request $request, Branch $branch): RedirectResponse

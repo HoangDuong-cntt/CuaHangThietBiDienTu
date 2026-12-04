@@ -417,10 +417,17 @@
 
                 <!-- Info -->
                 <div class="space-y-1.5 flex-1">
-                    <div class="flex items-center gap-1.5 text-[11px] text-amber-500 font-semibold">
-                        <i class="fa-solid fa-star text-[10px]"></i>
-                        <span>4.9 (1.2k đánh giá)</span>
-                    </div>
+                    @if(($product['reviews_count'] ?? 0) > 0)
+                        <div class="flex items-center gap-1.5 text-[11px] text-amber-500 font-semibold">
+                            <i class="fa-solid fa-star text-[10px]"></i>
+                            <span>{{ number_format((float) $product['average_rating'], 1) }} ({{ $product['reviews_count'] }} đánh giá)</span>
+                        </div>
+                    @else
+                        <div class="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium">
+                            <i class="fa-regular fa-star text-[10px] text-slate-300"></i>
+                            <span>Chưa có đánh giá</span>
+                        </div>
+                    @endif
 
                     <a href="{{ route('products.show', $product['slug']) }}" class="block">
                         <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-1 leading-snug">
@@ -882,10 +889,15 @@
                     </a>
 
                     <div class="space-y-1.5 flex-1">
+                        ${(p.reviews_count || 0) > 0 ? `
                         <div class="flex items-center gap-1.5 text-[11px] text-amber-500 font-semibold">
                             <i class="fa-solid fa-star text-[10px]"></i>
-                            <span>4.9 (1.2k đánh giá)</span>
-                        </div>
+                            <span>${Number(p.average_rating || 0).toFixed(1)} (${p.reviews_count} đánh giá)</span>
+                        </div>` : `
+                        <div class="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium">
+                            <i class="fa-regular fa-star text-[10px] text-slate-300"></i>
+                            <span>Chưa có đánh giá</span>
+                        </div>`}
 
                         <a href="/products/${safeSlug}" class="block">
                             <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-1 leading-snug">
