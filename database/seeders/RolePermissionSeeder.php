@@ -39,6 +39,7 @@ class RolePermissionSeeder extends Seeder
 
             // Khách hàng & Đánh giá
             ['name' => 'manage_reviews', 'group_name' => 'Đánh giá', 'description' => 'Kiểm duyệt, ẩn/hiện và trả lời đánh giá của khách'],
+            ['name' => 'manage_loyalty', 'group_name' => 'Hội viên', 'description' => 'Xem hội viên, cấu hình chương trình và báo cáo điểm'],
         ];
 
         foreach ($permissions as $p) {

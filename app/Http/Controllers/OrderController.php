@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\ProductVariant;
 use App\Services\BranchInventoryService;
+use App\Services\LoyaltyLedgerService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -80,6 +81,7 @@ class OrderController extends Controller
                 'cancel_reason' => $validated['cancel_reason'],
                 'payment_status' => $isPaidVnpay ? 'refund_pending' : $order->payment_status,
             ]);
+            app(LoyaltyLedgerService::class)->refundOrderRedemptions($order);
 
             if ($order->payment_method === 'vnpay' && $order->payment_status !== 'refund_pending') {
                 $order->paymentTransactions()

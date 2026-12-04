@@ -170,7 +170,7 @@ class ProductManagementController extends Controller
             'slug' => ['nullable', 'string', 'max:255', Rule::unique('products', 'slug')->ignore($productId)],
             'sku_master' => ['required', 'string', 'max:100', Rule::unique('products', 'sku_master')->ignore($productId)],
             'category_id' => ['required', 'integer', 'exists:categories,id'],
-            'brand_id' => ['nullable', 'integer', 'exists:brands,id'],
+            'brand_id' => [$product === null ? 'required' : 'nullable', 'integer', 'exists:brands,id'],
             'base_price' => ['required', 'numeric', 'min:0'],
             'sale_price' => ['nullable', 'numeric', 'min:0', 'lte:base_price'],
             'warranty_months' => ['required', 'integer', 'min:0', 'max:600'],
@@ -231,6 +231,10 @@ class ProductManagementController extends Controller
         }
 
         return $request->validate($rules, [
+            'category_id.required' => 'Vui lòng chọn danh mục sản phẩm.',
+            'category_id.exists' => 'Danh mục đã chọn không hợp lệ.',
+            'brand_id.required' => 'Vui lòng chọn thương hiệu.',
+            'brand_id.exists' => 'Thương hiệu đã chọn không hợp lệ.',
             'sale_price.lte' => 'Giá khuyến mãi của sản phẩm không được cao hơn giá gốc.',
             'variants.*.color_name.required_with' => 'Vui lòng nhập Tên màu khi đã chọn Mã màu.',
             'variants.*.color_hex.regex' => 'Mã màu phải có định dạng #RRGGBB.',

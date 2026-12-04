@@ -68,6 +68,8 @@ class ProductDetailTest extends TestCase
 
         $response->assertOk()
             ->assertSee('45.000.000₫')
+            ->assertSee('Tích khoảng')
+            ->assertSee('4.500 điểm')
             ->assertDontSee('>0₫<', false);
 
         $html = $response->getContent();

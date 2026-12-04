@@ -273,6 +273,29 @@
                 <textarea id="note" name="note" rows="3" placeholder="VD: Giao giờ hành chính, gọi trước khi giao...">{{ old('note') }}</textarea>
             </section>
 
+            <section class="form-section">
+                <h2>Đổi điểm hội viên</h2>
+                <p class="text-xs text-slate-500 mb-3">
+                    Bạn có <strong class="text-slate-800">{{ number_format($availablePoints, 0, ',', '.') }} điểm</strong>.
+                    Tối đa đơn này dùng {{ number_format($maximumRedeemablePoints, 0, ',', '.') }} điểm, mỗi điểm giảm {{ number_format($pointValueVnd, 0, ',', '.') }} ₫.
+                </p>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5" for="points_to_use">Số điểm muốn dùng</label>
+                <input
+                    id="points_to_use"
+                    name="points_to_use"
+                    type="number"
+                    min="0"
+                    max="{{ $maximumRedeemablePoints }}"
+                    step="1"
+                    value="{{ $pointsToUse }}"
+                    inputmode="numeric"
+                    class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                >
+                @error('points_to_use')
+                    <p class="text-xs text-rose-600 mt-1" role="alert">{{ $message }}</p>
+                @enderror
+            </section>
+
             <button class="button button-primary button-full" type="submit">Đặt hàng</button>
         </form>
 
@@ -305,6 +328,10 @@
                     <strong>-{{ number_format($coupon->discountAmount, 0, ',', '.') }} ₫</strong>
                 </div>
             @endif
+            <div class="summary-line text-emerald-700 {{ $loyaltyDiscountAmount > 0 ? '' : 'hidden' }}" data-loyalty-discount-row>
+                <span>Đổi điểm hội viên</span>
+                <strong data-loyalty-discount>-{{ number_format($loyaltyDiscountAmount, 0, ',', '.') }} ₫</strong>
+            </div>
             <form class="coupon-form" action="{{ route('checkout.coupon.apply') }}" method="POST">
                 @csrf
                 <label class="field-label" for="coupon_code">Mã voucher ưu đãi</label>
@@ -329,8 +356,11 @@
                     data-checkout-total
                     data-subtotal="{{ (int) round($subtotal) }}"
                     data-discount="{{ (int) round($discountAmount) }}"
+                    data-loyalty-discount="{{ $loyaltyDiscountAmount }}"
+                    data-point-value="{{ $pointValueVnd }}"
+                    data-max-points="{{ $maximumRedeemablePoints }}"
                 >
-                    {{ number_format($subtotal - $discountAmount + $shippingFee, 0, ',', '.') }} ₫
+                    {{ number_format($subtotal - $discountAmount - $loyaltyDiscountAmount + $shippingFee, 0, ',', '.') }} ₫
                 </strong>
             </div>
         </aside>
@@ -532,6 +562,9 @@
     const shippingLabelEl = document.querySelector('[data-shipping-method-label]');
     const shippingZoneBadgeEl = document.querySelector('[data-shipping-zone-badge]');
     const checkoutTotalEl = document.querySelector('[data-checkout-total]');
+    const pointsInputEl = document.getElementById('points_to_use');
+    const loyaltyDiscountRowEl = document.querySelector('[data-loyalty-discount-row]');
+    const loyaltyDiscountEl = document.querySelector('[data-loyalty-discount]');
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
 
     function formatVnd(amount) {
@@ -573,11 +606,21 @@
         if (checkoutTotalEl) {
             const subtotal = parseFloat(checkoutTotalEl.dataset.subtotal || '0') || 0;
             const discount = parseFloat(checkoutTotalEl.dataset.discount || '0') || 0;
-            checkoutTotalEl.textContent = formatVnd(Math.max(0, subtotal - discount + fee));
+            const pointValue = parseInt(checkoutTotalEl.dataset.pointValue || '0', 10) || 0;
+            const maxPoints = parseInt(checkoutTotalEl.dataset.maxPoints || '0', 10) || 0;
+            const requestedPoints = Math.max(0, parseInt(pointsInputEl?.value || '0', 10) || 0);
+            const loyaltyDiscount = Math.min(requestedPoints, maxPoints) * pointValue;
+            checkoutTotalEl.textContent = formatVnd(Math.max(0, subtotal - discount - loyaltyDiscount + fee));
+            if (loyaltyDiscountRowEl && loyaltyDiscountEl) {
+                loyaltyDiscountRowEl.classList.toggle('hidden', loyaltyDiscount <= 0);
+                loyaltyDiscountEl.textContent = '-' + formatVnd(loyaltyDiscount);
+            }
         }
 
         syncCardActiveStyles();
     }
+
+    pointsInputEl?.addEventListener('input', updateSummaryTotals);
 
     let quoteTimer = null;
     async function refreshShippingQuote() {

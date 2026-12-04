@@ -23,6 +23,7 @@ class Order extends Model
         'note',
         'subtotal',
         'discount_amount',
+        'loyalty_discount_amount',
         'shipping_fee',
         'total_amount',
         'status',
@@ -30,6 +31,7 @@ class Order extends Model
         'payment_status',
         'cancel_reason',
         'delivered_at',
+        'completed_at',
     ];
 
     protected function casts(): array
@@ -37,9 +39,11 @@ class Order extends Model
         return [
             'subtotal' => 'decimal:2',
             'discount_amount' => 'decimal:2',
+            'loyalty_discount_amount' => 'decimal:2',
             'shipping_fee' => 'decimal:2',
             'total_amount' => 'decimal:2',
             'delivered_at' => 'datetime',
+            'completed_at' => 'datetime',
         ];
     }
 
@@ -66,5 +70,10 @@ class Order extends Model
     public function paymentTransactions(): HasMany
     {
         return $this->hasMany(PaymentTransaction::class);
+    }
+
+    public function loyaltyPointTransactions(): HasMany
+    {
+        return $this->hasMany(LoyaltyPointTransaction::class);
     }
 }

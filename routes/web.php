@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\BrandController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\LoyaltyManagementController;
 use App\Http\Controllers\Admin\OrderManagementController;
 use App\Http\Controllers\Admin\ProductImportController;
 use App\Http\Controllers\Admin\ProductManagementController;
@@ -25,6 +26,7 @@ use App\Http\Controllers\CartController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\Customer\AddressController;
+use App\Http\Controllers\Customer\LoyaltyController;
 use App\Http\Controllers\Customer\ProfileController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentController;
@@ -154,6 +156,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/orders/{orderCode}', [OrderController::class, 'show'])->name('orders.show');
     Route::post('/orders/{orderCode}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
     Route::post('/orders/{orderCode}/payment/retry', [PaymentController::class, 'retry'])->name('orders.payment.retry');
+    Route::get('/loyalty', [LoyaltyController::class, 'show'])->name('loyalty.show');
 
     // Đánh giá sản phẩm (Thành viên 1 - Verified Purchase)
     Route::post('/reviews', [ReviewController::class, 'store'])->name('reviews.store');
@@ -211,6 +214,15 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/inventory/low-stock', [OrderManagementController::class, 'lowStock'])
         ->middleware('permission:view_inventory')
         ->name('inventory.low-stock');
+
+    Route::middleware('permission:manage_loyalty')->prefix('loyalty')->name('loyalty.')->group(function () {
+        Route::get('/rules', [LoyaltyManagementController::class, 'rules'])->name('rules.edit');
+        Route::put('/rules', [LoyaltyManagementController::class, 'updateRules'])->name('rules.update');
+        Route::get('/members', [LoyaltyManagementController::class, 'members'])->name('members.index');
+        Route::get('/members/{user}', [LoyaltyManagementController::class, 'showMember'])->whereNumber('user')->name('members.show');
+        Route::post('/members/{user}/adjust', [LoyaltyManagementController::class, 'adjust'])->whereNumber('user')->name('members.adjust');
+        Route::get('/reports', [LoyaltyManagementController::class, 'report'])->name('reports');
+    });
 
     // Quản lý sản phẩm, biến thể và thông số kỹ thuật.
     Route::middleware('permission:manage_products')->group(function () {

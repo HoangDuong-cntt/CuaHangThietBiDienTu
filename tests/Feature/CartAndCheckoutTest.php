@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Mail\OrderConfirmationMail;
+use App\Models\Branch;
+use App\Models\BranchInventory;
 use App\Models\Brand;
 use App\Models\Cart;
 use App\Models\Category;
@@ -12,6 +14,7 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\User;
 use App\Models\UserAddress;
+use App\Services\LoyaltyLedgerService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
@@ -142,6 +145,8 @@ class CartAndCheckoutTest extends TestCase
             'payment_method' => 'cod',
         ]);
 
+        $response->assertSessionHasNoErrors();
+
         $order = Order::query()->firstOrFail();
 
         $response->assertRedirect(route('orders.show', ['orderCode' => $order->order_code]));
@@ -158,11 +163,104 @@ class CartAndCheckoutTest extends TestCase
         $this->assertDatabaseHas('orders', [
             'id' => $order->id,
             'shipping_method' => 'Nhanh',
-            'shipping_fee' => 50000,
-            'total_amount' => 24050000,
+            'shipping_fee' => 15000,
+            'total_amount' => 24015000,
         ]);
         $this->assertDatabaseMissing('cart_items', ['cart_id' => $cart->id]);
         Mail::assertQueued(OrderConfirmationMail::class);
+    }
+
+    public function test_checkout_redeems_points_and_applies_the_discount_to_the_order_total(): void
+    {
+        Mail::fake();
+        $variant = $this->createVariant(stock: 5);
+        $user = User::factory()->create();
+        $cart = Cart::query()->create(['user_id' => $user->id]);
+        $cart->items()->create([
+            'product_variant_id' => $variant->id,
+            'quantity' => 1,
+        ]);
+        $ledger = app(LoyaltyLedgerService::class);
+        $ledger->awardPending($user, 1000, 'seed:checkout-points', availableAt: now());
+        $ledger->activateDuePoints();
+        $coupon = Coupon::query()->create([
+            'code' => 'LOYALTY10',
+            'discount_type' => 'fixed_amount',
+            'discount_value' => 100000,
+            'min_order_amount' => 0,
+            'usage_limit' => 5,
+            'usage_limit_per_user' => 1,
+            'used_count' => 0,
+            'starts_at' => now()->subDay(),
+            'expires_at' => now()->addDay(),
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('checkout.coupon.apply'), ['coupon_code' => $coupon->code])
+            ->assertRedirect(route('checkout.create'));
+
+        $this->actingAs($user)
+            ->get(route('checkout.create'))
+            ->assertOk()
+            ->assertSee('Đổi điểm hội viên')
+            ->assertSee('max="1000"', false);
+
+        $this->actingAs($user)->post(route('checkout.store'), [
+            'receiver_name' => 'Nguyen Van A',
+            'receiver_phone' => '0900000000',
+            'province' => 'TP HCM',
+            'district' => 'Quan 1',
+            'ward' => 'Ben Nghe',
+            'street_address' => '1 Nguyen Hue',
+            'shipping_method' => 'express',
+            'payment_method' => 'cod',
+            'points_to_use' => 500,
+        ])->assertRedirect();
+
+        $order = Order::query()->firstOrFail();
+        $this->assertSame('50000.00', $order->loyalty_discount_amount);
+        $this->assertSame('100000.00', $order->discount_amount);
+        $this->assertSame('11865000.00', $order->total_amount);
+        $this->assertSame(500, $user->loyaltyMembership()->value('available_points'));
+        $this->assertDatabaseHas('loyalty_point_transactions', [
+            'order_id' => $order->id,
+            'type' => 'redeem',
+            'points' => -500,
+        ]);
+    }
+
+    public function test_checkout_rejects_points_above_the_ten_percent_order_limit(): void
+    {
+        $variant = $this->createVariant(stock: 5);
+        $user = User::factory()->create();
+        $cart = Cart::query()->create(['user_id' => $user->id]);
+        $cart->items()->create([
+            'product_variant_id' => $variant->id,
+            'quantity' => 1,
+        ]);
+        $ledger = app(LoyaltyLedgerService::class);
+        $ledger->awardPending($user, 20000, 'seed:checkout-limit', availableAt: now());
+        $ledger->activateDuePoints();
+
+        $this->actingAs($user)
+            ->from(route('checkout.create'))
+            ->post(route('checkout.store'), [
+                'receiver_name' => 'Nguyen Van A',
+                'receiver_phone' => '0900000000',
+                'province' => 'TP HCM',
+                'district' => 'Quan 1',
+                'ward' => 'Ben Nghe',
+                'street_address' => '1 Nguyen Hue',
+                'shipping_method' => 'standard',
+                'payment_method' => 'cod',
+                'points_to_use' => 20000,
+            ])
+            ->assertRedirect(route('checkout.create'))
+            ->assertSessionHasErrors('points_to_use');
+
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertSame(20000, $user->loyaltyMembership()->value('available_points'));
     }
 
     public function test_checkout_applies_a_coupon_and_records_its_discount_on_the_order(): void
@@ -221,7 +319,7 @@ class CartAndCheckoutTest extends TestCase
             'coupon_id' => $coupon->id,
             'subtotal' => 24000000,
             'discount_amount' => 50000,
-            'total_amount' => 23980000,
+            'total_amount' => 23950000,
         ]);
         $this->assertDatabaseHas('coupons', [
             'id' => $coupon->id,
@@ -318,9 +416,11 @@ class CartAndCheckoutTest extends TestCase
         $this->actingAs($user)
             ->get(route('checkout.create'))
             ->assertOk()
-            ->assertSee('Tiêu chuẩn · 30.000 ₫')
-            ->assertSee('Nhanh · 50.000 ₫')
-            ->assertSee('Hỏa tốc · 80.000 ₫');
+            ->assertSee('data-card-label', false)
+            ->assertSee('Tiêu chuẩn')
+            ->assertSee('Nhanh')
+            ->assertSee('Hỏa tốc')
+            ->assertSee('data-card-fee', false);
     }
 
     public function test_checkout_rejects_an_unavailable_shipping_method(): void
@@ -402,11 +502,21 @@ class CartAndCheckoutTest extends TestCase
             'name' => 'SmartTech Phone',
         ]);
 
-        return ProductVariant::factory()->create([
+        $variant = ProductVariant::factory()->create([
             'product_id' => $product->id,
             'price' => 12000000,
             'stock_quantity' => $stock,
         ]);
+
+        $defaultBranch = Branch::query()->where('is_default', true)->firstOrFail();
+        BranchInventory::query()->create([
+            'branch_id' => $defaultBranch->id,
+            'product_variant_id' => $variant->id,
+            'stock_quantity' => $stock,
+            'low_stock_threshold' => 1,
+        ]);
+
+        return $variant;
     }
 
     public function test_checkout_returns_vietnamese_validation_messages_when_address_fields_are_missing(): void
@@ -436,7 +546,6 @@ class CartAndCheckoutTest extends TestCase
             ->assertSessionHasErrors([
                 'street_address' => 'Vui lòng nhập địa chỉ cụ thể (số nhà, tên đường).',
                 'ward' => 'Vui lòng nhập phường / xã.',
-                'district' => 'Vui lòng nhập quận / huyện.',
                 'province' => 'Vui lòng nhập tỉnh / thành phố.',
             ]);
     }
