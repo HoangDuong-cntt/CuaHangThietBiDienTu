@@ -263,6 +263,99 @@ class AdminCatalogCrudTest extends TestCase
         $this->assertDatabaseMissing('products', ['id' => $product->id]);
     }
 
+    public function test_new_products_require_existing_category_and_brand(): void
+    {
+        $createFormResponse = $this->actingAs($this->admin)
+            ->get(route('admin.products.create'));
+
+        $createFormResponse
+            ->assertOk()
+            ->assertSee('name="category_id" id="category-select" required', false)
+            ->assertSee('Chọn thương hiệu');
+        $this->assertMatchesRegularExpression(
+            '/<select name="brand_id"\s+required\b/',
+            (string) $createFormResponse->getContent(),
+        );
+
+        $productData = [
+            'name' => 'Product without taxonomy',
+            'sku_master' => 'PRODUCT-TAXONOMY-001',
+            'base_price' => 100000,
+            'warranty_months' => 12,
+            'total_sold' => 0,
+            'variants' => [
+                [
+                    'sku' => 'PRODUCT-TAXONOMY-001-V1',
+                    'price' => 100000,
+                    'stock_quantity' => 0,
+                    'low_stock_threshold' => 2,
+                ],
+            ],
+        ];
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.products.store'), $productData)
+            ->assertSessionHasErrors(['category_id', 'brand_id']);
+
+        $productData['category_id'] = PHP_INT_MAX;
+        $productData['brand_id'] = PHP_INT_MAX;
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.products.store'), $productData)
+            ->assertSessionHasErrors(['category_id', 'brand_id']);
+
+        $category = Category::create([
+            'name' => 'Legacy product category',
+            'slug' => 'legacy-product-category',
+            'is_visible' => true,
+        ]);
+        $product = Product::create([
+            'category_id' => $category->id,
+            'brand_id' => null,
+            'name' => 'Legacy brandless product',
+            'slug' => 'legacy-brandless-product',
+            'sku_master' => 'LEGACY-BRANDLESS-001',
+            'base_price' => 100000,
+            'warranty_months' => 12,
+            'total_sold' => 0,
+            'is_active' => true,
+        ]);
+
+        $editFormResponse = $this->actingAs($this->admin)
+            ->get(route('admin.products.edit', $product));
+
+        $editFormResponse
+            ->assertOk()
+            ->assertSee('Không có thương hiệu');
+        $this->assertDoesNotMatchRegularExpression(
+            '/<select name="brand_id"\s+required\b/',
+            (string) $editFormResponse->getContent(),
+        );
+
+        $this->actingAs($this->admin)
+            ->put(route('admin.products.update', $product), [
+                'name' => $product->name,
+                'slug' => $product->slug,
+                'sku_master' => $product->sku_master,
+                'category_id' => $category->id,
+                'brand_id' => '',
+                'base_price' => 100000,
+                'warranty_months' => 12,
+                'total_sold' => 0,
+                'variants' => [
+                    [
+                        'sku' => 'LEGACY-BRANDLESS-001-V1',
+                        'price' => 100000,
+                        'stock_quantity' => 0,
+                        'low_stock_threshold' => 2,
+                    ],
+                ],
+            ])
+            ->assertRedirect(route('admin.products.edit', $product));
+
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'brand_id' => null]);
+    }
+
     public function test_edit_form_strips_html_from_description_and_locks_sku_when_variant_has_orders(): void
     {
         $category = Category::create([

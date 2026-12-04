@@ -39,8 +39,24 @@
             <label class="text-xs font-semibold text-slate-700 md:col-span-2">Tên sản phẩm <input name="name" required value="{{ old('name', $product->name) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
             <label class="text-xs font-semibold text-slate-700">Slug <input name="slug" value="{{ old('slug', $product->slug) }}" placeholder="Để trống để tạo tự động" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
             <label class="text-xs font-semibold text-slate-700">SKU sản phẩm <input name="sku_master" required value="{{ old('sku_master', $product->sku_master) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm font-normal"></label>
-            <label class="text-xs font-semibold text-slate-700">Danh mục <select name="category_id" id="category-select" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"><option value="">Chọn danh mục</option>@foreach($categories as $category)<option value="{{ $category->id }}" data-parent-id="{{ $category->parent_id ?? '' }}" @selected(old('category_id', $product->category_id) == $category->id)>{{ $category->parent_id ? '↳ ' : '' }}{{ $category->name }}</option>@endforeach</select></label>
-            <label class="text-xs font-semibold text-slate-700">Thương hiệu <select name="brand_id" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"><option value="">Không có thương hiệu</option>@foreach($brands as $brand)<option value="{{ $brand->id }}" @selected(old('brand_id', $product->brand_id) == $brand->id)>{{ $brand->name }}</option>@endforeach</select></label>
+            <label class="text-xs font-semibold text-slate-700">Danh mục
+                <select name="category_id" id="category-select" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal">
+                    <option value="">Chọn danh mục</option>
+                    @foreach($categories as $category)
+                        <option value="{{ $category->id }}" data-parent-id="{{ $category->parent_id ?? '' }}" @selected(old('category_id', $product->category_id) == $category->id)>{{ $category->parent_id ? '↳ ' : '' }}{{ $category->name }}</option>
+                    @endforeach
+                </select>
+                @error('category_id')<span class="mt-1 block text-xs font-normal text-red-600">{{ $message }}</span>@enderror
+            </label>
+            <label class="text-xs font-semibold text-slate-700">Thương hiệu
+                <select name="brand_id" @if(! $isEditing) required @endif class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal">
+                    <option value="">{{ $isEditing ? 'Không có thương hiệu' : 'Chọn thương hiệu' }}</option>
+                    @foreach($brands as $brand)
+                        <option value="{{ $brand->id }}" @selected(old('brand_id', $product->brand_id) == $brand->id)>{{ $brand->name }}</option>
+                    @endforeach
+                </select>
+                @error('brand_id')<span class="mt-1 block text-xs font-normal text-red-600">{{ $message }}</span>@enderror
+            </label>
             <label class="text-xs font-semibold text-slate-700">Giá niêm yết (₫) <input type="number" id="base-price-input" name="base_price" required min="0" step="1" value="{{ old('base_price', $product->base_price) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
             <label class="text-xs font-semibold text-slate-700">Giá khuyến mãi (₫) <input type="number" name="sale_price" min="0" step="1" value="{{ old('sale_price', $product->sale_price) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
             <label class="text-xs font-semibold text-slate-700">Thời hạn bảo hành (tháng) <input type="number" name="warranty_months" required min="0" max="600" value="{{ old('warranty_months', $product->warranty_months ?? 12) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"><span class="mt-1 block text-[10px] font-normal text-slate-500">Nhập 0 nếu sản phẩm không có bảo hành.</span></label>

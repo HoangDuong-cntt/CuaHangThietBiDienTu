@@ -93,4 +93,18 @@ return [
             'fee' => (int) env('STORE_SHIPPING_SAME_DAY_FEE', 80000),
         ],
     ],
+
+    'loyalty' => [
+        'vnd_per_point' => 10000,
+        'point_value_vnd' => 100,
+        'maximum_redemption_percent' => 10,
+        'pending_days' => 7,
+        'expiration_months' => 12,
+        'tiers' => [
+            ['name' => 'Thành viên', 'threshold_vnd' => 0, 'multiplier_basis_points' => 10000],
+            ['name' => 'Bạc', 'threshold_vnd' => 10000000, 'multiplier_basis_points' => 12000],
+            ['name' => 'Vàng', 'threshold_vnd' => 30000000, 'multiplier_basis_points' => 15000],
+            ['name' => 'Kim cương', 'threshold_vnd' => 70000000, 'multiplier_basis_points' => 20000],
+        ],
+    ],
 ];

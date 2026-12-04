@@ -177,6 +177,10 @@
                                     <i class="fa-solid fa-truck-fast text-emerald-600 w-4"></i>
                                     <span>Đơn hàng của tôi</span>
                                 </a>
+                                <a href="{{ route('loyalty.show') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
+                                    <i class="fa-solid fa-star text-amber-500 w-4"></i>
+                                    <span>Hội viên tích điểm</span>
+                                </a>
                                 <a href="{{ route('warranty.form') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
                                     <i class="fa-solid fa-shield-halved text-amber-500 w-4"></i>
                                     <span>Tra cứu bảo hành</span>

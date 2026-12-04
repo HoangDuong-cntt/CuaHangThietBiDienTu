@@ -6,13 +6,19 @@ use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
 use App\Services\CustomerCollectionService;
+use App\Services\LoyaltyPointCalculator;
+use App\Services\LoyaltySettings;
+use App\Services\OrderLoyaltyService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class ProductController extends Controller
 {
     public function __construct(
-        protected CustomerCollectionService $collectionService
+        protected CustomerCollectionService $collectionService,
+        private readonly LoyaltyPointCalculator $loyaltyPointCalculator,
+        private readonly OrderLoyaltyService $orderLoyaltyService,
+        private readonly LoyaltySettings $loyaltySettings,
     ) {}
 
     /**
@@ -121,6 +127,23 @@ class ProductController extends Controller
             ->limit(4)
             ->get();
 
-        return view('products.show', compact('product', 'specificationsByGroup', 'relatedProducts'));
+        $initialVariant = $product->variants->first();
+        $initialPriceVnd = (int) round((float) ($initialVariant?->currentPrice() ?? $product->sale_price ?? $product->base_price));
+        $loyaltyMultiplierBasisPoints = $this->orderLoyaltyService->multiplierFor($request->user());
+        $loyaltyRules = $this->loyaltySettings->all();
+        $estimatedLoyaltyPoints = $this->loyaltyPointCalculator->earnedPoints(
+            $initialPriceVnd,
+            $loyaltyMultiplierBasisPoints,
+            $loyaltyRules['vnd_per_point'],
+        );
+
+        return view('products.show', compact(
+            'product',
+            'specificationsByGroup',
+            'relatedProducts',
+            'estimatedLoyaltyPoints',
+            'loyaltyMultiplierBasisPoints',
+            'loyaltyRules',
+        ));
     }
 }
