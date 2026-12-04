@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\SpecificationGroup;
+use App\Support\HtmlSanitizer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -269,7 +270,7 @@ class ProductManagementController extends Controller
             'battery_mah' => $validated['battery_mah'] ?? null,
             'battery_wh' => $validated['battery_wh'] ?? null,
             'screen_size' => $validated['screen_size'] ?? null,
-            'description' => $validated['description'] ?? null,
+            'description' => isset($validated['description']) ? HtmlSanitizer::clean($validated['description']) : null,
             'ai_summary' => $summary,
             'total_sold' => $validated['total_sold'],
             'is_active' => $request->boolean('is_active'),
