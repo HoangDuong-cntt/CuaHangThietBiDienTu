@@ -11,6 +11,10 @@ class Order extends Model
 {
     use HasFactory;
 
+    protected $attributes = [
+        'version' => 1,
+    ];
+
     protected $fillable = [
         'order_code',
         'user_id',
@@ -40,6 +44,7 @@ class Order extends Model
             'shipping_fee' => 'decimal:2',
             'total_amount' => 'decimal:2',
             'delivered_at' => 'datetime',
+            'version' => 'integer',
         ];
     }
 

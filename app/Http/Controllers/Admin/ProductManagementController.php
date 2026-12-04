@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\SpecificationGroup;
+use App\Services\AtomicStockService;
 use App\Support\HtmlSanitizer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -140,6 +141,8 @@ class ProductManagementController extends Controller
             $this->syncVariants($product, $request, $validated['variants']);
             $this->syncSpecifications($product, $request, $validated['specifications'] ?? []);
         });
+
+        app(AtomicStockService::class)->invalidateVariants($product->variants()->pluck('id')->all());
 
         return redirect()->route('admin.products.edit', $product)
             ->with('success', "Đã cập nhật sản phẩm [{$product->name}] thành công.");
