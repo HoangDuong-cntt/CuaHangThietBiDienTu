@@ -206,7 +206,10 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::middleware('permission:manage_orders')->group(function () {
         Route::get('/orders', [OrderManagementController::class, 'index'])->name('orders.index');
         Route::get('/orders/{orderCode}/invoice', [OrderManagementController::class, 'invoice'])->name('orders.invoice');
+        Route::get('/orders/{orderCode}/edit', [OrderManagementController::class, 'edit'])->name('orders.edit');
         Route::get('/orders/{orderCode}', [OrderManagementController::class, 'show'])->name('orders.show');
+        Route::match(['put', 'patch'], '/orders/{orderCode}', [OrderManagementController::class, 'update'])->name('orders.update');
+        Route::post('/orders/bulk-confirm', [OrderManagementController::class, 'bulkConfirm'])->name('orders.bulk-confirm');
         Route::patch('/orders/{orderCode}/status', [OrderManagementController::class, 'updateStatus'])->name('orders.status.update');
         Route::post('/orders/{orderCode}/refund', [OrderManagementController::class, 'refund'])->name('orders.refund');
     });

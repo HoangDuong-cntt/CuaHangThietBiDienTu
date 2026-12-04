@@ -37,7 +37,7 @@
         </div>
     @endif
 
-    <form action="{{ route('admin.settings.store.update') }}" method="POST" class="space-y-6">
+    <form action="{{ route('admin.settings.store.update') }}" method="POST" enctype="multipart/form-data" class="space-y-6">
         @csrf
         @method('PUT')
 
@@ -187,9 +187,59 @@
             </div>
         </div>
 
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs space-y-4">
+            <div class="border-b border-slate-100 pb-3">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-900">Tài khoản nhận chuyển khoản QR</h2>
+                <p class="text-xs text-slate-500 mt-1">
+                    Khách quét QR, nhập đúng số tiền và mã đơn làm nội dung chuyển khoản. SePay chỉ tự xác nhận khi webhook nhận được giao dịch vào đúng tài khoản.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label for="bank_transfer_bank_name" class="block text-xs font-bold text-slate-700 mb-1.5">Ngân hàng</label>
+                    <input type="text" id="bank_transfer_bank_name" name="bank_transfer_bank_name"
+                           value="{{ old('bank_transfer_bank_name', $bankTransferDetails['bank_name']) }}"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10 outline-none">
+                </div>
+                <div>
+                    <label for="bank_transfer_account_number" class="block text-xs font-bold text-slate-700 mb-1.5">Số tài khoản</label>
+                    <input type="text" id="bank_transfer_account_number" name="bank_transfer_account_number"
+                           value="{{ old('bank_transfer_account_number', $bankTransferDetails['account_number']) }}"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10 outline-none">
+                </div>
+                <div>
+                    <label for="bank_transfer_account_name" class="block text-xs font-bold text-slate-700 mb-1.5">Tên chủ tài khoản</label>
+                    <input type="text" id="bank_transfer_account_name" name="bank_transfer_account_name"
+                           value="{{ old('bank_transfer_account_name', $bankTransferDetails['account_name']) }}"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10 outline-none">
+                </div>
+                <div>
+                    <label for="bank_transfer_qr" class="block text-xs font-bold text-slate-700 mb-1.5">Ảnh mã QR ngân hàng</label>
+                    <input type="file" id="bank_transfer_qr" name="bank_transfer_qr" accept="image/png,image/jpeg,image/webp"
+                           class="w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-blue-700">
+                    <p class="text-[11px] text-slate-500 mt-1">JPG, PNG hoặc WebP, tối đa 2 MB. Để trống để giữ ảnh hiện tại.</p>
+                </div>
+            </div>
+
+            @if ($bankTransferQrUrl)
+                <div>
+                    <p class="text-xs font-semibold text-slate-600 mb-2">QR hiện tại</p>
+                    <img src="{{ $bankTransferQrUrl }}" alt="Mã QR nhận chuyển khoản" class="h-48 w-48 rounded-xl border border-slate-200 object-contain">
+                </div>
+            @endif
+
+            <div class="rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs text-blue-900 space-y-1">
+                <p>Trạng thái khóa webhook: <strong>{{ $sepayWebhookConfigured ? 'Đã cấu hình' : 'Chưa cấu hình' }}</strong></p>
+                <p>Trong SePay, tạo webhook nhận tiền vào, chọn HMAC-SHA256 và JSON, rồi dùng URL công khai:</p>
+                <code class="block break-all">{{ url('/api/payments/sepay/webhook') }}</code>
+                <p>SePay phải truy cập được URL này từ Internet; địa chỉ localhost không nhận được webhook. Đặt cùng Secret Key vào biến môi trường <code>SEPAY_WEBHOOK_SECRET</code>. Không dùng QR tĩnh NAPAS nếu tài khoản đó không gửi webhook giao dịch.</p>
+            </div>
+        </div>
+
         <div class="flex justify-end">
             <button type="submit" class="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold uppercase tracking-wider shadow-xs transition cursor-pointer">
-                Lưu cấu hình cửa hàng &amp; bảng cước
+                Lưu cấu hình cửa hàng
             </button>
         </div>
     </form>

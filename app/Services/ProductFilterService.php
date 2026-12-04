@@ -164,6 +164,8 @@ class ProductFilterService
     public function getFeaturedTabsProducts(string $tab = 'featured', int $limit = 4): array
     {
         $query = Product::with(['brand', 'category', 'images', 'variants'])
+            ->withCount(['approvedReviews as reviews_count'])
+            ->withAvg('approvedReviews as average_rating', 'rating')
             ->where('is_active', true);
 
         match ($tab) {
@@ -176,6 +178,8 @@ class ProductFilterService
         $products = $query->take($limit)->get();
         if ($products->isEmpty()) {
             $products = Product::with(['brand', 'category', 'images', 'variants'])
+                ->withCount(['approvedReviews as reviews_count'])
+                ->withAvg('approvedReviews as average_rating', 'rating')
                 ->where('is_active', true)
                 ->orderBy('total_sold', 'desc')
                 ->take($limit)
@@ -200,6 +204,8 @@ class ProductFilterService
             'battery_mah' => $p->battery_mah,
             'screen_size' => $p->screen_size,
             'warranty_months' => $p->warranty_months,
+            'average_rating' => $p->average_rating,
+            'reviews_count' => $p->reviews_count,
             'image_url' => $p->images->first()?->image_url ?? '/images/placeholder.svg',
         ])->all();
     }

@@ -2,9 +2,12 @@
 
 namespace App\Services;
 
+use App\Mail\OrderStatusUpdatedMail;
 use App\Models\Order;
+use App\Models\OrderStatusHistory;
 use App\Models\PaymentTransaction;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
 class VnpayService
@@ -95,7 +98,8 @@ class VnpayService
             ];
         }
 
-        return DB::transaction(function () use ($parameters, $transaction): array {
+        /** @var array{response_code: string, message: string, order: Order, notify_customer: bool} $result */
+        $result = DB::transaction(function () use ($parameters, $transaction): array {
             $order = Order::query()
                 ->lockForUpdate()
                 ->findOrFail($transaction->order_id);
@@ -112,11 +116,13 @@ class VnpayService
                     'response_code' => '02',
                     'message' => 'Order already confirmed',
                     'order' => $order,
+                    'notify_customer' => false,
                 ];
             }
 
             $isPaid = ($parameters['vnp_ResponseCode'] ?? null) === '00'
                 && ($parameters['vnp_TransactionStatus'] ?? null) === '00';
+            $shouldConfirmOrder = $isPaid && $order->status === 'pending';
 
             $lockedTransaction->update([
                 'status' => $isPaid ? 'success' : 'failed',
@@ -127,12 +133,34 @@ class VnpayService
                 'payment_status' => $isPaid ? 'paid' : 'failed',
             ]);
 
+            if ($shouldConfirmOrder) {
+                $order->update([
+                    'status' => 'confirmed',
+                ]);
+
+                OrderStatusHistory::query()->create([
+                    'order_id' => $order->id,
+                    'status' => 'confirmed',
+                    'description' => 'Đơn hàng được tự động xác nhận sau khi thanh toán VNPay thành công.',
+                ]);
+            }
+
             return [
                 'response_code' => '00',
                 'message' => 'Confirm Success',
                 'order' => $order,
+                'notify_customer' => $shouldConfirmOrder,
             ];
         }, attempts: 3);
+
+        if ($result['notify_customer']) {
+            $order = $result['order']->load('user');
+            Mail::to($order->user->email)->queue(new OrderStatusUpdatedMail($order));
+        }
+
+        unset($result['notify_customer']);
+
+        return $result;
     }
 
     public function createRetryTransaction(Order $order): PaymentTransaction

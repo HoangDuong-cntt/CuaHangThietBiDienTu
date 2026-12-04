@@ -11,6 +11,10 @@ class Order extends Model
 {
     use HasFactory;
 
+    protected $attributes = [
+        'version' => 1,
+    ];
+
     protected $fillable = [
         'order_code',
         'user_id',

@@ -141,15 +141,21 @@
                 </h1>
 
                 <!-- Rating and Key Specs bar -->
+                @php
+                    $reviewsCount = $product->reviews_count;
+                    $averageRating = $product->average_rating;
+                @endphp
                 <div class="flex flex-wrap items-center gap-4 text-xs pt-1 border-b border-slate-100 pb-4">
-                    <div class="flex items-center text-amber-400 gap-1">
-                        <i class="fa-solid fa-star"></i>
-                        <i class="fa-solid fa-star"></i>
-                        <i class="fa-solid fa-star"></i>
-                        <i class="fa-solid fa-star"></i>
-                        <i class="fa-solid fa-star-half-stroke"></i>
-                        <span class="font-bold text-slate-700 ml-1">4.9 / 5.0</span>
-                    </div>
+                    <a href="#reviews-section" class="flex items-center gap-1.5 hover:opacity-80 transition">
+                        @if($reviewsCount > 0)
+                            <x-star-rating :rating="$averageRating" size-class="text-xs" />
+                            <span class="font-bold text-slate-700 ml-0.5">{{ number_format($averageRating, 1) }} / 5.0</span>
+                            <span class="text-slate-400">({{ $reviewsCount }} đánh giá)</span>
+                        @else
+                            <x-star-rating :rating="0" size-class="text-xs" />
+                            <span class="font-medium text-slate-400 ml-0.5">Chưa có đánh giá</span>
+                        @endif
+                    </a>
                     <span class="text-slate-300">|</span>
                     @if($product->screen_size)
                         <span class="text-slate-600"><i class="fa-solid fa-tv text-slate-400 mr-1"></i> Màn hình: <strong>{{ $product->screen_size }}"</strong></span>
@@ -405,7 +411,7 @@
                 </h3>
                 <div class="prose prose-slate max-w-none text-sm leading-relaxed text-slate-700 space-y-4">
                     @if($product->description && $product->description !== strip_tags($product->description))
-                        {!! $product->description !!}
+                        {!! \App\Support\HtmlSanitizer::clean($product->description) !!}
                     @elseif($product->description)
                         <p>{!! nl2br(e($product->description)) !!}</p>
                     @endif
@@ -675,11 +681,14 @@
         const branchList = document.getElementById('branchStockList');
         if (branchBox && branchList) {
             const branchInvs = (currentVariant.branch_inventories || []).filter(inv => inv && inv.branch && inv.stock_quantity > 0);
+            const esc = (val) => window.escapeHtml
+                ? window.escapeHtml(val)
+                : String(val ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m]));
             if (branchInvs.length > 0) {
                 branchList.innerHTML = branchInvs.map(inv => `
                     <li class="flex items-center justify-between gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-100">
-                        <span><strong class="text-slate-800">${inv.branch.name}</strong> (${inv.branch.province})</span>
-                        <span class="font-bold text-emerald-600 shrink-0">Còn ${inv.stock_quantity}</span>
+                        <span><strong class="text-slate-800">${esc(inv.branch.name)}</strong> (${esc(inv.branch.province)})</span>
+                        <span class="font-bold text-emerald-600 shrink-0">Còn ${parseInt(inv.stock_quantity, 10) || 0}</span>
                     </li>
                 `).join('');
                 branchBox.classList.remove('hidden');

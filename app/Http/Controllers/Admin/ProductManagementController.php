@@ -8,6 +8,8 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\SpecificationGroup;
+use App\Services\AtomicStockService;
+use App\Support\HtmlSanitizer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -139,6 +141,8 @@ class ProductManagementController extends Controller
             $this->syncVariants($product, $request, $validated['variants']);
             $this->syncSpecifications($product, $request, $validated['specifications'] ?? []);
         });
+
+        app(AtomicStockService::class)->invalidateVariants($product->variants()->pluck('id')->all());
 
         return redirect()->route('admin.products.edit', $product)
             ->with('success', "Đã cập nhật sản phẩm [{$product->name}] thành công.");
@@ -273,7 +277,7 @@ class ProductManagementController extends Controller
             'battery_mah' => $validated['battery_mah'] ?? null,
             'battery_wh' => $validated['battery_wh'] ?? null,
             'screen_size' => $validated['screen_size'] ?? null,
-            'description' => $validated['description'] ?? null,
+            'description' => isset($validated['description']) ? HtmlSanitizer::clean($validated['description']) : null,
             'ai_summary' => $summary,
             'total_sold' => $validated['total_sold'],
             'is_active' => $request->boolean('is_active'),

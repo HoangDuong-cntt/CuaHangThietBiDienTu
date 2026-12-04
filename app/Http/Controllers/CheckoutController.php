@@ -12,6 +12,7 @@ use App\Services\LoyaltyLedgerService;
 use App\Services\LoyaltyPointCalculator;
 use App\Services\LoyaltySettings;
 use App\Services\OrderService;
+use App\Services\SepayPaymentService;
 use App\Services\ShippingService;
 use App\Services\VnpayService;
 use Illuminate\Http\JsonResponse;
@@ -30,6 +31,7 @@ class CheckoutController extends Controller
         private readonly CartService $cartService,
         private readonly CouponService $couponService,
         private readonly OrderService $orderService,
+        private readonly SepayPaymentService $sepayPaymentService,
         private readonly ShippingService $shippingService,
         private readonly BranchInventoryService $branchInventoryService,
         private readonly VnpayService $vnpayService,
@@ -286,6 +288,12 @@ class CheckoutController extends Controller
             ])->withInput();
         }
 
+        if ($validated['payment_method'] === 'bank_transfer' && ! $this->sepayPaymentService->isConfigured()) {
+            return back()->withErrors([
+                'payment_method' => 'Phương thức chuyển khoản QR chưa được cấu hình đầy đủ.',
+            ])->withInput();
+        }
+
         $order = $this->orderService->placeOrder($request->user(), $validated);
         $request->session()->forget(self::COUPON_SESSION_KEY);
         Mail::to($request->user()->email)->queue(new OrderConfirmationMail($order));
@@ -294,6 +302,12 @@ class CheckoutController extends Controller
             $transaction = $order->paymentTransactions->last();
 
             return redirect()->away($this->vnpayService->paymentUrl($order, $transaction, (string) $request->ip()));
+        }
+
+        if ($order->payment_method === 'bank_transfer') {
+            return redirect()
+                ->route('orders.show', ['orderCode' => $order->order_code])
+                ->with('status', 'Đơn hàng đã tạo. Vui lòng chuyển khoản theo thông tin và mã QR bên dưới.');
         }
 
         return redirect()
