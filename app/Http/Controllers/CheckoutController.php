@@ -8,6 +8,9 @@ use App\Models\UserAddress;
 use App\Services\BranchInventoryService;
 use App\Services\CartService;
 use App\Services\CouponService;
+use App\Services\LoyaltyLedgerService;
+use App\Services\LoyaltyPointCalculator;
+use App\Services\LoyaltySettings;
 use App\Services\OrderService;
 use App\Services\SepayPaymentService;
 use App\Services\ShippingService;
@@ -32,6 +35,9 @@ class CheckoutController extends Controller
         private readonly ShippingService $shippingService,
         private readonly BranchInventoryService $branchInventoryService,
         private readonly VnpayService $vnpayService,
+        private readonly LoyaltyLedgerService $loyaltyLedgerService,
+        private readonly LoyaltyPointCalculator $loyaltyPointCalculator,
+        private readonly LoyaltySettings $loyaltySettings,
     ) {}
 
     public function create(Request $request): View|RedirectResponse
@@ -108,6 +114,22 @@ class CheckoutController extends Controller
             }
         }
 
+        $membership = $request->user()->loyaltyMembership()->firstOrCreate([], [
+            'available_points' => 0,
+            'pending_points' => 0,
+        ]);
+        $loyaltyRules = $this->loyaltySettings->all();
+        $pointValueVnd = $loyaltyRules['point_value_vnd'];
+        $maximumRedeemablePoints = $this->loyaltyPointCalculator->maximumRedeemablePoints(
+            max(0, (int) round($subtotal - ($coupon?->discountAmount ?? 0))),
+            $membership->available_points,
+            $loyaltyRules['maximum_redemption_percent'],
+            $pointValueVnd,
+        );
+        $pointsToUse = max(0, (int) old('points_to_use', 0));
+        $previewPoints = min($pointsToUse, $maximumRedeemablePoints);
+        $loyaltyDiscountAmount = $this->loyaltyPointCalculator->discountForPoints($previewPoints, $pointValueVnd);
+
         return view('store.checkout.create', [
             'items' => $items,
             'subtotal' => $subtotal,
@@ -122,7 +144,11 @@ class CheckoutController extends Controller
             'shippingFee' => $shippingQuotes[$selectedShippingMethod]['fee'],
             'addresses' => $addresses,
             'vnpayEnabled' => $this->vnpayService->isConfigured(),
-            'bankTransferEnabled' => $this->sepayPaymentService->isConfigured(),
+            'availablePoints' => $membership->available_points,
+            'maximumRedeemablePoints' => $maximumRedeemablePoints,
+            'pointsToUse' => $pointsToUse,
+            'pointValueVnd' => $pointValueVnd,
+            'loyaltyDiscountAmount' => $loyaltyDiscountAmount,
         ]);
     }
 
@@ -224,7 +250,8 @@ class CheckoutController extends Controller
             'street_address' => ['required_without:address_id', 'nullable', 'string', 'max:255'],
             'note' => ['nullable', 'string', 'max:2000'],
             'shipping_method' => ['required', 'string', Rule::in(array_keys(config('store.shipping_methods', [])))],
-            'payment_method' => ['required', 'in:cod,vnpay,bank_transfer'],
+            'payment_method' => ['required', 'in:cod,vnpay'],
+            'points_to_use' => ['nullable', 'integer', 'min:0'],
         ], [
             'address_id.integer' => 'Địa chỉ nhận hàng đã chọn không hợp lệ.',
             'address_id.exists' => 'Địa chỉ nhận hàng đã chọn không tồn tại.',
@@ -252,6 +279,8 @@ class CheckoutController extends Controller
         if (is_string($couponCode) && $couponCode !== '') {
             $validated['coupon_code'] = $couponCode;
         }
+
+        $validated['points_to_use'] = (int) ($validated['points_to_use'] ?? 0);
 
         if ($validated['payment_method'] === 'vnpay' && ! $this->vnpayService->isConfigured()) {
             return back()->withErrors([

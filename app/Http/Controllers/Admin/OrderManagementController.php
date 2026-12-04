@@ -12,6 +12,8 @@ use App\Models\OrderStatusHistory;
 use App\Models\ProductVariant;
 use App\Services\AtomicStockService;
 use App\Services\BranchInventoryService;
+use App\Services\LoyaltyLedgerService;
+use App\Services\OrderLoyaltyService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -315,6 +317,10 @@ class OrderManagementController extends Controller
             }
 
             $order->status = $nextStatus;
+            if ($nextStatus === 'completed') {
+                $order->completed_at = now();
+            }
+
             if ($nextStatus === 'delivered') {
                 $deliveredAt = now();
                 $order->delivered_at = $deliveredAt;
@@ -335,6 +341,10 @@ class OrderManagementController extends Controller
 
             $order->version = ((int) $order->version) + 1;
             $order->save();
+
+            if ($nextStatus === 'completed') {
+                app(OrderLoyaltyService::class)->awardCompletedOrder($order);
+            }
 
             OrderStatusHistory::query()->create([
                 'order_id' => $order->id,
@@ -487,8 +497,8 @@ class OrderManagementController extends Controller
 
             $order->forceFill([
                 'payment_status' => 'refunded',
-                'version' => ((int) $order->version) + 1,
-            ])->save();
+            ]);
+            app(LoyaltyLedgerService::class)->refundOrderRedemptions($order);
         }, attempts: 3);
 
         $order = Order::query()->where('order_code', $orderCode)->firstOrFail();

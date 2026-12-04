@@ -150,7 +150,7 @@
                 @endif
 
                 <!-- Group: CÁC MODULE CHUYÊN MÔN -->
-                @if(auth()->user()->isStaff() || auth()->user()->hasPermission('manage_products') || auth()->user()->hasPermission('manage_categories') || auth()->user()->hasPermission('manage_orders') || auth()->user()->hasPermission('view_inventory') || auth()->user()->hasPermission('manage_coupons') || auth()->user()->hasPermission('manage_reviews') || auth()->user()->hasPermission('manage_banners'))
+                @if(auth()->user()->isStaff() || auth()->user()->hasPermission('manage_products') || auth()->user()->hasPermission('manage_categories') || auth()->user()->hasPermission('manage_orders') || auth()->user()->hasPermission('view_inventory') || auth()->user()->hasPermission('manage_coupons') || auth()->user()->hasPermission('manage_reviews') || auth()->user()->hasPermission('manage_banners') || auth()->user()->hasPermission('manage_loyalty'))
                     <div class="space-y-1">
                         <span class="px-3 text-[10px] font-mono uppercase tracking-wider text-slate-400 font-bold">NGHIỆP VỤ CỬA HÀNG</span>
 
@@ -191,6 +191,16 @@
                                     </svg>
                                     <span>Voucher &amp; Giảm giá</span>
                                 </div>
+                            </a>
+                        @endif
+
+                        @if(auth()->user()->hasPermission('manage_loyalty'))
+                            <a href="{{ route('admin.loyalty.members.index') }}"
+                               class="admin-nav-link {{ request()->routeIs('admin.loyalty.*') ? 'active' : '' }}">
+                                <svg class="w-4 h-4 {{ request()->routeIs('admin.loyalty.*') ? 'text-white' : 'text-amber-500' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.11a.563.563 0 00.475.344l5.518.442c.499.04.701.663.321.988l-4.203 3.604a.563.563 0 00-.182.557l1.285 5.379a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0l-4.725 2.885a.562.562 0 01-.84-.61l1.285-5.379a.563.563 0 00-.182-.557L2.046 10.383a.562.562 0 01.321-.988l5.518-.442a.563.563 0 00.475-.344l2.125-5.11z"/>
+                                </svg>
+                                <span>Hội viên tích điểm</span>
                             </a>
                         @endif
 

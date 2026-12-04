@@ -20,6 +20,13 @@ class User extends Authenticatable implements MustVerifyEmail
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    protected static function booted(): void
+    {
+        static::created(function (self $user): void {
+            $user->loyaltyMembership()->create();
+        });
+    }
+
     /**
      * Get the attributes that should be cast.
      *
@@ -50,6 +57,11 @@ class User extends Authenticatable implements MustVerifyEmail
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);
+    }
+
+    public function loyaltyMembership(): HasOne
+    {
+        return $this->hasOne(LoyaltyMembership::class);
     }
 
     /**

@@ -201,6 +201,21 @@
                     </div>
                 </div>
 
+                <div
+                    class="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3"
+                    id="loyaltyEstimate"
+                    data-multiplier-basis-points="{{ $loyaltyMultiplierBasisPoints }}"
+                    data-vnd-per-point="{{ $loyaltyRules['vnd_per_point'] }}"
+                >
+                    <span class="w-9 h-9 rounded-xl bg-white text-amber-600 flex items-center justify-center shadow-2xs">
+                        <i class="fa-solid fa-star"></i>
+                    </span>
+                    <div>
+                        <p class="text-xs font-bold text-slate-800">Tích khoảng <strong class="text-amber-700" id="estimatedLoyaltyPoints">{{ number_format($estimatedLoyaltyPoints, 0, ',', '.') }} điểm</strong></p>
+                        <p class="text-[11px] text-slate-500">Điểm dự kiến theo hạng hiện tại, khả dụng sau khi đơn hoàn thành 7 ngày.</p>
+                    </div>
+                </div>
+
                 <!-- Variant Selector: Colors (Ma Trận Biến Thể) -->
                 @php
                     $colors = $product->variants->filter(fn ($v) => filled($v->color_name))->unique('color_name')->values();
@@ -625,6 +640,15 @@
         // Update Price and SKU
         document.getElementById('skuDisplay').textContent = currentVariant.sku;
         document.getElementById('salePriceDisplay').textContent = formatVND(effectiveSalePrice);
+
+        const loyaltyEstimateEl = document.getElementById('loyaltyEstimate');
+        const loyaltyPointsEl = document.getElementById('estimatedLoyaltyPoints');
+        if (loyaltyEstimateEl && loyaltyPointsEl) {
+            const multiplier = Number(loyaltyEstimateEl.dataset.multiplierBasisPoints || '10000');
+            const vndPerPoint = Number(loyaltyEstimateEl.dataset.vndPerPoint || '10000');
+            const estimatedPoints = Math.floor((effectiveSalePrice * multiplier) / (10000 * vndPerPoint));
+            loyaltyPointsEl.textContent = new Intl.NumberFormat('vi-VN').format(estimatedPoints) + ' điểm';
+        }
 
         const basePriceEl = document.getElementById('basePriceDisplay');
         const discountBadgeEl = document.getElementById('discountBadge');
