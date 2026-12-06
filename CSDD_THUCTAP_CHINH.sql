@@ -4,6 +4,20 @@ SET FOREIGN_KEY_CHECKS = 0;
 -- =========================================================================
 -- XÓA CÁC BẢNG CŨ NẾU ĐÃ TỒN TẠI
 -- =========================================================================
+DROP TABLE IF EXISTS `loyalty_point_allocations`;
+DROP TABLE IF EXISTS `loyalty_point_transactions`;
+DROP TABLE IF EXISTS `loyalty_memberships`;
+DROP TABLE IF EXISTS `branch_inventories`;
+DROP TABLE IF EXISTS `branches`;
+DROP TABLE IF EXISTS `store_settings`;
+DROP TABLE IF EXISTS `role_has_permissions`;
+DROP TABLE IF EXISTS `permissions`;
+DROP TABLE IF EXISTS `roles`;
+DROP TABLE IF EXISTS `sessions`;
+DROP TABLE IF EXISTS `cache_locks`;
+DROP TABLE IF EXISTS `cache`;
+DROP TABLE IF EXISTS `failed_jobs`;
+DROP TABLE IF EXISTS `job_batches`;
 DROP TABLE IF EXISTS `notifications`;
 DROP TABLE IF EXISTS `coupon_usages`;
 DROP TABLE IF EXISTS `jobs`;
@@ -304,6 +318,7 @@ CREATE TABLE `orders` (
   `order_code` VARCHAR(50) NOT NULL,
   `user_id` BIGINT UNSIGNED NOT NULL,
   `coupon_id` BIGINT UNSIGNED NULL DEFAULT NULL,
+  `branch_id` BIGINT UNSIGNED NULL DEFAULT NULL,
   `receiver_name` VARCHAR(255) NOT NULL,
   `receiver_phone` VARCHAR(20) NOT NULL,
   `shipping_address` TEXT NOT NULL,
@@ -311,6 +326,7 @@ CREATE TABLE `orders` (
   `note` TEXT NULL DEFAULT NULL,
   `subtotal` DECIMAL(15, 2) NOT NULL,
   `discount_amount` DECIMAL(15, 2) NOT NULL DEFAULT 0,
+  `loyalty_discount_amount` DECIMAL(15, 2) NOT NULL DEFAULT 0,
   `shipping_fee` DECIMAL(15, 2) NOT NULL DEFAULT 0,
   `total_amount` DECIMAL(15, 2) NOT NULL,
   `status` ENUM('pending', 'confirmed', 'shipping', 'delivered', 'completed', 'cancelled') NOT NULL DEFAULT 'pending',
@@ -318,13 +334,16 @@ CREATE TABLE `orders` (
   `payment_status` ENUM('unpaid', 'paid', 'failed', 'refunded') NOT NULL DEFAULT 'unpaid',
   `cancel_reason` VARCHAR(255) NULL DEFAULT NULL,
   `delivered_at` TIMESTAMP NULL DEFAULT NULL,
+  `completed_at` TIMESTAMP NULL DEFAULT NULL,
+  `version` INT UNSIGNED NOT NULL DEFAULT 1,
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `orders_code_unique` (`order_code`),
   KEY `idx_orders_warranty_lookup` (`order_code`, `receiver_phone`),
   CONSTRAINT `fk_orders_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `fk_orders_coupon` FOREIGN KEY (`coupon_id`) REFERENCES `coupons` (`id`) ON DELETE SET NULL
+  CONSTRAINT `fk_orders_coupon` FOREIGN KEY (`coupon_id`) REFERENCES `coupons` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_orders_branch` FOREIGN KEY (`branch_id`) REFERENCES `branches` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `order_items` (
@@ -374,8 +393,9 @@ CREATE TABLE `reviews` (
   `user_id` BIGINT UNSIGNED NOT NULL,
   `product_id` BIGINT UNSIGNED NOT NULL,
   `order_item_id` BIGINT UNSIGNED NOT NULL,
-  `rating` TINYINT UNSIGNED NOT NULL CHECK (`rating` BETWEEN 1 AND 5),
+  `rating` DECIMAL(2, 1) UNSIGNED NOT NULL CHECK (`rating` BETWEEN 1.0 AND 5.0),
   `comment` TEXT NULL,
+  `images` JSON NULL DEFAULT NULL,
   `admin_reply` TEXT NULL DEFAULT NULL,
   `status` ENUM('pending', 'approved', 'hidden') NOT NULL DEFAULT 'pending',
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
@@ -423,6 +443,149 @@ CREATE TABLE `notifications` (
   `updated_at` TIMESTAMP NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   INDEX `notifications_notifiable_type_notifiable_id_index` (`notifiable_type`, `notifiable_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `sessions` (
+  `id` VARCHAR(255) NOT NULL,
+  `user_id` BIGINT UNSIGNED NULL DEFAULT NULL,
+  `ip_address` VARCHAR(45) NULL DEFAULT NULL,
+  `user_agent` TEXT NULL DEFAULT NULL,
+  `payload` LONGTEXT NOT NULL,
+  `last_activity` INT NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `sessions_user_id_index` (`user_id`),
+  KEY `sessions_last_activity_index` (`last_activity`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `cache` (
+  `key` VARCHAR(255) NOT NULL,
+  `value` MEDIUMTEXT NOT NULL,
+  `expiration` INT NOT NULL,
+  PRIMARY KEY (`key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `cache_locks` (
+  `key` VARCHAR(255) NOT NULL,
+  `owner` VARCHAR(255) NOT NULL,
+  `expiration` INT NOT NULL,
+  PRIMARY KEY (`key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `job_batches` (
+  `id` VARCHAR(255) NOT NULL,
+  `name` VARCHAR(255) NOT NULL,
+  `total_jobs` INT NOT NULL,
+  `pending_jobs` INT NOT NULL,
+  `failed_jobs` INT NOT NULL,
+  `failed_job_ids` LONGTEXT NOT NULL,
+  `options` MEDIUMTEXT NULL DEFAULT NULL,
+  `cancelled_at` INT NULL DEFAULT NULL,
+  `created_at` INT NOT NULL,
+  `finished_at` INT NULL DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `failed_jobs` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `uuid` VARCHAR(255) NOT NULL,
+  `connection` TEXT NOT NULL,
+  `queue` TEXT NOT NULL,
+  `payload` LONGTEXT NOT NULL,
+  `exception` LONGTEXT NOT NULL,
+  `failed_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `failed_jobs_uuid_unique` (`uuid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `store_settings` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `key` VARCHAR(100) NOT NULL,
+  `value` TEXT NULL DEFAULT NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `store_settings_key_unique` (`key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `branches` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `code` VARCHAR(30) NOT NULL,
+  `name` VARCHAR(150) NOT NULL,
+  `phone` VARCHAR(20) NOT NULL,
+  `province` VARCHAR(100) NOT NULL,
+  `ward` VARCHAR(100) NOT NULL,
+  `street_address` VARCHAR(255) NOT NULL,
+  `is_default` TINYINT(1) NOT NULL DEFAULT 0,
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `branches_code_unique` (`code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `branch_inventories` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `branch_id` BIGINT UNSIGNED NOT NULL,
+  `product_variant_id` BIGINT UNSIGNED NOT NULL,
+  `stock_quantity` INT NOT NULL DEFAULT 0,
+  `low_stock_threshold` INT NOT NULL DEFAULT 5,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `branch_inventories_branch_variant_unique` (`branch_id`, `product_variant_id`),
+  CONSTRAINT `fk_branch_inventories_branch` FOREIGN KEY (`branch_id`) REFERENCES `branches` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_branch_inventories_variant` FOREIGN KEY (`product_variant_id`) REFERENCES `product_variants` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `loyalty_memberships` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` BIGINT UNSIGNED NOT NULL,
+  `available_points` INT UNSIGNED NOT NULL DEFAULT 0,
+  `pending_points` INT UNSIGNED NOT NULL DEFAULT 0,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `loyalty_memberships_user_id_unique` (`user_id`),
+  CONSTRAINT `fk_loyalty_memberships_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `loyalty_point_transactions` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `loyalty_membership_id` BIGINT UNSIGNED NOT NULL,
+  `order_id` BIGINT UNSIGNED NULL DEFAULT NULL,
+  `source_transaction_id` BIGINT UNSIGNED NULL DEFAULT NULL,
+  `created_by` BIGINT UNSIGNED NULL DEFAULT NULL,
+  `type` VARCHAR(50) NOT NULL,
+  `bucket` VARCHAR(20) NOT NULL,
+  `points` INT NOT NULL,
+  `idempotency_key` VARCHAR(150) NOT NULL,
+  `reason` VARCHAR(255) NULL DEFAULT NULL,
+  `available_at` TIMESTAMP NULL DEFAULT NULL,
+  `expires_at` TIMESTAMP NULL DEFAULT NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `loyalty_tx_membership_idempotency_unique` (`loyalty_membership_id`, `idempotency_key`),
+  KEY `idx_loyalty_tx_bucket_available` (`bucket`, `available_at`),
+  KEY `idx_loyalty_tx_bucket_expires` (`bucket`, `expires_at`),
+  CONSTRAINT `fk_loyalty_tx_membership` FOREIGN KEY (`loyalty_membership_id`) REFERENCES `loyalty_memberships` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_loyalty_tx_order` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_loyalty_tx_source` FOREIGN KEY (`source_transaction_id`) REFERENCES `loyalty_point_transactions` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_loyalty_tx_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `loyalty_point_allocations` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `debit_transaction_id` BIGINT UNSIGNED NOT NULL,
+  `credit_transaction_id` BIGINT UNSIGNED NOT NULL,
+  `points` INT UNSIGNED NOT NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_loyalty_alloc_debit` (`debit_transaction_id`),
+  KEY `idx_loyalty_alloc_credit` (`credit_transaction_id`),
+  CONSTRAINT `fk_loyalty_alloc_debit` FOREIGN KEY (`debit_transaction_id`) REFERENCES `loyalty_point_transactions` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_loyalty_alloc_credit` FOREIGN KEY (`credit_transaction_id`) REFERENCES `loyalty_point_transactions` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
@@ -3785,7 +3948,7 @@ CREATE TABLE `permissions` (
 
 LOCK TABLES `permissions` WRITE;
 /*!40000 ALTER TABLE `permissions` DISABLE KEYS */;
-INSERT INTO `permissions` VALUES (1,'view_dashboard','Báo cáo','Xem bảng điều khiển và biểu đồ thống kê doanh số','2026-11-29 03:41:01','2026-11-29 03:41:01'),(2,'export_reports','Báo cáo','Xuất báo cáo doanh thu ra file Excel','2026-11-29 03:41:01','2026-11-29 03:41:01'),(3,'manage_users','Tài khoản','Xem danh sách, khóa hoặc cấp quyền cho tài khoản','2026-11-29 03:41:01','2026-11-29 03:41:01'),(4,'manage_roles','Tài khoản','Cấu hình ma trận vai trò và quyền hạn','2026-11-29 03:41:02','2026-11-29 03:41:02'),(5,'manage_products','Sản phẩm','Thêm, sửa, xóa sản phẩm, biến thể, ảnh và thông số kỹ thuật','2026-11-29 03:41:02','2026-11-29 03:41:02'),(6,'manage_categories','Sản phẩm','Quản lý danh mục và thương hiệu','2026-11-29 03:41:02','2026-11-29 03:41:02'),(7,'manage_orders','Đơn hàng & Kho','Xem, duyệt đơn, cập nhật trạng thái đơn và in hóa đơn PDF','2026-11-29 03:41:02','2026-11-29 03:41:02'),(8,'view_inventory','Đơn hàng & Kho','Xem cảnh báo tồn kho sắp hết hàng','2026-11-29 03:41:02','2026-11-29 03:41:02'),(9,'manage_coupons','Tiếp thị','Tạo, sửa và quản lý mã giảm giá voucher','2026-11-29 03:41:02','2026-11-29 03:41:02'),(10,'manage_banners','Tiếp thị','Quản lý slider và banner quảng cáo trên trang chủ','2026-11-29 03:41:02','2026-11-29 03:41:02'),(11,'manage_reviews','Đánh giá','Kiểm duyệt, ẩn/hiện và trả lời đánh giá của khách','2026-11-29 03:41:02','2026-11-29 03:41:02');
+INSERT INTO `permissions` VALUES (1,'view_dashboard','Báo cáo','Xem bảng điều khiển và biểu đồ thống kê doanh số','2026-11-29 03:41:01','2026-11-29 03:41:01'),(2,'export_reports','Báo cáo','Xuất báo cáo doanh thu ra file Excel','2026-11-29 03:41:01','2026-11-29 03:41:01'),(3,'manage_users','Tài khoản','Xem danh sách, khóa hoặc cấp quyền cho tài khoản','2026-11-29 03:41:01','2026-11-29 03:41:01'),(4,'manage_roles','Tài khoản','Cấu hình ma trận vai trò và quyền hạn','2026-11-29 03:41:02','2026-11-29 03:41:02'),(5,'manage_products','Sản phẩm','Thêm, sửa, xóa sản phẩm, biến thể, ảnh và thông số kỹ thuật','2026-11-29 03:41:02','2026-11-29 03:41:02'),(6,'manage_categories','Sản phẩm','Quản lý danh mục và thương hiệu','2026-11-29 03:41:02','2026-11-29 03:41:02'),(7,'manage_orders','Đơn hàng & Kho','Xem, duyệt đơn, cập nhật trạng thái đơn và in hóa đơn PDF','2026-11-29 03:41:02','2026-11-29 03:41:02'),(8,'view_inventory','Đơn hàng & Kho','Xem cảnh báo tồn kho sắp hết hàng','2026-11-29 03:41:02','2026-11-29 03:41:02'),(9,'manage_coupons','Tiếp thị','Tạo, sửa và quản lý mã giảm giá voucher','2026-11-29 03:41:02','2026-11-29 03:41:02'),(10,'manage_banners','Tiếp thị','Quản lý slider và banner quảng cáo trên trang chủ','2026-11-29 03:41:02','2026-11-29 03:41:02'),(11,'manage_reviews','Đánh giá','Kiểm duyệt, ẩn/hiện và trả lời đánh giá của khách','2026-11-29 03:41:02','2026-11-29 03:41:02'),(12,'create_products','Sản phẩm','Thêm sản phẩm mới qua nhập Excel','2026-12-06 00:00:00','2026-12-06 00:00:00'),(13,'edit_products','Sản phẩm','Cập nhật sản phẩm qua nhập Excel','2026-12-06 00:00:00','2026-12-06 00:00:00'),(14,'manage_loyalty','Hội viên','Xem hội viên, cấu hình chương trình và báo cáo điểm','2026-12-06 00:00:00','2026-12-06 00:00:00');
 /*!40000 ALTER TABLE `permissions` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -3812,7 +3975,7 @@ CREATE TABLE `role_has_permissions` (
 
 LOCK TABLES `role_has_permissions` WRITE;
 /*!40000 ALTER TABLE `role_has_permissions` DISABLE KEYS */;
-INSERT INTO `role_has_permissions` VALUES (1,1),(2,1),(3,1),(1,2),(1,3),(1,4),(1,5),(3,5),(1,6),(1,7),(2,7),(3,7),(1,8),(3,8),(1,9),(2,9),(1,10),(2,10),(1,11),(2,11);
+INSERT INTO `role_has_permissions` VALUES (1,1),(2,1),(3,1),(1,2),(1,3),(1,4),(1,5),(3,5),(1,6),(1,7),(2,7),(3,7),(1,8),(3,8),(1,9),(2,9),(1,10),(2,10),(1,11),(2,11),(1,12),(3,12),(1,13),(3,13),(1,14);
 /*!40000 ALTER TABLE `role_has_permissions` ENABLE KEYS */;
 UNLOCK TABLES;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
@@ -3831,4 +3994,20 @@ UNLOCK TABLES;
 UPDATE `users` SET `role_id` = 1 WHERE `id` = 1;
 UPDATE `users` SET `role_id` = 3 WHERE `id` IN (2, 3);
 UPDATE `users` SET `role_id` = 2 WHERE `id` = 4;
+
+-- =========================================================================
+-- PHẦN 3: BỔ SUNG DỮ LIỆU CHI NHÁNH, TỒN KHO CHI NHÁNH & HỘI VIÊN LOYALTY
+-- =========================================================================
+
+INSERT INTO `branches` (`id`, `code`, `name`, `phone`, `province`, `ward`, `street_address`, `is_default`, `is_active`) VALUES
+(1, 'MAIN', 'SmartTech D&D - Chi nhánh Trung tâm', '0901234567', 'Tỉnh Khánh Hòa', 'Phường Bắc Nha Trang', '02 Nguyễn Đình Chiểu', 1, 1);
+
+INSERT INTO `branch_inventories` (`branch_id`, `product_variant_id`, `stock_quantity`, `low_stock_threshold`)
+SELECT 1, `id`, `stock_quantity`, `low_stock_threshold` FROM `product_variants`;
+
+UPDATE `orders` SET `branch_id` = 1 WHERE `branch_id` IS NULL;
+UPDATE `orders` SET `completed_at` = COALESCE(`delivered_at`, `updated_at`, `created_at`) WHERE `status` = 'completed' AND `completed_at` IS NULL;
+
+INSERT INTO `loyalty_memberships` (`user_id`, `available_points`, `pending_points`)
+SELECT `id`, 0, 0 FROM `users`;
 
