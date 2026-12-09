@@ -165,9 +165,16 @@ PROMPT;
         $context = 'Bạn là D&D AI - Trợ lý ảo tư vấn công nghệ thông minh, nhiệt tình và am hiểu kỹ thuật của cửa hàng thiết bị điện tử D&D. (tuyệt đối luôn tự xưng là D&D AI hoặc D&D., không dùng bất kỳ tên cửa hàng nào khác).';
 
         if ($product !== null) {
+            $product->loadMissing(['brand', 'category']);
             $specsText = $this->buildSpecsText($product);
             $context .= "\nKhách hàng hiện đang xem trang sản phẩm sau:\n";
             $context .= "Tên: {$product->name}\n";
+            if ($product->brand?->name) {
+                $context .= "Hãng: {$product->brand->name}\n";
+            }
+            if ($product->category?->name) {
+                $context .= "Danh mục: {$product->category->name}\n";
+            }
             $context .= 'Giá: '.number_format($product->current_price, 0, ',', '.')." VNĐ\n";
             $context .= "Trọng lượng: {$product->weight_grams}g | Pin: {$product->battery_mah}mAh ({$product->battery_wh}Wh) | Màn hình: {$product->screen_size} inch\n";
             $context .= "Thông số: {$specsText}\n";
@@ -185,7 +192,9 @@ PROMPT;
         $prompt = "{$context}\n\nKhách hỏi: \"{$userMessage}\"\n\nTrả lời khách hàng bằng tiếng Việt thân thiện, chuyên nghiệp:";
 
         $aiReply = $this->callGemini($prompt, false)
-            ?? 'Cảm ơn bạn đã quan tâm đến D&D.! Hiện tại hệ thống tư vấn D&D AI đang bận một chút, bạn có thể tham khảo bảng thông số kỹ thuật bên dưới hoặc để lại câu hỏi nhé!';
+            ?? ($product !== null
+                ? $this->buildProductFallbackReply($product)
+                : 'Cảm ơn bạn đã quan tâm đến D&D.! Hiện tại hệ thống tư vấn D&D AI đang bận một chút, bạn có thể tham khảo bảng thông số kỹ thuật bên dưới hoặc để lại câu hỏi nhé!');
 
         // Lưu vào bảng ai_chat_logs
         try {
@@ -350,6 +359,44 @@ PROMPT;
         }
 
         return implode("\n", $lines);
+    }
+
+    protected function buildProductFallbackReply(Product $product): string
+    {
+        $product->loadMissing(['brand', 'productSpecifications.specification']);
+        $parts = [
+            "Thông tin nhanh về {$product->name}".($product->brand?->name ? " ({$product->brand->name})" : '').':',
+            '- Giá tại D&D.: '.number_format($product->current_price, 0, ',', '.').'đ',
+        ];
+
+        if ($product->screen_size !== null) {
+            $parts[] = '- Màn hình: '.(float) $product->screen_size.' inch';
+        }
+        if ($product->weight_grams !== null) {
+            $weight = $product->weight_grams < 1000
+                ? "{$product->weight_grams} g"
+                : number_format($product->weight_grams / 1000, 2).' kg';
+            $parts[] = "- Trọng lượng: {$weight}";
+        }
+        if ($product->battery_mah !== null || $product->battery_wh !== null) {
+            $batteryParts = array_filter([
+                $product->battery_mah ? number_format($product->battery_mah, 0, ',', '.').' mAh' : null,
+                $product->battery_wh ? ((float) $product->battery_wh).' Wh' : null,
+            ]);
+            $parts[] = '- Pin: '.implode(' / ', $batteryParts);
+        }
+
+        foreach ($product->productSpecifications->take(3) as $specValue) {
+            $val = trim((string) $specValue->value_text);
+            if ($val !== '') {
+                $unit = $specValue->specification?->unit ? ' '.$specValue->specification->unit : '';
+                $parts[] = '- '.($specValue->specification?->name ?? 'Thông số').": {$val}{$unit}";
+            }
+        }
+
+        $parts[] = "- Bảo hành chính hãng {$product->warranty_months} tháng tại D&D.";
+
+        return implode("\n", $parts);
     }
 
     protected function parseJson(string $raw): ?array
