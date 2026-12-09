@@ -5,6 +5,9 @@ namespace App\Providers;
 use App\Services\CartService;
 use App\Services\CustomerCollectionService;
 use App\Support\PasswordPolicy;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
@@ -25,6 +28,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Password::defaults(fn (): Password => PasswordPolicy::rule());
+        $this->configureRateLimiting();
 
         view()->composer(['layouts.client', 'client.home', 'client.shop.index', 'products.show', 'products.index'], function (View $view): void {
             $request = request();
@@ -48,6 +52,112 @@ class AppServiceProvider extends ServiceProvider
                 'wishlistProductIds' => $wishlistProductIds,
                 'wishlistCount' => count($wishlistProductIds),
             ]);
+        });
+    }
+
+    private function configureRateLimiting(): void
+    {
+        $limitResponse = static function (string $actionLabel): \Closure {
+            return static function (Request $request, array $headers) use ($actionLabel) {
+                $retryAfter = max(1, (int) ($headers['Retry-After'] ?? 60));
+                $message = "Bạn đang {$actionLabel} quá nhanh. Vui lòng thử lại sau {$retryAfter} giây.";
+
+                if ($request->expectsJson() || $request->is('api/*')) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => $message,
+                        'retry_after' => $retryAfter,
+                    ], 429, $headers);
+                }
+
+                return response($message, 429, $headers);
+            };
+        };
+
+        RateLimiter::for('auth-register', static function (Request $request) use ($limitResponse): array {
+            $email = strtolower(trim((string) $request->input('email', '')));
+
+            return [
+                Limit::perMinute(10)
+                    ->by((string) $request->ip())
+                    ->response($limitResponse('đăng ký tài khoản')),
+                Limit::perMinute(3)
+                    ->by($email.'|'.$request->ip())
+                    ->response($limitResponse('đăng ký tài khoản')),
+            ];
+        });
+
+        RateLimiter::for('auth-password-reset', static function (Request $request) use ($limitResponse): array {
+            $email = strtolower(trim((string) $request->input('email', '')));
+
+            return [
+                Limit::perMinute(5)
+                    ->by((string) $request->ip())
+                    ->response($limitResponse('gửi yêu cầu khôi phục mật khẩu')),
+                Limit::perMinute(3)
+                    ->by($email.'|'.$request->ip())
+                    ->response($limitResponse('gửi yêu cầu khôi phục mật khẩu')),
+            ];
+        });
+
+        RateLimiter::for('ai-assistant', static function (Request $request) use ($limitResponse): Limit {
+            $key = (string) ($request->user()?->getKey() ?: $request->ip());
+
+            return Limit::perMinute(15)
+                ->by($key)
+                ->response($limitResponse('gửi yêu cầu tới trợ lý AI'));
+        });
+
+        RateLimiter::for('ai-read', static function (Request $request) use ($limitResponse): Limit {
+            $key = (string) ($request->user()?->getKey() ?: $request->ip());
+
+            return Limit::perMinute(60)
+                ->by($key)
+                ->response($limitResponse('tải thông tin sản phẩm AI'));
+        });
+
+        RateLimiter::for('coupon-check', static function (Request $request) use ($limitResponse): Limit {
+            $key = ($request->user()?->getKey() ?: 'guest').'|'.$request->ip();
+
+            return Limit::perMinute(15)
+                ->by($key)
+                ->response($limitResponse('kiểm tra mã giảm giá'));
+        });
+
+        RateLimiter::for('checkout-submit', static function (Request $request) use ($limitResponse): Limit {
+            $key = ($request->user()?->getKey() ?: 'guest').'|'.$request->ip();
+
+            return Limit::perMinute(6)
+                ->by($key)
+                ->response($limitResponse('gửi thao tác đơn hàng'));
+        });
+
+        RateLimiter::for('order-lookup', static function (Request $request) use ($limitResponse): Limit {
+            return Limit::perMinute(12)
+                ->by((string) $request->ip())
+                ->response($limitResponse('tra cứu thông tin đơn hàng'));
+        });
+
+        RateLimiter::for('reviews-submit', static function (Request $request) use ($limitResponse): Limit {
+            $key = ($request->user()?->getKey() ?: 'guest').'|'.$request->ip();
+
+            return Limit::perMinute(6)
+                ->by($key)
+                ->response($limitResponse('gửi đánh giá sản phẩm'));
+        });
+
+        RateLimiter::for('cart-actions', static function (Request $request) use ($limitResponse): Limit {
+            $key = ($request->user()?->getKey() ?: 'guest').'|'.$request->ip();
+
+            return Limit::perMinute(45)
+                ->by($key)
+                ->response($limitResponse('thao tác giỏ hàng hoặc yêu thích'));
+        });
+
+        RateLimiter::for('catalog-search', static function (Request $request) use ($limitResponse): Limit {
+            return Limit::perMinute(90)
+                ->by((string) $request->ip())
+                ->response($limitResponse('tìm kiếm và lọc sản phẩm'));
         });
     }
 }

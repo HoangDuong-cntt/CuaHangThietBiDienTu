@@ -632,12 +632,17 @@ window.DndAI = (function() {
         handleSubmit(new Event('submit'));
     }
 
+    let isSending = false;
+
     async function handleSubmit(e) {
         if (e) e.preventDefault();
+        if (isSending) return;
+
         const input = document.getElementById('ai-chat-input');
         const message = input.value.trim();
         if (!message) return;
 
+        isSending = true;
         input.value = '';
 
         // Hiển thị tin nhắn người dùng
@@ -656,6 +661,7 @@ window.DndAI = (function() {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
+                    'Accept': 'application/json',
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
                 },
                 body: JSON.stringify({
@@ -665,17 +671,19 @@ window.DndAI = (function() {
                 })
             });
 
-            const data = await res.json();
+            const data = await res.json().catch(() => ({}));
             removeTypingIndicator(typingId);
 
-            if (data.success && data.reply) {
+            if (res.ok && data.success && data.reply) {
                 appendBotMessage(data.reply);
             } else {
-                appendBotMessage('Dạ hiện tại em đang gặp chút gián đoạn kết nối, bạn thử hỏi lại câu hỏi khác nhé!');
+                appendBotMessage(data.message || 'Dạ hiện tại em đang gặp chút gián đoạn kết nối, bạn thử hỏi lại câu hỏi khác nhé!');
             }
         } catch (err) {
             removeTypingIndicator(typingId);
             appendBotMessage('Không thể kết nối đến máy chủ AI. Vui lòng kiểm tra lại đường truyền!');
+        } finally {
+            isSending = false;
         }
 
         scrollToBottom();

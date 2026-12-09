@@ -36,8 +36,15 @@
             @endif
 
             <!-- Form -->
+            @error('spam')
+                <div class="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2" role="alert">
+                    <i class="fa-solid fa-shield-halved text-rose-500 mt-0.5 shrink-0"></i>
+                    <div>{{ $message }}</div>
+                </div>
+            @enderror
             <form action="{{ route('password.email') }}" method="POST" class="space-y-3.5">
                 @csrf
+                <x-honeypot suffix="forgot-password" />
 
                 <div>
                     <label for="email" class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">

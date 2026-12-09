@@ -126,27 +126,6 @@ class OrderService
                     );
                 }
 
-                $itemsForBranch = collect($lockedItems)->map(static fn (array $row): array => [
-                    'variant' => $row[1],
-                    'quantity' => $row[0]->quantity,
-                ]);
-
-                $weightGrams = $this->shippingService->calculateWeightGrams($itemsForBranch);
-                $branch = $reservedBranchId !== null
-                    ? Branch::query()->active()->find($reservedBranchId)
-                    : $this->shippingService->resolveBestBranch(
-                        $address['province'],
-                        $itemsForBranch,
-                        $preferredBranchId,
-                        $this->branchInventoryService,
-                    );
-
-                if ($reservedBranchId !== null && $branch === null) {
-                    throw ValidationException::withMessages([
-                        'branch_id' => 'Chi nhánh xuất hàng đã chọn hiện không khả dụng.',
-                    ]);
-                }
-
                 $pointsToUse = (int) ($checkoutData['points_to_use'] ?? 0);
                 $loyaltyDiscountMinorUnits = 0;
 
@@ -177,6 +156,30 @@ class OrderService
                         $pointsToUse,
                         $pointValueVnd,
                     ) * 100;
+                }
+
+                $itemsForBranch = collect($lockedItems)->map(static fn (array $row): array => [
+                    'variant' => $row[1],
+                    'quantity' => $row[0]->quantity,
+                ]);
+
+                $weightGrams = $this->shippingService->calculateWeightGrams($itemsForBranch);
+                $preferredBranchId = isset($checkoutData['branch_id']) && $checkoutData['branch_id'] !== ''
+                    ? (int) $checkoutData['branch_id']
+                    : null;
+                $branch = $reservedBranchId !== null
+                    ? Branch::query()->active()->find($reservedBranchId)
+                    : $this->shippingService->resolveBestBranch(
+                        $address['province'],
+                        $itemsForBranch,
+                        $preferredBranchId,
+                        $this->branchInventoryService,
+                    );
+
+                if ($reservedBranchId !== null && $branch === null) {
+                    throw ValidationException::withMessages([
+                        'branch_id' => 'Chi nhánh xuất hàng đã chọn hiện không khả dụng.',
+                    ]);
                 }
 
                 $shippingQuote = $this->shippingService->calculateForMethod(
