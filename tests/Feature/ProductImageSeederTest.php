@@ -116,6 +116,12 @@ class ProductImageSeederTest extends TestCase
                 'angle_type' => 'main',
             ]);
             $this->assertSame('/images/placeholder.svg', $missingImage->image_url);
+
+            $catalogImage = new ProductImage([
+                'image_url' => '/images/catalog/laptop-silver.jpg',
+                'angle_type' => 'main',
+            ]);
+            $this->assertSame('/images/catalog/laptop-silver.jpg', $catalogImage->image_url);
         } finally {
             @unlink($tempUploadPath);
         }

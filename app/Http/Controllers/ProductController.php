@@ -9,6 +9,7 @@ use App\Services\CustomerCollectionService;
 use App\Services\LoyaltyPointCalculator;
 use App\Services\LoyaltySettings;
 use App\Services\OrderLoyaltyService;
+use App\Services\ProductFilterService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -34,8 +35,7 @@ class ProductController extends Controller
         if ($categorySlug = $request->query('category')) {
             $category = Category::where('slug', $categorySlug)->first();
             if ($category) {
-                // If it's a parent category, include children IDs as well
-                $categoryIds = $category->children()->pluck('id')->push($category->id);
+                $categoryIds = app(ProductFilterService::class)->categoryAndDescendantIds((int) $category->id);
                 $query->whereIn('category_id', $categoryIds);
             }
         }

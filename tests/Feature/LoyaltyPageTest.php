@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\Order;
 use App\Models\User;
 use App\Services\LoyaltyLedgerService;
+use App\Services\OrderLoyaltyService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -35,5 +37,50 @@ class LoyaltyPageTest extends TestCase
             ->assertSee('Giao dịch riêng của tôi')
             ->assertDontSee('Thông tin của người khác')
             ->assertDontSee('990');
+    }
+
+    public function test_order_detail_displays_loyalty_summary_and_link_to_loyalty_page(): void
+    {
+        $member = User::factory()->create();
+        $ledger = app(LoyaltyLedgerService::class);
+        $ledger->awardPending($member, 500, 'seed:points', availableAt: now());
+        $ledger->activateDuePoints();
+
+        $pendingOrder = Order::factory()->create([
+            'user_id' => $member->id,
+            'subtotal' => 2500000,
+            'discount_amount' => 0,
+            'loyalty_discount_amount' => 500000,
+            'shipping_fee' => 0,
+            'total_amount' => 2000000,
+            'status' => 'pending',
+        ]);
+        $ledger->redeem($member, 500, 'order:'.$pendingOrder->id.':redeem', $pendingOrder);
+
+        $this->actingAs($member)
+            ->get(route('orders.show', $pendingOrder->order_code))
+            ->assertOk()
+            ->assertSee('500 điểm')
+            ->assertSee('-500.000 ₫')
+            ->assertSee('+200 điểm')
+            ->assertSee(route('loyalty.show'));
+
+        $completedOrder = Order::factory()->create([
+            'user_id' => $member->id,
+            'subtotal' => 3000000,
+            'discount_amount' => 0,
+            'loyalty_discount_amount' => 0,
+            'shipping_fee' => 0,
+            'total_amount' => 3000000,
+            'status' => 'completed',
+            'completed_at' => now(),
+        ]);
+        app(OrderLoyaltyService::class)->awardCompletedOrder($completedOrder);
+
+        $this->actingAs($member)
+            ->get(route('orders.show', $completedOrder->order_code))
+            ->assertOk()
+            ->assertSee('+300 điểm')
+            ->assertSee('Đã ghi nhận');
     }
 }

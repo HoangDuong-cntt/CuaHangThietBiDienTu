@@ -44,6 +44,24 @@ class OrderLoyaltyService
         return $points;
     }
 
+    public function estimatePointsForOrder(Order $order): int
+    {
+        if ($order->status === 'cancelled' || $order->user === null) {
+            return 0;
+        }
+
+        $eligibleAmountVnd = $this->eligibleAmountVnd($order);
+        $rollingSpendVnd = $this->rollingSpendVnd($order->user, $order->created_at ?? now());
+        $rules = $this->settings->all();
+        $tier = $this->calculator->tierForSpend($rollingSpendVnd, $rules['tiers']);
+
+        return $this->calculator->earnedPoints(
+            $eligibleAmountVnd,
+            (int) $tier['multiplier_basis_points'],
+            $rules['vnd_per_point'],
+        );
+    }
+
     /**
      * @return array{name: string, threshold_vnd: int, multiplier_basis_points: int}
      */

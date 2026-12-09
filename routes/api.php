@@ -18,13 +18,16 @@ Route::post('/payments/sepay/webhook', [SepayWebhookController::class, 'receive'
 
 // Trợ lý AI (Gemini)
 Route::prefix('ai')->group(function () {
-    Route::post('/chat', [AiAssistantController::class, 'chat']);
-    Route::post('/summary/{productId}', [AiAssistantController::class, 'summary']);
-    Route::post('/generate-description', [AiAssistantController::class, 'generateDescription']);
+    Route::get('/product-context/{productId}', [AiAssistantController::class, 'productContext'])
+        ->whereNumber('productId')
+        ->middleware('throttle:ai-read');
+    Route::post('/chat', [AiAssistantController::class, 'chat'])->middleware('throttle:ai-assistant');
+    Route::post('/summary/{productId}', [AiAssistantController::class, 'summary'])->middleware('throttle:ai-assistant');
+    Route::post('/generate-description', [AiAssistantController::class, 'generateDescription'])->middleware('throttle:ai-assistant');
 });
 
 // Tìm kiếm, Bộ lọc & So sánh
-Route::prefix('products')->group(function () {
+Route::prefix('products')->middleware('throttle:catalog-search')->group(function () {
     Route::get('/autocomplete', [CatalogController::class, 'autocomplete']);
     Route::get('/featured-tabs', [CatalogController::class, 'apiFeaturedTabs']);
     Route::get('/filter', [CatalogController::class, 'filterJson']);
@@ -35,10 +38,14 @@ Route::prefix('products')->group(function () {
 // Yêu thích (Wishlist) & Xem gần đây (Recently Viewed)
 Route::middleware(['web'])->group(function () {
     Route::get('/wishlist', [CatalogController::class, 'getWishlist']);
-    Route::post('/wishlist/toggle', [CatalogController::class, 'toggleWishlist']);
-    Route::post('/recently-viewed/record', [CatalogController::class, 'recordRecentlyViewed']);
+    Route::post('/wishlist/toggle', [CatalogController::class, 'toggleWishlist'])
+        ->middleware('throttle:cart-actions');
+    Route::post('/recently-viewed/record', [CatalogController::class, 'recordRecentlyViewed'])
+        ->middleware('throttle:cart-actions');
     Route::get('/recently-viewed', [CatalogController::class, 'getRecentlyViewed']);
 
     // Động cơ Khuyến mãi (Voucher / Coupon API cho Giỏ hàng & Checkout)
-    Route::post('/coupons/apply', [CouponApiController::class, 'apply'])->name('api.coupons.apply');
+    Route::post('/coupons/apply', [CouponApiController::class, 'apply'])
+        ->middleware('throttle:coupon-check')
+        ->name('api.coupons.apply');
 });
