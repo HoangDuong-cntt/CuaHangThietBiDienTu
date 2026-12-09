@@ -51,6 +51,9 @@ class ProductImportTest extends TestCase
             ->assertSessionHas('import_result.created', 98)
             ->assertSessionHas('import_result.errors', 2);
 
+        $this->assertNotContains('Mô tả', ProductSpreadsheetService::HEADERS);
+        $this->assertNotContains('Tóm tắt AI (JSON)', ProductSpreadsheetService::HEADERS);
+        $this->assertCount(14, ProductSpreadsheetService::HEADERS);
         $this->assertDatabaseCount('products', 98);
         $this->assertDatabaseCount('product_variants', 98);
         $this->assertDatabaseHas('products', ['sku_master' => 'IMPORT-096', 'brand_id' => null]);
@@ -69,7 +72,7 @@ class ProductImportTest extends TestCase
         ]);
         $existing = Product::factory()->create(['name' => 'Giữ tên cũ', 'base_price' => 2500, 'warranty_months' => 24]);
         $contents = $this->workbookWithRows(app(ProductSpreadsheetService::class)->template([], []), '', [[
-            '', '', $existing->sku_master, '', '', '', '', '', '', '', '', '', '', '', '', '',
+            '', '', $existing->sku_master, '', '', '', '', '', '', '', '', '', '', '',
         ]]);
 
         $this->actingAs($admin)->post(route('admin.products.import.preview'), [
@@ -101,7 +104,7 @@ class ProductImportTest extends TestCase
         } else {
             for ($index = 1; $index <= 100; $index++) {
                 $brand = $index <= 95 ? 'Acme' : ($index <= 98 ? '' : 'Unknown Brand');
-                $values = ["Product {$index}", '', sprintf('IMPORT-%03d', $index), $category, $brand, '1000', '', '', '', '', '', '', '', '', '', ''];
+                $values = ["Product {$index}", '', sprintf('IMPORT-%03d', $index), $category, $brand, '1000', '', '', '', '', '', '', '', ''];
                 if ($index === 1) {
                     $values[13] = 'Không';
                 }
