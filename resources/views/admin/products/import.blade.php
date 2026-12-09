@@ -5,7 +5,7 @@
 @section('content')
 @php
     $headers = \App\Services\ProductSpreadsheetService::HEADERS;
-    $errorColumns = ['Tên sản phẩm'=>0, 'Slug'=>1, 'SKU sản phẩm'=>2, 'Danh mục'=>3, 'Thương hiệu'=>4, 'Giá niêm yết'=>5, 'Giá khuyến mãi'=>6, 'Thời hạn bảo hành'=>7, 'Khối lượng'=>8, 'Dung lượng pin (mAh)'=>9, 'Dung lượng pin (Wh)'=>10, 'Kích thước màn hình'=>11, 'Tổng đã bán'=>12, 'Đang hiển thị / kinh doanh'=>13, 'Tóm tắt AI'=>15];
+    $errorColumns = ['Tên sản phẩm'=>0, 'Slug'=>1, 'SKU sản phẩm'=>2, 'Danh mục'=>3, 'Thương hiệu'=>4, 'Giá niêm yết'=>5, 'Giá khuyến mãi'=>6, 'Thời hạn bảo hành'=>7, 'Khối lượng'=>8, 'Dung lượng pin (mAh)'=>9, 'Dung lượng pin (Wh)'=>10, 'Kích thước màn hình'=>11, 'Tổng đã bán'=>12, 'Đang hiển thị / kinh doanh'=>13];
     $errorCount = collect($all_rows)->filter(fn ($row) => ! empty($row['errors']))->count();
     $validCount = count($all_rows) - $errorCount;
     $validRows = collect($all_rows)->filter(fn ($row) => empty($row['errors']));
