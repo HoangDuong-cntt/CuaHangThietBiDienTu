@@ -6,6 +6,7 @@ use App\Models\Product;
 use App\Services\GeminiService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 class AiAssistantController extends Controller
@@ -27,6 +28,14 @@ class AiAssistantController extends Controller
 
         $sessionId = $validated['session_id'] ?? ($request->hasSession() ? $request->session()->getId() : (string) Str::uuid());
         $userId = $request->user()?->id;
+
+        $dedupeKey = 'ai_chat_dedupe:'.sha1($sessionId.'|'.($validated['product_id'] ?? '0').'|'.mb_strtolower(trim($validated['message'])));
+        if (! Cache::add($dedupeKey, true, now()->addSeconds(3))) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tin nhắn này vừa được gửi. Vui lòng đợi vài giây trước khi gửi lại.',
+            ], 429);
+        }
 
         $product = ! empty($validated['product_id'])
             ? Product::with(['brand', 'category', 'productSpecifications.specification'])->find($validated['product_id'])

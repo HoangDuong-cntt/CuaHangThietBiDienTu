@@ -113,7 +113,8 @@ class OrderController extends Controller
                 'status' => 'cancelled',
                 'cancel_reason' => $validated['cancel_reason'],
                 'payment_status' => $isPaidVnpay ? 'refund_pending' : $order->payment_status,
-            ]);
+                'version' => ((int) $order->version) + 1,
+            ])->save();
             app(LoyaltyLedgerService::class)->refundOrderRedemptions($order);
 
             if ($order->payment_method === 'vnpay' && $order->payment_status !== 'refund_pending') {
