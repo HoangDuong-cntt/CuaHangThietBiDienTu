@@ -80,6 +80,10 @@ class ProductImage extends Model
                 return $value;
             }
 
+            if ($value !== null && str_starts_with($value, '/images/') && is_file(public_path(ltrim($value, '/')))) {
+                return $value;
+            }
+
             $filename = $value !== null ? basename($value) : '';
             $hasPublicStorage = is_dir(public_path('storage'));
 
@@ -135,6 +139,28 @@ class ProductImage extends Model
         $slug = preg_replace('/[^a-z0-9]+/', '-', is_string($transliterated) ? $transliterated : $name);
 
         return trim($slug ?? '', '-') ?: 'default';
+    }
+
+    public static function defaultCatalogImageForCategory(?Category $category): string
+    {
+        if ($category === null) {
+            return '/images/catalog/laptop-silver.jpg';
+        }
+
+        $category->loadMissing('parent');
+        $catName = mb_strtolower($category->name);
+        $catSlug = mb_strtolower($category->slug);
+        $parentSlug = mb_strtolower($category->parent?->slug ?? '');
+
+        return match (true) {
+            str_contains($catSlug, 'gaming') || str_contains($catName, 'gaming') => '/images/catalog/laptop-dark.jpg',
+            str_contains($catSlug, 'laptop') || str_contains($parentSlug, 'laptop') => '/images/catalog/laptop-silver.jpg',
+            str_contains($catSlug, 'iphone') || str_contains($catSlug, 'dien-thoai') || str_contains($parentSlug, 'dien-thoai') => '/images/catalog/phone-flagship.jpg',
+            str_contains($catSlug, 'tablet') || str_contains($catSlug, 'may-tinh-bang') => '/images/catalog/tablet-pro.jpg',
+            str_contains($catSlug, 'tai-nghe') || str_contains($catSlug, 'am-thanh') || str_contains($parentSlug, 'am-thanh') => '/images/catalog/audio-headphones.jpg',
+            str_contains($catSlug, 'chuot') || str_contains($catSlug, 'phu-kien') || str_contains($parentSlug, 'phu-kien') => '/images/catalog/accessories-kit.jpg',
+            default => '/images/catalog/laptop-silver.jpg',
+        };
     }
 
     /**

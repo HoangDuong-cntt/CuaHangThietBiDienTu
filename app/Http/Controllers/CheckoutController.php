@@ -144,6 +144,7 @@ class CheckoutController extends Controller
             'shippingFee' => $shippingQuotes[$selectedShippingMethod]['fee'],
             'addresses' => $addresses,
             'vnpayEnabled' => $this->vnpayService->isConfigured(),
+            'bankTransferEnabled' => $this->sepayPaymentService->isConfigured(),
             'availablePoints' => $membership->available_points,
             'maximumRedeemablePoints' => $maximumRedeemablePoints,
             'pointsToUse' => $pointsToUse,
@@ -250,7 +251,7 @@ class CheckoutController extends Controller
             'street_address' => ['required_without:address_id', 'nullable', 'string', 'max:255'],
             'note' => ['nullable', 'string', 'max:2000'],
             'shipping_method' => ['required', 'string', Rule::in(array_keys(config('store.shipping_methods', [])))],
-            'payment_method' => ['required', 'in:cod,vnpay'],
+            'payment_method' => ['required', 'in:cod,vnpay,bank_transfer'],
             'points_to_use' => ['nullable', 'integer', 'min:0'],
         ], [
             'address_id.integer' => 'Địa chỉ nhận hàng đã chọn không hợp lệ.',
