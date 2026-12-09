@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 class ProductFilterService
 {
@@ -35,15 +36,11 @@ class ProductFilterService
             $category = Category::where('slug', $categorySlug)->first();
 
             if ($category) {
-                // Bao gồm cả danh mục con nếu là danh mục cha
-                $categoryIds = Category::where('parent_id', $category->id)
-                    ->pluck('id')
-                    ->push($category->id);
-
-                $query->whereIn('category_id', $categoryIds);
+                // Bao gồm toàn bộ danh mục con/cháu nếu là danh mục cha
+                $query->whereIn('category_id', $this->categoryAndDescendantIds((int) $category->id));
             }
         } elseif (! empty($filters['category_id'])) {
-            $query->where('category_id', $filters['category_id']);
+            $query->whereIn('category_id', $this->categoryAndDescendantIds((int) $filters['category_id']));
         }
 
         // 3. Lọc theo thương hiệu (Brands - hỗ trợ chọn nhiều hãng)
@@ -212,6 +209,13 @@ class ProductFilterService
 
     /**
      * Lấy danh sách facets để hiển thị trên sidebar (Thương hiệu, Danh mục, Khoảng giá Min/Max)
+     *
+     * @return array{
+     *     categories: Collection<int, Category>,
+     *     total_products: int,
+     *     brands: Collection<int, Brand>,
+     *     price_bounds: array{min: float, max: float}
+     * }
      */
     public function getFilterFacets(): array
     {
@@ -225,15 +229,35 @@ class ProductFilterService
             ? (float) $priceStats->max_price
             : 100000000.0;
 
+        $childrenByParent = $this->buildCategoryTreeMap();
+        $activeCountsByCategory = $this->activeCountsByCategory();
+
+        $categories = Category::where('is_visible', true)
+            ->whereNull('parent_id')
+            ->with(['children' => fn ($q) => $q->where('is_visible', true)->orderBy('sort_order')->orderBy('name')])
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+
+        foreach ($categories as $category) {
+            $category->setAttribute(
+                'products_count',
+                $this->treeActiveProductCount((int) $category->id, $childrenByParent, $activeCountsByCategory),
+            );
+
+            foreach ($category->children as $child) {
+                $child->setAttribute(
+                    'products_count',
+                    $this->treeActiveProductCount((int) $child->id, $childrenByParent, $activeCountsByCategory),
+                );
+            }
+        }
+
         return [
-            'categories' => Category::where('is_visible', true)
-                ->whereNull('parent_id')
-                ->with(['children' => fn ($q) => $q->where('is_visible', true)->withCount('products')])
-                ->withCount('products')
-                ->orderBy('sort_order')
-                ->get(),
+            'categories' => $categories,
+            'total_products' => (int) Product::where('is_active', true)->count(),
             'brands' => Brand::where('is_visible', true)
-                ->withCount('products')
+                ->withCount(['products' => fn (Builder $q) => $q->where('is_active', true)])
                 ->orderBy('name')
                 ->get(),
             'price_bounds' => [
@@ -241,5 +265,119 @@ class ProductFilterService
                 'max' => $maxBound,
             ],
         ];
+    }
+
+    /**
+     * Trả về ID của danh mục hiện tại cùng toàn bộ danh mục con/cháu trực thuộc.
+     *
+     * @param  array<int, list<int>>|null  $childrenByParent
+     * @return list<int>
+     */
+    public function categoryAndDescendantIds(int $categoryId, ?array $childrenByParent = null): array
+    {
+        $tree = $childrenByParent ?? $this->buildCategoryTreeMap();
+        $queue = [$categoryId];
+        $visited = [];
+        $collected = [];
+
+        while ($queue !== []) {
+            $currentId = array_shift($queue);
+
+            if (isset($visited[$currentId])) {
+                continue;
+            }
+
+            $visited[$currentId] = true;
+            $collected[] = $currentId;
+
+            foreach ($tree[$currentId] ?? [] as $childId) {
+                if (! isset($visited[$childId])) {
+                    $queue[] = $childId;
+                }
+            }
+        }
+
+        return $collected;
+    }
+
+    /**
+     * Đếm tổng sản phẩm đang bán (kể cả danh mục con) theo từng slug danh mục.
+     *
+     * @param  list<string>  $slugs
+     * @return array<string, int>
+     */
+    public function countActiveProductsBySlugs(array $slugs): array
+    {
+        if ($slugs === []) {
+            return [];
+        }
+
+        $childrenByParent = $this->buildCategoryTreeMap();
+        $activeCountsByCategory = $this->activeCountsByCategory();
+        $categoryIdsBySlug = Category::query()
+            ->whereIn('slug', $slugs)
+            ->pluck('id', 'slug');
+
+        $counts = [];
+
+        foreach ($slugs as $slug) {
+            $categoryId = $categoryIdsBySlug->get($slug);
+            $counts[$slug] = $categoryId !== null
+                ? $this->treeActiveProductCount((int) $categoryId, $childrenByParent, $activeCountsByCategory)
+                : 0;
+        }
+
+        return $counts;
+    }
+
+    /**
+     * @return array<int, list<int>>
+     */
+    private function buildCategoryTreeMap(): array
+    {
+        $tree = [];
+
+        $rows = Category::query()
+            ->select(['id', 'parent_id'])
+            ->get();
+
+        foreach ($rows as $row) {
+            if ($row->parent_id === null) {
+                continue;
+            }
+
+            $parentId = (int) $row->parent_id;
+            $tree[$parentId][] = (int) $row->id;
+        }
+
+        return $tree;
+    }
+
+    /**
+     * @return Collection<int|string, int|string>
+     */
+    private function activeCountsByCategory(): Collection
+    {
+        return Product::query()
+            ->where('is_active', true)
+            ->whereNotNull('category_id')
+            ->selectRaw('category_id, COUNT(*) as aggregate')
+            ->groupBy('category_id')
+            ->pluck('aggregate', 'category_id');
+    }
+
+    /**
+     * @param  array<int, list<int>>  $childrenByParent
+     * @param  Collection<int|string, int|string>  $activeCountsByCategory
+     */
+    private function treeActiveProductCount(int $categoryId, array $childrenByParent, Collection $activeCountsByCategory): int
+    {
+        $total = 0;
+
+        foreach ($this->categoryAndDescendantIds($categoryId, $childrenByParent) as $id) {
+            $total += (int) ($activeCountsByCategory[$id] ?? 0);
+        }
+
+        return $total;
     }
 }

@@ -63,18 +63,40 @@
                     <!-- 1. Danh Mục Sản Phẩm -->
                     <div>
                         <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Danh Mục</h4>
-                        <div class="space-y-1.5 max-h-48 overflow-y-auto pr-1 text-xs">
+                        <div class="space-y-1.5 max-h-72 overflow-y-auto pr-1 text-xs">
                             <a href="{{ route('shop.index', array_merge(request()->except('category', 'page'))) }}"
                                class="flex items-center justify-between py-1.5 px-2.5 rounded-xl transition-colors {{ !request('category') ? 'bg-blue-50 text-blue-700 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
                                 <span>Tất cả danh mục</span>
-                                <span class="text-[10px] text-slate-400">{{ \App\Models\Product::where('is_active', true)->count() }}</span>
+                                <span class="text-[10px] text-slate-400">{{ $totalProductsCount ?? \App\Models\Product::where('is_active', true)->count() }}</span>
                             </a>
                             @foreach($categories as $cat)
-                            <a href="{{ route('shop.index', array_merge(request()->except('page'), ['category' => $cat->slug])) }}"
-                               class="flex items-center justify-between py-1.5 px-2.5 rounded-xl transition-colors {{ request('category') === $cat->slug ? 'bg-blue-50 text-blue-700 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
-                                <span>{{ $cat->name }}</span>
-                                <span class="text-[10px] text-slate-400">{{ $cat->products_count }}</span>
-                            </a>
+                            @php
+                                $activeCategorySlug = (string) request('category', '');
+                                $isParentSelected = $activeCategorySlug === $cat->slug;
+                                $isChildSelected = $cat->children->contains('slug', $activeCategorySlug);
+                                $isCategoryExpanded = $isParentSelected || $isChildSelected;
+                            @endphp
+                            <div class="space-y-1">
+                                <a href="{{ route('shop.index', array_merge(request()->except('page'), ['category' => $cat->slug])) }}"
+                                   class="flex items-center justify-between py-1.5 px-2.5 rounded-xl transition-colors {{ $isCategoryExpanded ? 'bg-blue-50 text-blue-700 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
+                                    <span>{{ $cat->name }}</span>
+                                    <span class="text-[10px] {{ $isCategoryExpanded ? 'text-blue-600 font-bold' : 'text-slate-400' }}">{{ $cat->products_count }}</span>
+                                </a>
+                                @if ($isCategoryExpanded && $cat->children->isNotEmpty())
+                                    <div class="ml-3 pl-2.5 border-l border-blue-100 space-y-1">
+                                        @foreach ($cat->children as $child)
+                                            @php
+                                                $isCurrentChild = $activeCategorySlug === $child->slug;
+                                            @endphp
+                                            <a href="{{ route('shop.index', array_merge(request()->except('page'), ['category' => $child->slug])) }}"
+                                               class="flex items-center justify-between py-1 px-2 rounded-lg transition-colors {{ $isCurrentChild ? 'bg-blue-600 text-white font-semibold' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800' }}">
+                                                <span>{{ $child->name }}</span>
+                                                <span class="text-[10px] {{ $isCurrentChild ? 'text-blue-100' : 'text-slate-400' }}">{{ $child->products_count }}</span>
+                                            </a>
+                                        @endforeach
+                                    </div>
+                                @endif
+                            </div>
                             @endforeach
                         </div>
                     </div>
@@ -538,9 +560,25 @@
                                     <span>So sánh</span>
                                 </button>
 
-                                <button 
-                                    type="button" 
-                                    onclick="window.SmartTechAI && window.SmartTechAI.setProductContext({{ $product->id }}); window.SmartTechAI && window.SmartTechAI.openChat();" 
+                                @php
+                                    $aiProductPayload = [
+                                        'id' => $product->id,
+                                        'name' => $product->name,
+                                        'brand' => $product->brand?->name,
+                                        'price_formatted' => number_format($product->current_price, 0, ',', '.').'đ',
+                                        'image_url' => $product->images->first()?->image_url ?? '/images/placeholder.svg',
+                                        'url' => route('products.show', $product->slug),
+                                        'screen_size' => $product->screen_size !== null ? (float) $product->screen_size : null,
+                                        'weight_grams' => $product->weight_grams,
+                                        'battery_mah' => $product->battery_mah,
+                                        'battery_wh' => $product->battery_wh !== null ? (float) $product->battery_wh : null,
+                                        'warranty_months' => $product->warranty_months,
+                                    ];
+                                @endphp
+                                <button
+                                    type="button"
+                                    data-ai-product="{{ json_encode($aiProductPayload, JSON_UNESCAPED_UNICODE) }}"
+                                    onclick="window.SmartTechAI && window.SmartTechAI.openWithProduct(JSON.parse(this.dataset.aiProduct));"
                                     class="py-2 px-2 rounded-full bg-[#F5F3FF] hover:bg-[#7C3AED] text-[#7C3AED] hover:text-white text-xs font-semibold text-center border border-purple-100 transition-colors flex items-center justify-center gap-1 cursor-pointer"
                                     title="Hỏi AI về máy này"
                                 >

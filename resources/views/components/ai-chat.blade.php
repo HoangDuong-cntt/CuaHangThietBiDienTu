@@ -47,8 +47,12 @@
             <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
             <span class="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 border-2 border-white"></span>
         </span>
-        <i id="ai-toggle-icon-open" class="fa-solid fa-comments text-xl transition-transform duration-300"></i>
-        <i id="ai-toggle-icon-close" class="fa-solid fa-xmark text-xl hidden transition-transform duration-300"></i>
+        <span id="ai-toggle-icon-open" class="inline-flex items-center justify-center transition-transform duration-300">
+            <i class="fa-solid fa-comments text-xl"></i>
+        </span>
+        <span id="ai-toggle-icon-close" class="hidden items-center justify-center transition-transform duration-300">
+            <i class="fa-solid fa-xmark text-xl"></i>
+        </span>
     </button>
 
     <!-- ==================== 3. CỬA SỔ CSKH (CUSTOMER SUPPORT POPUP) ==================== -->
@@ -158,6 +162,9 @@
             </button>
         </div>
 
+        <!-- Pinned Active Product Context Banner -->
+        <div id="ai-product-context-bar" class="hidden shrink-0 border-b border-purple-100 bg-purple-50/80 px-3.5 py-2.5"></div>
+
         <!-- Chat Messages Container -->
         <div id="ai-chat-messages" class="flex-1 p-4 overflow-y-auto space-y-3.5 text-xs bg-slate-50/50">
             <!-- Bot Greeting Message -->
@@ -226,9 +233,301 @@ window.DndAI = (function() {
     localStorage.setItem('dnd_ai_session', sessionId);
 
     let currentProductId = null;
+    let currentProductData = null;
+    let lastAnnouncedProductId = null;
+    let activeContextBubble = null;
+    let contextFetchSequence = 0;
 
-    function setProductContext(productId) {
-        currentProductId = productId;
+    function sanitizeUrl(url) {
+        if (!url || typeof url !== 'string') return '/images/placeholder.svg';
+        const trimmed = url.trim();
+        if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return trimmed;
+        try {
+            const parsed = new URL(trimmed, window.location.origin);
+            if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+                return parsed.href;
+            }
+        } catch (e) {}
+        return '/images/placeholder.svg';
+    }
+
+    function buildProductSpecSummary(product) {
+        const items = [];
+        if (product.screen_size) {
+            items.push(`Màn hình ${product.screen_size}"`);
+        }
+        if (product.weight_grams) {
+            const grams = Number(product.weight_grams);
+            items.push(grams < 1000 ? `${grams} g` : `${(grams / 1000).toFixed(2)} kg`);
+        }
+        if (product.battery_mah || product.battery_wh) {
+            const parts = [];
+            if (product.battery_mah) parts.push(`${Number(product.battery_mah).toLocaleString('vi-VN')} mAh`);
+            if (product.battery_wh) parts.push(`${product.battery_wh} Wh`);
+            items.push(`Pin ${parts.join(' / ')}`);
+        }
+        if (product.warranty_months) {
+            items.push(`Bảo hành ${product.warranty_months} tháng`);
+        }
+        if (Array.isArray(product.specs) && product.specs.length > 0) {
+            product.specs.slice(0, 3).forEach((spec) => {
+                if (spec && spec.name && spec.value) {
+                    items.push(`${spec.name}: ${spec.value}`);
+                }
+            });
+        }
+        return items;
+    }
+
+    function renderProductContextBar(product) {
+        const bar = document.getElementById('ai-product-context-bar');
+        const input = document.getElementById('ai-chat-input');
+        if (!bar) return;
+
+        if (!product) {
+            bar.classList.add('hidden');
+            bar.innerHTML = '';
+            if (input) {
+                input.placeholder = 'Hỏi về cấu hình, pin, cân nặng...';
+            }
+            return;
+        }
+
+        const specParts = buildProductSpecSummary(product);
+        const safeName = escapeHtml(product.name || 'Sản phẩm');
+        const safeBrand = escapeHtml(product.brand || '');
+        const safePrice = escapeHtml(product.price_formatted || '');
+        const safeImg = escapeHtml(sanitizeUrl(product.image_url));
+        const safeUrl = product.url ? escapeHtml(sanitizeUrl(product.url)) : '';
+        const titleHtml = safeUrl
+            ? `<a href="${safeUrl}" class="font-bold text-slate-900 hover:text-purple-700 text-xs leading-snug line-clamp-1 transition-colors">${safeName}</a>`
+            : `<div class="font-bold text-slate-900 text-xs leading-snug line-clamp-1">${safeName}</div>`;
+
+        bar.innerHTML = `
+            <div class="flex items-center gap-2.5">
+                <img src="${safeImg}" alt="${safeName}" class="w-10 h-10 rounded-xl object-cover bg-white border border-purple-100 shrink-0" onerror="this.src='/images/placeholder.svg'">
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5 text-[10px]">
+                        <span class="font-bold uppercase tracking-wider text-purple-700">Đang hỏi về</span>
+                        ${safeBrand ? `<span class="text-slate-400">•</span><span class="font-semibold text-blue-600 truncate">${safeBrand}</span>` : ''}
+                    </div>
+                    ${titleHtml}
+                    <div class="flex items-center gap-2 mt-0.5 text-[11px]">
+                        ${safePrice ? `<span class="font-extrabold text-purple-700">${safePrice}</span>` : ''}
+                        ${specParts.length > 0 ? `<span class="text-slate-500 truncate">${escapeHtml(specParts.slice(0, 2).join(' · '))}</span>` : ''}
+                    </div>
+                </div>
+                <button type="button" data-clear-product-context class="px-2 py-1 rounded-lg bg-white hover:bg-purple-100 text-slate-500 hover:text-purple-700 border border-purple-200/80 text-[10px] font-semibold shrink-0 cursor-pointer" title="Chuyển sang hỏi chung">
+                    Bỏ chọn
+                </button>
+            </div>
+        `;
+
+        const clearBtn = bar.querySelector('[data-clear-product-context]');
+        if (clearBtn) {
+            clearBtn.addEventListener('click', () => clearProductContext());
+        }
+
+        if (input) {
+            input.placeholder = `Hỏi AI về ${product.name || 'máy này'}...`;
+        }
+
+        bar.classList.remove('hidden');
+    }
+
+    function ensureQuickPromptsContainer() {
+        const messages = document.getElementById('ai-chat-messages');
+        if (!messages) return null;
+
+        let quickPrompts = document.getElementById('ai-quick-prompts');
+        if (!quickPrompts) {
+            quickPrompts = document.createElement('div');
+            quickPrompts.id = 'ai-quick-prompts';
+            quickPrompts.className = 'space-y-1.5 pt-1';
+            messages.appendChild(quickPrompts);
+        }
+        return quickPrompts;
+    }
+
+    function renderQuickPrompts(product) {
+        const container = ensureQuickPromptsContainer();
+        if (!container) return;
+
+        container.innerHTML = '';
+
+        const heading = document.createElement('p');
+        heading.className = 'text-[10px] uppercase font-bold text-slate-400 tracking-wider';
+        heading.textContent = product ? `Gợi ý hỏi về ${product.name}:` : 'Gợi ý câu hỏi nhanh:';
+        container.appendChild(heading);
+
+        const list = document.createElement('div');
+        list.className = 'flex flex-wrap gap-1.5';
+
+        const suggestions = product
+            ? [
+                {
+                    label: '✨ Đánh giá ưu & nhược điểm',
+                    prompt: `Hãy đánh giá ngắn gọn ưu điểm, nhược điểm và đối tượng phù hợp nhất của ${product.name}.`,
+                },
+                {
+                    label: '🔋 Hiệu năng & thời lượng pin',
+                    prompt: `Phân tích hiệu năng thực tế và thời lượng pin của ${product.name}.`,
+                },
+                {
+                    label: '💰 Có đáng mua trong tầm giá?',
+                    prompt: `Với giá ${product.price_formatted || 'hiện tại'}, ${product.name} có đáng mua không và hợp với nhu cầu nào?`,
+                },
+            ]
+            : [
+                { label: '🔋 Máy nào pin trâu nhất?', prompt: 'Máy nào pin trâu dùng cả ngày tốt nhất?' },
+                { label: '🪶 Laptop siêu nhẹ < 1.3kg', prompt: 'Laptop siêu nhẹ dưới 1.3kg mang đi làm?' },
+                { label: '🎮 Gaming dưới 25 triệu', prompt: 'Tư vấn laptop gaming mượt mà dưới 25 triệu?' },
+                { label: '⚖️ So sánh MacBook vs XPS', prompt: 'So sánh MacBook Air M4 và Dell XPS 13?' },
+            ];
+
+        suggestions.forEach((item) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'px-2.5 py-1 bg-white hover:bg-purple-50 text-slate-700 hover:text-purple-700 rounded-full border border-slate-200 text-[11px] transition-colors cursor-pointer';
+            btn.textContent = item.label;
+            btn.addEventListener('click', () => sendPrompt(item.prompt));
+            list.appendChild(btn);
+        });
+
+        container.appendChild(list);
+        container.classList.remove('hidden');
+    }
+
+    function buildContextIntroText(product) {
+        const headerParts = [];
+        if (product.brand) headerParts.push(product.brand);
+        if (product.price_formatted) headerParts.push(product.price_formatted);
+        const metaText = headerParts.length > 0 ? ` (${headerParts.join(' · ')})` : '';
+
+        const specs = buildProductSpecSummary(product);
+        const lines = [
+            `✨ Em đã mở thông tin **${product.name}**${metaText}.`,
+        ];
+
+        if (specs.length > 0) {
+            lines.push(`* Thông số chính: ${specs.join(' • ')}`);
+        }
+
+        lines.push('Bạn muốn hỏi chi tiết về cấu hình, pin hay mức độ phù hợp của mẫu máy này không ạ?');
+
+        return lines.join('\n');
+    }
+
+    function announceProductContext(product) {
+        if (!product || !product.id) return;
+
+        const container = document.getElementById('ai-chat-messages');
+        if (!container) return;
+
+        const productId = Number(product.id);
+        const introText = buildContextIntroText(product);
+
+        if (lastAnnouncedProductId === productId && activeContextBubble && activeContextBubble.isConnected) {
+            const bodyEl = activeContextBubble.querySelector('[data-context-bubble-body]');
+            if (bodyEl) {
+                bodyEl.innerHTML = formatBotMessage(introText);
+                return;
+            }
+        }
+
+        lastAnnouncedProductId = productId;
+
+        const div = document.createElement('div');
+        div.className = 'flex gap-2.5 items-start';
+        div.innerHTML = `
+            <div class="w-7 h-7 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs text-xs">
+                <i class="fa-solid fa-sparkles text-[10px]"></i>
+            </div>
+            <div data-context-bubble-body class="bg-white border border-purple-200/80 rounded-2xl rounded-tl-xs p-3 text-slate-800 shadow-xs max-w-[85%] leading-relaxed text-xs whitespace-pre-line">
+                ${formatBotMessage(introText)}
+            </div>
+        `;
+
+        const quickPrompts = document.getElementById('ai-quick-prompts');
+        if (quickPrompts && quickPrompts.parentElement === container) {
+            container.insertBefore(div, quickPrompts);
+        } else {
+            container.appendChild(div);
+        }
+
+        activeContextBubble = div;
+        scrollToBottom();
+    }
+
+    async function fetchAndHydrateProductContext(productId, sequenceId) {
+        try {
+            const res = await fetch(`/api/ai/product-context/${productId}`, {
+                headers: { 'Accept': 'application/json' },
+            });
+            if (!res.ok) return;
+
+            const data = await res.json();
+            if (!data.success || !data.product) return;
+            if (sequenceId !== contextFetchSequence || currentProductId !== Number(productId)) return;
+
+            currentProductData = Object.assign({}, currentProductData || {}, data.product);
+            renderProductContextBar(currentProductData);
+            renderQuickPrompts(currentProductData);
+            announceProductContext(currentProductData);
+        } catch (e) {}
+    }
+
+    function setProductContext(productOrId) {
+        if (!productOrId) {
+            clearProductContext();
+            return;
+        }
+
+        const seq = ++contextFetchSequence;
+
+        if (typeof productOrId === 'object') {
+            const nextId = Number(productOrId.id) || null;
+            if (!nextId) {
+                clearProductContext();
+                return;
+            }
+
+            currentProductId = nextId;
+            currentProductData = productOrId;
+            renderProductContextBar(currentProductData);
+            renderQuickPrompts(currentProductData);
+            announceProductContext(currentProductData);
+
+            if (!Array.isArray(productOrId.specs)) {
+                fetchAndHydrateProductContext(nextId, seq);
+            }
+            return;
+        }
+
+        const numericId = Number(productOrId) || null;
+        if (!numericId) {
+            clearProductContext();
+            return;
+        }
+
+        currentProductId = numericId;
+        currentProductData = { id: numericId, name: 'sản phẩm đang chọn' };
+        fetchAndHydrateProductContext(numericId, seq);
+    }
+
+    function openWithProduct(productOrId) {
+        setProductContext(productOrId);
+        openChat();
+    }
+
+    function clearProductContext() {
+        contextFetchSequence++;
+        currentProductId = null;
+        currentProductData = null;
+        lastAnnouncedProductId = null;
+        activeContextBubble = null;
+        renderProductContextBar(null);
+        renderQuickPrompts(null);
     }
 
     // Toggle Speed Dial Menu
@@ -245,19 +544,35 @@ window.DndAI = (function() {
         isSpeedDialOpen ? closeSpeedDial() : openSpeedDial();
     }
 
+    function openToggleShowIcon(showClose) {
+        const openEl = document.getElementById('ai-toggle-icon-open');
+        const closeEl = document.getElementById('ai-toggle-icon-close');
+        if (!openEl || !closeEl) return;
+
+        if (showClose) {
+            openEl.classList.add('hidden');
+            openEl.classList.remove('inline-flex');
+            closeEl.classList.remove('hidden');
+            closeEl.classList.add('inline-flex');
+        } else {
+            openEl.classList.remove('hidden');
+            openEl.classList.add('inline-flex');
+            closeEl.classList.add('hidden');
+            closeEl.classList.remove('inline-flex');
+        }
+    }
+
     function openSpeedDial() {
         isSpeedDialOpen = true;
         document.getElementById('ai-speed-dial-menu').classList.remove('hidden');
-        document.getElementById('ai-toggle-icon-open').classList.add('hidden');
-        document.getElementById('ai-toggle-icon-close').classList.remove('hidden');
+        openToggleShowIcon(true);
     }
 
     function closeSpeedDial() {
         isSpeedDialOpen = false;
         document.getElementById('ai-speed-dial-menu').classList.add('hidden');
         if (!isChatOpen && !isCSKHOpen) {
-            document.getElementById('ai-toggle-icon-open').classList.remove('hidden');
-            document.getElementById('ai-toggle-icon-close').classList.add('hidden');
+            openToggleShowIcon(false);
         }
     }
 
@@ -276,8 +591,7 @@ window.DndAI = (function() {
         document.getElementById('cskh-window').classList.add('hidden');
         document.getElementById('ai-chat-window').classList.remove('hidden');
 
-        document.getElementById('ai-toggle-icon-open').classList.add('hidden');
-        document.getElementById('ai-toggle-icon-close').classList.remove('hidden');
+        openToggleShowIcon(true);
 
         const input = document.getElementById('ai-chat-input');
         if (input) input.focus();
@@ -287,8 +601,7 @@ window.DndAI = (function() {
     function closeChat() {
         isChatOpen = false;
         document.getElementById('ai-chat-window').classList.add('hidden');
-        document.getElementById('ai-toggle-icon-open').classList.remove('hidden');
-        document.getElementById('ai-toggle-icon-close').classList.add('hidden');
+        openToggleShowIcon(false);
     }
 
     // Mở popup CSKH
@@ -300,15 +613,13 @@ window.DndAI = (function() {
         document.getElementById('ai-chat-window').classList.add('hidden');
         document.getElementById('cskh-window').classList.remove('hidden');
 
-        document.getElementById('ai-toggle-icon-open').classList.add('hidden');
-        document.getElementById('ai-toggle-icon-close').classList.remove('hidden');
+        openToggleShowIcon(true);
     }
 
     function closeCSKH() {
         isCSKHOpen = false;
         document.getElementById('cskh-window').classList.add('hidden');
-        document.getElementById('ai-toggle-icon-open').classList.remove('hidden');
-        document.getElementById('ai-toggle-icon-close').classList.add('hidden');
+        openToggleShowIcon(false);
     }
 
     function toggleChat() {
@@ -426,6 +737,8 @@ window.DndAI = (function() {
 
     function clearChat() {
         const container = document.getElementById('ai-chat-messages');
+        lastAnnouncedProductId = null;
+        activeContextBubble = null;
         container.innerHTML = `
             <div class="flex gap-2.5 items-start">
                 <div class="w-7 h-7 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs text-xs">
@@ -436,6 +749,10 @@ window.DndAI = (function() {
                 </div>
             </div>
         `;
+        renderQuickPrompts(currentProductData);
+        if (currentProductData) {
+            announceProductContext(currentProductData);
+        }
     }
 
     function scrollToBottom() {
@@ -469,7 +786,9 @@ window.DndAI = (function() {
         sendPrompt,
         handleSubmit,
         clearChat,
-        setProductContext
+        setProductContext,
+        openWithProduct,
+        clearProductContext
     };
 })();
 window.SmartTechAI = window.DndAI;

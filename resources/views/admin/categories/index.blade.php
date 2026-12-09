@@ -73,7 +73,8 @@
                         </div>
                     </form>
                     <div class="flex items-center justify-between gap-3 border-t border-slate-100 pt-3 lg:border-0 lg:pt-0">
-                        <span class="text-xs text-slate-500">{{ $category->products_count }} SP · {{ $category->children->count() }} mục con</span>
+                        @php($totalCategoryProducts = $category->products_count + $category->children->sum('products_count'))
+                        <span class="text-xs text-slate-500">{{ $totalCategoryProducts }} SP · {{ $category->children->count() }} mục con</span>
                         <form method="POST" action="{{ route('admin.categories.destroy', $category) }}" onsubmit="return confirm('Xóa danh mục [{{ $category->name }}]?')">
                             @csrf
                             @method('DELETE')

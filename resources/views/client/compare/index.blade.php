@@ -138,9 +138,25 @@
                                     @endif
                                 </div>
 
-                                <button 
-                                    type="button" 
-                                    onclick="window.SmartTechAI && window.SmartTechAI.setProductContext({{ $product['id'] }}); window.SmartTechAI && window.SmartTechAI.openChat();"
+                                @php
+                                    $aiProductPayload = [
+                                        'id' => $product['id'],
+                                        'name' => $product['name'],
+                                        'brand' => $product['brand'],
+                                        'price_formatted' => number_format($product['current_price'], 0, ',', '.').'đ',
+                                        'image_url' => $product['image_url'],
+                                        'url' => route('products.show', $product['slug']),
+                                        'screen_size' => $product['screen_size'] ?? null,
+                                        'weight_grams' => $product['weight_grams'] ?? null,
+                                        'battery_mah' => $product['battery_mah'] ?? null,
+                                        'battery_wh' => $product['battery_wh'] ?? null,
+                                        'warranty_months' => $product['warranty_months'] ?? 12,
+                                    ];
+                                @endphp
+                                <button
+                                    type="button"
+                                    data-ai-product="{{ json_encode($aiProductPayload, JSON_UNESCAPED_UNICODE) }}"
+                                    onclick="window.SmartTechAI && window.SmartTechAI.openWithProduct(JSON.parse(this.dataset.aiProduct));"
                                     class="w-full py-2 px-4 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-bold text-xs shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                                 >
                                     <i class="fa-solid fa-sparkles text-[11px]"></i>
