@@ -29,7 +29,7 @@ class AiAssistantController extends Controller
         $userId = $request->user()?->id;
 
         $product = ! empty($validated['product_id'])
-            ? Product::find($validated['product_id'])
+            ? Product::with(['brand', 'category', 'productSpecifications.specification'])->find($validated['product_id'])
             : null;
 
         $reply = $this->geminiService->chatWithContext(
@@ -43,6 +43,56 @@ class AiAssistantController extends Controller
             'success' => true,
             'reply' => $reply,
             'session_id' => $sessionId,
+        ]);
+    }
+
+    /**
+     * API lấy thông tin tóm tắt của sản phẩm để hiển thị ngữ cảnh trong khung chat AI
+     */
+    public function productContext(int $productId): JsonResponse
+    {
+        $product = Product::query()
+            ->with(['brand', 'category', 'images', 'productSpecifications.specification'])
+            ->where('is_active', true)
+            ->findOrFail($productId);
+
+        $specs = $product->productSpecifications
+            ->take(6)
+            ->map(function ($specValue): ?array {
+                $value = trim((string) $specValue->value_text);
+                if ($value === '') {
+                    return null;
+                }
+
+                $unit = $specValue->specification?->unit ? ' '.$specValue->specification->unit : '';
+
+                return [
+                    'name' => (string) ($specValue->specification?->name ?? 'Thông số'),
+                    'value' => $value.$unit,
+                ];
+            })
+            ->filter()
+            ->values()
+            ->all();
+
+        return response()->json([
+            'success' => true,
+            'product' => [
+                'id' => $product->id,
+                'name' => $product->name,
+                'slug' => $product->slug,
+                'url' => route('products.show', $product->slug),
+                'brand' => $product->brand?->name,
+                'category' => $product->category?->name,
+                'price_formatted' => number_format($product->current_price, 0, ',', '.').'đ',
+                'screen_size' => $product->screen_size !== null ? (string) (float) $product->screen_size : null,
+                'weight_grams' => $product->weight_grams,
+                'battery_mah' => $product->battery_mah,
+                'battery_wh' => $product->battery_wh !== null ? (string) (float) $product->battery_wh : null,
+                'warranty_months' => $product->warranty_months,
+                'image_url' => $product->images->first()?->image_url ?? '/images/placeholder.svg',
+                'specs' => $specs,
+            ],
         ]);
     }
 

@@ -18,6 +18,7 @@ Route::post('/payments/sepay/webhook', [SepayWebhookController::class, 'receive'
 
 // Trợ lý AI (Gemini)
 Route::prefix('ai')->group(function () {
+    Route::get('/product-context/{productId}', [AiAssistantController::class, 'productContext'])->whereNumber('productId');
     Route::post('/chat', [AiAssistantController::class, 'chat']);
     Route::post('/summary/{productId}', [AiAssistantController::class, 'summary']);
     Route::post('/generate-description', [AiAssistantController::class, 'generateDescription']);
