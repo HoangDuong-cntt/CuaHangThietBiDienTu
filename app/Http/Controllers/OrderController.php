@@ -6,10 +6,11 @@ use App\Mail\OrderStatusUpdatedMail;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\ProductVariant;
-use App\Services\BranchInventoryService;
-use App\Services\LoyaltyLedgerService;
 use App\Models\StoreSetting;
 use App\Services\AtomicStockService;
+use App\Services\LoyaltyLedgerService;
+use App\Services\LoyaltySettings;
+use App\Services\OrderLoyaltyService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -31,10 +32,14 @@ class OrderController extends Controller
         return view('store.orders.index', ['orders' => $orders]);
     }
 
-    public function show(Request $request, string $orderCode): View
-    {
+    public function show(
+        Request $request,
+        string $orderCode,
+        OrderLoyaltyService $orderLoyaltyService,
+        LoyaltySettings $loyaltySettings,
+    ): View {
         $order = Order::query()
-            ->with(['items.variant.product', 'items.review', 'statusHistories'])
+            ->with(['items.variant.product', 'items.review', 'statusHistories', 'loyaltyPointTransactions', 'user'])
             ->where('order_code', $orderCode)
             ->where('user_id', $request->user()->getKey())
             ->firstOrFail();
@@ -42,6 +47,12 @@ class OrderController extends Controller
         $bankTransferDetails = $order->payment_method === 'bank_transfer'
             ? StoreSetting::bankTransferDetails()
             : null;
+        $redeemedPoints = abs((int) $order->loyaltyPointTransactions->where('type', 'redeem')->sum('points'));
+        $earnedTransaction = $order->loyaltyPointTransactions->firstWhere('type', 'earn_pending');
+        $earnedPoints = $earnedTransaction ? (int) $earnedTransaction->points : 0;
+        $estimatedPoints = ($earnedTransaction === null && $order->status !== 'cancelled')
+            ? $orderLoyaltyService->estimatePointsForOrder($order)
+            : 0;
 
         return view('store.orders.show', [
             'order' => $order,
@@ -51,6 +62,11 @@ class OrderController extends Controller
                 && Storage::disk('public')->exists($bankTransferDetails['qr_image_path'])
                     ? asset('storage/'.$bankTransferDetails['qr_image_path'])
                     : null,
+            'redeemedPoints' => $redeemedPoints,
+            'earnedTransaction' => $earnedTransaction,
+            'earnedPoints' => $earnedPoints,
+            'estimatedPoints' => $estimatedPoints,
+            'loyaltyPendingDays' => $loyaltySettings->all()['pending_days'],
         ]);
     }
 

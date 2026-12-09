@@ -263,6 +263,40 @@ class CartAndCheckoutTest extends TestCase
         $this->assertSame(20000, $user->loyaltyMembership()->value('available_points'));
     }
 
+    public function test_checkout_rejects_redeeming_pending_points_or_exceeding_available_balance(): void
+    {
+        $variant = $this->createVariant(stock: 5);
+        $user = User::factory()->create();
+        $cart = Cart::query()->create(['user_id' => $user->id]);
+        $cart->items()->create([
+            'product_variant_id' => $variant->id,
+            'quantity' => 1,
+        ]);
+
+        $ledger = app(LoyaltyLedgerService::class);
+        $ledger->awardPending($user, 1000, 'seed:pending-only', availableAt: now()->addDays(7));
+
+        $this->actingAs($user)
+            ->from(route('checkout.create'))
+            ->post(route('checkout.store'), [
+                'receiver_name' => 'Nguyen Van A',
+                'receiver_phone' => '0900000000',
+                'province' => 'TP HCM',
+                'district' => 'Quan 1',
+                'ward' => 'Ben Nghe',
+                'street_address' => '1 Nguyen Hue',
+                'shipping_method' => 'standard',
+                'payment_method' => 'cod',
+                'points_to_use' => 100,
+            ])
+            ->assertRedirect(route('checkout.create'))
+            ->assertSessionHasErrors('points_to_use');
+
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertSame(1000, $user->loyaltyMembership()->value('pending_points'));
+        $this->assertSame(0, $user->loyaltyMembership()->value('available_points'));
+    }
+
     public function test_checkout_applies_a_coupon_and_records_its_discount_on_the_order(): void
     {
         Mail::fake();

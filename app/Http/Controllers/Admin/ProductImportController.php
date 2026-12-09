@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\ProductImage;
 use App\Models\ProductVariant;
 use App\Services\ProductSpreadsheetService;
 use Illuminate\Http\RedirectResponse;
@@ -85,7 +86,7 @@ class ProductImportController extends Controller
         foreach ($rows as $index => &$row) {
             $row['mode'] = $validated['rows'][$index]['mode'] ?? ($row['mode'] ?? 'skip');
             foreach (($validated['rows'][$index] ?? []) as $column => $value) {
-                if (is_int($column) && $column >= 0 && $column < 16 && is_string($value)) {
+                if (is_int($column) && $column >= 0 && $column < count(ProductSpreadsheetService::HEADERS) && is_string($value)) {
                     $row['values'][$column] = $value;
                 }
             }
@@ -169,7 +170,8 @@ class ProductImportController extends Controller
         $skuCounts = collect($rows)->countBy(fn (array $row): string => mb_strtolower(trim($row['values'][2] ?? '')));
 
         return array_map(function (array $row) use ($categories, $brands, $skuCounts): array {
-            $row['values'] = array_pad(array_slice($row['values'], 0, 16), 16, '');
+            $columnCount = count(ProductSpreadsheetService::HEADERS);
+            $row['values'] = array_pad(array_slice($row['values'], 0, $columnCount), $columnCount, '');
             $data = $this->mapRow($row['values']);
             $existing = $data['sku'] === '' ? null : Product::where('sku_master', $data['sku'])->first();
             $mode = $row['mode'] ?? 'skip';
@@ -236,9 +238,6 @@ class ProductImportController extends Controller
             if ($data['active'] !== null && ! in_array($this->normalize($data['active']), ['có', 'không', 'yes', 'no'], true)) {
                 $error('Đang hiển thị / kinh doanh', 'Chỉ chấp nhận Có hoặc Không.');
             }
-            if ($data['ai'] !== null && json_decode($data['ai'], true) === null && json_last_error() !== JSON_ERROR_NONE) {
-                $error('Tóm tắt AI', 'JSON không hợp lệ.');
-            }
             if (! $existing && ProductVariant::where('sku', $this->variantSku($data['sku']))->exists()) {
                 $error('SKU sản phẩm', 'SKU biến thể mặc định đã được sử dụng; hãy đổi SKU sản phẩm.');
             }
@@ -256,20 +255,26 @@ class ProductImportController extends Controller
     {
         $read = fn (int $i): string => trim($v[$i] ?? '');
 
-        return ['name' => $read(0), 'slug' => $read(1), 'sku' => $read(2), 'category' => $read(3), 'brand' => $read(4), 'base_price' => $read(5), 'sale_price' => $read(6) === '' ? null : $read(6), 'warranty' => $read(7) === '' ? null : $read(7), 'weight' => $read(8) === '' ? null : $read(8), 'mah' => $read(9) === '' ? null : $read(9), 'wh' => $read(10) === '' ? null : $read(10), 'screen' => $read(11) === '' ? null : $read(11), 'sold' => $read(12) === '' ? null : $read(12), 'active' => $read(13) === '' ? null : $read(13), 'description' => $read(14) === '' ? null : $read(14), 'ai' => $read(15) === '' ? null : $read(15)];
+        return ['name' => $read(0), 'slug' => $read(1), 'sku' => $read(2), 'category' => $read(3), 'brand' => $read(4), 'base_price' => $read(5), 'sale_price' => $read(6) === '' ? null : $read(6), 'warranty' => $read(7) === '' ? null : $read(7), 'weight' => $read(8) === '' ? null : $read(8), 'mah' => $read(9) === '' ? null : $read(9), 'wh' => $read(10) === '' ? null : $read(10), 'screen' => $read(11) === '' ? null : $read(11), 'sold' => $read(12) === '' ? null : $read(12), 'active' => $read(13) === '' ? null : $read(13)];
     }
 
     /** @param array<string, mixed> $d */
     private function createProduct(array $d, int $categoryId, ?int $brandId): void
     {
-        $product = Product::create(['name' => $d['name'], 'slug' => $this->uniqueSlug($d['slug'] ?: Str::slug($d['name'])), 'sku_master' => $d['sku'], 'category_id' => $categoryId, 'brand_id' => $brandId, 'base_price' => $d['base_price'], 'sale_price' => $d['sale_price'], 'warranty_months' => $d['warranty'] ?? 12, 'weight_grams' => $d['weight'], 'battery_mah' => $d['mah'], 'battery_wh' => $d['wh'], 'screen_size' => $d['screen'], 'total_sold' => $d['sold'] ?? 0, 'is_active' => $this->isActive($d['active']), 'description' => $d['description'], 'ai_summary' => $d['ai'] === null ? null : json_decode($d['ai'], true, 512, JSON_THROW_ON_ERROR)]);
-        $product->variants()->create(['sku' => $this->variantSku($d['sku']), 'price' => $d['base_price'], 'sale_price' => $d['sale_price'], 'stock_quantity' => 0, 'low_stock_threshold' => 5, 'is_active' => $this->isActive($d['active'])]);
+        $product = Product::create(['name' => $d['name'], 'slug' => $this->uniqueSlug($d['slug'] ?: Str::slug($d['name'])), 'sku_master' => $d['sku'], 'category_id' => $categoryId, 'brand_id' => $brandId, 'base_price' => $d['base_price'], 'sale_price' => $d['sale_price'], 'warranty_months' => $d['warranty'] ?? 12, 'weight_grams' => $d['weight'], 'battery_mah' => $d['mah'], 'battery_wh' => $d['wh'], 'screen_size' => $d['screen'], 'total_sold' => $d['sold'] ?? 0, 'is_active' => $this->isActive($d['active'])]);
+        $variant = $product->variants()->create(['sku' => $this->variantSku($d['sku']), 'price' => $d['base_price'], 'sale_price' => $d['sale_price'], 'stock_quantity' => 0, 'low_stock_threshold' => 5, 'is_active' => $this->isActive($d['active'])]);
+        $product->images()->create([
+            'variant_id' => $variant->id,
+            'image_url' => ProductImage::defaultCatalogImageForCategory(Category::find($categoryId)),
+            'angle_type' => 'main',
+            'sort_order' => 1,
+        ]);
     }
 
     /** @param array<string, mixed> $d */
     private function updateProduct(Product $product, array $d, ?int $categoryId, ?int $brandId): void
     {
-        foreach (['name' => 'name', 'base_price' => 'base_price', 'sale_price' => 'sale_price', 'weight' => 'weight_grams', 'mah' => 'battery_mah', 'wh' => 'battery_wh', 'screen' => 'screen_size', 'sold' => 'total_sold', 'description' => 'description'] as $input => $field) {
+        foreach (['name' => 'name', 'base_price' => 'base_price', 'sale_price' => 'sale_price', 'weight' => 'weight_grams', 'mah' => 'battery_mah', 'wh' => 'battery_wh', 'screen' => 'screen_size', 'sold' => 'total_sold'] as $input => $field) {
             if ($d[$input] !== null && $d[$input] !== '') {
                 $product->{$field} = $d[$input];
             }
@@ -282,9 +287,6 @@ class ProductImportController extends Controller
         }
         if ($d['active'] !== null) {
             $product->is_active = $this->isActive($d['active']);
-        }
-        if ($d['ai'] !== null) {
-            $product->ai_summary = json_decode($d['ai'], true, 512, JSON_THROW_ON_ERROR);
         }
         if ($d['category'] !== '') {
             $product->category_id = $categoryId;
