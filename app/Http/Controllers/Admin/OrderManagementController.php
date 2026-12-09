@@ -497,7 +497,8 @@ class OrderManagementController extends Controller
 
             $order->forceFill([
                 'payment_status' => 'refunded',
-            ]);
+                'version' => ((int) $order->version) + 1,
+            ])->save();
             app(LoyaltyLedgerService::class)->refundOrderRedemptions($order);
         }, attempts: 3);
 

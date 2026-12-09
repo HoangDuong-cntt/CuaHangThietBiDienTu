@@ -17,6 +17,7 @@
         @endif
         <form class="tracking-form" action="{{ route('warranty.lookup') }}" method="POST">
             @csrf
+            <x-honeypot suffix="warranty" />
             <label class="field-label" for="order_code">Mã đơn hàng</label>
             <input id="order_code" name="order_code" value="{{ old('order_code') }}" placeholder="VD: ORD-2026-..." required>
             <label class="field-label" for="receiver_phone">Số điện thoại nhận hàng</label>

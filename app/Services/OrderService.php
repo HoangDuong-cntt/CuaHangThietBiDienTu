@@ -126,12 +126,47 @@ class OrderService
                     );
                 }
 
+                $pointsToUse = (int) ($checkoutData['points_to_use'] ?? 0);
+                $loyaltyDiscountMinorUnits = 0;
+
+                if ($pointsToUse < 0) {
+                    throw ValidationException::withMessages([
+                        'points_to_use' => 'Số điểm sử dụng không hợp lệ.',
+                    ]);
+                }
+
+                if ($pointsToUse > 0) {
+                    $membership = $this->loyaltyLedgerService->lockMembership($user);
+                    $loyaltyRules = $this->loyaltySettings->all();
+                    $pointValueVnd = $loyaltyRules['point_value_vnd'];
+                    $maximumRedeemablePoints = $this->loyaltyPointCalculator->maximumRedeemablePoints(
+                        intdiv(max(0, $subtotalMinorUnits - $discountMinorUnits), 100),
+                        $membership->available_points,
+                        $loyaltyRules['maximum_redemption_percent'],
+                        $pointValueVnd,
+                    );
+
+                    if ($pointsToUse > $maximumRedeemablePoints) {
+                        throw ValidationException::withMessages([
+                            'points_to_use' => 'Số điểm vượt số dư hoặc giới hạn đổi điểm 10% tiền hàng của đơn.',
+                        ]);
+                    }
+
+                    $loyaltyDiscountMinorUnits = $this->loyaltyPointCalculator->discountForPoints(
+                        $pointsToUse,
+                        $pointValueVnd,
+                    ) * 100;
+                }
+
                 $itemsForBranch = collect($lockedItems)->map(static fn (array $row): array => [
                     'variant' => $row[1],
                     'quantity' => $row[0]->quantity,
                 ]);
 
                 $weightGrams = $this->shippingService->calculateWeightGrams($itemsForBranch);
+                $preferredBranchId = isset($checkoutData['branch_id']) && $checkoutData['branch_id'] !== ''
+                    ? (int) $checkoutData['branch_id']
+                    : null;
                 $branch = $reservedBranchId !== null
                     ? Branch::query()->active()->find($reservedBranchId)
                     : $this->shippingService->resolveBestBranch(
@@ -147,104 +182,12 @@ class OrderService
                     ]);
                 }
 
-                $discountMinorUnits = $this->toMinorUnits(
-                    number_format($couponResult->discountAmount, 2, '.', ''),
-                );
-            }
-
-            $pointsToUse = (int) ($checkoutData['points_to_use'] ?? 0);
-            $loyaltyDiscountMinorUnits = 0;
-
-            if ($pointsToUse < 0) {
-                throw ValidationException::withMessages([
-                    'points_to_use' => 'Số điểm sử dụng không hợp lệ.',
-                ]);
-            }
-
-            if ($pointsToUse > 0) {
-                $membership = $this->loyaltyLedgerService->lockMembership($user);
-                $loyaltyRules = $this->loyaltySettings->all();
-                $pointValueVnd = $loyaltyRules['point_value_vnd'];
-                $maximumRedeemablePoints = $this->loyaltyPointCalculator->maximumRedeemablePoints(
-                    intdiv(max(0, $subtotalMinorUnits - $discountMinorUnits), 100),
-                    $membership->available_points,
-                    $loyaltyRules['maximum_redemption_percent'],
-                    $pointValueVnd,
-                );
-
-                if ($pointsToUse > $maximumRedeemablePoints) {
-                    throw ValidationException::withMessages([
-                        'points_to_use' => 'Số điểm vượt số dư hoặc giới hạn đổi điểm 10% tiền hàng của đơn.',
-                    ]);
-                }
-
-                $loyaltyDiscountMinorUnits = $this->loyaltyPointCalculator->discountForPoints(
-                    $pointsToUse,
-                    $pointValueVnd,
-                ) * 100;
-            }
-
-            $itemsForBranch = collect($lockedItems)->map(static fn (array $row): array => [
-                'variant' => $row[1],
-                'quantity' => $row[0]->quantity,
-            ]);
-
-            $weightGrams = $this->shippingService->calculateWeightGrams($itemsForBranch);
-            $preferredBranchId = isset($checkoutData['branch_id']) && $checkoutData['branch_id'] !== ''
-                ? (int) $checkoutData['branch_id']
-                : null;
-            $branch = $this->shippingService->resolveBestBranch(
-                $address['province'],
-                $itemsForBranch,
-                $preferredBranchId,
-                $this->branchInventoryService,
-            );
-
-            $shippingQuote = $this->shippingService->calculateForMethod(
-                $checkoutData['shipping_method'],
-                $address['province'],
-                $weightGrams,
-                (float) $this->fromMinorUnits($subtotalMinorUnits),
-                $branch,
-            );
-
-            $shippingFeeMinorUnits = $shippingQuote['fee'] * 100;
-            $order = Order::query()->create([
-                'order_code' => 'ST'.now()->format('ymd').Str::upper(Str::random(8)),
-                'user_id' => $user->getKey(),
-                'branch_id' => $branch?->id,
-                'receiver_name' => $address['receiver_name'],
-                'receiver_phone' => $address['receiver_phone'],
-                'shipping_address' => $address['shipping_address'],
-                'shipping_method' => $shippingQuote['label'],
-                'coupon_id' => $couponResult?->couponId,
-                'note' => $checkoutData['note'] ?? null,
-                'subtotal' => $this->fromMinorUnits($subtotalMinorUnits),
-                'discount_amount' => $this->fromMinorUnits($discountMinorUnits),
-                'loyalty_discount_amount' => $this->fromMinorUnits($loyaltyDiscountMinorUnits),
-                'shipping_fee' => $this->fromMinorUnits($shippingFeeMinorUnits),
-                'total_amount' => $this->fromMinorUnits(
-                    $subtotalMinorUnits - $discountMinorUnits - $loyaltyDiscountMinorUnits + $shippingFeeMinorUnits,
-                ),
-                'status' => 'pending',
-                'payment_method' => $checkoutData['payment_method'] ?? 'cod',
-                'payment_status' => 'unpaid',
-            ]);
-
-            if ($pointsToUse > 0) {
-                $this->loyaltyLedgerService->redeem(
-                    $user,
-                    $pointsToUse,
-                    'order:'.$order->id.':redeem',
-                    $order,
-                );
-            }
-
-            if ($couponResult instanceof CouponCalculationResult && $couponResult->couponId !== null) {
-                $this->couponService->consumeCoupon(
-                    $couponResult->couponId,
-                    (int) $user->getKey(),
-                    (int) $order->getKey(),
+                $shippingQuote = $this->shippingService->calculateForMethod(
+                    $checkoutData['shipping_method'],
+                    $address['province'],
+                    $weightGrams,
+                    (float) $this->fromMinorUnits($subtotalMinorUnits),
+                    $branch,
                 );
 
                 $shippingFeeMinorUnits = $shippingQuote['fee'] * 100;
@@ -260,14 +203,24 @@ class OrderService
                     'note' => $checkoutData['note'] ?? null,
                     'subtotal' => $this->fromMinorUnits($subtotalMinorUnits),
                     'discount_amount' => $this->fromMinorUnits($discountMinorUnits),
+                    'loyalty_discount_amount' => $this->fromMinorUnits($loyaltyDiscountMinorUnits),
                     'shipping_fee' => $this->fromMinorUnits($shippingFeeMinorUnits),
                     'total_amount' => $this->fromMinorUnits(
-                        $subtotalMinorUnits - $discountMinorUnits + $shippingFeeMinorUnits,
+                        $subtotalMinorUnits - $discountMinorUnits - $loyaltyDiscountMinorUnits + $shippingFeeMinorUnits,
                     ),
                     'status' => 'pending',
                     'payment_method' => $checkoutData['payment_method'] ?? 'cod',
                     'payment_status' => 'unpaid',
                 ]);
+
+                if ($pointsToUse > 0) {
+                    $this->loyaltyLedgerService->redeem(
+                        $user,
+                        $pointsToUse,
+                        'order:'.$order->id.':redeem',
+                        $order,
+                    );
+                }
 
                 if ($couponResult instanceof CouponCalculationResult && $couponResult->couponId !== null) {
                     $this->couponService->consumeCoupon(

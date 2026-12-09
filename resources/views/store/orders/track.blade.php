@@ -17,6 +17,7 @@
         @endif
         <form class="tracking-form" action="{{ route('orders.track') }}" method="POST">
             @csrf
+            <x-honeypot suffix="track" />
             <label class="field-label" for="order_code">Mã đơn hàng</label>
             <input id="order_code" name="order_code" value="{{ old('order_code') }}" placeholder="VD: ORD-2026-..." required>
             <label class="field-label" for="receiver_phone">Số điện thoại nhận hàng</label>

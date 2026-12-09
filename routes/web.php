@@ -60,7 +60,7 @@ Route::get('/tech-corner/{slug}', [TechCornerController::class, 'show'])->name('
 // =========================================================================
 Route::prefix('api')->group(function () {
     // Trợ lý AI (Gemini)
-    Route::prefix('ai')->group(function () {
+    Route::prefix('ai')->middleware('throttle:ai-assistant')->group(function () {
         Route::post('/chat', [AiAssistantController::class, 'chat']);
         Route::post('/summary-preview', [AiAssistantController::class, 'previewSummary']);
         Route::post('/summary/{productId}', [AiAssistantController::class, 'summary']);
@@ -68,7 +68,7 @@ Route::prefix('api')->group(function () {
     });
 
     // Tìm kiếm, Bộ lọc & So sánh
-    Route::prefix('products')->group(function () {
+    Route::prefix('products')->middleware('throttle:catalog-search')->group(function () {
         Route::get('/autocomplete', [CatalogController::class, 'autocomplete']);
         Route::get('/featured-tabs', [CatalogController::class, 'apiFeaturedTabs']);
         Route::get('/filter', [CatalogController::class, 'filterJson']);
@@ -78,25 +78,41 @@ Route::prefix('api')->group(function () {
 
     // Yêu thích (Wishlist) & Xem gần đây (Recently Viewed)
     Route::get('/wishlist', [CatalogController::class, 'getWishlist']);
-    Route::post('/wishlist/toggle', [CatalogController::class, 'toggleWishlist']);
-    Route::post('/recently-viewed/record', [CatalogController::class, 'recordRecentlyViewed']);
+    Route::post('/wishlist/toggle', [CatalogController::class, 'toggleWishlist'])
+        ->middleware('throttle:cart-actions');
+    Route::post('/recently-viewed/record', [CatalogController::class, 'recordRecentlyViewed'])
+        ->middleware('throttle:cart-actions');
     Route::get('/recently-viewed', [CatalogController::class, 'getRecentlyViewed']);
 
     // Động cơ Khuyến mãi (Voucher / Coupon API cho Giỏ hàng & Checkout)
-    Route::post('/coupons/apply', [CouponApiController::class, 'apply'])->name('api.coupons.apply');
+    Route::post('/coupons/apply', [CouponApiController::class, 'apply'])
+        ->middleware('throttle:coupon-check')
+        ->name('api.coupons.apply');
 });
 
 // =========================================================================
 // PHÂN HỆ GIỎ HÀNG, THANH TOÁN & ĐƠN HÀNG (THÀNH VIÊN 4)
 // =========================================================================
 Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
-Route::post('/cart/add', [CartController::class, 'add'])->name('cart.add');
-Route::patch('/cart/items/{variantId}', [CartController::class, 'update'])->whereNumber('variantId')->name('cart.items.update');
-Route::delete('/cart/items/{variantId}', [CartController::class, 'remove'])->whereNumber('variantId')->name('cart.items.destroy');
+Route::post('/cart/add', [CartController::class, 'add'])
+    ->middleware('throttle:cart-actions')
+    ->name('cart.add');
+Route::patch('/cart/items/{variantId}', [CartController::class, 'update'])
+    ->whereNumber('variantId')
+    ->middleware('throttle:cart-actions')
+    ->name('cart.items.update');
+Route::delete('/cart/items/{variantId}', [CartController::class, 'remove'])
+    ->whereNumber('variantId')
+    ->middleware('throttle:cart-actions')
+    ->name('cart.items.destroy');
 Route::get('/orders/track', [OrderController::class, 'trackingForm'])->name('orders.track.form');
-Route::post('/orders/track', [OrderController::class, 'track'])->name('orders.track');
+Route::post('/orders/track', [OrderController::class, 'track'])
+    ->middleware(['antispam', 'throttle:order-lookup'])
+    ->name('orders.track');
 Route::get('/warranty', [OrderController::class, 'warrantyForm'])->name('warranty.form');
-Route::post('/warranty', [OrderController::class, 'warrantyLookup'])->name('warranty.lookup');
+Route::post('/warranty', [OrderController::class, 'warrantyLookup'])
+    ->middleware(['antispam', 'throttle:order-lookup'])
+    ->name('warranty.lookup');
 Route::get('/payments/vnpay/return', [PaymentController::class, 'returned'])->name('payments.vnpay.return');
 Route::get('/payments/vnpay/ipn', [PaymentController::class, 'ipn'])->name('payments.vnpay.ipn');
 
@@ -106,17 +122,25 @@ Route::get('/payments/vnpay/ipn', [PaymentController::class, 'ipn'])->name('paym
 Route::middleware('guest')->group(function () {
     // Đăng nhập
     Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
-    Route::post('/login', [LoginController::class, 'login'])->name('login.post');
+    Route::post('/login', [LoginController::class, 'login'])
+        ->middleware('antispam')
+        ->name('login.post');
 
     // Đăng ký
     Route::get('/register', [RegisterController::class, 'showRegistrationForm'])->name('register');
-    Route::post('/register', [RegisterController::class, 'register'])->name('register.post');
+    Route::post('/register', [RegisterController::class, 'register'])
+        ->middleware(['antispam', 'throttle:auth-register'])
+        ->name('register.post');
 
     // Quên & Đặt lại mật khẩu
     Route::get('/forgot-password', [ForgotPasswordController::class, 'showLinkRequestForm'])->name('password.request');
-    Route::post('/forgot-password', [ForgotPasswordController::class, 'sendResetLinkEmail'])->name('password.email');
+    Route::post('/forgot-password', [ForgotPasswordController::class, 'sendResetLinkEmail'])
+        ->middleware(['antispam', 'throttle:auth-password-reset'])
+        ->name('password.email');
     Route::get('/reset-password/{token}', [ResetPasswordController::class, 'showResetForm'])->name('password.reset');
-    Route::post('/reset-password', [ResetPasswordController::class, 'reset'])->name('password.update');
+    Route::post('/reset-password', [ResetPasswordController::class, 'reset'])
+        ->middleware(['antispam', 'throttle:auth-password-reset'])
+        ->name('password.update');
 
     // Đăng nhập qua mạng xã hội (Google OAuth2)
     Route::get('/auth/google', [GoogleController::class, 'redirectToGoogle'])->name('login.google');
@@ -150,16 +174,26 @@ Route::middleware('auth')->group(function () {
     // Checkout & Đơn hàng người dùng
     Route::get('/checkout', [CheckoutController::class, 'create'])->name('checkout.create');
     Route::post('/checkout/shipping-quote', [CheckoutController::class, 'shippingQuote'])->name('checkout.shipping-quote');
-    Route::post('/checkout/coupon', [CheckoutController::class, 'applyCoupon'])->name('checkout.coupon.apply');
-    Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store');
+    Route::post('/checkout/coupon', [CheckoutController::class, 'applyCoupon'])
+        ->middleware('throttle:coupon-check')
+        ->name('checkout.coupon.apply');
+    Route::post('/checkout', [CheckoutController::class, 'store'])
+        ->middleware(['antispam', 'throttle:checkout-submit'])
+        ->name('checkout.store');
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{orderCode}', [OrderController::class, 'show'])->name('orders.show');
-    Route::post('/orders/{orderCode}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
-    Route::post('/orders/{orderCode}/payment/retry', [PaymentController::class, 'retry'])->name('orders.payment.retry');
+    Route::post('/orders/{orderCode}/cancel', [OrderController::class, 'cancel'])
+        ->middleware('throttle:checkout-submit')
+        ->name('orders.cancel');
+    Route::post('/orders/{orderCode}/payment/retry', [PaymentController::class, 'retry'])
+        ->middleware('throttle:checkout-submit')
+        ->name('orders.payment.retry');
     Route::get('/loyalty', [LoyaltyController::class, 'show'])->name('loyalty.show');
 
     // Đánh giá sản phẩm (Thành viên 1 - Verified Purchase)
-    Route::post('/reviews', [ReviewController::class, 'store'])->name('reviews.store');
+    Route::post('/reviews', [ReviewController::class, 'store'])
+        ->middleware(['antispam', 'throttle:reviews-submit'])
+        ->name('reviews.store');
 
     // Hồ sơ cá nhân
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');

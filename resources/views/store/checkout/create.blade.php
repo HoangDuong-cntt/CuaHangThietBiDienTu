@@ -39,6 +39,7 @@
     <div class="checkout-layout">
         <form id="checkout-form" class="card checkout-form" action="{{ route('checkout.store') }}" method="POST" novalidate>
             @csrf
+            <x-honeypot suffix="checkout" />
             <section class="form-section">
                 <h2>Địa chỉ nhận hàng</h2>
                 @if ($addresses->isNotEmpty())

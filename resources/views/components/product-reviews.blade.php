@@ -130,6 +130,7 @@
 
             <form action="{{ route('reviews.store') }}" method="POST" enctype="multipart/form-data" class="space-y-5" id="reviewForm">
                 @csrf
+                <x-honeypot suffix="review" />
                 <input type="hidden" name="product_id" value="{{ $product->id }}">
                 <input type="hidden" name="order_item_id" value="{{ $eligibleOrderItem->id }}">
                 <input type="hidden" name="rating" id="selectedRating" value="5">
