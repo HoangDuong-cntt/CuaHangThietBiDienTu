@@ -33,7 +33,11 @@
                         <h2 class="font-bold text-slate-900">{{ $notification->data['title'] ?? 'Thông báo' }}</h2>
                         <p class="mt-1 text-sm text-slate-700">{{ $notification->data['message'] ?? '' }}</p>
                         <p class="mt-2 text-xs text-slate-500">{{ $notification->created_at->format('d/m/Y H:i') }}</p>
-                        @if (isset($notification->data['reminder_type']))
+                        @if (isset($notification->data['url']))
+                            <a href="{{ $notification->data['url'] }}" class="mt-2 inline-block text-sm font-semibold text-blue-700 hover:underline">
+                                Xem chi tiết →
+                            </a>
+                        @elseif (isset($notification->data['reminder_type']))
                             <a href="{{ route('service-requests.create') }}" class="mt-2 inline-block text-sm font-semibold text-blue-700 hover:underline">
                                 Đặt lịch dịch vụ
                             </a>

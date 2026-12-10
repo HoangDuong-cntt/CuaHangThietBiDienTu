@@ -289,6 +289,21 @@
                             </a>
                         @endif
 
+                        @if(auth()->user()->hasPermission('manage_trade_in'))
+                            <a href="{{ route('admin.trade-in.requests.index') }}" class="admin-nav-link {{ request()->routeIs('admin.trade-in.requests.*') ? 'active' : '' }}">
+                                <svg class="w-4 h-4 {{ request()->routeIs('admin.trade-in.requests.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                                </svg>
+                                <span>Phiếu Thu cũ đổi mới</span>
+                            </a>
+                            <a href="{{ route('admin.trade-in.devices.index') }}" class="admin-nav-link {{ request()->routeIs('admin.trade-in.devices.*') ? 'active' : '' }}">
+                                <svg class="w-4 h-4 {{ request()->routeIs('admin.trade-in.devices.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 7h.01M3 3h7l11 11-7 7L3 10V3z"/>
+                                </svg>
+                                <span>Bảng giá Thu cũ</span>
+                            </a>
+                        @endif
+
                     </div>
                 @endif
 
