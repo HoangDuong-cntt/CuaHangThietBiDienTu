@@ -134,8 +134,14 @@ class ProductManagementController extends Controller
         $submittedVariantIds = collect($validated['variants'])->pluck('id')->filter()->map(fn ($id): int => (int) $id);
         $removedVariantIds = $product->variants()->whereNotIn('id', $submittedVariantIds)->pluck('id');
 
-        if ($removedVariantIds->isNotEmpty() && DB::table('order_items')->whereIn('product_variant_id', $removedVariantIds)->exists()) {
-            return back()->withInput()->with('error', 'Không thể xóa biến thể đã có trong đơn hàng. Hãy giữ biến thể và tắt trạng thái bán.');
+        if (
+            $removedVariantIds->isNotEmpty()
+            && (
+                DB::table('order_items')->whereIn('product_variant_id', $removedVariantIds)->exists()
+                || DB::table('devices')->whereIn('product_variant_id', $removedVariantIds)->exists()
+            )
+        ) {
+            return back()->withInput()->with('error', 'Không thể xóa biến thể đã có trong đơn hàng hoặc hồ sơ thiết bị. Hãy giữ biến thể và tắt trạng thái bán.');
         }
 
         DB::transaction(function () use ($request, $product, $validated): void {
@@ -158,8 +164,13 @@ class ProductManagementController extends Controller
             ->where('product_variants.product_id', $product->id)
             ->exists();
 
-        if ($hasOrders) {
-            return back()->with('error', 'Sản phẩm đã xuất hiện trong đơn hàng nên không thể xóa. Hãy tắt trạng thái hiển thị thay thế.');
+        $hasDevices = DB::table('devices')
+            ->join('product_variants', 'devices.product_variant_id', '=', 'product_variants.id')
+            ->where('product_variants.product_id', $product->id)
+            ->exists();
+
+        if ($hasOrders || $hasDevices) {
+            return back()->with('error', 'Sản phẩm đã xuất hiện trong đơn hàng hoặc hồ sơ thiết bị nên không thể xóa. Hãy tắt trạng thái hiển thị thay thế.');
         }
 
         $productName = $product->name;
@@ -242,6 +253,7 @@ class ProductManagementController extends Controller
             'base_price' => ['required', 'numeric', 'min:0'],
             'sale_price' => ['nullable', 'numeric', 'min:0', 'lte:base_price'],
             'warranty_months' => ['required', 'integer', 'min:0', 'max:600'],
+            'tracks_devices' => ['nullable', 'boolean'],
             'weight_grams' => ['nullable', 'integer', 'min:0'],
             'battery_mah' => ['nullable', 'integer', 'min:0'],
             'battery_wh' => ['nullable', 'numeric', 'min:0', 'max:9999.99'],
@@ -340,6 +352,7 @@ class ProductManagementController extends Controller
             'base_price' => $validated['base_price'],
             'sale_price' => $validated['sale_price'] ?? null,
             'warranty_months' => $validated['warranty_months'],
+            'tracks_devices' => $request->boolean('tracks_devices'),
             'weight_grams' => $validated['weight_grams'] ?? null,
             'battery_mah' => $validated['battery_mah'] ?? null,
             'battery_wh' => $validated['battery_wh'] ?? null,

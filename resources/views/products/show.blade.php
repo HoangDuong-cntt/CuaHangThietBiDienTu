@@ -107,24 +107,30 @@
 
             <!-- Assurance Cards -->
             <div class="grid grid-cols-2 gap-3 text-xs">
-                <div class="flex items-center gap-2.5 bg-white p-3.5 rounded-2xl border border-slate-200/80">
+                <button type="button"
+                        data-open-warranty-policy
+                        aria-haspopup="dialog"
+                        class="flex w-full cursor-pointer items-center gap-2.5 rounded-2xl border border-slate-200/80 bg-white p-3.5 text-left hover:border-blue-300">
                     <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
                         <i class="fa-solid fa-shield-check text-base"></i>
                     </div>
                     <div>
                         <div class="font-bold text-slate-800">Bảo hành chính hãng</div>
-                        <div class="text-slate-500 text-[11px]">{{ $product->warranty_months > 0 ? $product->warranty_months . ' tháng toàn quốc' : 'Không bảo hành' }}</div>
+                        <div class="text-slate-500 text-[11px]">{{ $product->warranty_months > 0 ? $product->warranty_months . ' tháng' : 'Không bảo hành' }} · Xem chính sách</div>
                     </div>
-                </div>
-                <div class="flex items-center gap-2.5 bg-white p-3.5 rounded-2xl border border-slate-200/80">
+                </button>
+                <button type="button"
+                        data-open-warranty-policy
+                        aria-haspopup="dialog"
+                        class="flex w-full cursor-pointer items-center gap-2.5 rounded-2xl border border-slate-200/80 bg-white p-3.5 text-left hover:border-blue-300">
                     <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
                         <i class="fa-solid fa-arrows-rotate text-base"></i>
                     </div>
                     <div>
-                        <div class="font-bold text-slate-800">1 Đổi 1 trong 30 ngày</div>
-                        <div class="text-slate-500 text-[11px]">Nếu phát sinh lỗi NSX</div>
+                        <div class="font-bold text-slate-800">Điều kiện đổi máy</div>
+                        <div class="text-slate-500 text-[11px]">Xem điều khoản bảo hành</div>
                     </div>
-                </div>
+                </button>
             </div>
         </div>
 
@@ -191,7 +197,12 @@
                     @if($product->battery_mah || $product->battery_wh)
                         <span class="text-slate-600"><i class="fa-solid fa-battery-three-quarters text-slate-400 mr-1"></i> Pin: <strong>{{ $product->battery_mah ? $product->battery_mah . 'mAh' : $product->battery_wh . 'Wh' }}</strong></span>
                     @endif
-                    <span class="font-semibold text-blue-700"><i class="fa-solid fa-shield-halved mr-1"></i> Bảo hành: <strong>{{ $product->warranty_months > 0 ? $product->warranty_months . ' tháng' : 'Không bảo hành' }}</strong></span>
+                    <button type="button"
+                            data-open-warranty-policy
+                            aria-haspopup="dialog"
+                            class="font-semibold text-blue-700 hover:text-blue-900">
+                        <i class="fa-solid fa-shield-halved mr-1"></i> Bảo hành: <strong>{{ $product->warranty_months > 0 ? $product->warranty_months . ' tháng' : 'Không bảo hành' }}</strong>
+                    </button>
                 </div>
 
                 <!-- Live Price Card -->
@@ -502,7 +513,12 @@
                             @endif
                             <div class="px-4 py-2.5 flex justify-between gap-4">
                                 <span class="text-slate-500 font-medium">Thời hạn bảo hành</span>
-                                <span class="text-slate-900 font-bold text-right">{{ $product->warranty_months > 0 ? $product->warranty_months . ' tháng' : 'Không bảo hành' }}</span>
+                                <button type="button"
+                                        data-open-warranty-policy
+                                        aria-haspopup="dialog"
+                                        class="text-right font-bold text-slate-900 hover:text-blue-700">
+                                    {{ $product->warranty_months > 0 ? $product->warranty_months . ' tháng' : 'Không bảo hành' }}
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -536,6 +552,23 @@
             </div>
         </div>
     @endif
+
+    <dialog id="product-warranty-policy"
+            aria-labelledby="product-warranty-policy-title"
+            class="w-[calc(100%-2rem)] max-w-3xl rounded-2xl p-0 shadow-2xl backdrop:bg-slate-950/60">
+        <div class="max-h-[85vh] overflow-y-auto p-4 sm:p-6">
+            <div class="mb-5 flex items-start justify-between gap-4">
+                <h2 id="product-warranty-policy-title" class="text-lg font-bold text-slate-900">Chính sách bảo hành</h2>
+                <button type="button"
+                        data-close-warranty-policy
+                        aria-label="Đóng chính sách bảo hành"
+                        class="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            @include('store.warranty._policy-details', ['policy' => $warrantyPolicy])
+        </div>
+    </dialog>
 
 </div>
 @endsection
@@ -926,5 +959,18 @@
     if (currentVariant) {
         buildGalleryForVariant(currentVariant.id);
     }
+
+    const warrantyPolicyDialog = document.getElementById('product-warranty-policy');
+    document.querySelectorAll('[data-open-warranty-policy]').forEach((button) => {
+        button.addEventListener('click', () => warrantyPolicyDialog?.showModal());
+    });
+    document.querySelector('[data-close-warranty-policy]')?.addEventListener('click', () => {
+        warrantyPolicyDialog?.close();
+    });
+    warrantyPolicyDialog?.addEventListener('click', (event) => {
+        if (event.target === warrantyPolicyDialog) {
+            warrantyPolicyDialog.close();
+        }
+    });
 </script>
 @endpush

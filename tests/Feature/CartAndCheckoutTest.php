@@ -23,6 +23,93 @@ class CartAndCheckoutTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_product_detail_cart_coupon_and_vnpay_sandbox_checkout_flow(): void
+    {
+        Mail::fake();
+        config([
+            'services.vnpay.tmn_code' => 'TEST-MERCHANT',
+            'services.vnpay.hash_secret' => 'TEST-SANDBOX-SECRET',
+            'services.vnpay.payment_url' => 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html',
+            'services.vnpay.return_url' => 'https://example.test/payments/vnpay/return',
+        ]);
+
+        $variant = $this->createVariant(stock: 5);
+        $product = $variant->product;
+        $user = User::factory()->create();
+        $coupon = Coupon::query()->create([
+            'code' => 'TESTFLOW50',
+            'discount_type' => 'fixed_amount',
+            'discount_value' => 50000,
+            'min_order_amount' => 0,
+            'usage_limit' => 5,
+            'usage_limit_per_user' => 1,
+            'used_count' => 0,
+            'starts_at' => now()->subDay(),
+            'expires_at' => now()->addDay(),
+            'is_active' => true,
+        ]);
+
+        $this->get(route('products.show', $product->slug))
+            ->assertOk()
+            ->assertSee($product->name);
+
+        $this->postJson(route('cart.add'), [
+            'variant_id' => $variant->id,
+            'quantity' => 1,
+        ])->assertOk();
+
+        $this->actingAs($user)
+            ->get(route('cart.index'))
+            ->assertOk()
+            ->assertSee($product->name);
+
+        $this->post(route('checkout.coupon.apply'), ['coupon_code' => $coupon->code])
+            ->assertRedirect(route('checkout.create'))
+            ->assertSessionHas('checkout.coupon_code', $coupon->code);
+
+        $this->get(route('checkout.create'))
+            ->assertOk()
+            ->assertSee('Giảm giá · '.$coupon->code);
+
+        $response = $this->post(route('checkout.store'), [
+            'receiver_name' => 'TEST Customer',
+            'receiver_phone' => '0901234567',
+            'province' => 'TP HCM',
+            'district' => 'Quan 1',
+            'ward' => 'Ben Nghe',
+            'street_address' => 'TEST 01 Nguyen Hue',
+            'shipping_method' => 'standard',
+            'payment_method' => 'vnpay',
+        ]);
+        $response->assertStatus(302);
+        $order = Order::query()->sole();
+        $paymentTransaction = $order->paymentTransactions()->sole();
+        $paymentUrl = (string) $response->headers->get('Location');
+
+        $this->assertStringStartsWith('https://sandbox.vnpayment.vn/', $paymentUrl);
+        $this->assertStringContainsString('vnp_SecureHash=', $paymentUrl);
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'payment_method' => 'vnpay',
+            'payment_status' => 'unpaid',
+            'coupon_id' => $coupon->id,
+            'discount_amount' => 50000,
+        ]);
+        $this->assertDatabaseHas('payment_transactions', [
+            'id' => $paymentTransaction->id,
+            'gateway' => 'vnpay',
+            'amount' => $order->total_amount,
+            'status' => 'pending',
+        ]);
+        $this->assertDatabaseHas('branch_inventories', [
+            'branch_id' => $order->branch_id,
+            'product_variant_id' => $variant->id,
+            'stock_quantity' => 4,
+        ]);
+        Mail::assertQueued(OrderConfirmationMail::class, 1);
+        $this->assertFalse(session()->has('checkout.coupon_code'));
+    }
+
     public function test_guest_can_add_a_variant_to_the_session_cart(): void
     {
         $variant = $this->createVariant(stock: 5);
@@ -166,6 +253,10 @@ class CartAndCheckoutTest extends TestCase
             'shipping_fee' => 15000,
             'total_amount' => 24015000,
         ]);
+        $this->assertSame(
+            (int) $variant->product->warranty_months,
+            (int) $order->items()->sole()->warranty_months_snapshot,
+        );
         $this->assertDatabaseMissing('cart_items', ['cart_id' => $cart->id]);
         Mail::assertQueued(OrderConfirmationMail::class);
     }

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Category extends Model
 {
@@ -55,6 +56,22 @@ class Category extends Model
     public function products(): HasMany
     {
         return $this->hasMany(Product::class);
+    }
+
+    /**
+     * @return HasMany<MaintenanceReminderPolicy, $this>
+     */
+    public function maintenanceReminderPolicies(): HasMany
+    {
+        return $this->hasMany(MaintenanceReminderPolicy::class);
+    }
+
+    /**
+     * @return HasOne<WarrantyPolicy, $this>
+     */
+    public function warrantyPolicy(): HasOne
+    {
+        return $this->hasOne(WarrantyPolicy::class);
     }
 
     /**

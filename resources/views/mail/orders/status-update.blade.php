@@ -9,6 +9,19 @@
     <p>Xin chào {{ $order->receiver_name }},</p>
     <p>Đơn hàng <strong>{{ $order->order_code }}</strong> của bạn đã được cập nhật: <strong>{{ $statusLabel }}</strong>.</p>
 
+    @if ($order->status === 'delivered')
+        <h2>Mã bảo hành thiết bị</h2>
+        @foreach ($order->items as $item)
+            @foreach ($item->devices as $device)
+                <p>
+                    {{ $item->product_name }}:
+                    <strong>{{ $device->warranty_code }}</strong>
+                    — <a href="{{ route('warranty.form', ['identifier' => $device->warranty_code]) }}">Tra cứu bảo hành</a>
+                </p>
+            @endforeach
+        @endforeach
+    @endif
+
     @if ($order->status === 'cancelled')
         <p>Lý do hủy: {{ $order->cancel_reason }}</p>
     @endif

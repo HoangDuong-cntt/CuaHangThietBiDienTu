@@ -12,9 +12,11 @@ use App\Models\OrderStatusHistory;
 use App\Models\ProductVariant;
 use App\Services\AtomicStockService;
 use App\Services\BranchInventoryService;
+use App\Services\DeviceRegistrationService;
 use App\Services\LoyaltyLedgerService;
 use App\Services\OrderLoyaltyService;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -63,7 +65,7 @@ class OrderManagementController extends Controller
         $this->authorizeStaff($request);
 
         $order = Order::query()
-            ->with(['user', 'branch', 'items.variant.product', 'statusHistories.changedBy', 'paymentTransactions'])
+            ->with(['user', 'branch', 'items.variant.product', 'items.devices', 'statusHistories.changedBy', 'paymentTransactions'])
             ->where('order_code', $orderCode)
             ->firstOrFail();
 
@@ -78,7 +80,7 @@ class OrderManagementController extends Controller
         $this->authorizeStaff($request);
 
         $order = Order::query()
-            ->with(['user', 'branch', 'items.variant.product'])
+            ->with(['user', 'branch', 'items.variant.product', 'items.devices'])
             ->where('order_code', $orderCode)
             ->firstOrFail();
 
@@ -241,7 +243,7 @@ class OrderManagementController extends Controller
         $this->authorizeStaff($request);
 
         $order = Order::query()
-            ->with(['user', 'items', 'statusHistories'])
+            ->with(['user', 'items.devices', 'statusHistories'])
             ->where('order_code', $orderCode)
             ->firstOrFail();
 
@@ -250,8 +252,11 @@ class OrderManagementController extends Controller
             ->download('invoice-'.$order->order_code.'.pdf');
     }
 
-    public function updateStatus(Request $request, string $orderCode): RedirectResponse
-    {
+    public function updateStatus(
+        Request $request,
+        string $orderCode,
+        DeviceRegistrationService $deviceRegistrationService,
+    ): RedirectResponse {
         $this->authorizeStaff($request);
 
         $validated = $request->validate([
@@ -259,7 +264,12 @@ class OrderManagementController extends Controller
             'cancel_reason' => ['required_if:status,cancelled', 'nullable', 'string', 'max:255'],
         ]);
 
-        $order = DB::transaction(function () use ($request, $orderCode, $validated): Order {
+        $order = DB::transaction(function () use (
+            $request,
+            $orderCode,
+            $validated,
+            $deviceRegistrationService,
+        ): Order {
             $order = Order::query()
                 ->where('order_code', $orderCode)
                 ->lockForUpdate()
@@ -321,20 +331,18 @@ class OrderManagementController extends Controller
                 $order->completed_at = now();
             }
 
-            if ($nextStatus === 'delivered') {
-                $deliveredAt = now();
-                $order->delivered_at = $deliveredAt;
-
-                foreach ($order->items()->with('variant.product')->get() as $item) {
-                    $item->update([
-                        'warranty_expires_at' => $deliveredAt
-                            ->copy()
-                            ->addMonths($item->variant->product->warranty_months)
-                            ->toDateString(),
-                    ]);
+            if (in_array($nextStatus, ['delivered', 'completed'], true)) {
+                $deliveredAt = $order->delivered_at ?? now();
+                if ($nextStatus === 'delivered') {
+                    $order->delivered_at = $deliveredAt;
                 }
+                $deviceRegistrationService->registerDeliveredOrderDevices(
+                    $order,
+                    $request->user(),
+                    CarbonImmutable::instance($deliveredAt),
+                );
 
-                if ($order->payment_method === 'cod') {
+                if ($nextStatus === 'delivered' && $order->payment_method === 'cod') {
                     $order->payment_status = 'paid';
                 }
             }
@@ -362,7 +370,10 @@ class OrderManagementController extends Controller
             app(AtomicStockService::class)->restoreOrderStock($order);
         }
 
-        if (in_array($order->status, ['confirmed', 'cancelled'], true)) {
+        if (
+            in_array($order->status, ['confirmed', 'cancelled', 'delivered'], true)
+            && $order->user?->email !== null
+        ) {
             Mail::to($order->user->email)->queue(new OrderStatusUpdatedMail($order));
         }
 

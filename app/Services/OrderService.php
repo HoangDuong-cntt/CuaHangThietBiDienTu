@@ -257,6 +257,7 @@ class OrderService
                         'quantity' => $cartItem->quantity,
                         'unit_price' => $unitPrice,
                         'total_price' => $this->fromMinorUnits($this->toMinorUnits($unitPrice) * $cartItem->quantity),
+                        'warranty_months_snapshot' => (int) $variant->product->warranty_months,
                         'warranty_expires_at' => null,
                     ]);
                 }
