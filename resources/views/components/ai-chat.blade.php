@@ -198,7 +198,23 @@
         </div>
 
         <!-- Chat Input Footer -->
-        <div class="p-3 bg-white border-t border-slate-100 shrink-0">
+        <div class="p-3 bg-white border-t border-slate-100 shrink-0 space-y-2">
+            <!-- Anti-spam Cooldown Banner (shown only when 429 rate-limited) -->
+            <div id="ai-rate-limit-bar" class="hidden rounded-2xl bg-amber-50 border border-amber-200/90 px-3 py-2 text-[11px] text-amber-800 space-y-1.5" role="status" aria-live="polite">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="flex items-center gap-1.5 font-bold">
+                        <i class="fa-solid fa-shield-halved text-amber-500"></i>
+                        <span>Bảo vệ chống spam</span>
+                    </span>
+                    <span class="font-extrabold tabular-nums text-amber-700">
+                        Thử lại sau <span id="ai-cooldown-seconds">3</span>s
+                    </span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-amber-200/70 overflow-hidden">
+                    <div id="ai-cooldown-progress" class="h-full rounded-full bg-gradient-to-r from-amber-500 to-rose-500 transition-[width] duration-1000 ease-linear" style="width: 100%;"></div>
+                </div>
+            </div>
+
             <form id="ai-chat-form" onsubmit="window.DndAI.handleSubmit(event)" class="flex items-center gap-2">
                 <input 
                     type="text" 
@@ -633,10 +649,83 @@ window.DndAI = (function() {
     }
 
     let isSending = false;
+    let cooldownTimer = null;
+    let cooldownRemaining = 0;
+
+    function startAiCooldown(seconds) {
+        const total = Math.max(1, parseInt(seconds, 10) || 3);
+        cooldownRemaining = total;
+
+        const bar = document.getElementById('ai-rate-limit-bar');
+        const secEl = document.getElementById('ai-cooldown-seconds');
+        const progEl = document.getElementById('ai-cooldown-progress');
+        const input = document.getElementById('ai-chat-input');
+        const sendBtn = document.getElementById('ai-chat-send-btn');
+
+        if (cooldownTimer) {
+            clearInterval(cooldownTimer);
+            cooldownTimer = null;
+        }
+
+        const updateBar = () => {
+            if (secEl) secEl.textContent = String(cooldownRemaining);
+            if (progEl) {
+                const pct = Math.max(0, (cooldownRemaining / total) * 100);
+                progEl.style.width = `${pct.toFixed(1)}%`;
+            }
+        };
+
+        if (bar) bar.classList.remove('hidden');
+        if (input) input.disabled = true;
+        if (sendBtn) {
+            sendBtn.disabled = true;
+            sendBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        }
+        updateBar();
+
+        cooldownTimer = setInterval(() => {
+            cooldownRemaining = Math.max(0, cooldownRemaining - 1);
+            updateBar();
+
+            if (cooldownRemaining <= 0) {
+                clearInterval(cooldownTimer);
+                cooldownTimer = null;
+                if (bar) bar.classList.add('hidden');
+                if (input) {
+                    input.disabled = false;
+                    input.focus();
+                }
+                if (sendBtn) {
+                    sendBtn.disabled = false;
+                    sendBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                }
+            }
+        }, 1000);
+    }
+
+    function appendRateLimitNotice(text, retryAfter) {
+        const container = document.getElementById('ai-chat-messages');
+        const safeSeconds = Math.max(1, parseInt(retryAfter, 10) || 3);
+        const div = document.createElement('div');
+        div.className = 'flex gap-2.5 items-start';
+        div.innerHTML = `
+            <div class="w-7 h-7 rounded-full bg-amber-100 text-amber-600 border border-amber-200 flex items-center justify-center shrink-0 shadow-2xs text-xs">
+                <i class="fa-solid fa-shield-halved text-[11px]"></i>
+            </div>
+            <div class="bg-gradient-to-br from-amber-50 to-orange-50/70 border border-amber-200/90 rounded-2xl rounded-tl-xs p-3 text-amber-900 shadow-2xs max-w-[85%] leading-relaxed text-xs space-y-1">
+                <div class="flex items-center gap-1.5 font-extrabold text-[11px] text-amber-800">
+                    <span>Tạm dừng chống spam</span>
+                    <span class="px-1.5 py-0.5 rounded-full bg-amber-200/70 text-[9px] font-bold">${safeSeconds}s</span>
+                </div>
+                <p class="text-amber-800/90">${escapeHtml(text)}</p>
+            </div>
+        `;
+        container.appendChild(div);
+    }
 
     async function handleSubmit(e) {
         if (e) e.preventDefault();
-        if (isSending) return;
+        if (isSending || cooldownRemaining > 0) return;
 
         const input = document.getElementById('ai-chat-input');
         const message = input.value.trim();
@@ -676,6 +765,10 @@ window.DndAI = (function() {
 
             if (res.ok && data.success && data.reply) {
                 appendBotMessage(data.reply);
+            } else if (res.status === 429) {
+                const retryAfter = parseInt(data.retry_after || res.headers.get('Retry-After') || '3', 10) || 3;
+                appendRateLimitNotice(data.message || 'Bạn đang gửi tin nhắn quá nhanh. Vui lòng đợi vài giây trước khi thử lại.', retryAfter);
+                startAiCooldown(retryAfter);
             } else {
                 appendBotMessage(data.message || 'Dạ hiện tại em đang gặp chút gián đoạn kết nối, bạn thử hỏi lại câu hỏi khác nhé!');
             }

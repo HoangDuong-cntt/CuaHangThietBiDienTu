@@ -5,10 +5,35 @@
 @section('content')
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
     @php
-        $initialVariant = $product->variants->first();
+        $variantIdsWithImages = $product->images
+            ->pluck('variant_id')
+            ->filter()
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->all();
+
+        $initialVariant = $initialVariant
+            ?? $product->variants->first(fn ($v) => filled($v->color_name) && in_array((int) $v->id, $variantIdsWithImages, true))
+            ?? $product->variants->first(fn ($v) => in_array((int) $v->id, $variantIdsWithImages, true))
+            ?? $product->variants->first(fn ($v) => filled($v->color_name) || filled($v->ram) || filled($v->storage))
+            ?? $product->variants->first();
+
         $initialImages = $initialVariant
-            ? $product->images->where('variant_id', $initialVariant->id)
-            : $product->images;
+            ? $product->images->where('variant_id', $initialVariant->id)->values()
+            : collect();
+
+        if ($initialImages->isEmpty() && $initialVariant && filled($initialVariant->color_name)) {
+            $initialColorKey = mb_strtolower(trim((string) $initialVariant->color_name));
+            $sameColorIds = $product->variants
+                ->filter(fn ($v) => mb_strtolower(trim((string) $v->color_name)) === $initialColorKey)
+                ->pluck('id')
+                ->all();
+            $initialImages = $product->images->whereIn('variant_id', $sameColorIds)->values();
+        }
+
+        if ($initialImages->isEmpty()) {
+            $initialImages = $product->images->values();
+        }
     @endphp
 
     <!-- Breadcrumbs -->
@@ -116,7 +141,7 @@
                         <span>{{ $product->brand?->name }}</span>
                     </a>
                     <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                        <span>Mã SKU: <strong id="skuDisplay" class="text-slate-800 font-mono">{{ $product->sku_master }}</strong></span>
+                        <span>Mã SKU: <strong id="skuDisplay" class="text-slate-800 font-mono">{{ $initialVariant?->sku ?? $product->sku_master }}</strong></span>
                         <span>•</span>
                         <span>Đã bán: <strong class="text-slate-800">{{ $product->total_sold }}</strong></span>
                         @php
@@ -286,10 +311,13 @@
                 @endif
 
                 <!-- Stock Availability Badge -->
+                @php
+                    $initialStock = (int) ($initialVariant?->stock_quantity ?? 0);
+                @endphp
                 <div class="flex items-center gap-2 pt-2 text-xs">
                     <span id="stockBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                         <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                        <span id="stockText">Còn hàng ({{ $product->variants->first()?->stock_quantity ?? 10 }} máy sẵn tại kho)</span>
+                        <span id="stockText">{{ $initialStock > 0 ? "Còn hàng ({$initialStock} máy sẵn tại kho)" : 'Tạm hết hàng (Đặt trước giao sau 48h)' }}</span>
                     </span>
                 </div>
 
@@ -517,6 +545,7 @@
     id="product-page-data"
     data-variants="{{ $product->variants->toJson() }}"
     data-images="{{ $product->images->toJson() }}"
+    data-initial-variant-id="{{ $initialVariant?->id ?? '' }}"
     data-cart-url="{{ route('cart.index') }}"
     hidden
 ></div>
@@ -524,8 +553,9 @@
     const productPageData = document.getElementById('product-page-data');
     const variants = JSON.parse(productPageData.dataset.variants);
     const images = JSON.parse(productPageData.dataset.images);
+    const initialVariantId = Number(productPageData.dataset.initialVariantId || 0);
     const cartUrl = productPageData.dataset.cartUrl;
-    let currentVariant = variants.length > 0 ? variants[0] : null;
+    let currentVariant = variants.find(v => v.id === initialVariantId) || (variants.length > 0 ? variants[0] : null);
     let currentAngleFilter = 'all';
 
     function formatVND(amount) {
@@ -535,8 +565,25 @@
     // ===== Build Gallery Thumbnails Dynamically =====
     function buildGalleryForVariant(variantId) {
         const container = document.getElementById('galleryThumbnails');
-        // Filter images for this variant
-        const variantImages = images.filter(img => img.variant_id === variantId);
+        // Filter images for this variant, falling back to same-color siblings or product gallery
+        let variantImages = images.filter(img => img.variant_id === variantId);
+
+        if (variantImages.length === 0) {
+            const targetVariant = variants.find(v => v.id === variantId);
+            const targetColor = (targetVariant?.color_name || '').trim().toLowerCase();
+            if (targetColor) {
+                const sameColorIds = new Set(
+                    variants
+                        .filter(v => (v.color_name || '').trim().toLowerCase() === targetColor)
+                        .map(v => v.id)
+                );
+                variantImages = images.filter(img => sameColorIds.has(img.variant_id));
+            }
+        }
+
+        if (variantImages.length === 0) {
+            variantImages = images;
+        }
 
         // Clear old thumbnails
         container.innerHTML = '';

@@ -36,12 +36,7 @@
             @endif
 
             <!-- Form -->
-            @error('spam')
-                <div class="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2" role="alert">
-                    <i class="fa-solid fa-shield-halved text-rose-500 mt-0.5 shrink-0"></i>
-                    <div>{{ $message }}</div>
-                </div>
-            @enderror
+            <x-antispam-alert />
             <form action="{{ route('password.email') }}" method="POST" class="space-y-3.5">
                 @csrf
                 <x-honeypot suffix="forgot-password" />
@@ -75,6 +70,7 @@
                     <i class="fa-solid fa-arrow-left text-xs"></i>
                     <span>Quay lại trang đăng nhập</span>
                 </a>
+                <x-antispam-badge />
             </div>
 
         </div>
