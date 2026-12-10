@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\ProductImage;
 use App\Models\Role;
 use App\Models\Specification;
 use App\Models\SpecificationGroup;
@@ -580,5 +581,390 @@ class AdminCatalogCrudTest extends TestCase
                 ],
             ])
             ->assertSessionHasErrors('variants.0.color_name');
+    }
+
+    public function test_admin_can_instantly_delete_saved_product_image_and_enforce_ownership(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('products/custom-front.jpg', 'fake-image-bytes');
+
+        $category = Category::create([
+            'name' => 'Điện Thoại Test',
+            'slug' => 'dien-thoai-test',
+            'is_visible' => true,
+            'sort_order' => 1,
+        ]);
+        $brand = Brand::create([
+            'name' => 'Apple Test',
+            'slug' => 'apple-test',
+            'is_visible' => true,
+        ]);
+
+        $productA = Product::create([
+            'category_id' => $category->id,
+            'brand_id' => $brand->id,
+            'name' => 'iPhone 18 Pro Max Test',
+            'slug' => 'iphone-18-pro-max-test',
+            'sku_master' => 'IP18PM-TEST',
+            'base_price' => 41990000,
+            'warranty_months' => 12,
+            'total_sold' => 0,
+            'is_active' => true,
+        ]);
+        $variantA = $productA->variants()->create([
+            'sku' => 'IP18PM-TEST-DEFAULT',
+            'color_name' => 'Titan Đỏ Rượu',
+            'price' => 41990000,
+            'stock_quantity' => 5,
+            'low_stock_threshold' => 2,
+            'is_active' => true,
+        ]);
+
+        $defaultImage = ProductImage::create([
+            'product_id' => $productA->id,
+            'variant_id' => $variantA->id,
+            'image_url' => '/images/catalog/phone-flagship.jpg',
+            'angle_type' => 'main',
+            'sort_order' => 0,
+        ]);
+
+        $uploadedImage = ProductImage::create([
+            'product_id' => $productA->id,
+            'variant_id' => $variantA->id,
+            'image_url' => '/storage/products/custom-front.jpg',
+            'angle_type' => 'main',
+            'sort_order' => 1,
+        ]);
+
+        $productB = Product::create([
+            'category_id' => $category->id,
+            'brand_id' => $brand->id,
+            'name' => 'Other Phone',
+            'slug' => 'other-phone',
+            'sku_master' => 'OTHER-PHONE-01',
+            'base_price' => 20000000,
+            'warranty_months' => 12,
+            'total_sold' => 0,
+            'is_active' => true,
+        ]);
+        $otherImage = ProductImage::create([
+            'product_id' => $productB->id,
+            'variant_id' => null,
+            'image_url' => '/images/catalog/phone-flagship.jpg',
+            'angle_type' => 'main',
+            'sort_order' => 0,
+        ]);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.products.edit', $productA))
+            ->assertOk()
+            ->assertSee('Ảnh mặc định')
+            ->assertSee(route('admin.products.images.destroy', [$productA, $defaultImage]), false);
+
+        $this->actingAs($this->admin)
+            ->deleteJson(route('admin.products.images.destroy', [$productA, $defaultImage]))
+            ->assertOk()
+            ->assertJson(['success' => true]);
+
+        $this->assertDatabaseMissing('product_images', ['id' => $defaultImage->id]);
+
+        $this->actingAs($this->admin)
+            ->deleteJson(route('admin.products.images.destroy', [$productA, $uploadedImage]))
+            ->assertOk()
+            ->assertJson(['success' => true]);
+
+        $this->assertDatabaseMissing('product_images', ['id' => $uploadedImage->id]);
+        Storage::disk('public')->assertMissing('products/custom-front.jpg');
+
+        // Cross-product image deletion must be rejected with 404
+        $this->actingAs($this->admin)
+            ->deleteJson(route('admin.products.images.destroy', [$productA, $otherImage]))
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('product_images', ['id' => $otherImage->id]);
+    }
+
+    public function test_product_update_validates_battery_wh_and_screen_size_bounds_without_sql_overflow(): void
+    {
+        $category = Category::create([
+            'name' => 'Điện Thoại Bounds',
+            'slug' => 'dien-thoai-bounds',
+            'is_visible' => true,
+            'sort_order' => 1,
+        ]);
+        $brand = Brand::create([
+            'name' => 'Apple Bounds',
+            'slug' => 'apple-bounds',
+            'is_visible' => true,
+        ]);
+
+        $product = Product::create([
+            'category_id' => $category->id,
+            'brand_id' => $brand->id,
+            'name' => 'iPhone 18 Pro Max Bounds',
+            'slug' => 'iphone-18-pro-max-bounds',
+            'sku_master' => 'IP18PM-BNDS',
+            'base_price' => 41990000,
+            'warranty_months' => 12,
+            'total_sold' => 0,
+            'is_active' => true,
+        ]);
+        $variant = $product->variants()->create([
+            'sku' => 'IP18PM-BNDS-DEFAULT',
+            'price' => 41990000,
+            'stock_quantity' => 5,
+            'low_stock_threshold' => 2,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($this->admin)
+            ->put(route('admin.products.update', $product), [
+                'name' => $product->name,
+                'slug' => $product->slug,
+                'sku_master' => $product->sku_master,
+                'category_id' => $category->id,
+                'brand_id' => $brand->id,
+                'base_price' => 41990000,
+                'warranty_months' => 12,
+                'total_sold' => 0,
+                'battery_wh' => 21063,
+                'screen_size' => 150,
+                'is_active' => '1',
+                'variants' => [
+                    [
+                        'id' => $variant->id,
+                        'sku' => $variant->sku,
+                        'price' => 41990000,
+                        'stock_quantity' => 5,
+                        'low_stock_threshold' => 2,
+                        'is_active' => '1',
+                    ],
+                ],
+            ])
+            ->assertSessionHasErrors(['battery_wh', 'screen_size']);
+
+        $this->actingAs($this->admin)
+            ->put(route('admin.products.update', $product), [
+                'name' => $product->name,
+                'slug' => $product->slug,
+                'sku_master' => $product->sku_master,
+                'category_id' => $category->id,
+                'brand_id' => $brand->id,
+                'base_price' => 41990000,
+                'warranty_months' => 12,
+                'total_sold' => 0,
+                'battery_wh' => 21.06,
+                'screen_size' => 6.9,
+                'is_active' => '1',
+                'variants' => [
+                    [
+                        'id' => $variant->id,
+                        'sku' => $variant->sku,
+                        'price' => 41990000,
+                        'stock_quantity' => 5,
+                        'low_stock_threshold' => 2,
+                        'is_active' => '1',
+                    ],
+                ],
+            ])
+            ->assertRedirect(route('admin.products.edit', $product));
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'battery_wh' => 21.06,
+            'screen_size' => 6.9,
+        ]);
+    }
+
+    public function test_uploading_image_to_one_storage_variant_auto_syncs_to_same_color_variants_and_deduplicates_storage(): void
+    {
+        Storage::fake('public');
+
+        $category = Category::create([
+            'name' => 'Điện Thoại AutoSync',
+            'slug' => 'dien-thoai-autosync',
+            'is_visible' => true,
+            'sort_order' => 1,
+        ]);
+        $brand = Brand::create([
+            'name' => 'Apple AutoSync',
+            'slug' => 'apple-autosync',
+            'is_visible' => true,
+        ]);
+
+        $redPhoto = UploadedFile::fake()->image('iphone-red-front.jpg', 600, 600);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.products.store'), [
+                'name' => 'iPhone 18 Pro Max Multi Storage',
+                'sku_master' => 'IP18PM-MS',
+                'category_id' => $category->id,
+                'brand_id' => $brand->id,
+                'base_price' => 41990000,
+                'warranty_months' => 12,
+                'total_sold' => 0,
+                'is_active' => '1',
+                'auto_sync_color_images' => '1',
+                'variants' => [
+                    [
+                        'sku' => 'IP18PM-RED-256',
+                        'color_name' => 'Đỏ',
+                        'color_hex' => '#DC2626',
+                        'storage' => '256GB',
+                        'price' => 41990000,
+                        'stock_quantity' => 5,
+                        'low_stock_threshold' => 2,
+                        'is_active' => '1',
+                        'images' => [
+                            'main' => [$redPhoto],
+                        ],
+                    ],
+                    [
+                        'sku' => 'IP18PM-RED-512',
+                        'color_name' => 'Đỏ',
+                        'color_hex' => '#DC2626',
+                        'storage' => '512GB',
+                        'price' => 47990000,
+                        'stock_quantity' => 5,
+                        'low_stock_threshold' => 2,
+                        'is_active' => '1',
+                    ],
+                    [
+                        'sku' => 'IP18PM-RED-1TB',
+                        'color_name' => 'đỏ',
+                        'color_hex' => '#DC2626',
+                        'storage' => '1TB',
+                        'price' => 53990000,
+                        'stock_quantity' => 5,
+                        'low_stock_threshold' => 2,
+                        'is_active' => '1',
+                    ],
+                    [
+                        'sku' => 'IP18PM-RED-2TB',
+                        'color_name' => '  Đỏ  ',
+                        'color_hex' => '#DC2626',
+                        'storage' => '2TB',
+                        'price' => 59990000,
+                        'stock_quantity' => 5,
+                        'low_stock_threshold' => 2,
+                        'is_active' => '1',
+                    ],
+                    [
+                        'sku' => 'IP18PM-BLK-256',
+                        'color_name' => 'Đen',
+                        'color_hex' => '#111827',
+                        'storage' => '256GB',
+                        'price' => 41990000,
+                        'stock_quantity' => 5,
+                        'low_stock_threshold' => 2,
+                        'is_active' => '1',
+                    ],
+                ],
+            ])
+            ->assertRedirect();
+
+        $product = Product::where('sku_master', 'IP18PM-MS')->firstOrFail();
+        $variantsBySku = $product->variants()->get()->keyBy('sku');
+
+        $storedFiles = Storage::disk('public')->allFiles('products');
+        $this->assertCount(1, $storedFiles);
+        $expectedRawUrl = '/storage/'.$storedFiles[0];
+
+        foreach (['IP18PM-RED-256', 'IP18PM-RED-512', 'IP18PM-RED-1TB', 'IP18PM-RED-2TB'] as $sku) {
+            $variant = $variantsBySku->get($sku);
+            $this->assertNotNull($variant);
+            $this->assertDatabaseHas('product_images', [
+                'product_id' => $product->id,
+                'variant_id' => $variant->id,
+                'angle_type' => 'main',
+                'image_url' => $expectedRawUrl,
+            ]);
+        }
+
+        // Different color (Đen) must not receive Red's photo
+        $blackVariant = $variantsBySku->get('IP18PM-BLK-256');
+        $this->assertDatabaseMissing('product_images', [
+            'product_id' => $product->id,
+            'variant_id' => $blackVariant->id,
+        ]);
+
+        // Deleting with sync_same_color=1 deletes across all 4 Red variants and removes the physical file
+        $red256Image = ProductImage::query()
+            ->where('product_id', $product->id)
+            ->where('variant_id', $variantsBySku->get('IP18PM-RED-256')->id)
+            ->firstOrFail();
+
+        $response = $this->actingAs($this->admin)
+            ->deleteJson(route('admin.products.images.destroy', [$product, $red256Image]).'?sync_same_color=1')
+            ->assertOk()
+            ->assertJson(['success' => true]);
+
+        $this->assertCount(4, $response->json('deleted_ids'));
+        $this->assertSame(0, ProductImage::where('product_id', $product->id)->count());
+        Storage::disk('public')->assertMissing($storedFiles[0]);
+    }
+
+    public function test_disabling_auto_sync_keeps_uploaded_image_only_on_selected_variant(): void
+    {
+        Storage::fake('public');
+
+        $category = Category::create([
+            'name' => 'Điện Thoại NoSync',
+            'slug' => 'dien-thoai-nosync',
+            'is_visible' => true,
+            'sort_order' => 1,
+        ]);
+        $brand = Brand::create([
+            'name' => 'Apple NoSync',
+            'slug' => 'apple-nosync',
+            'is_visible' => true,
+        ]);
+
+        $redPhoto = UploadedFile::fake()->image('iphone-red-only-256.jpg', 600, 600);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.products.store'), [
+                'name' => 'iPhone No AutoSync',
+                'sku_master' => 'IP18PM-NOSYNC',
+                'category_id' => $category->id,
+                'brand_id' => $brand->id,
+                'base_price' => 41990000,
+                'warranty_months' => 12,
+                'total_sold' => 0,
+                'is_active' => '1',
+                'auto_sync_color_images' => '0',
+                'variants' => [
+                    [
+                        'sku' => 'IP18PM-NS-RED-256',
+                        'color_name' => 'Đỏ',
+                        'color_hex' => '#DC2626',
+                        'storage' => '256GB',
+                        'price' => 41990000,
+                        'stock_quantity' => 5,
+                        'low_stock_threshold' => 2,
+                        'is_active' => '1',
+                        'images' => [
+                            'main' => [$redPhoto],
+                        ],
+                    ],
+                    [
+                        'sku' => 'IP18PM-NS-RED-512',
+                        'color_name' => 'Đỏ',
+                        'color_hex' => '#DC2626',
+                        'storage' => '512GB',
+                        'price' => 47990000,
+                        'stock_quantity' => 5,
+                        'low_stock_threshold' => 2,
+                        'is_active' => '1',
+                    ],
+                ],
+            ])
+            ->assertRedirect();
+
+        $product = Product::where('sku_master', 'IP18PM-NOSYNC')->firstOrFail();
+        $variantsBySku = $product->variants()->get()->keyBy('sku');
+
+        $this->assertSame(1, $variantsBySku->get('IP18PM-NS-RED-256')->images()->count());
+        $this->assertSame(0, $variantsBySku->get('IP18PM-NS-RED-512')->images()->count());
     }
 }

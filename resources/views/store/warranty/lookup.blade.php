@@ -8,9 +8,13 @@
         <p class="eyebrow">HỖ TRỢ SẢN PHẨM</p>
         <h1>Tra cứu bảo hành</h1>
         <p>Nhập mã đơn hàng và số điện thoại người nhận. Không cần đăng nhập.</p>
-        @if ($errors->any())
+        <x-antispam-alert />
+        @php
+            $otherErrors = collect($errors->getMessages())->except('spam')->flatten();
+        @endphp
+        @if ($otherErrors->isNotEmpty())
             <div class="form-errors" role="alert">
-                @foreach ($errors->all() as $error)
+                @foreach ($otherErrors as $error)
                     <p>{{ $error }}</p>
                 @endforeach
             </div>
@@ -24,6 +28,7 @@
             <input id="receiver_phone" name="receiver_phone" value="{{ old('receiver_phone') }}" inputmode="tel" placeholder="VD: 0912345678" required>
             <button class="button button-primary button-full" type="submit">Tra cứu bảo hành</button>
         </form>
+        <x-antispam-badge />
     </section>
 </div>
 @endsection
