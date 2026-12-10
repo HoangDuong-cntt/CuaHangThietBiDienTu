@@ -206,6 +206,32 @@ class MarketingVideoController extends Controller
     }
 
     /**
+     * Lấy thông tin thật (tiêu đề, kênh, thumbnail) từ YouTube oEmbed cho Admin Preview.
+     */
+    public function inspect(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'video_url' => ['required', 'string', 'max:500'],
+        ], [
+            'video_url.required' => 'Vui lòng dán liên kết YouTube cần kiểm tra.',
+        ]);
+
+        try {
+            $metadata = $this->videoService->fetchVideoMetadata((string) $validated['video_url']);
+        } catch (Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => $metadata,
+        ]);
+    }
+
+    /**
      * Đồng bộ tự động các video mới nhất từ Atom RSS Feed công khai của Kênh YouTube.
      */
     public function syncRss(Request $request): RedirectResponse

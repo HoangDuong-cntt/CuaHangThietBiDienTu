@@ -209,15 +209,47 @@ XML;
             'is_short' => 0,
         ]);
 
-        // Second sync skips already-imported IDs
+        // Second sync using @handle URL resolves channelId cleanly and skips already-imported IDs
+        Http::fake([
+            'https://www.youtube.com/@vatvostudio' => Http::response('<meta itemprop="channelId" content="UC_x5XG1OV2P6uZZ5FSM9Ttw">', 200),
+            'https://www.youtube.com/feeds/videos.xml*' => Http::response($atomXml, 200, ['Content-Type' => 'application/atom+xml']),
+        ]);
+
         $this->actingAs($this->adminUser)
             ->post(route('admin.marketing.videos.sync-rss'), [
-                'channel_input' => 'UC_x5XG1OV2P6uZZ5FSM9Ttw',
+                'channel_input' => 'https://www.youtube.com/@vatvostudio',
                 'limit' => 8,
             ])
             ->assertRedirect(route('admin.marketing.videos.index'));
 
         $this->assertSame(2, MarketingVideo::query()->count());
+    }
+
+    public function test_admin_can_inspect_youtube_oembed_metadata(): void
+    {
+        Http::fake([
+            'https://www.youtube.com/oembed*' => Http::response([
+                'title' => 'Đánh giá iPhone 16 Pro Max sau 1 tháng dùng thực tế',
+                'author_name' => 'Vật Vờ Studio',
+                'thumbnail_url' => 'https://i.ytimg.com/vi/u1j-L46Ud_M/hqdefault.jpg',
+            ], 200),
+        ]);
+
+        $this->actingAs($this->adminUser)
+            ->postJson(route('admin.marketing.videos.inspect'), [
+                'video_url' => 'https://www.youtube.com/shorts/u1j-L46Ud_M',
+            ])
+            ->assertOk()
+            ->assertJson([
+                'success' => true,
+                'data' => [
+                    'youtube_id' => 'u1j-L46Ud_M',
+                    'title' => 'Đánh giá iPhone 16 Pro Max sau 1 tháng dùng thực tế',
+                    'channel_name' => 'Vật Vờ Studio',
+                    'thumbnail_url' => 'https://i.ytimg.com/vi/u1j-L46Ud_M/hqdefault.jpg',
+                    'is_short' => true,
+                ],
+            ]);
     }
 
     public function test_storefront_renders_video_shorts_section_tracks_views_and_sets_youtube_csp(): void
@@ -231,10 +263,30 @@ XML;
             MarketingVideoSeeder::class,
         ]);
 
+        // Placeholder fake videos are never seeded
+        $this->assertSame(0, MarketingVideo::query()->count());
+
+        $product = Product::query()->firstOrFail();
+
+        $this->actingAs($this->adminUser)
+            ->post(route('admin.marketing.videos.store'), [
+                'title' => 'Chọn mua bàn phím cơ và tai nghe gaming cực chuẩn',
+                'video_url' => 'https://www.youtube.com/shorts/u1j-L46Ud_M',
+                'channel_name' => 'D&D Studio',
+                'badge_text' => 'SHORTS',
+                'duration_label' => '0:55',
+                'product_id' => $product->id,
+                'is_short' => '1',
+                'is_active' => '1',
+            ])
+            ->assertRedirect(route('admin.marketing.videos.index'));
+
         $response = $this->get(route('home'))->assertOk();
         $response->assertSee('video-shorts-section');
         $response->assertSee('Review Công Nghệ &amp; YouTube Shorts', false);
-        $response->assertSee('Đánh giá nhanh Laptop AI 2026: Pin dùng cả ngày có thật không?');
+        $response->assertSee('Chọn mua bàn phím cơ và tai nghe gaming cực chuẩn');
+        $response->assertSee('https://i.ytimg.com/vi/u1j-L46Ud_M/hqdefault.jpg');
+        $response->assertSee('Mở trên YouTube');
 
         $csp = (string) $response->headers->get('Content-Security-Policy');
         $this->assertStringContainsString('frame-src', $csp);

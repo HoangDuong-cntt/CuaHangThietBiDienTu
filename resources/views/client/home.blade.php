@@ -1459,13 +1459,13 @@
     <div id="video-short-modal"
          onclick="if (event.target === this && window.closeVideoShortModal) window.closeVideoShortModal()"
          class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-xs">
-        <div class="w-full max-w-3xl rounded-3xl bg-slate-950 border border-slate-800 shadow-2xl overflow-hidden grid grid-cols-1 md:grid-cols-12">
-            <!-- Left 9:16 Player -->
-            <div class="md:col-span-7 bg-black flex items-center justify-center relative min-h-[420px] sm:min-h-[520px]">
+        <div class="w-full max-w-4xl rounded-3xl bg-slate-950 border border-slate-800 shadow-2xl overflow-hidden grid grid-cols-1 md:grid-cols-12">
+            <!-- Left Adaptive Player (9:16 Shorts or 16:9 Landscape) -->
+            <div id="video-short-frame-wrap" class="md:col-span-7 bg-black flex items-center justify-center relative">
                 <iframe id="video-short-iframe"
                         src=""
                         title="Video Review D&D"
-                        class="w-full h-[460px] sm:h-[540px] border-0"
+                        class="w-full aspect-[9/16] max-h-[560px] border-0"
                         allow="autoplay; accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                         allowfullscreen></iframe>
             </div>
@@ -1493,7 +1493,7 @@
                     <h3 id="video-modal-title" class="text-base sm:text-lg font-extrabold text-white leading-snug"></h3>
 
                     <!-- Navigation between videos inside modal -->
-                    <div class="flex items-center gap-2 pt-1">
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
                         <button type="button"
                                 onclick="window.switchModalVideo && window.switchModalVideo(-1)"
                                 class="px-3 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-slate-200 cursor-pointer flex items-center gap-1.5">
@@ -1506,6 +1506,14 @@
                             <span>Video kế</span>
                             <i class="fa-solid fa-chevron-right text-[10px]"></i>
                         </button>
+                        <a id="video-modal-external-link"
+                           href="#"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="px-3 py-1.5 rounded-full bg-slate-900 hover:bg-rose-600/90 border border-slate-800 text-xs font-semibold text-slate-200 hover:text-white inline-flex items-center gap-1.5 transition-colors">
+                            <i class="fa-brands fa-youtube text-rose-500"></i>
+                            <span>Mở trên YouTube</span>
+                        </a>
                     </div>
                 </div>
 
@@ -1551,6 +1559,7 @@
         const badgeEl = document.getElementById('video-modal-badge');
         const channelEl = document.getElementById('video-modal-channel');
         const titleEl = document.getElementById('video-modal-title');
+        const externalEl = document.getElementById('video-modal-external-link');
         const prodBox = document.getElementById('video-modal-product-box');
         const prodImg = document.getElementById('video-modal-product-img');
         const prodName = document.getElementById('video-modal-product-name');
@@ -1604,7 +1613,11 @@
             const video = items[activeVideoIdx];
             if (!video) return;
 
+            iframe.className = video.is_short
+                ? 'w-full max-w-[340px] aspect-[9/16] max-h-[560px] border-0 mx-auto'
+                : 'w-full aspect-video max-h-[460px] border-0';
             iframe.src = `${video.embed_url}&autoplay=1`;
+            if (externalEl) externalEl.href = video.video_url || `https://www.youtube.com/watch?v=${encodeURIComponent(video.youtube_id || '')}`;
             if (badgeEl) badgeEl.textContent = video.badge_text || 'SHORTS';
             if (channelEl) {
                 const span = channelEl.querySelector('span');

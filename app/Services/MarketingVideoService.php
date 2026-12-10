@@ -127,6 +127,113 @@ class MarketingVideoService
     }
 
     /**
+     * Giải mã link kênh YouTube dạng @handle, /channel/UC... hoặc Channel ID thành mã UC... (24 ký tự).
+     */
+    public function resolveChannelId(?string $input): ?string
+    {
+        $direct = $this->extractChannelId($input);
+        if ($direct !== null) {
+            return $direct;
+        }
+
+        if ($input === null) {
+            return null;
+        }
+
+        $trimmed = trim($input);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        if (preg_match('/^@[A-Za-z0-9_.-]{2,80}$/', $trimmed)) {
+            $trimmed = "https://www.youtube.com/{$trimmed}";
+        }
+
+        $parts = parse_url($trimmed);
+        if (! is_array($parts) || empty($parts['host']) || empty($parts['scheme'])) {
+            return null;
+        }
+
+        $scheme = strtolower((string) $parts['scheme']);
+        $host = strtolower((string) $parts['host']);
+        if (! in_array($scheme, ['http', 'https'], true) || ! in_array($host, ['youtube.com', 'www.youtube.com', 'm.youtube.com'], true)) {
+            return null;
+        }
+
+        $path = (string) ($parts['path'] ?? '');
+        if (! preg_match('#^/(?:@[^/?#]+|(?:c|user)/[^/?#]+)#', $path)) {
+            return null;
+        }
+
+        try {
+            $response = Http::timeout(4)
+                ->connectTimeout(3)
+                ->withHeaders([
+                    'Accept-Language' => 'en-US,en;q=0.9',
+                    'User-Agent' => 'Mozilla/5.0 (compatible; D&DTechStore/1.0)',
+                ])
+                ->get($trimmed);
+
+            if (! $response->successful()) {
+                return null;
+            }
+
+            $html = $response->body();
+            if (preg_match('/<meta[^>]+itemprop=["\']channelId["\'][^>]+content=["\'](UC[A-Za-z0-9_-]{22})["\']/i', $html, $m)) {
+                return $m[1];
+            }
+            if (preg_match('/"channelId":"(UC[A-Za-z0-9_-]{22})"/', $html, $m)) {
+                return $m[1];
+            }
+        } catch (Throwable) {
+            return null;
+        }
+
+        return null;
+    }
+
+    /**
+     * Tự động lấy tiêu đề, tên kênh và thumbnail thật từ YouTube oEmbed API (không cần API key).
+     *
+     * @return array{youtube_id: string, title: string, channel_name: string, thumbnail_url: string, is_short: bool}
+     */
+    public function fetchVideoMetadata(string $videoUrl): array
+    {
+        $youtubeId = $this->extractYoutubeId($videoUrl);
+        if ($youtubeId === null) {
+            throw new \InvalidArgumentException('Liên kết YouTube không hợp lệ. Vui lòng dán link YouTube Shorts, watch?v=... hoặc youtu.be/...');
+        }
+
+        try {
+            $response = Http::timeout(4)
+                ->connectTimeout(3)
+                ->get('https://www.youtube.com/oembed', [
+                    'url' => "https://www.youtube.com/watch?v={$youtubeId}",
+                    'format' => 'json',
+                ]);
+        } catch (Throwable $e) {
+            throw new \RuntimeException('Không thể lấy thông tin từ YouTube: '.$e->getMessage());
+        }
+
+        if (! $response->successful()) {
+            throw new \RuntimeException('Video không tồn tại, đang ở chế độ riêng tư hoặc không hỗ trợ lấy thông tin nhúng (oEmbed).');
+        }
+
+        $data = $response->json();
+        if (! is_array($data) || empty($data['title'])) {
+            throw new \RuntimeException('YouTube không trả về tiêu đề hợp lệ cho video này.');
+        }
+
+        return [
+            'youtube_id' => $youtubeId,
+            'title' => mb_substr(trim((string) $data['title']), 0, 180),
+            'channel_name' => mb_substr(trim((string) ($data['author_name'] ?? 'YouTube')), 0, 80),
+            'thumbnail_url' => "https://i.ytimg.com/vi/{$youtubeId}/hqdefault.jpg",
+            'is_short' => str_contains(strtolower($videoUrl), '/shorts/'),
+        ];
+    }
+
+    /**
      * Lấy danh sách video review đang bật hiển thị trên Trang chủ (lưu plain array vào cache).
      *
      * @return array<int, array<string, mixed>>
@@ -195,9 +302,9 @@ class MarketingVideoService
      */
     public function syncFromChannelFeed(string $channelInput, int $limit = 8): array
     {
-        $channelId = $this->extractChannelId($channelInput);
+        $channelId = $this->resolveChannelId($channelInput);
         if ($channelId === null) {
-            throw new \InvalidArgumentException('Channel ID không hợp lệ. Vui lòng nhập mã dạng UC... (24 ký tự) hoặc link youtube.com/channel/UC...');
+            throw new \InvalidArgumentException('Không nhận diện được Kênh YouTube. Vui lòng nhập link dạng youtube.com/@tenkenh, youtube.com/channel/UC... hoặc Channel ID (UC...).');
         }
 
         $feedUrl = "https://www.youtube.com/feeds/videos.xml?channel_id={$channelId}";

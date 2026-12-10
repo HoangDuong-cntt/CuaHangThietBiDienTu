@@ -3860,14 +3860,6 @@ INSERT INTO `homepage_sections` (`id`, `key`, `title`, `subtitle`, `is_visible`,
 (12, 'tech_corner', 'Một chút cảm hứng công nghệ.', 'Tin tức công nghệ mới nhất cập nhật từ API và gợi ý hữu ích giúp bạn chọn đúng, dùng thích hơn.', 1, 12),
 (13, 'newsletter', 'Điều hay tiếp theo, gửi riêng bạn.', 'Nhận ưu đãi mới và những gợi ý công nghệ đáng đọc. Vừa đủ hữu ích, không làm phiền.', 1, 13);
 
-INSERT INTO `marketing_videos` (`id`, `title`, `video_url`, `youtube_id`, `thumbnail_url`, `channel_name`, `badge_text`, `duration_label`, `product_id`, `is_short`, `source_type`, `views_count`, `sort_order`, `is_active`) VALUES
-(1, 'Đánh giá nhanh Laptop AI 2026: Pin dùng cả ngày có thật không?', 'https://www.youtube.com/shorts/aqz-KE-bpKQ', 'aqz-KE-bpKQ', '/images/banners/hero-laptop-ai.jpg', 'D&D Review', 'SHORTS', '0:58', 1, 1, 'manual', 0, 1, 1),
-(2, 'Trên tay Flagship Camera 2026: Quay đêm 4K chống rung cực gắt', 'https://www.youtube.com/shorts/M7lc1UVf-VE', 'M7lc1UVf-VE', '/images/banners/hero-flagship-phone.jpg', 'D&D Studio', 'MỞ HỘP', '0:54', 2, 1, 'manual', 0, 2, 1),
-(3, 'Test thực tế Laptop Gaming RTX: Chiến game AAA 144Hz max setting', 'https://www.youtube.com/shorts/dQw4w9WgXcQ', 'dQw4w9WgXcQ', '/images/banners/hero-gaming-rtx.jpg', 'D&D Gaming Lab', 'TEST GAME', '1:00', 3, 1, 'manual', 0, 3, 1),
-(4, 'Top 3 laptop mỏng nhẹ dưới 1.2kg cho sinh viên & dân văn phòng', 'https://www.youtube.com/shorts/ysz5S6PUM-U', 'ysz5S6PUM-U', '/images/banners/side-edu-deal.jpg', 'D&D Review', 'GỢI Ý MUA', '0:49', 4, 1, 'manual', 0, 4, 1),
-(5, 'Tai nghe chống ồn Hi-Res: Đeo cả ngày có êm tai không?', 'https://www.youtube.com/shorts/jNQXAC9IVRw', 'jNQXAC9IVRw', '/images/catalog/audio-headphones.jpg', 'D&D Audio', 'TRÊN TAY', '0:52', 5, 1, 'manual', 0, 5, 1),
-(6, 'Góc làm việc tối giản 2026: Combo bàn phím cơ & màn hình 4K', 'https://www.youtube.com/shorts/LXb3EKWsInQ', 'LXb3EKWsInQ', '/images/banners/popup-weekend-sale.jpg', 'D&D Setup', 'SETUP', '0:56', 6, 1, 'manual', 0, 6, 1);
-
 INSERT INTO `marketing_shortcuts` (`id`, `title`, `icon_class`, `badge_text`, `badge_color`, `link_url`, `sort_order`, `is_active`) VALUES
 (1, 'Hot Sale Cuối Tuần', 'fa-solid fa-bolt', 'HOT', 'rose', '/shop?sort=bestseller', 1, 1),
 (2, 'Thu Cũ Đổi Mới', 'fa-solid fa-arrows-rotate', 'TRỢ GIÁ 3TR', 'amber', '/shop?category=dien-thoai', 2, 1),

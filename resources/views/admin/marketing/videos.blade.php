@@ -28,6 +28,7 @@
 
 <div class="space-y-6" x-data="marketingVideoManager({
     storeUrl: '{{ route('admin.marketing.videos.store') }}',
+    inspectUrl: '{{ route('admin.marketing.videos.inspect') }}',
     reorderUrl: '{{ route('admin.marketing.videos.reorder') }}',
     csrfToken: '{{ csrf_token() }}',
     nextSortOrder: {{ (int) $stats['next_sort_order'] }},
@@ -126,7 +127,7 @@
                     <h2 class="text-sm font-bold text-white">Đồng bộ tự động từ Kênh YouTube (Không cần API Key)</h2>
                 </div>
                 <p class="text-xs text-slate-300">
-                    Nhập <strong>Channel ID</strong> (dạng <code class="font-mono text-blue-300">UC...</code>) hoặc dán link <code class="font-mono text-blue-300">https://www.youtube.com/channel/UC...</code>. Hệ thống tự kéo video mới nhất về danh sách bên dưới mà không bị trùng lặp.
+                    Hỗ trợ dán link kênh <code class="font-mono text-blue-300">https://www.youtube.com/@tenkenh</code>, <code class="font-mono text-blue-300">/channel/UC...</code> hoặc <strong>Channel ID</strong> (<code class="font-mono text-blue-300">UC...</code>). Tự động kéo video mới nhất cùng tiêu đề &amp; ảnh thật từ YouTube.
                 </p>
             </div>
 
@@ -135,9 +136,9 @@
                 <input type="text"
                        name="channel_input"
                        value="{{ old('channel_input', $defaultChannelId) }}"
-                       placeholder="VD: UC_x5XG1OV2P6uZZ5FSM9Ttw"
+                       placeholder="VD: https://www.youtube.com/@vatvostudio"
                        required
-                       class="min-h-0 h-10 px-3.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-400 focus:border-blue-500 w-full sm:w-72">
+                       class="min-h-0 h-10 px-3.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-400 focus:border-blue-500 w-full sm:w-80">
                 <select name="limit" class="min-h-0 h-10 px-3 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white w-full sm:w-28">
                     <option value="5">5 video</option>
                     <option value="8" selected>8 video</option>
@@ -349,19 +350,33 @@
                             <label class="block text-xs font-bold text-slate-700 mb-1">
                                 Liên kết YouTube / YouTube Shorts <span class="text-rose-500">*</span>
                             </label>
-                            <input type="text"
-                                   name="video_url"
-                                   x-model="formData.video_url"
-                                   @input="syncDetectedYoutubeId()"
-                                   placeholder="https://www.youtube.com/shorts/xxxxxxxxxxx"
-                                   required
-                                   class="min-h-0 h-10 w-full px-3 rounded-lg border border-slate-200 text-xs font-mono">
-                            <div class="mt-1 flex items-center gap-2 text-[11px]">
+                            <div class="flex flex-col sm:flex-row gap-2">
+                                <input type="text"
+                                       name="video_url"
+                                       x-model="formData.video_url"
+                                       @input="onVideoUrlInput()"
+                                       placeholder="https://www.youtube.com/shorts/xxxxxxxxxxx"
+                                       required
+                                       class="min-h-0 h-10 flex-1 px-3 rounded-lg border border-slate-200 text-xs font-mono">
+                                <button type="button"
+                                        @click="fetchYouTubeMetadata(true)"
+                                        :disabled="!detectedId || inspecting"
+                                        class="h-10 px-3 rounded-lg bg-slate-900 hover:bg-blue-600 disabled:opacity-50 text-white text-xs font-semibold whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1.5">
+                                    <i class="fa-solid fa-wand-magic-sparkles text-[11px]"></i>
+                                    <span x-text="inspecting ? 'Đang lấy...' : 'Lấy tiêu đề & ảnh thật'"></span>
+                                </button>
+                            </div>
+                            <div class="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
                                 <template x-if="detectedId">
                                     <span class="text-emerald-700 font-semibold">
-                                        <i class="fa-solid fa-circle-check mr-1"></i>Nhận diện YouTube ID: <code class="font-mono" x-text="detectedId"></code>
+                                        <i class="fa-solid fa-circle-check mr-1"></i>YouTube ID: <code class="font-mono" x-text="detectedId"></code>
                                     </span>
                                 </template>
+                                <template x-if="inspectMessage">
+                                    <span class="font-semibold" :class="inspectError ? 'text-rose-600' : 'text-blue-600'" x-text="inspectMessage"></span>
+                                </template>
+                            </div>
+                        </div>
                                 <template x-if="formData.video_url && !detectedId">
                                     <span class="text-rose-600 font-semibold">
                                         <i class="fa-solid fa-triangle-exclamation mr-1"></i>Chưa nhận diện được mã video YouTube (11 ký tự)
@@ -455,31 +470,56 @@
                         </div>
                     </div>
 
-                    <!-- Right Live 9:16 Preview -->
-                    <div class="md:col-span-4 flex flex-col items-center justify-start bg-slate-50 rounded-2xl p-4 border border-slate-200/80">
-                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">Xem trước thẻ 9:16</span>
-                        <div class="relative w-44 aspect-[9/16] rounded-2xl overflow-hidden bg-slate-900 shadow-lg border border-slate-800">
-                            <img :src="resolvedPreviewPoster()"
-                                 alt="Preview poster"
-                                 class="w-full h-full object-cover"
-                                 onerror="this.src='/images/placeholder.svg'">
-                            <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent"></div>
-                            <div class="absolute inset-0 flex items-center justify-center">
-                                <div class="w-11 h-11 rounded-full bg-white/90 text-slate-900 flex items-center justify-center shadow-lg">
-                                    <i class="fa-solid fa-play ml-0.5 text-sm"></i>
+                    <!-- Right Live 9:16 Preview + In-Form Playback Test -->
+                    <div class="md:col-span-4 flex flex-col items-center justify-start bg-slate-50 rounded-2xl p-4 border border-slate-200/80 space-y-3">
+                        <div class="w-full flex items-center justify-between gap-2">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Xem trước thẻ</span>
+                            <template x-if="detectedId">
+                                <button type="button"
+                                        @click="inlinePlayPreview = !inlinePlayPreview"
+                                        class="px-2 py-1 rounded-md text-[10px] font-bold cursor-pointer transition-colors"
+                                        :class="inlinePlayPreview ? 'bg-rose-600 text-white' : 'bg-blue-600 text-white hover:bg-blue-700'">
+                                    <span x-text="inlinePlayPreview ? 'Dừng phát thử' : 'Phát thử video'"></span>
+                                </button>
+                            </template>
+                        </div>
+
+                        <div class="relative w-44 rounded-2xl overflow-hidden bg-slate-900 shadow-lg border border-slate-800"
+                             :class="formData.is_short ? 'aspect-[9/16]' : 'aspect-video w-full'">
+                            <template x-if="inlinePlayPreview && detectedId">
+                                <iframe :src="`https://www.youtube-nocookie.com/embed/${detectedId}?autoplay=1&rel=0`"
+                                        class="w-full h-full border-0"
+                                        allow="autoplay; encrypted-media; picture-in-picture"
+                                        allowfullscreen></iframe>
+                            </template>
+
+                            <template x-if="!inlinePlayPreview">
+                                <div class="w-full h-full relative">
+                                    <img :src="resolvedPreviewPoster()"
+                                         alt="Preview poster"
+                                         class="w-full h-full object-cover"
+                                         onerror="this.src='/images/placeholder.svg'">
+                                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent"></div>
+                                    <button type="button"
+                                            @click="if (detectedId) inlinePlayPreview = true"
+                                            class="absolute inset-0 flex items-center justify-center cursor-pointer">
+                                        <div class="w-11 h-11 rounded-full bg-white/90 text-slate-900 flex items-center justify-center shadow-lg">
+                                            <i class="fa-solid fa-play ml-0.5 text-sm"></i>
+                                        </div>
+                                    </button>
+                                    <div class="absolute top-2.5 left-2.5 flex items-center gap-1">
+                                        <span class="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[9px] font-black uppercase"
+                                              x-text="formData.badge_text || 'SHORTS'"></span>
+                                        <span x-show="formData.duration_label"
+                                              class="px-1.5 py-0.5 rounded-full bg-slate-950/80 text-white font-mono text-[9px]"
+                                              x-text="formData.duration_label"></span>
+                                    </div>
+                                    <div class="absolute bottom-2.5 inset-x-2.5 space-y-0.5">
+                                        <div class="text-[10px] text-slate-300 font-semibold truncate" x-text="formData.channel_name || 'D&D Review'"></div>
+                                        <div class="text-xs font-extrabold text-white line-clamp-2 leading-snug" x-text="formData.title || 'Tiêu đề video review...'"></div>
+                                    </div>
                                 </div>
-                            </div>
-                            <div class="absolute top-2.5 left-2.5 flex items-center gap-1">
-                                <span class="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[9px] font-black uppercase"
-                                      x-text="formData.badge_text || 'SHORTS'"></span>
-                                <span x-show="formData.duration_label"
-                                      class="px-1.5 py-0.5 rounded-full bg-slate-950/80 text-white font-mono text-[9px]"
-                                      x-text="formData.duration_label"></span>
-                            </div>
-                            <div class="absolute bottom-2.5 inset-x-2.5 space-y-0.5">
-                                <div class="text-[10px] text-slate-300 font-semibold truncate" x-text="formData.channel_name || 'D&D Review'"></div>
-                                <div class="text-xs font-extrabold text-white line-clamp-2 leading-snug" x-text="formData.title || 'Tiêu đề video review...'"></div>
-                            </div>
+                            </template>
                         </div>
                     </div>
                 </div>
@@ -523,6 +563,11 @@ function marketingVideoManager(config) {
     return {
         modalOpen: false,
         previewOpen: false,
+        inlinePlayPreview: false,
+        inspecting: false,
+        inspectMessage: '',
+        inspectError: false,
+        inspectTimer: null,
         previewTitle: '',
         previewEmbedUrl: '',
         isEdit: false,
@@ -566,8 +611,57 @@ function marketingVideoManager(config) {
                 return '';
             }
         },
-        syncDetectedYoutubeId() {
+        onVideoUrlInput() {
             this.detectedId = this.extractYoutubeId(this.formData.video_url);
+            this.inlinePlayPreview = false;
+            this.inspectMessage = '';
+            this.inspectError = false;
+            clearTimeout(this.inspectTimer);
+            if (!this.detectedId || this.isEdit) return;
+            this.inspectTimer = setTimeout(() => {
+                if (!this.formData.title.trim()) {
+                    this.fetchYouTubeMetadata(false);
+                }
+            }, 450);
+        },
+        async fetchYouTubeMetadata(overwriteTitle = true) {
+            if (!this.detectedId || !config.inspectUrl) return;
+            this.inspecting = true;
+            this.inspectMessage = '';
+            this.inspectError = false;
+            try {
+                const res = await fetch(config.inspectUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': config.csrfToken,
+                    },
+                    body: JSON.stringify({ video_url: this.formData.video_url }),
+                });
+                const json = await res.json();
+                if (!res.ok || !json.success || !json.data) {
+                    this.inspectError = true;
+                    this.inspectMessage = json.message || 'Không lấy được thông tin từ YouTube.';
+                    return;
+                }
+                if (overwriteTitle || !this.formData.title.trim()) {
+                    this.formData.title = json.data.title || this.formData.title;
+                }
+                if (overwriteTitle || !this.formData.channel_name.trim() || this.formData.channel_name === 'D&D Review') {
+                    this.formData.channel_name = json.data.channel_name || this.formData.channel_name;
+                }
+                if (json.data.thumbnail_url && !this.filePreviewUrl) {
+                    this.formData.thumbnail_url = json.data.thumbnail_url;
+                }
+                this.formData.is_short = Boolean(json.data.is_short);
+                this.inspectMessage = 'Đã đồng bộ tiêu đề & ảnh thật từ YouTube!';
+            } catch (e) {
+                this.inspectError = true;
+                this.inspectMessage = 'Lỗi kết nối YouTube oEmbed.';
+            } finally {
+                this.inspecting = false;
+            }
         },
         resolvedPreviewPoster() {
             if (this.filePreviewUrl) return this.filePreviewUrl;
@@ -583,10 +677,14 @@ function marketingVideoManager(config) {
             }
             if (file) {
                 this.filePreviewUrl = URL.createObjectURL(file);
+                this.inlinePlayPreview = false;
             }
         },
         openCreate() {
             this.isEdit = false;
+            this.inlinePlayPreview = false;
+            this.inspectMessage = '';
+            this.inspectError = false;
             this.formAction = config.storeUrl;
             this.removeThumbnail = false;
             this.filePreviewUrl = '';

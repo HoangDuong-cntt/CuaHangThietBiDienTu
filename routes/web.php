@@ -375,6 +375,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::prefix('marketing/videos')->name('marketing.videos.')->group(function () {
             Route::get('/', [MarketingVideoController::class, 'index'])->name('index');
             Route::post('/', [MarketingVideoController::class, 'store'])->name('store');
+            Route::post('/inspect', [MarketingVideoController::class, 'inspect'])->name('inspect');
             Route::post('/sync-rss', [MarketingVideoController::class, 'syncRss'])->name('sync-rss');
             Route::post('/reorder', [MarketingVideoController::class, 'reorder'])->name('reorder');
             Route::put('/{video}', [MarketingVideoController::class, 'update'])->name('update');
