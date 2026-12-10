@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\HomepageMarketingController;
 use App\Http\Controllers\Admin\LoyaltyManagementController;
 use App\Http\Controllers\Admin\MarketingCampaignController;
+use App\Http\Controllers\Admin\MarketingVideoController;
 use App\Http\Controllers\Admin\OrderManagementController;
 use App\Http\Controllers\Admin\ProductImportController;
 use App\Http\Controllers\Admin\ProductManagementController;
@@ -32,6 +33,7 @@ use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\Customer\AddressController;
 use App\Http\Controllers\Customer\LoyaltyController;
 use App\Http\Controllers\Customer\ProfileController;
+use App\Http\Controllers\MarketingVideoTrackingController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProductComparisonController;
@@ -62,6 +64,10 @@ Route::get('/banners/{banner}/go', [BannerTrackingController::class, 'redirect']
     ->whereNumber('banner')
     ->middleware('throttle:catalog-search')
     ->name('banners.go');
+Route::post('/marketing/videos/{video}/view', [MarketingVideoTrackingController::class, 'recordView'])
+    ->whereNumber('video')
+    ->middleware('throttle:catalog-search')
+    ->name('marketing.videos.view');
 
 // =========================================================================
 // ENDPOINTS JSON / AJAX NỘI BỘ (AI, TÌM KIẾM, SO SÁNH, WISHLIST, COUPON)
@@ -363,6 +369,17 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
             Route::post('/shortcuts/{shortcut}/toggle', [HomepageMarketingController::class, 'toggleShortcut'])->name('shortcuts.toggle');
             Route::post('/shortcuts/reorder', [HomepageMarketingController::class, 'reorderShortcuts'])->name('shortcuts.reorder');
             Route::delete('/shortcuts/{shortcut}', [HomepageMarketingController::class, 'destroyShortcut'])->name('shortcuts.destroy');
+        });
+
+        // Video Review & YouTube Shorts trang chủ
+        Route::prefix('marketing/videos')->name('marketing.videos.')->group(function () {
+            Route::get('/', [MarketingVideoController::class, 'index'])->name('index');
+            Route::post('/', [MarketingVideoController::class, 'store'])->name('store');
+            Route::post('/sync-rss', [MarketingVideoController::class, 'syncRss'])->name('sync-rss');
+            Route::post('/reorder', [MarketingVideoController::class, 'reorder'])->name('reorder');
+            Route::put('/{video}', [MarketingVideoController::class, 'update'])->name('update');
+            Route::post('/{video}/toggle-status', [MarketingVideoController::class, 'toggleStatus'])->name('toggle-status');
+            Route::delete('/{video}', [MarketingVideoController::class, 'destroy'])->name('destroy');
         });
     });
 

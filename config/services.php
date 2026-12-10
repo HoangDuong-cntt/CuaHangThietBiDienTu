@@ -71,4 +71,9 @@ return [
         ],
     ],
 
+    'youtube_shorts' => [
+        'default_channel_id' => env('YOUTUBE_SHORTS_CHANNEL_ID'),
+        'cache_ttl_minutes' => (int) env('YOUTUBE_SHORTS_CACHE_MINUTES', 15),
+    ],
+
 ];

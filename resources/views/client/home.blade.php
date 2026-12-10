@@ -1219,6 +1219,111 @@
                 </div>
             </section>
 
+        @elseif($section->key === 'video_shorts' && ! empty($marketingVideos))
+            <!-- ==================== VIDEO REVIEW & YOUTUBE SHORTS (CELLPHONES S-REVIEW STYLE) ==================== -->
+            <section id="video-shorts-section" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+                    <div class="space-y-1.5">
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-black uppercase tracking-wider">
+                                <i class="fa-brands fa-youtube text-rose-600 text-xs"></i>
+                                <span>SHORTS REVIEW</span>
+                            </span>
+                            <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-[-0.02em]">{{ $section->title }}</h2>
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-600">{{ $section->subtitle }}</p>
+                    </div>
+
+                    <div class="flex items-center justify-between sm:justify-end gap-3">
+                        @if(count($marketingVideos) > 2)
+                            <div class="flex items-center gap-1.5">
+                                <button type="button"
+                                        onclick="window.prevVideoShort && window.prevVideoShort()"
+                                        class="w-9 h-9 rounded-full bg-white border border-slate-200 hover:border-blue-300 hover:bg-blue-50 text-slate-600 hover:text-blue-600 flex items-center justify-center transition-all shadow-2xs cursor-pointer"
+                                        aria-label="Video trước">
+                                    <i class="fa-solid fa-chevron-left text-xs"></i>
+                                </button>
+                                <button type="button"
+                                        onclick="window.nextVideoShort && window.nextVideoShort()"
+                                        class="w-9 h-9 rounded-full bg-white border border-slate-200 hover:border-blue-300 hover:bg-blue-50 text-slate-600 hover:text-blue-600 flex items-center justify-center transition-all shadow-2xs cursor-pointer"
+                                        aria-label="Video tiếp theo">
+                                    <i class="fa-solid fa-chevron-right text-xs"></i>
+                                </button>
+                            </div>
+                        @endif
+
+                        <a href="{{ route('tech-corner.index') }}" class="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1 group whitespace-nowrap pl-1">
+                            <span>Xem tin công nghệ</span>
+                            <span class="text-xs group-hover:translate-x-0.5 transition-transform">&nearr;</span>
+                        </a>
+                    </div>
+                </div>
+
+                <div id="video-shorts-slider" class="relative overflow-hidden py-1">
+                    <div id="video-shorts-track" class="flex transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] -mx-2 will-change-transform">
+                        @foreach($marketingVideos as $vIdx => $vItem)
+                            <div class="video-short-slide w-1/2 sm:w-1/3 lg:w-1/5 shrink-0 px-2">
+                                <div class="group rounded-2xl bg-slate-950 border border-slate-200/80 shadow-xs hover:shadow-lg transition-all overflow-hidden flex flex-col">
+                                    <button type="button"
+                                            onclick="window.openVideoShortModal && window.openVideoShortModal({{ $vIdx }})"
+                                            class="relative aspect-[9/16] w-full overflow-hidden bg-slate-900 text-left cursor-pointer block focus:outline-hidden">
+                                        <img src="{{ $vItem['thumbnail_url'] }}"
+                                             alt="{{ $vItem['title'] }}"
+                                             loading="lazy"
+                                             class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500 ease-out"
+                                             onerror="this.src='/images/placeholder.svg'">
+
+                                        <div class="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/20 to-slate-950/25"></div>
+
+                                        <div class="absolute top-2.5 inset-x-2.5 flex items-center justify-between gap-1.5">
+                                            <span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-black uppercase tracking-wider shadow-xs">
+                                                {{ $vItem['badge_text'] }}
+                                            </span>
+                                            @if(! empty($vItem['duration_label']))
+                                                <span class="px-2 py-0.5 rounded-full bg-slate-950/75 text-white font-mono tabular-nums text-[10px] border border-white/15">
+                                                    {{ $vItem['duration_label'] }}
+                                                </span>
+                                            @endif
+                                        </div>
+
+                                        <div class="absolute inset-0 flex items-center justify-center">
+                                            <span class="w-12 h-12 rounded-full bg-white/90 group-hover:bg-blue-600 text-slate-900 group-hover:text-white flex items-center justify-center shadow-xl transition-all group-hover:scale-110">
+                                                <i class="fa-solid fa-play ml-0.5 text-sm"></i>
+                                            </span>
+                                        </div>
+
+                                        <div class="absolute bottom-3 inset-x-3 space-y-1">
+                                            <div class="flex items-center gap-1.5 text-[10px] text-slate-300 font-semibold">
+                                                <i class="fa-brands fa-youtube text-rose-500"></i>
+                                                <span class="truncate">{{ $vItem['channel_name'] }}</span>
+                                            </div>
+                                            <h3 class="text-xs sm:text-[13px] font-extrabold text-white leading-snug line-clamp-2">
+                                                {{ $vItem['title'] }}
+                                            </h3>
+                                        </div>
+                                    </button>
+
+                                    @if(! empty($vItem['product']))
+                                        @php $vp = $vItem['product']; @endphp
+                                        <a href="{{ route('products.show', $vp['slug']) }}"
+                                           class="p-2.5 bg-white hover:bg-slate-50 border-t border-slate-100 flex items-center gap-2 transition-colors">
+                                            <img src="{{ $vp['image_url'] }}"
+                                                 alt="{{ $vp['name'] }}"
+                                                 class="w-9 h-9 rounded-lg object-cover bg-slate-100 border border-slate-200/70 shrink-0"
+                                                 onerror="this.src='/images/placeholder.svg'">
+                                            <div class="min-w-0 flex-1">
+                                                <div class="text-[11px] font-bold text-slate-900 truncate">{{ $vp['name'] }}</div>
+                                                <div class="text-[11px] font-black text-blue-600 tabular-nums">{{ $vp['price_formatted'] }}</div>
+                                            </div>
+                                        </a>
+                                    @endif
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            </section>
+
         @elseif($section->key === 'tech_corner')
             <!-- ==================== GÓC CÔNG NGHỆ ==================== -->
             <section id="tech-corner" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -1349,7 +1454,216 @@
     @endforeach
 </div>
 
+@if(! empty($marketingVideos))
+    <!-- ==================== IN-PAGE VIDEO SHORTS PLAYER MODAL (CELLPHONES STYLE) ==================== -->
+    <div id="video-short-modal"
+         onclick="if (event.target === this && window.closeVideoShortModal) window.closeVideoShortModal()"
+         class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-xs">
+        <div class="w-full max-w-3xl rounded-3xl bg-slate-950 border border-slate-800 shadow-2xl overflow-hidden grid grid-cols-1 md:grid-cols-12">
+            <!-- Left 9:16 Player -->
+            <div class="md:col-span-7 bg-black flex items-center justify-center relative min-h-[420px] sm:min-h-[520px]">
+                <iframe id="video-short-iframe"
+                        src=""
+                        title="Video Review D&D"
+                        class="w-full h-[460px] sm:h-[540px] border-0"
+                        allow="autoplay; accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowfullscreen></iframe>
+            </div>
+
+            <!-- Right Details & Attached Product Panel -->
+            <div class="md:col-span-5 p-5 sm:p-6 flex flex-col justify-between bg-slate-950 text-white border-t md:border-t-0 md:border-l border-slate-800 space-y-5">
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <span id="video-modal-badge" class="px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black uppercase tracking-wider">
+                            SHORTS
+                        </span>
+                        <button type="button"
+                                onclick="window.closeVideoShortModal && window.closeVideoShortModal()"
+                                class="w-8 h-8 rounded-full bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer"
+                                aria-label="Đóng trình phát video">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+
+                    <div id="video-modal-channel" class="text-xs font-semibold text-blue-400 flex items-center gap-1.5">
+                        <i class="fa-brands fa-youtube text-rose-500"></i>
+                        <span>D&amp;D Review</span>
+                    </div>
+
+                    <h3 id="video-modal-title" class="text-base sm:text-lg font-extrabold text-white leading-snug"></h3>
+
+                    <!-- Navigation between videos inside modal -->
+                    <div class="flex items-center gap-2 pt-1">
+                        <button type="button"
+                                onclick="window.switchModalVideo && window.switchModalVideo(-1)"
+                                class="px-3 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-slate-200 cursor-pointer flex items-center gap-1.5">
+                            <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                            <span>Video trước</span>
+                        </button>
+                        <button type="button"
+                                onclick="window.switchModalVideo && window.switchModalVideo(1)"
+                                class="px-3 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-slate-200 cursor-pointer flex items-center gap-1.5">
+                            <span>Video kế</span>
+                            <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tagged Product Box -->
+                <div id="video-modal-product-box" class="hidden rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Sản phẩm xuất hiện trong video</span>
+                    <div class="flex items-center gap-3">
+                        <img id="video-modal-product-img" src="/images/placeholder.svg" alt="Sản phẩm"
+                             class="w-14 h-14 rounded-xl object-cover bg-white shrink-0"
+                             onerror="this.src='/images/placeholder.svg'">
+                        <div class="min-w-0 flex-1">
+                            <div id="video-modal-product-name" class="text-xs font-bold text-white line-clamp-2"></div>
+                            <div id="video-modal-product-price" class="text-sm font-black text-blue-400 tabular-nums mt-0.5"></div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 pt-1">
+                        <a id="video-modal-product-link" href="#"
+                           class="py-2 px-3 rounded-full bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold text-center transition-colors">
+                            Xem chi tiết
+                        </a>
+                        <button type="button" id="video-modal-product-cart"
+                                class="py-2 px-3 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold text-center transition-colors cursor-pointer">
+                            Thêm vào giỏ +
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+@endif
+
 @push('scripts')
+@php
+    $videoShortsPayload = $marketingVideos ?? [];
+@endphp
+<script>
+    // ==================== VIDEO REVIEW & YOUTUBE SHORTS CAROUSEL + PLAYER ====================
+    (function initVideoShortsSection() {
+        const items = @json($videoShortsPayload);
+        const track = document.getElementById('video-shorts-track');
+        const modal = document.getElementById('video-short-modal');
+        const iframe = document.getElementById('video-short-iframe');
+        const badgeEl = document.getElementById('video-modal-badge');
+        const channelEl = document.getElementById('video-modal-channel');
+        const titleEl = document.getElementById('video-modal-title');
+        const prodBox = document.getElementById('video-modal-product-box');
+        const prodImg = document.getElementById('video-modal-product-img');
+        const prodName = document.getElementById('video-modal-product-name');
+        const prodPrice = document.getElementById('video-modal-product-price');
+        const prodLink = document.getElementById('video-modal-product-link');
+        const prodCart = document.getElementById('video-modal-product-cart');
+
+        let carouselIdx = 0;
+        let activeVideoIdx = 0;
+        const trackedVideoIds = new Set();
+
+        function getPerView() {
+            const w = window.innerWidth;
+            if (w >= 1024) return 5;
+            if (w >= 640) return 3;
+            return 2;
+        }
+
+        function updateTrack() {
+            if (!track) return;
+            const total = track.querySelectorAll('.video-short-slide').length;
+            const perView = getPerView();
+            const maxIdx = Math.max(0, total - perView);
+            if (carouselIdx > maxIdx) carouselIdx = maxIdx;
+            if (carouselIdx < 0) carouselIdx = 0;
+            const shiftPct = (carouselIdx * 100) / perView;
+            track.style.transform = `translate3d(-${shiftPct}%, 0, 0)`;
+        }
+
+        window.nextVideoShort = () => {
+            if (!track) return;
+            const total = track.querySelectorAll('.video-short-slide').length;
+            const maxIdx = Math.max(0, total - getPerView());
+            carouselIdx = carouselIdx >= maxIdx ? 0 : carouselIdx + 1;
+            updateTrack();
+        };
+
+        window.prevVideoShort = () => {
+            if (!track) return;
+            const total = track.querySelectorAll('.video-short-slide').length;
+            const maxIdx = Math.max(0, total - getPerView());
+            carouselIdx = carouselIdx <= 0 ? maxIdx : carouselIdx - 1;
+            updateTrack();
+        };
+
+        window.addEventListener('resize', updateTrack);
+
+        function loadVideoIntoModal(index) {
+            if (!Array.isArray(items) || items.length === 0 || !modal || !iframe) return;
+            activeVideoIdx = ((index % items.length) + items.length) % items.length;
+            const video = items[activeVideoIdx];
+            if (!video) return;
+
+            iframe.src = `${video.embed_url}&autoplay=1`;
+            if (badgeEl) badgeEl.textContent = video.badge_text || 'SHORTS';
+            if (channelEl) {
+                const span = channelEl.querySelector('span');
+                if (span) span.textContent = video.channel_name || 'D&D Review';
+            }
+            if (titleEl) titleEl.textContent = video.title || '';
+
+            if (prodBox && video.product) {
+                if (prodImg) prodImg.src = video.product.image_url || '/images/placeholder.svg';
+                if (prodName) prodName.textContent = video.product.name || '';
+                if (prodPrice) prodPrice.textContent = video.product.price_formatted || '';
+                if (prodLink) prodLink.href = `/products/${encodeURIComponent(video.product.slug || '')}`;
+                if (prodCart) {
+                    const variantId = video.product.default_variant_id || video.product.id;
+                    prodCart.onclick = () => window.addToCart && window.addToCart(variantId, 1);
+                }
+                prodBox.classList.remove('hidden');
+            } else if (prodBox) {
+                prodBox.classList.add('hidden');
+            }
+
+            if (video.id && !trackedVideoIds.has(video.id)) {
+                trackedVideoIds.add(video.id);
+                const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                fetch(`/marketing/videos/${video.id}/view`, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrf,
+                    },
+                }).catch(() => {});
+            }
+        }
+
+        window.openVideoShortModal = (index) => {
+            if (!modal) return;
+            loadVideoIntoModal(index);
+            modal.classList.remove('hidden');
+            document.body.classList.add('overflow-hidden');
+        };
+
+        window.switchModalVideo = (delta) => {
+            loadVideoIntoModal(activeVideoIdx + delta);
+        };
+
+        window.closeVideoShortModal = () => {
+            if (!modal || !iframe) return;
+            modal.classList.add('hidden');
+            iframe.src = '';
+            document.body.classList.remove('overflow-hidden');
+        };
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
+                window.closeVideoShortModal();
+            }
+        });
+    })();
+</script>
 <script>
     // ==================== HOT SALE CATEGORY FILTER & CAROUSEL ====================
     const hsCarouselState = {};

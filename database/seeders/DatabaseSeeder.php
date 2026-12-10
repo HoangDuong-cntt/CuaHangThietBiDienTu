@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
             CouponSeeder::class,
             BannerSeeder::class,
             HomepageMarketingSeeder::class,
+            MarketingVideoSeeder::class,
             ReviewSeeder::class,
         ]);
     }

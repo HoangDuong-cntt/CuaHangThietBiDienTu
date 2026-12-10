@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Schema;
 
 class HomepageMarketingService
 {
-    public const SECTIONS_CACHE_KEY = 'home.sections.v1';
+    public const SECTIONS_CACHE_KEY = 'home.sections.v2';
 
     public const SHORTCUTS_CACHE_KEY = 'home.shortcuts.v1';
 
@@ -33,6 +33,18 @@ class HomepageMarketingService
         $cached = Cache::get(self::SECTIONS_CACHE_KEY);
 
         if (! is_array($cached)) {
+            $cached = HomepageSection::query()
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get()
+                ->map(static fn (HomepageSection $section): array => $section->attributesToArray())
+                ->all();
+
+            Cache::put(self::SECTIONS_CACHE_KEY, $cached, now()->addMinutes(30));
+        }
+
+        if ($cached === [] || count($cached) < count(HomepageSection::DEFAULT_SECTIONS)) {
+            $this->ensureDefaultSectionsExist();
             $cached = HomepageSection::query()
                 ->orderBy('sort_order')
                 ->orderBy('id')
@@ -224,6 +236,7 @@ class HomepageMarketingService
     public function clearCache(): void
     {
         Cache::forget(self::SECTIONS_CACHE_KEY);
+        Cache::forget('home.sections.v1');
         Cache::forget(self::SHORTCUTS_CACHE_KEY);
         Cache::forget(self::CAMPAIGNS_CACHE_KEY);
     }

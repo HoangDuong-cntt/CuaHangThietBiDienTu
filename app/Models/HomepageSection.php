@@ -69,16 +69,22 @@ class HomepageSection extends Model
             'sort_order' => 10,
         ],
         [
+            'key' => 'video_shorts',
+            'title' => 'Review Công Nghệ & YouTube Shorts',
+            'subtitle' => 'Mở hộp nhanh, trên tay thực tế và mẹo chọn thiết bị trong 60 giây.',
+            'sort_order' => 11,
+        ],
+        [
             'key' => 'tech_corner',
             'title' => 'Một chút cảm hứng công nghệ.',
             'subtitle' => 'Tin tức công nghệ mới nhất cập nhật từ API và gợi ý hữu ích giúp bạn chọn đúng, dùng thích hơn.',
-            'sort_order' => 11,
+            'sort_order' => 12,
         ],
         [
             'key' => 'newsletter',
             'title' => 'Điều hay tiếp theo, gửi riêng bạn.',
             'subtitle' => 'Nhận ưu đãi mới và những gợi ý công nghệ đáng đọc. Vừa đủ hữu ích, không làm phiền.',
-            'sort_order' => 12,
+            'sort_order' => 13,
         ],
     ];
 

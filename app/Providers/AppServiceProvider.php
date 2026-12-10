@@ -8,6 +8,7 @@ use App\Services\BannerService;
 use App\Services\CartService;
 use App\Services\CustomerCollectionService;
 use App\Services\HomepageMarketingService;
+use App\Services\MarketingVideoService;
 use App\Support\PasswordPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -110,6 +111,7 @@ class AppServiceProvider extends ServiceProvider
                 'marketingShortcuts' => $marketingService->getActiveShortcuts(),
                 'liveCampaigns' => $liveCampaigns,
                 'formattedCampaigns' => $formattedCampaigns,
+                'marketingVideos' => app(MarketingVideoService::class)->getActiveVideos(),
             ]);
         });
 

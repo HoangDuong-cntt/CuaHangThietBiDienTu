@@ -37,6 +37,12 @@
                 <span>Chiến dịch Hot Sale</span>
             </a>
 
+            <a href="{{ route('admin.marketing.videos.index') }}"
+               class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold">
+                <i class="fa-solid fa-play text-blue-600"></i>
+                <span>Video Shorts</span>
+            </a>
+
             <a href="{{ route('home') }}" target="_blank" rel="noopener"
                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">
                 <i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i>

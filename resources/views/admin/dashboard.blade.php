@@ -309,6 +309,9 @@
                                         <a href="{{ route('admin.marketing.homepage.index') }}" class="text-[11px] font-semibold text-slate-700 hover:text-blue-700">
                                             Bố cục Trang chủ &rarr;
                                         </a>
+                                        <a href="{{ route('admin.marketing.videos.index') }}" class="text-[11px] font-semibold text-blue-600 hover:text-blue-700">
+                                            Video Shorts &rarr;
+                                        </a>
                                     @endif
                                 </div>
                             </div>
