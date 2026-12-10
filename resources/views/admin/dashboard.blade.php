@@ -50,7 +50,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
                 </svg>
             </div>
-            <div class="text-2xl font-bold font-mono text-slate-900 tracking-tight">
+            <div class="text-2xl font-bold font-mono tabular-nums text-slate-900 tracking-tight">
                 {{ number_format($stats['total_customers']) }}
             </div>
             <div class="text-[11px] text-emerald-600 font-medium mt-1 flex items-center gap-1">
@@ -67,7 +67,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
                     </svg>
                 </div>
-                <div class="text-2xl font-bold font-mono text-slate-900 tracking-tight">
+                <div class="text-2xl font-bold font-mono tabular-nums text-slate-900 tracking-tight">
                     {{ number_format($stats['total_staff']) }}
                 </div>
                 <div class="text-[11px] text-blue-600 font-medium mt-1 flex items-center gap-1">
@@ -81,14 +81,14 @@
             <div class="p-4 rounded-xl bg-white border border-slate-200/80 shadow-xs">
                 <div class="flex items-center justify-between text-slate-500 mb-2">
                     <span class="text-[11px] font-medium text-slate-500">Vai trò (Roles)</span>
-                    <svg class="w-4 h-4 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <svg class="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
                     </svg>
                 </div>
-                <div class="text-2xl font-bold font-mono text-slate-900 tracking-tight">
+                <div class="text-2xl font-bold font-mono tabular-nums text-slate-900 tracking-tight">
                     {{ number_format($stats['total_roles']) }}
                 </div>
-                <div class="text-[11px] text-purple-600 font-medium mt-1 flex items-center gap-1">
+                <div class="text-[11px] text-slate-600 font-medium mt-1 flex items-center gap-1">
                     <span>&bull;</span> Nhóm vai trò
                 </div>
             </div>
@@ -101,7 +101,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
                     </svg>
                 </div>
-                <div class="text-2xl font-bold font-mono text-slate-900 tracking-tight">
+                <div class="text-2xl font-bold font-mono tabular-nums text-slate-900 tracking-tight">
                     {{ number_format($stats['total_permissions']) }}
                 </div>
                 <div class="text-[11px] text-amber-600 font-medium mt-1 flex items-center gap-1">
@@ -119,7 +119,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/>
                     </svg>
                 </div>
-                <div class="text-2xl font-bold font-mono text-slate-900 tracking-tight">
+                <div class="text-2xl font-bold font-mono tabular-nums text-slate-900 tracking-tight">
                     {{ number_format($stats['active_coupons']) }}
                 </div>
                 <div class="text-[11px] text-emerald-600 font-medium mt-1 flex items-center gap-1">
@@ -250,10 +250,11 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                         @if(auth()->user()->hasPermission('manage_orders') || auth()->user()->hasPermission('view_inventory'))
                             <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                                <div class="font-bold text-emerald-700 flex items-center gap-2">
-                                    <span>📦</span> Đơn hàng &amp; Quản lý Kho
+                                <div class="font-bold text-slate-900 flex items-center gap-2">
+                                    <i class="fa-solid fa-boxes-stacked text-emerald-600 text-xs"></i>
+                                    <span>Đơn hàng &amp; Quản lý Kho</span>
                                 </div>
-                                <p class="text-[11px] text-slate-500">
+                                <p class="text-[11px] text-slate-600">
                                     Theo dõi danh sách xuất/nhập, kiểm soát hàng tồn kho và phê duyệt vận chuyển.
                                 </p>
                             </div>
@@ -261,10 +262,11 @@
 
                         @if(auth()->user()->hasPermission('manage_products'))
                             <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                                <div class="font-bold text-blue-700 flex items-center gap-2">
-                                    <span>🛍️</span> Sản phẩm &amp; Danh mục 3D
+                                <div class="font-bold text-slate-900 flex items-center gap-2">
+                                    <i class="fa-solid fa-laptop text-blue-600 text-xs"></i>
+                                    <span>Sản phẩm &amp; Danh mục 3D</span>
                                 </div>
-                                <p class="text-[11px] text-slate-500">
+                                <p class="text-[11px] text-slate-600">
                                     Cập nhật số lượng sản phẩm, giá bán, biến thể và cấu hình trình diễn 3D.
                                 </p>
                             </div>
@@ -272,23 +274,46 @@
 
                         @if(auth()->user()->hasPermission('manage_coupons'))
                             <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                                <div class="font-bold text-purple-700 flex items-center gap-2">
-                                    <span>🎟️</span> Khuyến mãi &amp; Voucher
+                                <div class="font-bold text-slate-900 flex items-center gap-2">
+                                    <i class="fa-solid fa-ticket text-blue-600 text-xs"></i>
+                                    <span>Khuyến mãi &amp; Voucher</span>
                                 </div>
-                                <p class="text-[11px] text-slate-500">
+                                <p class="text-[11px] text-slate-600">
                                     Quản lý mã giảm giá, giới hạn ngân sách voucher và chương trình ưu đãi.
                                 </p>
                             </div>
                         @endif
 
                         @if(auth()->user()->hasPermission('manage_reviews') || auth()->user()->hasPermission('manage_banners'))
-                            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                                <div class="font-bold text-yellow-700 flex items-center gap-2">
-                                    <span>⭐</span> Đánh giá &amp; Banners
+                            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                                <div class="font-bold text-slate-900 flex items-center gap-2">
+                                    <i class="fa-solid fa-bullhorn text-amber-600 text-xs"></i>
+                                    <span>Đánh giá &amp; Banners</span>
                                 </div>
-                                <p class="text-[11px] text-slate-500">
+                                <p class="text-[11px] text-slate-600">
                                     Kiểm duyệt phản hồi của khách hàng và điều chỉnh slider banner trang chủ.
                                 </p>
+                                <div class="flex flex-wrap items-center gap-2 pt-0.5">
+                                    @if(auth()->user()->hasPermission('manage_reviews'))
+                                        <a href="{{ route('admin.reviews.index') }}" class="text-[11px] font-semibold text-blue-600 hover:text-blue-700">
+                                            Quản lý Đánh giá &rarr;
+                                        </a>
+                                    @endif
+                                    @if(auth()->user()->hasPermission('manage_banners'))
+                                        <a href="{{ route('admin.banners.index') }}" class="text-[11px] font-semibold text-blue-600 hover:text-blue-700">
+                                            Quản lý Banner &rarr;
+                                        </a>
+                                        <a href="{{ route('admin.marketing.campaigns.index') }}" class="text-[11px] font-semibold text-rose-600 hover:text-rose-700">
+                                            Chiến dịch Hot Sale &rarr;
+                                        </a>
+                                        <a href="{{ route('admin.marketing.homepage.index') }}" class="text-[11px] font-semibold text-slate-700 hover:text-blue-700">
+                                            Bố cục Trang chủ &rarr;
+                                        </a>
+                                        <a href="{{ route('admin.marketing.videos.index') }}" class="text-[11px] font-semibold text-blue-600 hover:text-blue-700">
+                                            Video Shorts &rarr;
+                                        </a>
+                                    @endif
+                                </div>
                             </div>
                         @endif
                     </div>

@@ -7,11 +7,11 @@
         <!-- VÒNG TRÒN 1: CSKH (CHĂM SÓC KHÁCH HÀNG) -->
         <div class="flex items-center gap-2 group cursor-pointer" onclick="window.DndAI.openCSKH()">
             <span class="px-3 py-1.5 rounded-xl bg-white/95 backdrop-blur-xs text-slate-800 text-xs font-bold shadow-lg border border-slate-200/80 whitespace-nowrap transition-transform group-hover:scale-105">
-                🎧 CSKH (1900 8888)
+                CSKH (1900 8888)
             </span>
             <button 
                 type="button"
-                class="w-12 h-12 rounded-full bg-gradient-to-tr from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-500/30 flex items-center justify-center hover:scale-110 active:scale-95 transition-all text-base focus:outline-hidden"
+                class="w-12 h-12 rounded-full bg-slate-900 hover:bg-emerald-600 text-white shadow-lg shadow-slate-900/20 flex items-center justify-center hover:scale-105 active:scale-95 transition-all text-base focus:outline-hidden border border-slate-700"
                 title="Chăm Sóc Khách Hàng"
             >
                 <i class="fa-solid fa-headset"></i>
@@ -21,14 +21,14 @@
         <!-- VÒNG TRÒN 2: TƯ VẤN AI (GEMINI) -->
         <div class="flex items-center gap-2 group cursor-pointer" onclick="window.DndAI.openAIChatFromMenu()">
             <span class="px-3 py-1.5 rounded-xl bg-white/95 backdrop-blur-xs text-slate-800 text-xs font-bold shadow-lg border border-slate-200/80 whitespace-nowrap transition-transform group-hover:scale-105">
-                ✨ Tư vấn AI (Gemini)
+                Tư vấn AI D&amp;D
             </span>
             <button 
                 type="button"
-                class="w-12 h-12 rounded-full bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 text-white shadow-lg shadow-indigo-500/30 flex items-center justify-center hover:scale-110 active:scale-95 transition-all text-base focus:outline-hidden"
+                class="w-12 h-12 rounded-full bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/25 flex items-center justify-center hover:scale-105 active:scale-95 transition-all text-base focus:outline-hidden"
                 title="Tư vấn AI"
             >
-                <i class="fa-solid fa-sparkles"></i>
+                <i class="fa-solid fa-microchip"></i>
             </button>
         </div>
 
@@ -39,7 +39,7 @@
         id="ai-chat-toggle-btn" 
         type="button"
         onclick="window.DndAI.toggleSpeedDial()"
-        class="relative flex items-center justify-center w-14 h-14 rounded-full bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 text-white shadow-xl shadow-indigo-500/30 hover:scale-105 active:scale-95 transition-all duration-300 focus:outline-hidden"
+        class="relative flex items-center justify-center w-14 h-14 rounded-full bg-slate-950 hover:bg-blue-600 text-white shadow-xl shadow-slate-950/25 border border-slate-800 hover:border-blue-500 hover:scale-105 active:scale-95 transition-all duration-300 focus:outline-hidden cursor-pointer"
         title="Trung tâm hỗ trợ khách hàng"
     >
         <!-- Online Indicator Badge -->
@@ -126,9 +126,9 @@
             <button 
                 type="button" 
                 onclick="window.DndAI.closeCSKH(); window.DndAI.openChat();"
-                class="w-full py-2.5 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-bold text-xs shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                class="w-full py-2.5 rounded-full bg-slate-900 hover:bg-blue-600 text-white font-bold text-xs shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
             >
-                <i class="fa-solid fa-sparkles text-[11px]"></i>
+                <i class="fa-solid fa-microchip text-[11px]"></i>
                 <span>Cần tư vấn thông số? Hỏi AI ngay</span>
             </button>
         </div>
@@ -140,58 +140,58 @@
         class="hidden fixed sm:absolute bottom-0 sm:bottom-20 right-0 w-full sm:w-96 sm:max-w-md h-[85vh] sm:h-[550px] bg-white sm:rounded-3xl shadow-2xl border border-slate-200/80 flex flex-col overflow-hidden z-50 transition-all duration-300"
     >
         <!-- Chat Header -->
-        <div class="bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 text-white p-4 flex items-center justify-between shrink-0 shadow-sm">
+        <div class="bg-slate-950 text-white p-4 flex items-center justify-between shrink-0 border-b border-slate-800">
             <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white border border-white/30 shadow-inner">
-                    <i class="fa-solid fa-robot text-lg"></i>
+                <div class="w-10 h-10 rounded-xl bg-blue-600/20 flex items-center justify-center text-blue-400 border border-blue-500/30">
+                    <i class="fa-solid fa-microchip text-base"></i>
                 </div>
                 <div>
                     <div class="flex items-center gap-1.5">
-                        <h3 class="font-bold text-sm tracking-tight leading-none">D&D AI</h3>
-                        <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 border border-emerald-300/30">Online</span>
+                        <h3 class="font-bold text-sm tracking-tight leading-none">D&amp;D AI</h3>
+                        <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full bg-emerald-400/20 text-emerald-300 border border-emerald-400/30">Online</span>
                     </div>
-                    <p class="text-[11px] text-white/80 font-normal mt-1 leading-none">Tư vấn thông số kỹ thuật 24/7</p>
+                    <p class="text-[11px] text-slate-300 font-normal mt-1 leading-none">Tư vấn thông số kỹ thuật 24/7</p>
                 </div>
             </div>
             <button 
                 type="button" 
                 onclick="window.DndAI.closeChat()" 
-                class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors text-sm"
+                class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors text-sm cursor-pointer"
             >
                 <i class="fa-solid fa-chevron-down"></i>
             </button>
         </div>
 
         <!-- Pinned Active Product Context Banner -->
-        <div id="ai-product-context-bar" class="hidden shrink-0 border-b border-purple-100 bg-purple-50/80 px-3.5 py-2.5"></div>
+        <div id="ai-product-context-bar" class="hidden shrink-0 border-b border-blue-100 bg-blue-50/70 px-3.5 py-2.5"></div>
 
         <!-- Chat Messages Container -->
-        <div id="ai-chat-messages" class="flex-1 p-4 overflow-y-auto space-y-3.5 text-xs bg-slate-50/50">
+        <div id="ai-chat-messages" class="flex-1 p-4 overflow-y-auto space-y-3.5 text-xs bg-slate-50/60">
             <!-- Bot Greeting Message -->
             <div class="flex gap-2.5 items-start">
-                <div class="w-7 h-7 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs text-xs">
-                    <i class="fa-solid fa-sparkles text-[10px]"></i>
+                <div class="w-7 h-7 rounded-full bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-xs text-xs">
+                    <i class="fa-solid fa-microchip text-[10px] text-blue-400"></i>
                 </div>
-                <div class="bg-white border border-slate-200/70 rounded-2xl rounded-tl-xs p-3 text-slate-800 shadow-xs max-w-[85%] leading-relaxed">
-                    👋 Chào bạn! Tôi là <strong>D&D AI</strong>. Bạn đang tìm Laptop văn phòng mỏng nhẹ, máy Gaming hay muốn so sánh chi tiết pin/cân nặng của sản phẩm nào không?
+                <div class="bg-white border border-slate-200/80 rounded-2xl rounded-tl-xs p-3 text-slate-800 shadow-xs max-w-[85%] leading-relaxed">
+                    Chào bạn! Tôi là <strong>D&amp;D AI</strong>. Bạn đang tìm Laptop văn phòng mỏng nhẹ, máy Gaming hay muốn so sánh chi tiết pin/cân nặng của sản phẩm nào không?
                 </div>
             </div>
 
             <!-- Quick Suggestion Chips -->
             <div id="ai-quick-prompts" class="space-y-1.5 pt-1">
-                <p class="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Gợi ý câu hỏi nhanh:</p>
+                <p class="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Gợi ý câu hỏi nhanh:</p>
                 <div class="flex flex-wrap gap-1.5">
-                    <button type="button" onclick="window.DndAI.sendPrompt('Máy nào pin trâu dùng cả ngày tốt nhất?')" class="px-2.5 py-1 bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-600 rounded-full border border-slate-200 text-[11px] transition-colors">
-                        🔋 Máy nào pin trâu nhất?
+                    <button type="button" onclick="window.DndAI.sendPrompt('Máy nào pin trâu dùng cả ngày tốt nhất?')" class="px-2.5 py-1 bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-600 rounded-full border border-slate-200 text-[11px] transition-colors cursor-pointer">
+                        Máy nào pin trâu nhất?
                     </button>
-                    <button type="button" onclick="window.DndAI.sendPrompt('Laptop siêu nhẹ dưới 1.3kg mang đi làm?')" class="px-2.5 py-1 bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-600 rounded-full border border-slate-200 text-[11px] transition-colors">
-                        🪶 Laptop siêu nhẹ &lt; 1.3kg
+                    <button type="button" onclick="window.DndAI.sendPrompt('Laptop siêu nhẹ dưới 1.3kg mang đi làm?')" class="px-2.5 py-1 bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-600 rounded-full border border-slate-200 text-[11px] transition-colors cursor-pointer">
+                        Laptop siêu nhẹ &lt; 1.3kg
                     </button>
-                    <button type="button" onclick="window.DndAI.sendPrompt('Tư vấn laptop gaming mượt mà dưới 25 triệu?')" class="px-2.5 py-1 bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-600 rounded-full border border-slate-200 text-[11px] transition-colors">
-                        🎮 Gaming dưới 25 triệu
+                    <button type="button" onclick="window.DndAI.sendPrompt('Tư vấn laptop gaming mượt mà dưới 25 triệu?')" class="px-2.5 py-1 bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-600 rounded-full border border-slate-200 text-[11px] transition-colors cursor-pointer">
+                        Gaming dưới 25 triệu
                     </button>
-                    <button type="button" onclick="window.DndAI.sendPrompt('So sánh MacBook Air M4 và Dell XPS 13?')" class="px-2.5 py-1 bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-600 rounded-full border border-slate-200 text-[11px] transition-colors">
-                        ⚖️ So sánh MacBook vs XPS
+                    <button type="button" onclick="window.DndAI.sendPrompt('So sánh MacBook Air M4 và Dell XPS 13?')" class="px-2.5 py-1 bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-600 rounded-full border border-slate-200 text-[11px] transition-colors cursor-pointer">
+                        So sánh MacBook vs XPS
                     </button>
                 </div>
             </div>
@@ -220,20 +220,20 @@
                     type="text" 
                     id="ai-chat-input"
                     placeholder="Hỏi về cấu hình, pin, cân nặng..." 
-                    class="flex-1 min-h-0 h-10 py-2 px-4 text-xs bg-slate-100 focus:bg-white text-slate-900 rounded-full border border-transparent focus:border-[#7C3AED] focus:outline-hidden focus:ring-2 focus:ring-purple-500/20 transition-all placeholder:text-slate-400"
+                    class="flex-1 min-h-0 h-10 py-2 px-4 text-xs bg-slate-100 focus:bg-white text-slate-900 rounded-full border border-transparent focus:border-blue-600 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 transition-all placeholder:text-slate-500"
                     autocomplete="off"
                 >
                 <button 
                     type="submit" 
                     id="ai-chat-send-btn"
-                    class="w-10 h-10 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white flex items-center justify-center shrink-0 hover:shadow-md hover:scale-105 active:scale-95 transition-all text-xs cursor-pointer"
+                    class="w-10 h-10 rounded-full bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shrink-0 hover:shadow-md hover:scale-105 active:scale-95 transition-all text-xs cursor-pointer"
                 >
                     <i class="fa-solid fa-paper-plane"></i>
                 </button>
             </form>
-            <div class="flex items-center justify-between text-[10px] text-slate-400 mt-2 px-1">
-                <span>Trí tuệ nhân tạo Gemini &bull; Phản hồi tự động</span>
-                <span class="hover:underline cursor-pointer" onclick="window.DndAI.clearChat()">Xóa chat</span>
+            <div class="flex items-center justify-between text-[10px] text-slate-500 mt-2 px-1">
+                <span>Trợ lý thông số D&amp;D &bull; Phản hồi tự động</span>
+                <button type="button" class="hover:underline hover:text-slate-800 cursor-pointer" onclick="window.DndAI.clearChat()">Xóa chat</button>
             </div>
         </div>
     </div>
@@ -316,24 +316,24 @@ window.DndAI = (function() {
         const safeImg = escapeHtml(sanitizeUrl(product.image_url));
         const safeUrl = product.url ? escapeHtml(sanitizeUrl(product.url)) : '';
         const titleHtml = safeUrl
-            ? `<a href="${safeUrl}" class="font-bold text-slate-900 hover:text-purple-700 text-xs leading-snug line-clamp-1 transition-colors">${safeName}</a>`
+            ? `<a href="${safeUrl}" class="font-bold text-slate-900 hover:text-blue-700 text-xs leading-snug line-clamp-1 transition-colors">${safeName}</a>`
             : `<div class="font-bold text-slate-900 text-xs leading-snug line-clamp-1">${safeName}</div>`;
 
         bar.innerHTML = `
             <div class="flex items-center gap-2.5">
-                <img src="${safeImg}" alt="${safeName}" class="w-10 h-10 rounded-xl object-cover bg-white border border-purple-100 shrink-0" onerror="this.src='/images/placeholder.svg'">
+                <img src="${safeImg}" alt="${safeName}" class="w-10 h-10 rounded-xl object-cover bg-white border border-blue-100 shrink-0" onerror="this.src='/images/placeholder.svg'">
                 <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-1.5 text-[10px]">
-                        <span class="font-bold uppercase tracking-wider text-purple-700">Đang hỏi về</span>
-                        ${safeBrand ? `<span class="text-slate-400">•</span><span class="font-semibold text-blue-600 truncate">${safeBrand}</span>` : ''}
+                        <span class="font-bold uppercase tracking-wider text-blue-700">Đang hỏi về</span>
+                        ${safeBrand ? `<span class="text-slate-400">•</span><span class="font-semibold text-slate-700 truncate">${safeBrand}</span>` : ''}
                     </div>
                     ${titleHtml}
                     <div class="flex items-center gap-2 mt-0.5 text-[11px]">
-                        ${safePrice ? `<span class="font-extrabold text-purple-700">${safePrice}</span>` : ''}
-                        ${specParts.length > 0 ? `<span class="text-slate-500 truncate">${escapeHtml(specParts.slice(0, 2).join(' · '))}</span>` : ''}
+                        ${safePrice ? `<span class="font-extrabold text-blue-700 tabular-nums">${safePrice}</span>` : ''}
+                        ${specParts.length > 0 ? `<span class="text-slate-600 truncate">${escapeHtml(specParts.slice(0, 2).join(' · '))}</span>` : ''}
                     </div>
                 </div>
-                <button type="button" data-clear-product-context class="px-2 py-1 rounded-lg bg-white hover:bg-purple-100 text-slate-500 hover:text-purple-700 border border-purple-200/80 text-[10px] font-semibold shrink-0 cursor-pointer" title="Chuyển sang hỏi chung">
+                <button type="button" data-clear-product-context class="px-2 py-1 rounded-lg bg-white hover:bg-blue-100 text-slate-600 hover:text-blue-700 border border-blue-200/80 text-[10px] font-semibold shrink-0 cursor-pointer" title="Chuyển sang hỏi chung">
                     Bỏ chọn
                 </button>
             </div>
@@ -382,29 +382,29 @@ window.DndAI = (function() {
         const suggestions = product
             ? [
                 {
-                    label: '✨ Đánh giá ưu & nhược điểm',
+                    label: 'Đánh giá ưu & nhược điểm',
                     prompt: `Hãy đánh giá ngắn gọn ưu điểm, nhược điểm và đối tượng phù hợp nhất của ${product.name}.`,
                 },
                 {
-                    label: '🔋 Hiệu năng & thời lượng pin',
+                    label: 'Hiệu năng & thời lượng pin',
                     prompt: `Phân tích hiệu năng thực tế và thời lượng pin của ${product.name}.`,
                 },
                 {
-                    label: '💰 Có đáng mua trong tầm giá?',
+                    label: 'Có đáng mua trong tầm giá?',
                     prompt: `Với giá ${product.price_formatted || 'hiện tại'}, ${product.name} có đáng mua không và hợp với nhu cầu nào?`,
                 },
             ]
             : [
-                { label: '🔋 Máy nào pin trâu nhất?', prompt: 'Máy nào pin trâu dùng cả ngày tốt nhất?' },
-                { label: '🪶 Laptop siêu nhẹ < 1.3kg', prompt: 'Laptop siêu nhẹ dưới 1.3kg mang đi làm?' },
-                { label: '🎮 Gaming dưới 25 triệu', prompt: 'Tư vấn laptop gaming mượt mà dưới 25 triệu?' },
-                { label: '⚖️ So sánh MacBook vs XPS', prompt: 'So sánh MacBook Air M4 và Dell XPS 13?' },
+                { label: 'Máy nào pin trâu nhất?', prompt: 'Máy nào pin trâu dùng cả ngày tốt nhất?' },
+                { label: 'Laptop siêu nhẹ < 1.3kg', prompt: 'Laptop siêu nhẹ dưới 1.3kg mang đi làm?' },
+                { label: 'Gaming dưới 25 triệu', prompt: 'Tư vấn laptop gaming mượt mà dưới 25 triệu?' },
+                { label: 'So sánh MacBook vs XPS', prompt: 'So sánh MacBook Air M4 và Dell XPS 13?' },
             ];
 
         suggestions.forEach((item) => {
             const btn = document.createElement('button');
             btn.type = 'button';
-            btn.className = 'px-2.5 py-1 bg-white hover:bg-purple-50 text-slate-700 hover:text-purple-700 rounded-full border border-slate-200 text-[11px] transition-colors cursor-pointer';
+            btn.className = 'px-2.5 py-1 bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-700 rounded-full border border-slate-200 text-[11px] transition-colors cursor-pointer';
             btn.textContent = item.label;
             btn.addEventListener('click', () => sendPrompt(item.prompt));
             list.appendChild(btn);
@@ -422,7 +422,7 @@ window.DndAI = (function() {
 
         const specs = buildProductSpecSummary(product);
         const lines = [
-            `✨ Em đã mở thông tin **${product.name}**${metaText}.`,
+            `Em đã mở thông tin **${product.name}**${metaText}.`,
         ];
 
         if (specs.length > 0) {
@@ -456,10 +456,10 @@ window.DndAI = (function() {
         const div = document.createElement('div');
         div.className = 'flex gap-2.5 items-start';
         div.innerHTML = `
-            <div class="w-7 h-7 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs text-xs">
-                <i class="fa-solid fa-sparkles text-[10px]"></i>
+            <div class="w-7 h-7 rounded-full bg-slate-900 text-blue-400 flex items-center justify-center shrink-0 shadow-xs text-xs">
+                <i class="fa-solid fa-microchip text-[10px]"></i>
             </div>
-            <div data-context-bubble-body class="bg-white border border-purple-200/80 rounded-2xl rounded-tl-xs p-3 text-slate-800 shadow-xs max-w-[85%] leading-relaxed text-xs whitespace-pre-line">
+            <div data-context-bubble-body class="bg-white border border-blue-200/80 rounded-2xl rounded-tl-xs p-3 text-slate-800 shadow-xs max-w-[85%] leading-relaxed text-xs whitespace-pre-line">
                 ${formatBotMessage(introText)}
             </div>
         `;
@@ -787,7 +787,7 @@ window.DndAI = (function() {
         const div = document.createElement('div');
         div.className = 'flex justify-end';
         div.innerHTML = `
-            <div class="bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-2xl rounded-tr-xs p-3 shadow-xs max-w-[85%] leading-relaxed text-xs">
+            <div class="bg-blue-600 text-white rounded-2xl rounded-tr-xs p-3 shadow-xs max-w-[85%] leading-relaxed text-xs">
                 ${escapeHtml(text)}
             </div>
         `;
@@ -799,10 +799,10 @@ window.DndAI = (function() {
         const div = document.createElement('div');
         div.className = 'flex gap-2.5 items-start';
         div.innerHTML = `
-            <div class="w-7 h-7 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs text-xs">
-                <i class="fa-solid fa-sparkles text-[10px]"></i>
+            <div class="w-7 h-7 rounded-full bg-slate-900 text-blue-400 flex items-center justify-center shrink-0 shadow-xs text-xs">
+                <i class="fa-solid fa-microchip text-[10px]"></i>
             </div>
-            <div class="bg-white border border-slate-200/70 rounded-2xl rounded-tl-xs p-3 text-slate-800 shadow-xs max-w-[85%] leading-relaxed text-xs whitespace-pre-line">
+            <div class="bg-white border border-slate-200/80 rounded-2xl rounded-tl-xs p-3 text-slate-800 shadow-xs max-w-[85%] leading-relaxed text-xs whitespace-pre-line">
                 ${formatBotMessage(text)}
             </div>
         `;
@@ -816,14 +816,14 @@ window.DndAI = (function() {
         div.id = id;
         div.className = 'flex gap-2.5 items-start';
         div.innerHTML = `
-            <div class="w-7 h-7 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0 text-xs">
-                <i class="fa-solid fa-sparkles text-[10px]"></i>
+            <div class="w-7 h-7 rounded-full bg-slate-900 text-blue-400 flex items-center justify-center shrink-0 text-xs">
+                <i class="fa-solid fa-microchip text-[10px]"></i>
             </div>
-            <div class="bg-white border border-slate-200/70 rounded-2xl rounded-tl-xs p-3 shadow-xs">
+            <div class="bg-white border border-slate-200/80 rounded-2xl rounded-tl-xs p-3 shadow-xs">
                 <div class="flex items-center gap-1.5">
-                    <span class="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce"></span>
-                    <span class="w-1.5 h-1.5 bg-indigo-500 rounded-full animate-bounce [animation-delay:0.2s]"></span>
-                    <span class="w-1.5 h-1.5 bg-purple-500 rounded-full animate-bounce [animation-delay:0.4s]"></span>
+                    <span class="w-1.5 h-1.5 bg-slate-400 rounded-full animate-pulse"></span>
+                    <span class="w-1.5 h-1.5 bg-blue-600 rounded-full animate-pulse [animation-delay:0.2s]"></span>
+                    <span class="w-1.5 h-1.5 bg-slate-400 rounded-full animate-pulse [animation-delay:0.4s]"></span>
                 </div>
             </div>
         `;
@@ -842,11 +842,11 @@ window.DndAI = (function() {
         activeContextBubble = null;
         container.innerHTML = `
             <div class="flex gap-2.5 items-start">
-                <div class="w-7 h-7 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs text-xs">
-                    <i class="fa-solid fa-sparkles text-[10px]"></i>
+                <div class="w-7 h-7 rounded-full bg-slate-900 text-blue-400 flex items-center justify-center shrink-0 shadow-xs text-xs">
+                    <i class="fa-solid fa-microchip text-[10px]"></i>
                 </div>
-                <div class="bg-white border border-slate-200/70 rounded-2xl rounded-tl-xs p-3 text-slate-800 shadow-xs max-w-[85%] leading-relaxed">
-                    👋 Cuộc trò chuyện đã được làm mới. Em có thể hỗ trợ gì thêm cho bạn về các dòng máy công nghệ ạ?
+                <div class="bg-white border border-slate-200/80 rounded-2xl rounded-tl-xs p-3 text-slate-800 shadow-xs max-w-[85%] leading-relaxed">
+                    Cuộc trò chuyện đã được làm mới. Em có thể hỗ trợ gì thêm cho bạn về các dòng máy công nghệ ạ?
                 </div>
             </div>
         `;

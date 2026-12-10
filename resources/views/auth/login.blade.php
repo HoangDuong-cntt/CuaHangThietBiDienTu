@@ -52,7 +52,7 @@
             <!-- Divider -->
             <div class="relative flex items-center justify-center mb-4">
                 <div class="w-full border-t border-slate-200"></div>
-                <span class="absolute bg-white px-2.5 text-[10px] font-medium uppercase tracking-wider text-slate-400">
+                <span class="absolute bg-white px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                     Hoặc dùng Email
                 </span>
             </div>

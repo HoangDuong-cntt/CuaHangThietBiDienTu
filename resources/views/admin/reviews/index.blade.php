@@ -39,7 +39,11 @@
         </div>
 
         @if($stats['pending'] > 0)
-            <form action="{{ route('admin.reviews.bulk-approve') }}" method="POST" onsubmit="return confirm('Xác nhận duyệt công khai tất cả {{ $stats['pending'] }} đánh giá đang chờ?');">
+            <form action="{{ route('admin.reviews.bulk-approve') }}" method="POST"
+                  data-confirm="{{ $stats['pending'] }} đánh giá đang chờ sẽ được hiển thị công khai."
+                  data-confirm-title="Duyệt tất cả đánh giá?"
+                  data-confirm-button="Duyệt tất cả"
+                  data-confirm-variant="primary">
                 @csrf
                 <button type="submit" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition cursor-pointer">
                     <i class="fa-solid fa-check-double"></i>
@@ -326,7 +330,10 @@
                                     </button>
 
                                     <!-- Nút xóa vĩnh viễn -->
-                                    <form action="{{ route('admin.reviews.destroy', $review->id) }}" method="POST" class="inline" onsubmit="return confirm('Bạn có chắc chắn muốn xóa vĩnh viễn đánh giá này không?');">
+                                    <form action="{{ route('admin.reviews.destroy', $review->id) }}" method="POST" class="inline"
+                                          data-confirm="Đánh giá này sẽ bị xóa vĩnh viễn."
+                                          data-confirm-title="Xóa đánh giá?"
+                                          data-confirm-button="Xóa">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 transition" title="Xóa đánh giá">

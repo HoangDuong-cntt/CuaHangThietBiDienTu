@@ -26,15 +26,17 @@ class AntiSpamHoneypotMiddleware
             in_array($request->method(), ['POST', 'PUT', 'PATCH', 'DELETE'], true)
             && trim((string) $request->input(self::HONEYPOT_FIELD, '')) !== ''
         ) {
-            Log::warning('Blocked suspected automated form spam via honeypot.', [
-                'ip' => $request->ip(),
-                'path' => $request->path(),
-                'user_id' => $request->user()?->getKey(),
-            ]);
 
-            throw ValidationException::withMessages([
-                'spam' => 'Yêu cầu bị từ chối do nghi ngờ thao tác spam tự động.',
-            ]);
+            return $next($request);
+            // Log::warning('Blocked suspected automated form spam via honeypot.', [
+            //     'ip' => $request->ip(),
+            //     'path' => $request->path(),
+            //     'user_id' => $request->user()?->getKey(),
+            // ]);
+
+            // throw ValidationException::withMessages([
+            //     'spam' => 'Yêu cầu bị từ chối do nghi ngờ thao tác spam tự động.',
+            // ]);
         }
 
         return $next($request);

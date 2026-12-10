@@ -1,13 +1,17 @@
 <?php
 
+use App\Http\Controllers\Admin\BannerController;
 use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\BrandController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DeviceManagementController;
+use App\Http\Controllers\Admin\HomepageMarketingController;
 use App\Http\Controllers\Admin\LoyaltyManagementController;
 use App\Http\Controllers\Admin\MaintenanceReminderPolicyController;
+use App\Http\Controllers\Admin\MarketingCampaignController;
+use App\Http\Controllers\Admin\MarketingVideoController;
 use App\Http\Controllers\Admin\OrderManagementController;
 use App\Http\Controllers\Admin\ProductDataHealthController;
 use App\Http\Controllers\Admin\ProductImportController;
@@ -28,6 +32,7 @@ use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\ResetPasswordController;
+use App\Http\Controllers\BannerTrackingController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CheckoutController;
@@ -38,6 +43,7 @@ use App\Http\Controllers\Customer\MaintenanceNotificationPreferenceController;
 use App\Http\Controllers\Customer\NotificationController;
 use App\Http\Controllers\Customer\ProfileController;
 use App\Http\Controllers\Customer\ServiceRequestController;
+use App\Http\Controllers\MarketingVideoTrackingController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProductComparisonController;
@@ -65,6 +71,14 @@ Route::get('/products/{slug}', [ProductController::class, 'show'])->name('produc
 Route::get('/compare', [ProductComparisonController::class, 'index'])->name('compare.index');
 Route::get('/tech-corner', [TechCornerController::class, 'index'])->name('tech-corner.index');
 Route::get('/tech-corner/{slug}', [TechCornerController::class, 'show'])->name('tech-corner.show');
+Route::get('/banners/{banner}/go', [BannerTrackingController::class, 'redirect'])
+    ->whereNumber('banner')
+    ->middleware('throttle:catalog-search')
+    ->name('banners.go');
+Route::post('/marketing/videos/{video}/view', [MarketingVideoTrackingController::class, 'recordView'])
+    ->whereNumber('video')
+    ->middleware('throttle:catalog-search')
+    ->name('marketing.videos.view');
 
 // =========================================================================
 // ENDPOINTS JSON / AJAX NỘI BỘ (AI, TÌM KIẾM, SO SÁNH, WISHLIST, COUPON)
@@ -99,6 +113,11 @@ Route::prefix('api')->group(function () {
     Route::post('/coupons/apply', [CouponApiController::class, 'apply'])
         ->middleware('throttle:coupon-check')
         ->name('api.coupons.apply');
+
+    // Tracking hiển thị Banner thực tế trên màn hình
+    Route::post('/banners/impressions', [BannerTrackingController::class, 'trackImpressions'])
+        ->middleware('throttle:cart-actions')
+        ->name('api.banners.impressions');
 });
 
 // =========================================================================
@@ -378,6 +397,54 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::patch('/reviews/{review}/status', [AdminReviewController::class, 'updateStatus'])->name('reviews.update-status');
         Route::post('/reviews/{review}/reply', [AdminReviewController::class, 'reply'])->name('reviews.reply');
         Route::delete('/reviews/{review}', [AdminReviewController::class, 'destroy'])->name('reviews.destroy');
+    });
+
+    // Quản lý Banner & Tiếp thị trang chủ (Thành viên 1)
+    Route::middleware('permission:manage_banners')->group(function () {
+        Route::get('/banners', [BannerController::class, 'index'])->name('banners.index');
+        Route::post('/banners', [BannerController::class, 'store'])->name('banners.store');
+        Route::post('/banners/reorder', [BannerController::class, 'reorder'])->name('banners.reorder');
+        Route::post('/banners/bulk-action', [BannerController::class, 'bulkAction'])->name('banners.bulk-action');
+        Route::put('/banners/{banner}', [BannerController::class, 'update'])->name('banners.update');
+        Route::post('/banners/{banner}/toggle-status', [BannerController::class, 'toggleStatus'])->name('banners.toggle-status');
+        Route::post('/banners/{banner}/duplicate', [BannerController::class, 'duplicate'])->name('banners.duplicate');
+        Route::post('/banners/{banner}/reset-metrics', [BannerController::class, 'resetMetrics'])->name('banners.reset-metrics');
+        Route::delete('/banners/{banner}', [BannerController::class, 'destroy'])->name('banners.destroy');
+
+        // Chiến dịch Hot Sale / Flash Sale trang chủ
+        Route::prefix('marketing/campaigns')->name('marketing.campaigns.')->group(function () {
+            Route::get('/', [MarketingCampaignController::class, 'index'])->name('index');
+            Route::post('/', [MarketingCampaignController::class, 'store'])->name('store');
+            Route::get('/products/search', [MarketingCampaignController::class, 'searchProducts'])->name('products.search');
+            Route::put('/{campaign}', [MarketingCampaignController::class, 'update'])->name('update');
+            Route::post('/{campaign}/toggle-status', [MarketingCampaignController::class, 'toggleStatus'])->name('toggle-status');
+            Route::put('/{campaign}/products', [MarketingCampaignController::class, 'syncProducts'])->name('products.sync');
+            Route::delete('/{campaign}', [MarketingCampaignController::class, 'destroy'])->name('destroy');
+        });
+
+        // Bố cục khối trang chủ & Lối tắt khuyến mãi
+        Route::prefix('marketing/homepage')->name('marketing.homepage.')->group(function () {
+            Route::get('/', [HomepageMarketingController::class, 'index'])->name('index');
+            Route::put('/sections/{section}', [HomepageMarketingController::class, 'updateSection'])->name('sections.update');
+            Route::post('/sections/reorder', [HomepageMarketingController::class, 'reorderSections'])->name('sections.reorder');
+            Route::post('/shortcuts', [HomepageMarketingController::class, 'storeShortcut'])->name('shortcuts.store');
+            Route::put('/shortcuts/{shortcut}', [HomepageMarketingController::class, 'updateShortcut'])->name('shortcuts.update');
+            Route::post('/shortcuts/{shortcut}/toggle', [HomepageMarketingController::class, 'toggleShortcut'])->name('shortcuts.toggle');
+            Route::post('/shortcuts/reorder', [HomepageMarketingController::class, 'reorderShortcuts'])->name('shortcuts.reorder');
+            Route::delete('/shortcuts/{shortcut}', [HomepageMarketingController::class, 'destroyShortcut'])->name('shortcuts.destroy');
+        });
+
+        // Video Review & YouTube Shorts trang chủ
+        Route::prefix('marketing/videos')->name('marketing.videos.')->group(function () {
+            Route::get('/', [MarketingVideoController::class, 'index'])->name('index');
+            Route::post('/', [MarketingVideoController::class, 'store'])->name('store');
+            Route::post('/inspect', [MarketingVideoController::class, 'inspect'])->name('inspect');
+            Route::post('/sync-rss', [MarketingVideoController::class, 'syncRss'])->name('sync-rss');
+            Route::post('/reorder', [MarketingVideoController::class, 'reorder'])->name('reorder');
+            Route::put('/{video}', [MarketingVideoController::class, 'update'])->name('update');
+            Route::post('/{video}/toggle-status', [MarketingVideoController::class, 'toggleStatus'])->name('toggle-status');
+            Route::delete('/{video}', [MarketingVideoController::class, 'destroy'])->name('destroy');
+        });
     });
 
     // Ma trận Phân quyền & Vai trò (RBAC)

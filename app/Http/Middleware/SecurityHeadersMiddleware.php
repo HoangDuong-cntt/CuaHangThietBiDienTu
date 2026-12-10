@@ -64,6 +64,7 @@ class SecurityHeadersMiddleware
             "base-uri 'self'",
             "object-src 'none'",
             "frame-ancestors 'self'",
+            "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
             'script-src '.implode(' ', $scriptSrc),
             'style-src '.implode(' ', $styleSrc),
             "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com",

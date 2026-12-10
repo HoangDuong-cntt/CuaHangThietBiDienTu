@@ -177,7 +177,12 @@
 
                                     <!-- Demote to Customer Button -->
                                     @if($staff->id !== auth()->id())
-                                        <form action="{{ route('admin.staff.demote', $staff->id) }}" method="POST" onsubmit="return confirm('Bạn có chắc chắn muốn GIÁNG CHỨC nhân sự [{{ $staff->name }}] về lại Khách hàng thông thường? Tài khoản sẽ mất quyền truy cập hệ thống quản trị.');" class="inline">
+                                        <form action="{{ route('admin.staff.demote', $staff->id) }}" method="POST"
+                                              data-confirm="{{ $staff->name }} sẽ về lại Khách hàng và mất quyền truy cập trang quản trị."
+                                              data-confirm-title="Giáng chức nhân sự?"
+                                              data-confirm-button="Giáng chức"
+                                              data-confirm-variant="warning"
+                                              class="inline">
                                             @csrf
                                             <button type="submit" 
                                                     class="p-1.5 rounded-md hover:bg-amber-50 text-slate-400 hover:text-amber-600 transition-colors"
@@ -193,8 +198,11 @@
                                     @if($staff->id !== auth()->id())
                                         <form action="{{ route('admin.staff.toggle-status', $staff->id) }}" method="POST" class="inline">
                                             @csrf
-                                            <button type="submit" 
-                                                    onclick="return confirm('Bạn có chắc muốn {{ $staff->is_active ? 'KHÓA' : 'MỞ KHÓA' }} tài khoản {{ $staff->name }}?')"
+                                            <button type="submit"
+                                                    data-confirm="Tài khoản {{ $staff->name }} sẽ {{ $staff->is_active ? 'bị khóa' : 'được mở khóa' }}."
+                                                    data-confirm-title="{{ $staff->is_active ? 'Khóa tài khoản?' : 'Mở khóa tài khoản?' }}"
+                                                    data-confirm-button="{{ $staff->is_active ? 'Khóa' : 'Mở khóa' }}"
+                                                    data-confirm-variant="{{ $staff->is_active ? 'warning' : 'primary' }}"
                                                     class="p-1.5 rounded-md hover:bg-slate-100 {{ $staff->is_active ? 'text-slate-400 hover:text-rose-600' : 'text-slate-400 hover:text-emerald-600' }} transition-colors"
                                                     title="{{ $staff->is_active ? 'Khóa tài khoản' : 'Kích hoạt tài khoản' }}">
                                                 @if($staff->is_active)
@@ -261,14 +269,16 @@
                 <button type="button" 
                         @click="staffTab = 'existing'"
                         :class="staffTab === 'existing' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-900'"
-                        class="py-2 px-3 rounded-md transition-all flex items-center justify-center gap-1.5">
-                    <span>⚡ Từ khách hàng có sẵn</span>
+                        class="py-2 px-3 rounded-md transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-user-check text-blue-600 text-[11px]"></i>
+                    <span>Từ khách hàng có sẵn</span>
                 </button>
                 <button type="button" 
                         @click="staffTab = 'new'"
                         :class="staffTab === 'new' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-900'"
-                        class="py-2 px-3 rounded-md transition-all flex items-center justify-center gap-1.5">
-                    <span>➕ Tạo tài khoản mới</span>
+                        class="py-2 px-3 rounded-md transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-user-plus text-slate-600 text-[11px]"></i>
+                    <span>Tạo tài khoản mới</span>
                 </button>
             </div>
 

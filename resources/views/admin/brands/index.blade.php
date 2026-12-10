@@ -32,7 +32,7 @@
                     </label>
                     <div class="flex items-center justify-between gap-2 pb-1"><label class="flex items-center gap-2 text-xs"><input type="checkbox" name="is_visible" value="1" @checked($brand->is_visible) class="rounded border-slate-300"> Hiển thị</label><button class="rounded-lg border border-blue-200 px-3 py-1.5 text-xs font-bold text-blue-700">Lưu</button></div>
                 </form>
-                <div class="flex items-center justify-between gap-3 border-t border-slate-100 pt-3 lg:border-0 lg:pt-0"><span class="text-xs text-slate-500">{{ $brand->products_count }} sản phẩm</span><form method="POST" action="{{ route('admin.brands.destroy', $brand) }}" onsubmit="return confirm('Xóa thương hiệu này?')">@csrf @method('DELETE')<button class="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50">Xóa</button></form></div>
+                <div class="flex items-center justify-between gap-3 border-t border-slate-100 pt-3 lg:border-0 lg:pt-0"><span class="text-xs text-slate-500">{{ $brand->products_count }} sản phẩm</span><form method="POST" action="{{ route('admin.brands.destroy', $brand) }}" data-confirm="Thương hiệu [{{ $brand->name }}] sẽ bị xóa." data-confirm-title="Xóa thương hiệu?" data-confirm-button="Xóa">@csrf @method('DELETE')<button class="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50">Xóa</button></form></div>
             </div>
         @empty
             <div class="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Chưa có thương hiệu.</div>

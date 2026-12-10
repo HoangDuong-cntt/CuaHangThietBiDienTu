@@ -19,16 +19,16 @@
 :root {
     --dnd-primary: #2563eb;
     --dnd-primary-hover: #1d4ed8;
-    --dnd-purple: #7c3aed;
-    --dnd-purple-hover: #6d28d9;
+    --dnd-obsidian: #0f172a;
     --dnd-bg-page: #ffffff;
     --dnd-bg-subtle: #f8fafc;
     --dnd-bg-surface: #f1f5f9;
     --dnd-text-heading: #0f172a;
     --dnd-text-body: #334155;
-    --dnd-text-muted: #64748b;
+    --dnd-text-muted: #475569;
+    --dnd-text-subtle: #64748b;
     --dnd-border-light: #e2e8f0;
-    --dnd-radius-card: 1.25rem;
+    --dnd-radius-card: 1rem;
     --dnd-radius-pill: 9999px;
     color: #0f172a;
     background: #ffffff;
@@ -180,10 +180,10 @@
 
 .eyebrow {
     margin: 0;
-    color: #60708d;
+    color: #475569;
     font-size: .73rem;
     font-weight: 800;
-    letter-spacing: .14em;
+    letter-spacing: .12em;
 }
 
 .text-link,
@@ -194,9 +194,9 @@
 
 .card {
     border: 1px solid #e2e8f0;
-    border-radius: 24px;
+    border-radius: 18px;
     background: #fff;
-    box-shadow: 0 12px 30px rgb(15 23 42 / 4%);
+    box-shadow: 0 1px 3px rgb(15 23 42 / 4%), 0 8px 24px -12px rgb(15 23 42 / 8%);
 }
 
 .cart-layout,
@@ -381,6 +381,7 @@ textarea:focus {
 .summary-line > :last-child {
     color: #0f172a;
     text-align: right;
+    font-variant-numeric: tabular-nums;
 }
 
 .summary-total {
@@ -395,6 +396,7 @@ textarea:focus {
     color: #2563eb;
     font-size: 1.25rem;
     font-weight: 800;
+    font-variant-numeric: tabular-nums;
 }
 
 .coupon-form {
@@ -443,7 +445,7 @@ textarea:focus {
 
 .empty-state p {
     margin-bottom: 24px;
-    color: #6b7890;
+    color: #475569;
 }
 
 .flash-message,
@@ -1033,4 +1035,31 @@ input[type="number"].price-number-input::-webkit-outer-spin-button {
 
 [x-cloak] {
     display: none !important;
+}
+
+@layer utilities {
+    .dnd-focus-ring:focus-visible {
+        outline: 2px solid var(--dnd-primary);
+        outline-offset: 2px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .animate-dnd-float,
+    .animate-dnd-pulse-glow,
+    .animate-ping,
+    .animate-pulse,
+    .animate-bounce {
+        animation: none !important;
+    }
+
+    .tilt-card,
+    .button {
+        transition: none !important;
+    }
+
+    .tilt-card:hover,
+    .button:hover {
+        transform: none !important;
+    }
 }
