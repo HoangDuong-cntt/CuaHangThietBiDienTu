@@ -29,7 +29,7 @@ class MarketingVideoController extends Controller
         $status = trim((string) $request->query('status', ''));
 
         $query = MarketingVideo::query()
-            ->with(['product:id,name,slug,base_price,sale_price'])
+            ->with(['product:id,name,slug,sku_master,base_price,sale_price', 'product.images'])
             ->orderBy('sort_order')
             ->orderBy('id');
 
@@ -51,9 +51,10 @@ class MarketingVideoController extends Controller
 
         $candidateProducts = Product::query()
             ->where('is_active', true)
+            ->with('images')
             ->orderByDesc('total_sold')
             ->orderBy('name')
-            ->limit(150)
+            ->limit(15)
             ->get(['id', 'name', 'sku_master', 'base_price', 'sale_price']);
 
         $stats = [

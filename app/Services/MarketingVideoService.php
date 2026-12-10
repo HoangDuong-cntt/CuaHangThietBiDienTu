@@ -161,7 +161,7 @@ class MarketingVideoService
         }
 
         $path = (string) ($parts['path'] ?? '');
-        if (! preg_match('#^/(?:@[^/?#]+|(?:c|user)/[^/?#]+)#', $path)) {
+        if (! preg_match('~^/(?:@[^/?#]+|(?:c|user)/[^/?#]+)~', $path)) {
             return null;
         }
 
@@ -179,11 +179,16 @@ class MarketingVideoService
             }
 
             $html = $response->body();
-            if (preg_match('/<meta[^>]+itemprop=["\']channelId["\'][^>]+content=["\'](UC[A-Za-z0-9_-]{22})["\']/i', $html, $m)) {
-                return $m[1];
-            }
-            if (preg_match('/"channelId":"(UC[A-Za-z0-9_-]{22})"/', $html, $m)) {
-                return $m[1];
+            $ownChannelPatterns = [
+                '~<link[^>]+rel=["\']canonical["\'][^>]+href=["\']https?://(?:www\.|m\.)?youtube\.com/channel/(UC[A-Za-z0-9_-]{22})~i',
+                '~<meta[^>]+property=["\']og:url["\'][^>]+content=["\']https?://(?:www\.|m\.)?youtube\.com/channel/(UC[A-Za-z0-9_-]{22})~i',
+                '~"externalId":"(UC[A-Za-z0-9_-]{22})"~',
+                '~<meta[^>]+itemprop=["\']channelId["\'][^>]+content=["\'](UC[A-Za-z0-9_-]{22})["\']~i',
+            ];
+            foreach ($ownChannelPatterns as $pattern) {
+                if (preg_match($pattern, $html, $m)) {
+                    return $m[1];
+                }
             }
         } catch (Throwable) {
             return null;

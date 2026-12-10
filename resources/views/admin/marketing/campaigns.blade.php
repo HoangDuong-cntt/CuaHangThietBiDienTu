@@ -144,7 +144,9 @@
 
                         <form action="{{ route('admin.marketing.campaigns.destroy', $campaign) }}"
                               method="POST"
-                              onsubmit="return confirm('Xóa chiến dịch [{{ addslashes($campaign->name) }}]?');">
+                              data-confirm="Chiến dịch [{{ $campaign->name }}] sẽ bị xóa."
+                              data-confirm-title="Xóa chiến dịch?"
+                              data-confirm-button="Xóa">
                             @csrf
                             @method('DELETE')
                             <button type="submit"
@@ -194,7 +196,7 @@
             <div class="rounded-2xl bg-white border border-slate-200 p-12 text-center space-y-2">
                 <i class="fa-solid fa-bolt text-3xl text-rose-300"></i>
                 <p class="text-sm font-bold text-slate-700">Chưa có chiến dịch Hot Sale / Flash Sale nào</p>
-                <p class="text-xs text-slate-400">Tạo chiến dịch đầu tiên để hiển thị khối đếm ngược săn deal giống CellphoneS trên trang chủ.</p>
+                <p class="text-xs text-slate-400">Tạo chiến dịch đầu tiên để hiển thị khối đếm ngược săn deal trên trang chủ.</p>
             </div>
         @endforelse
     </div>

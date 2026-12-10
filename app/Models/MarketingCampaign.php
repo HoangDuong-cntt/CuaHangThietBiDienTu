@@ -17,7 +17,7 @@ class MarketingCampaign extends Model
      * @var array<string, string>
      */
     public const THEME_COLORS = [
-        'rose' => 'Đỏ Sale Rực Rỡ (CellphoneS)',
+        'rose' => 'Đỏ Sale Rực Rỡ',
         'blue' => 'Xanh Công Nghệ D&D',
         'amber' => 'Cam Vàng Giờ Vàng',
         'violet' => 'Tím AI Độc Quyền',

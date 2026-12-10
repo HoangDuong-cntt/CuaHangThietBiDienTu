@@ -27,7 +27,7 @@
                 </span>
             </h1>
             <p class="text-xs text-slate-500 mt-1">
-                Cấu hình banner 8 vị trí chuẩn CellphoneS / FPT Shop, ảnh riêng Mobile/Desktop, lịch chạy UTC+7, đính kèm Voucher và đo lường CTR.
+                Cấu hình banner 8 vị trí, ảnh riêng Mobile/Desktop, lịch chạy UTC+7, đính kèm Voucher và đo lường CTR.
             </p>
         </div>
 
@@ -79,7 +79,7 @@
                 <i class="fa-solid fa-layer-group text-blue-400"></i>
                 <span>Sơ đồ vị trí hiển thị thực tế (Bấm vào từng ô để lọc nhanh)</span>
             </span>
-            <span class="text-[11px] text-slate-400">Chuẩn bố cục bán lẻ CellphoneS / FPT Shop</span>
+            <span class="text-[11px] text-slate-400">Bố cục banner trang chủ</span>
         </div>
         <div class="grid grid-cols-12 gap-2 text-[11px] font-semibold text-center">
             <a href="{{ route('admin.banners.index', ['placement' => 'top_bar']) }}"
@@ -277,7 +277,9 @@
                     Tạm ẩn
                 </button>
                 <button type="submit" name="action" value="delete"
-                        onclick="return confirm('Xác nhận xóa vĩnh viễn các banner đã chọn?');"
+                        data-confirm="Các banner đã chọn sẽ bị xóa vĩnh viễn."
+                        data-confirm-title="Xóa các banner đã chọn?"
+                        data-confirm-button="Xóa tất cả"
                         class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold cursor-pointer">
                     Xóa hàng loạt
                 </button>
@@ -544,7 +546,9 @@
 
                                     <form action="{{ route('admin.banners.destroy', $banner) }}"
                                           method="POST"
-                                          onsubmit="return confirm('Xác nhận xóa vĩnh viễn banner [{{ addslashes($banner->title) }}]?');">
+                                          data-confirm="Banner [{{ $banner->title }}] sẽ bị xóa vĩnh viễn."
+                                          data-confirm-title="Xóa banner?"
+                                          data-confirm-button="Xóa">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit"

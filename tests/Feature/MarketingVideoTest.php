@@ -146,6 +146,28 @@ class MarketingVideoTest extends TestCase
         $this->assertSame(1, $video2->fresh()->sort_order);
         $this->assertSame(2, $video->fresh()->sort_order);
 
+        // Video payload must be embedded safely inside the double-quoted x-data attribute,
+        // use shared admin confirmation modal, and use searchable AJAX product picker
+        $this->actingAs($this->adminUser)
+            ->get(route('admin.marketing.videos.index'))
+            ->assertOk()
+            ->assertSee('videosMap: JSON.parse(', false)
+            ->assertDontSee('videosMap: {"', false)
+            ->assertSee('id="admin-confirm-modal"', false)
+            ->assertSee('data-confirm="', false)
+            ->assertDontSee('onsubmit="return confirm(', false)
+            ->assertSee('productSearchUrl:', false)
+            ->assertSee('<input type="hidden" name="product_id"', false)
+            ->assertDontSee('<select name="product_id"', false);
+
+        // Quick product search endpoint returns matching product by name or SKU
+        $this->actingAs($this->adminUser)
+            ->getJson(route('admin.marketing.campaigns.products.search', ['q' => 'IP16PM-256']))
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('products.0.id', $product->id)
+            ->assertJsonPath('products.0.sku', 'IP16PM-256');
+
         // Toggle & Delete
         $this->actingAs($this->adminUser)
             ->post(route('admin.marketing.videos.toggle-status', $video2))
@@ -211,7 +233,7 @@ XML;
 
         // Second sync using @handle URL resolves channelId cleanly and skips already-imported IDs
         Http::fake([
-            'https://www.youtube.com/@vatvostudio' => Http::response('<meta itemprop="channelId" content="UC_x5XG1OV2P6uZZ5FSM9Ttw">', 200),
+            'https://www.youtube.com/@vatvostudio' => Http::response('<link rel="canonical" href="https://www.youtube.com/channel/UC_x5XG1OV2P6uZZ5FSM9Ttw">', 200),
             'https://www.youtube.com/feeds/videos.xml*' => Http::response($atomXml, 200, ['Content-Type' => 'application/atom+xml']),
         ]);
 
@@ -220,9 +242,53 @@ XML;
                 'channel_input' => 'https://www.youtube.com/@vatvostudio',
                 'limit' => 8,
             ])
-            ->assertRedirect(route('admin.marketing.videos.index'));
+            ->assertRedirect(route('admin.marketing.videos.index'))
+            ->assertSessionMissing('error')
+            ->assertSessionHas('success');
 
         $this->assertSame(2, MarketingVideo::query()->count());
+    }
+
+    public function test_youtube_rss_sync_resolves_handle_to_own_channel_instead_of_featured_channels(): void
+    {
+        $ownChannelId = 'UCEeXA5Tu7n9X5_zkOgGsyww';
+        $featuredChannelId = 'UCyqxvGyF5LO67HI6vdE5bfQ';
+
+        $channelPageHtml = <<<HTML
+<html><head>
+<script>var ytInitialData = {"items":[{"channelId":"{$featuredChannelId}"}]};</script>
+<link rel="canonical" href="https://www.youtube.com/channel/{$ownChannelId}">
+</head><body></body></html>
+HTML;
+
+        $atomXml = <<<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns="http://www.w3.org/2005/Atom">
+  <title>Vật Vờ Studio</title>
+  <entry>
+    <yt:videoId>M7lc1UVf-VE</yt:videoId>
+    <title>Đánh giá điện thoại mới</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=M7lc1UVf-VE"/>
+    <author><name>Vật Vờ Studio</name></author>
+  </entry>
+</feed>
+XML;
+
+        Http::fake([
+            'https://www.youtube.com/@realvatvostudio' => Http::response($channelPageHtml, 200),
+            'https://www.youtube.com/feeds/videos.xml*' => Http::response($atomXml, 200, ['Content-Type' => 'application/atom+xml']),
+        ]);
+
+        $this->actingAs($this->adminUser)
+            ->post(route('admin.marketing.videos.sync-rss'), [
+                'channel_input' => 'https://www.youtube.com/@realvatvostudio',
+                'limit' => 8,
+            ])
+            ->assertRedirect(route('admin.marketing.videos.index'))
+            ->assertSessionHas('success');
+
+        Http::assertSent(fn ($request): bool => str_contains($request->url(), "channel_id={$ownChannelId}"));
+        Http::assertNotSent(fn ($request): bool => str_contains($request->url(), "channel_id={$featuredChannelId}"));
     }
 
     public function test_admin_can_inspect_youtube_oembed_metadata(): void

@@ -18,22 +18,39 @@
             'badge_text' => $v->badge_text ?? '',
             'duration_label' => $v->duration_label ?? '',
             'product_id' => $v->product_id ? (string) $v->product_id : '',
+            'product' => $v->product ? [
+                'id' => $v->product->id,
+                'name' => $v->product->name,
+                'sku' => $v->product->sku_master,
+                'price_formatted' => number_format((float) ($v->product->sale_price ?? $v->product->base_price), 0, ',', '.').' đ',
+                'image_url' => $v->product->images->first()?->image_url ?? '/images/placeholder.svg',
+            ] : null,
             'is_short' => (bool) $v->is_short,
             'sort_order' => (int) $v->sort_order,
             'is_active' => (bool) $v->is_active,
             'update_url' => route('admin.marketing.videos.update', $v),
         ];
     }
+
+    $initialProductsPayload = $candidateProducts->map(static fn ($p): array => [
+        'id' => $p->id,
+        'name' => $p->name,
+        'sku' => $p->sku_master,
+        'price_formatted' => number_format((float) ($p->sale_price ?? $p->base_price), 0, ',', '.').' đ',
+        'image_url' => $p->images->first()?->image_url ?? '/images/placeholder.svg',
+    ])->values()->all();
 @endphp
 
 <div class="space-y-6" x-data="marketingVideoManager({
     storeUrl: '{{ route('admin.marketing.videos.store') }}',
     inspectUrl: '{{ route('admin.marketing.videos.inspect') }}',
     reorderUrl: '{{ route('admin.marketing.videos.reorder') }}',
+    productSearchUrl: '{{ route('admin.marketing.campaigns.products.search') }}',
     csrfToken: '{{ csrf_token() }}',
     nextSortOrder: {{ (int) $stats['next_sort_order'] }},
     canReorder: {{ $canReorder ? 'true' : 'false' }},
-    videosMap: @json($videoPayloads)
+    videosMap: @js($videoPayloads),
+    initialProducts: @js($initialProductsPayload)
 })" @keydown.escape.window="modalOpen = false; previewOpen = false">
 
     <!-- Page Header & Sub-Navigation -->
@@ -46,7 +63,7 @@
                 </span>
             </h1>
             <p class="text-xs text-slate-500 mt-1">
-                Dán link YouTube Shorts / YouTube Video hoặc đồng bộ tự động từ RSS Kênh YouTube để hiển thị khối Review công nghệ kiểu CellphoneS kèm nút mua sản phẩm.
+                Dán link YouTube Shorts / Video hoặc đồng bộ tự động từ kênh YouTube để hiển thị khối Video Review trên trang chủ, kèm nút mua sản phẩm liên kết.
             </p>
         </div>
 
@@ -296,7 +313,9 @@
                                 </button>
 
                                 <form action="{{ route('admin.marketing.videos.destroy', $video) }}" method="POST" class="inline"
-                                      onsubmit="return confirm('Xóa video [{{ addslashes($video->title) }}]?');">
+                                      data-confirm="Video [{{ $video->title }}] sẽ bị xóa vĩnh viễn."
+                                      data-confirm-title="Xóa video?"
+                                      data-confirm-button="Xóa">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit"
@@ -375,8 +394,6 @@
                                 <template x-if="inspectMessage">
                                     <span class="font-semibold" :class="inspectError ? 'text-rose-600' : 'text-blue-600'" x-text="inspectMessage"></span>
                                 </template>
-                            </div>
-                        </div>
                                 <template x-if="formData.video_url && !detectedId">
                                     <span class="text-rose-600 font-semibold">
                                         <i class="fa-solid fa-triangle-exclamation mr-1"></i>Chưa nhận diện được mã video YouTube (11 ký tự)
@@ -415,17 +432,89 @@
                             </div>
                         </div>
 
-                        <div>
+                        <div class="relative" @click.outside="productDropdownOpen = false">
                             <label class="block text-xs font-bold text-slate-700 mb-1">Gắn sản phẩm để khách mua ngay khi xem</label>
-                            <select name="product_id" x-model="formData.product_id"
-                                    class="min-h-0 h-10 w-full px-3 rounded-lg border border-slate-200 text-xs bg-white">
-                                <option value="">-- Không gắn sản phẩm --</option>
-                                @foreach($candidateProducts as $p)
-                                    <option value="{{ $p->id }}">
-                                        {{ $p->name }} ({{ number_format((float) ($p->sale_price ?? $p->base_price), 0, ',', '.') }} đ)
-                                    </option>
-                                @endforeach
-                            </select>
+                            <input type="hidden" name="product_id" :value="formData.product_id">
+
+                            <template x-if="selectedProduct">
+                                <div class="mb-2 flex items-center gap-2.5 p-2 rounded-xl border border-blue-200 bg-blue-50/70">
+                                    <img :src="selectedProduct.image_url || '/images/placeholder.svg'"
+                                         :alt="selectedProduct.name"
+                                         class="w-10 h-10 rounded-lg object-cover bg-white border border-slate-200 shrink-0"
+                                         onerror="this.src='/images/placeholder.svg'">
+                                    <div class="flex-1 min-w-0">
+                                        <p class="text-xs font-bold text-slate-900 truncate" x-text="selectedProduct.name"></p>
+                                        <p class="text-[11px] text-slate-600 flex items-center gap-2">
+                                            <span class="font-mono text-[10px] text-slate-500" x-show="selectedProduct.sku" x-text="selectedProduct.sku"></span>
+                                            <span class="font-semibold text-blue-700" x-text="selectedProduct.price_formatted"></span>
+                                        </p>
+                                    </div>
+                                    <button type="button"
+                                            @click="clearSelectedProduct()"
+                                            title="Bỏ gắn sản phẩm"
+                                            class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-white transition-colors cursor-pointer shrink-0">
+                                        <i class="fa-solid fa-xmark text-xs"></i>
+                                    </button>
+                                </div>
+                            </template>
+
+                            <div class="relative">
+                                <i class="fa-solid fa-magnifying-glass text-slate-400 text-[11px] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                                <input type="text"
+                                       x-model="productQuery"
+                                       @focus="openProductDropdown()"
+                                       @input="onProductQueryInput()"
+                                       @keydown.escape.stop="productDropdownOpen = false"
+                                       autocomplete="off"
+                                       placeholder="Gõ tên hoặc mã SKU sản phẩm để tìm nhanh..."
+                                       class="min-h-0 h-10 w-full pl-8 pr-8 rounded-lg border border-slate-200 text-xs bg-white focus:border-blue-500 focus:outline-none">
+                                <div class="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center">
+                                    <i x-show="productSearching" class="fa-solid fa-spinner fa-spin text-blue-500 text-xs"></i>
+                                    <button type="button"
+                                            x-show="!productSearching && productQuery"
+                                            @click="productQuery = ''; fetchProductResults('');"
+                                            class="text-slate-400 hover:text-slate-600 cursor-pointer"
+                                            aria-label="Xóa từ khóa">
+                                        <i class="fa-solid fa-circle-xmark text-xs"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div x-show="productDropdownOpen"
+                                 x-cloak
+                                 class="absolute left-0 right-0 mt-1 z-30 rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden">
+                                <div class="px-3 py-1.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between text-[10px] font-semibold text-slate-500">
+                                    <span x-text="productQuery.trim() ? 'Kết quả tìm kiếm' : 'Sản phẩm gợi ý (gõ để tìm trong toàn bộ kho)'"></span>
+                                    <span x-text="productResults.length + ' SP'"></span>
+                                </div>
+                                <div class="max-h-60 overflow-y-auto divide-y divide-slate-100">
+                                    <template x-if="!productSearching && productResults.length === 0">
+                                        <div class="px-3 py-4 text-center text-xs text-slate-400">
+                                            Không tìm thấy sản phẩm phù hợp.
+                                        </div>
+                                    </template>
+                                    <template x-for="item in productResults" :key="item.id">
+                                        <button type="button"
+                                                @click="selectProduct(item)"
+                                                class="w-full px-3 py-2 flex items-center gap-2.5 text-left hover:bg-blue-50 transition-colors cursor-pointer"
+                                                :class="String(formData.product_id) === String(item.id) ? 'bg-blue-50/80' : ''">
+                                            <img :src="item.image_url || '/images/placeholder.svg'"
+                                                 :alt="item.name"
+                                                 class="w-9 h-9 rounded-lg object-cover bg-slate-100 border border-slate-200 shrink-0"
+                                                 onerror="this.src='/images/placeholder.svg'">
+                                            <div class="flex-1 min-w-0">
+                                                <p class="text-xs font-semibold text-slate-800 truncate" x-text="item.name"></p>
+                                                <p class="text-[11px] text-slate-500 flex items-center gap-2">
+                                                    <span class="font-mono text-[10px]" x-show="item.sku" x-text="item.sku"></span>
+                                                    <span class="font-semibold text-blue-600" x-text="item.price_formatted"></span>
+                                                </p>
+                                            </div>
+                                            <i x-show="String(formData.product_id) === String(item.id)"
+                                               class="fa-solid fa-check text-blue-600 text-xs shrink-0"></i>
+                                        </button>
+                                    </template>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -577,6 +666,12 @@ function marketingVideoManager(config) {
         removeThumbnail: false,
         draggingId: null,
         reorderMessage: '',
+        productQuery: '',
+        productResults: config.initialProducts || [],
+        productDropdownOpen: false,
+        productSearching: false,
+        productSearchTimer: null,
+        selectedProduct: null,
         formData: {
             title: '',
             video_url: '',
@@ -680,6 +775,53 @@ function marketingVideoManager(config) {
                 this.inlinePlayPreview = false;
             }
         },
+        openProductDropdown() {
+            this.productDropdownOpen = true;
+            if (!this.productQuery.trim() && this.productResults.length === 0) {
+                this.productResults = config.initialProducts || [];
+            }
+        },
+        onProductQueryInput() {
+            this.productDropdownOpen = true;
+            clearTimeout(this.productSearchTimer);
+            const q = this.productQuery.trim();
+            if (!q) {
+                this.productSearching = false;
+                this.productResults = config.initialProducts || [];
+                return;
+            }
+            this.productSearchTimer = setTimeout(() => {
+                this.fetchProductResults(q);
+            }, 250);
+        },
+        async fetchProductResults(query) {
+            if (!config.productSearchUrl) return;
+            this.productSearching = true;
+            try {
+                const url = `${config.productSearchUrl}?q=${encodeURIComponent(query)}`;
+                const res = await fetch(url, {
+                    headers: { 'Accept': 'application/json' },
+                });
+                const json = await res.json();
+                if (res.ok && json.success && Array.isArray(json.products)) {
+                    this.productResults = json.products;
+                }
+            } catch (e) {
+                console.error(e);
+            } finally {
+                this.productSearching = false;
+            }
+        },
+        selectProduct(item) {
+            this.formData.product_id = String(item.id);
+            this.selectedProduct = item;
+            this.productQuery = '';
+            this.productDropdownOpen = false;
+        },
+        clearSelectedProduct() {
+            this.formData.product_id = '';
+            this.selectedProduct = null;
+        },
         openCreate() {
             this.isEdit = false;
             this.inlinePlayPreview = false;
@@ -688,6 +830,10 @@ function marketingVideoManager(config) {
             this.formAction = config.storeUrl;
             this.removeThumbnail = false;
             this.filePreviewUrl = '';
+            this.selectedProduct = null;
+            this.productQuery = '';
+            this.productResults = config.initialProducts || [];
+            this.productDropdownOpen = false;
             this.formData = {
                 title: '',
                 video_url: '',
@@ -710,6 +856,10 @@ function marketingVideoManager(config) {
             this.formAction = item.update_url;
             this.removeThumbnail = false;
             this.filePreviewUrl = '';
+            this.selectedProduct = item.product || null;
+            this.productQuery = '';
+            this.productResults = config.initialProducts || [];
+            this.productDropdownOpen = false;
             this.formData = {
                 title: item.title,
                 video_url: item.video_url,

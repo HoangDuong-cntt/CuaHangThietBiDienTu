@@ -48,7 +48,7 @@ class Banner extends Model
      */
     public const THEME_PRESETS = [
         'default' => 'Mặc định (Navy / Blue)',
-        'crimson' => 'Đỏ Sale (CellphoneS Style)',
+        'crimson' => 'Đỏ Sale',
         'ocean' => 'Xanh Đại Dương',
         'amber' => 'Vàng Cam Nổi Bật',
         'violet' => 'Tím AI Hiện Đại',

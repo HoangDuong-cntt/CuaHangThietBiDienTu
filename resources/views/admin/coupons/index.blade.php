@@ -336,7 +336,9 @@
                                     <!-- Delete Button -->
                                     <form action="{{ route('admin.coupons.destroy', $coupon->id) }}" 
                                           method="POST" 
-                                          onsubmit="return confirm('Bạn có chắc chắn muốn xóa vĩnh viễn mã giảm giá [{{ $coupon->code }}]?');" 
+                                          data-confirm="Mã giảm giá [{{ $coupon->code }}] sẽ bị xóa vĩnh viễn."
+                                          data-confirm-title="Xóa mã giảm giá?"
+                                          data-confirm-button="Xóa"
                                           class="inline">
                                         @csrf
                                         @method('DELETE')

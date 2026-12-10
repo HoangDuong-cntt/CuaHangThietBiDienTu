@@ -89,7 +89,11 @@
                 <h3>Xác nhận hoàn tiền VNPay</h3>
                 <label class="field-label" for="refund_reason">Lý do hoàn tiền</label>
                 <input id="refund_reason" name="refund_reason" maxlength="255" required>
-                <button class="button button-primary" type="submit" onclick="return confirm('Xác nhận đã hoàn tiền VNPay cho đơn hàng này?')">
+                <button class="button button-primary" type="submit"
+                        data-confirm="Đánh dấu đã hoàn tiền VNPay cho đơn hàng này."
+                        data-confirm-title="Xác nhận đã hoàn tiền?"
+                        data-confirm-button="Xác nhận"
+                        data-confirm-variant="warning">
                     Xác nhận hoàn tiền
                 </button>
             </form>

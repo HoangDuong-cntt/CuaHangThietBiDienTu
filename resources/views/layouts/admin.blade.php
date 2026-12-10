@@ -67,11 +67,11 @@
 
     <!-- Sidebar (Clean Light White - Cohesive with Store Theme) -->
     <aside :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
-           class="admin-sidebar fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-200 flex flex-col justify-between transition-transform duration-200 ease-in-out lg:static shrink-0 shadow-sm lg:shadow-none">
+           class="admin-sidebar fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-200 flex flex-col transition-transform duration-200 ease-in-out lg:sticky lg:top-0 lg:bottom-auto lg:h-screen lg:self-start shrink-0 shadow-sm lg:shadow-none">
 
         <!-- Brand & Workspace Header -->
-        <div>
-            <div class="h-16 px-5 border-b border-slate-200 flex items-center justify-between">
+        <div class="flex-1 min-h-0 flex flex-col">
+            <div class="h-16 px-5 border-b border-slate-200 flex items-center justify-between shrink-0">
                 <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2.5 group">
                     <span class="text-xl font-black tracking-tight text-slate-900 group-hover:text-blue-600 transition-colors">
                         D&D<span class="text-blue-600 font-extrabold text-2xl leading-none">.</span>
@@ -89,7 +89,7 @@
             </div>
 
             <!-- Navigation Sections -->
-            <nav class="p-3.5 space-y-5 overflow-y-auto max-h-[calc(100vh-10rem)]">
+            <nav class="flex-1 min-h-0 p-3.5 space-y-5 overflow-y-auto">
 
                 <!-- Group: CORE / TỔNG QUAN -->
                 @if(auth()->user()->hasPermission('view_dashboard'))
@@ -275,7 +275,7 @@
         </div>
 
         <!-- User Profile Quick Bar (Bottom) -->
-        <div class="p-3 border-t border-slate-200 bg-slate-50">
+        <div class="p-3 border-t border-slate-200 bg-slate-50 shrink-0">
             <div class="flex items-center justify-between p-2 rounded-lg bg-white border border-slate-200 shadow-2xs">
                 <div class="flex items-center gap-2.5 overflow-hidden">
                     <div class="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs uppercase shrink-0">
@@ -393,6 +393,201 @@
         </footer>
 
     </div>
+
+    <!-- Shared Admin Confirmation Modal -->
+    <div id="admin-confirm-modal"
+         class="fixed inset-0 z-[100] hidden items-center justify-center p-4"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="admin-confirm-title">
+        <div id="admin-confirm-backdrop"
+             class="fixed inset-0 bg-slate-900/55 backdrop-blur-xs transition-opacity duration-150 opacity-0"></div>
+        <div id="admin-confirm-panel"
+             class="relative w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden transition-all duration-150 opacity-0 scale-95">
+            <div class="p-6">
+                <div class="flex items-start gap-4">
+                    <div id="admin-confirm-icon-wrap"
+                         class="w-11 h-11 rounded-full flex items-center justify-center shrink-0 bg-rose-100 text-rose-600">
+                        <i id="admin-confirm-icon" class="fa-solid fa-trash-can text-base"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-start justify-between gap-2">
+                            <h3 id="admin-confirm-title" class="text-base font-bold text-slate-900 leading-snug">
+                                Xác nhận thao tác
+                            </h3>
+                            <button type="button"
+                                    id="admin-confirm-close"
+                                    class="p-1 -mt-1 -mr-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                                    aria-label="Đóng">
+                                <i class="fa-solid fa-xmark text-sm"></i>
+                            </button>
+                        </div>
+                        <p id="admin-confirm-message" class="mt-2 text-xs text-slate-600 leading-relaxed break-words"></p>
+                    </div>
+                </div>
+            </div>
+            <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                <button type="button"
+                        id="admin-confirm-cancel"
+                        class="px-4 py-2 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold transition-colors cursor-pointer">
+                    Hủy
+                </button>
+                <button type="button"
+                        id="admin-confirm-ok"
+                        class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer">
+                    Xác nhận
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const modal = document.getElementById('admin-confirm-modal');
+            const backdrop = document.getElementById('admin-confirm-backdrop');
+            const panel = document.getElementById('admin-confirm-panel');
+            const titleEl = document.getElementById('admin-confirm-title');
+            const messageEl = document.getElementById('admin-confirm-message');
+            const iconWrapEl = document.getElementById('admin-confirm-icon-wrap');
+            const iconEl = document.getElementById('admin-confirm-icon');
+            const cancelBtn = document.getElementById('admin-confirm-cancel');
+            const closeBtn = document.getElementById('admin-confirm-close');
+            const okBtn = document.getElementById('admin-confirm-ok');
+
+            if (!modal || !backdrop || !panel) return;
+
+            const VARIANTS = {
+                danger: {
+                    iconWrap: 'w-11 h-11 rounded-full flex items-center justify-center shrink-0 bg-rose-100 text-rose-600',
+                    icon: 'fa-solid fa-trash-can text-base',
+                    okBtn: 'px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer',
+                    defaultTitle: 'Xác nhận xóa?',
+                    defaultOk: 'Xóa',
+                },
+                warning: {
+                    iconWrap: 'w-11 h-11 rounded-full flex items-center justify-center shrink-0 bg-amber-100 text-amber-600',
+                    icon: 'fa-solid fa-triangle-exclamation text-base',
+                    okBtn: 'px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer',
+                    defaultTitle: 'Xác nhận thao tác?',
+                    defaultOk: 'Tiếp tục',
+                },
+                primary: {
+                    iconWrap: 'w-11 h-11 rounded-full flex items-center justify-center shrink-0 bg-blue-100 text-blue-600',
+                    icon: 'fa-solid fa-circle-check text-base',
+                    okBtn: 'px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer',
+                    defaultTitle: 'Xác nhận thực hiện?',
+                    defaultOk: 'Xác nhận',
+                },
+            };
+
+            let activeResolve = null;
+
+            function closeModal(result) {
+                if (!activeResolve) return;
+                const resolve = activeResolve;
+                activeResolve = null;
+
+                backdrop.classList.remove('opacity-100');
+                backdrop.classList.add('opacity-0');
+                panel.classList.remove('opacity-100', 'scale-100');
+                panel.classList.add('opacity-0', 'scale-95');
+
+                setTimeout(() => {
+                    modal.classList.add('hidden');
+                    modal.classList.remove('flex');
+                    resolve(result);
+                }, 140);
+            }
+
+            window.adminConfirm = function (options) {
+                if (activeResolve) {
+                    closeModal(false);
+                }
+
+                const opts = typeof options === 'string' ? { message: options } : (options || {});
+                const variant = VARIANTS[opts.variant] || VARIANTS.danger;
+
+                titleEl.textContent = opts.title || variant.defaultTitle;
+                messageEl.textContent = opts.message || '';
+                iconWrapEl.className = variant.iconWrap;
+                iconEl.className = variant.icon;
+                okBtn.className = variant.okBtn;
+                okBtn.textContent = opts.confirmText || variant.defaultOk;
+
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+
+                requestAnimationFrame(() => {
+                    backdrop.classList.remove('opacity-0');
+                    backdrop.classList.add('opacity-100');
+                    panel.classList.remove('opacity-0', 'scale-95');
+                    panel.classList.add('opacity-100', 'scale-100');
+                    cancelBtn.focus();
+                });
+
+                return new Promise((resolve) => {
+                    activeResolve = resolve;
+                });
+            };
+
+            backdrop.addEventListener('click', () => closeModal(false));
+            cancelBtn.addEventListener('click', () => closeModal(false));
+            closeBtn.addEventListener('click', () => closeModal(false));
+            okBtn.addEventListener('click', () => closeModal(true));
+
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape' && activeResolve) {
+                    event.preventDefault();
+                    closeModal(false);
+                }
+            });
+
+            function readOptionsFromElement(el) {
+                return {
+                    message: el.dataset.confirm || '',
+                    title: el.dataset.confirmTitle || '',
+                    confirmText: el.dataset.confirmButton || '',
+                    variant: el.dataset.confirmVariant || 'danger',
+                };
+            }
+
+            document.addEventListener('submit', async (event) => {
+                const form = event.target instanceof HTMLFormElement ? event.target.closest('form[data-confirm]') : null;
+                if (!form || form.dataset.confirmed === '1') {
+                    return;
+                }
+
+                event.preventDefault();
+                const submitter = event.submitter || null;
+                const accepted = await window.adminConfirm(readOptionsFromElement(form));
+                if (accepted) {
+                    form.dataset.confirmed = '1';
+                    if (typeof form.requestSubmit === 'function') {
+                        form.requestSubmit(submitter || undefined);
+                    } else {
+                        form.submit();
+                    }
+                    setTimeout(() => { delete form.dataset.confirmed; }, 0);
+                }
+            }, true);
+
+            document.addEventListener('click', async (event) => {
+                const target = event.target instanceof Element ? event.target.closest('button[data-confirm]') : null;
+                if (!target || target.dataset.confirmed === '1') {
+                    return;
+                }
+
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                const accepted = await window.adminConfirm(readOptionsFromElement(target));
+                if (accepted) {
+                    target.dataset.confirmed = '1';
+                    target.click();
+                    setTimeout(() => { delete target.dataset.confirmed; }, 0);
+                }
+            }, true);
+        })();
+    </script>
 
     <!-- Alpine.js -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
