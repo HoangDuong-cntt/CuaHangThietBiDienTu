@@ -10,7 +10,10 @@
             <h1>Đơn hàng {{ $order->order_code }}</h1>
         </div>
         @auth
-            <a class="text-link" href="{{ route('orders.index') }}">Đơn hàng của tôi</a>
+            <div class="flex flex-wrap gap-4">
+                <a class="text-link" href="{{ route('orders.index') }}">Đơn hàng của tôi</a>
+                <a class="text-link" href="{{ route('devices.index') }}">Thiết bị của tôi</a>
+            </div>
         @else
             <a class="text-link" href="{{ route('orders.track.form') }}">Tra cứu đơn hàng</a>
         @endauth
@@ -44,6 +47,17 @@
             <div class="summary-product flex items-center justify-between py-2 border-b border-slate-100 last:border-b-0">
                 <div>
                     <div>{{ $item->product_name }} {{ $item->variant_info ? ' - '.$item->variant_info : '' }} × {{ $item->quantity }}</div>
+                    @if (in_array($order->status, ['delivered', 'completed'], true) && $item->devices->isNotEmpty())
+                        <div class="mt-2 space-y-1">
+                            @foreach ($item->devices as $device)
+                                @if ($device->warranty_code)
+                                    <p class="text-xs text-slate-600">
+                                        Mã bảo hành: <a class="font-semibold text-blue-700" href="{{ route('warranty.form', ['identifier' => $device->warranty_code]) }}">{{ $device->warranty_code }}</a>
+                                    </p>
+                                @endif
+                            @endforeach
+                        </div>
+                    @endif
                     @if (in_array($order->status, ['completed', 'delivered'], true))
                         <div class="mt-1">
                             @if ($item->review)

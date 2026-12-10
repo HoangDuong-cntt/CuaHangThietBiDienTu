@@ -9,7 +9,10 @@
             <p class="eyebrow">LỊCH SỬ MUA HÀNG</p>
             <h1>Đơn hàng của tôi</h1>
         </div>
-        <a class="text-link" href="{{ route('shop.index') }}">Tiếp tục mua sắm</a>
+        <div class="flex flex-wrap gap-4">
+            <a class="text-link" href="{{ route('devices.index') }}">Thiết bị của tôi</a>
+            <a class="text-link" href="{{ route('shop.index') }}">Tiếp tục mua sắm</a>
+        </div>
     </div>
 
     @if (session('status'))

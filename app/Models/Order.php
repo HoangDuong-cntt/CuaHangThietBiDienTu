@@ -66,6 +66,11 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    public function devices(): HasMany
+    {
+        return $this->hasMany(Device::class);
+    }
+
     public function statusHistories(): HasMany
     {
         return $this->hasMany(OrderStatusHistory::class);

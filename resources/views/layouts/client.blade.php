@@ -206,6 +206,14 @@
                                     <i class="fa-solid fa-shield-halved text-slate-400 w-4"></i>
                                     <span>Tra cứu bảo hành</span>
                                 </a>
+                                <a href="{{ route('service-requests.track.form') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-colors">
+                                    <i class="fa-solid fa-screwdriver-wrench text-slate-400 w-4"></i>
+                                    <span>Tra cứu phiếu dịch vụ</span>
+                                </a>
+                                <a href="{{ route('service-requests.create') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-colors">
+                                    <i class="fa-solid fa-calendar-plus text-slate-400 w-4"></i>
+                                    <span>Đặt lịch dịch vụ</span>
+                                </a>
                             </div>
                         @else
                             <button
@@ -243,6 +251,14 @@
                                     <i class="fa-solid fa-id-card text-blue-600 w-4"></i>
                                     <span>Hồ sơ & Địa chỉ</span>
                                 </a>
+                                <a href="{{ route('notifications.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
+                                    <i class="fa-regular fa-bell text-blue-600 w-4"></i>
+                                    <span>Thông báo</span>
+                                </a>
+                                <a href="{{ route('maintenance-notification-preferences.edit') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
+                                    <i class="fa-solid fa-sliders text-slate-500 w-4"></i>
+                                    <span>Cài đặt nhắc lịch</span>
+                                </a>
                                 <a href="{{ route('orders.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
                                     <i class="fa-solid fa-truck-fast text-emerald-600 w-4"></i>
                                     <span>Đơn hàng của tôi</span>
@@ -254,6 +270,14 @@
                                 <a href="{{ route('warranty.form') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
                                     <i class="fa-solid fa-shield-halved text-amber-500 w-4"></i>
                                     <span>Tra cứu bảo hành</span>
+                                </a>
+                                <a href="{{ route('service-requests.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
+                                    <i class="fa-solid fa-screwdriver-wrench text-blue-600 w-4"></i>
+                                    <span>Phiếu bảo trì &amp; sửa chữa</span>
+                                </a>
+                                <a href="{{ route('service-requests.create') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
+                                    <i class="fa-solid fa-calendar-plus text-emerald-600 w-4"></i>
+                                    <span>Đặt lịch dịch vụ</span>
                                 </a>
                                 @if(Auth::user()->isAdmin() || Auth::user()->isStaff())
                                     <div class="my-1 border-t border-slate-100"></div>

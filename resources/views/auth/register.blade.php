@@ -51,12 +51,7 @@
             </div>
 
             <!-- Form -->
-            @error('spam')
-                <div class="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2" role="alert">
-                    <i class="fa-solid fa-shield-halved text-rose-500 mt-0.5 shrink-0"></i>
-                    <div>{{ $message }}</div>
-                </div>
-            @enderror
+            <x-antispam-alert />
             <form action="{{ route('register.post') }}" method="POST" class="space-y-3">
                 @csrf
                 <x-honeypot suffix="register" />
@@ -190,6 +185,7 @@
                         Đăng nhập ngay
                     </a>
                 </p>
+                <x-antispam-badge />
             </div>
 
         </div>

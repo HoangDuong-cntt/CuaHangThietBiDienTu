@@ -176,6 +176,23 @@
                                 <span>Đơn hàng &amp; Vận chuyển</span>
                             </a>
 
+                            @if(auth()->user()->hasPermission('manage_orders'))
+                                <a href="{{ route('admin.service-requests.index') }}"
+                                   class="admin-nav-link {{ request()->routeIs('admin.service-requests.*', 'admin.service-slots.*') ? 'active' : '' }}">
+                                    <svg class="w-4 h-4 {{ request()->routeIs('admin.service-requests.*', 'admin.service-slots.*') ? 'text-white' : 'text-blue-500' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 7h8m-8 5h8m-8 5h4m-7 4h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                                    </svg>
+                                    <span>Phiếu bảo trì &amp; lịch hẹn</span>
+                                </a>
+                                <a href="{{ route('admin.maintenance-reminders.index') }}"
+                                   class="admin-nav-link {{ request()->routeIs('admin.maintenance-reminders.*') ? 'active' : '' }}">
+                                    <svg class="w-4 h-4 {{ request()->routeIs('admin.maintenance-reminders.*') ? 'text-white' : 'text-amber-500' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                                    </svg>
+                                    <span>Nhắc lịch bảo trì</span>
+                                </a>
+                            @endif
+
                             <a href="{{ route('admin.inventory.low-stock') }}"
                                class="admin-nav-link {{ request()->routeIs('admin.inventory.*') ? 'active' : '' }}">
                                 <svg class="w-4 h-4 {{ request()->routeIs('admin.inventory.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -213,6 +230,10 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
                                 </svg>
                                 <span>Quản lý sản phẩm</span>
+                            </a>
+                            <a href="{{ route('admin.warranty-policies.index') }}" class="admin-nav-link {{ request()->routeIs('admin.warranty-policies.*') ? 'active' : '' }}">
+                                <svg class="w-4 h-4 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 3l7 4v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V7l7-4zm-3 9l2 2 4-4"/></svg>
+                                <span>Chính sách bảo hành</span>
                             </a>
                             <a href="{{ route('admin.specifications.index') }}" class="admin-nav-link {{ request()->routeIs('admin.specifications.*', 'admin.specification-groups.*') ? 'active' : '' }}">
                                 <svg class="w-4 h-4 {{ request()->routeIs('admin.specifications.*', 'admin.specification-groups.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 6h16M4 12h10M4 18h16M18 10v4m-2-2h4"/></svg>

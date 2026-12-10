@@ -26,6 +26,7 @@
             <h1>{{ $order->user->name }}</h1>
         </div>
         <div class="page-actions">
+            <a class="button button-secondary" href="{{ route('admin.devices.index') }}">Thiết bị bảo hành</a>
             <a class="button button-primary" href="{{ route('admin.orders.edit', $order->order_code) }}">Chỉnh sửa đơn hàng</a>
             <a class="button button-secondary" href="{{ route('admin.orders.invoice', $order->order_code) }}">Tải hóa đơn PDF</a>
             <a class="button button-secondary" href="{{ route('admin.orders.index') }}">Quay lại danh sách</a>
@@ -37,7 +38,12 @@
             <h2>Sản phẩm</h2>
             @foreach ($order->items as $item)
                 <div class="summary-product">
-                    <span>{{ $item->product_name }} {{ $item->variant_info ? ' - '.$item->variant_info : '' }} × {{ $item->quantity }}</span>
+                    <div>
+                        <span>{{ $item->product_name }} {{ $item->variant_info ? ' - '.$item->variant_info : '' }} × {{ $item->quantity }}</span>
+                        @foreach ($item->devices as $device)
+                            <p class="text-xs text-slate-600">Mã bảo hành: {{ $device->warranty_code ?: 'Chưa cấp' }}</p>
+                        @endforeach
+                    </div>
                     <strong>{{ number_format($item->total_price, 0, ',', '.') }} ₫</strong>
                 </div>
             @endforeach
@@ -70,6 +76,9 @@
             <form action="{{ route('admin.orders.status.update', $order->order_code) }}" method="POST" class="status-form">
                 @csrf
                 @method('PATCH')
+                @if (in_array($order->status, ['shipping', 'delivered', 'completed'], true))
+                    <p class="mb-4 text-sm text-slate-600">Mã bảo hành riêng cho từng sản phẩm sẽ được tạo tự động khi xác nhận giao hàng. Serial/IMEI có thể được bổ sung sau tại mục Thiết bị bảo hành.</p>
+                @endif
                 <label class="field-label" for="next-status">Chuyển trạng thái</label>
                 <select id="next-status" name="status">
                     @foreach ($nextStatuses as $status)

@@ -5,10 +5,35 @@
 @section('content')
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
     @php
-        $initialVariant = $product->variants->first();
+        $variantIdsWithImages = $product->images
+            ->pluck('variant_id')
+            ->filter()
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->all();
+
+        $initialVariant = $initialVariant
+            ?? $product->variants->first(fn ($v) => filled($v->color_name) && in_array((int) $v->id, $variantIdsWithImages, true))
+            ?? $product->variants->first(fn ($v) => in_array((int) $v->id, $variantIdsWithImages, true))
+            ?? $product->variants->first(fn ($v) => filled($v->color_name) || filled($v->ram) || filled($v->storage))
+            ?? $product->variants->first();
+
         $initialImages = $initialVariant
-            ? $product->images->where('variant_id', $initialVariant->id)
-            : $product->images;
+            ? $product->images->where('variant_id', $initialVariant->id)->values()
+            : collect();
+
+        if ($initialImages->isEmpty() && $initialVariant && filled($initialVariant->color_name)) {
+            $initialColorKey = mb_strtolower(trim((string) $initialVariant->color_name));
+            $sameColorIds = $product->variants
+                ->filter(fn ($v) => mb_strtolower(trim((string) $v->color_name)) === $initialColorKey)
+                ->pluck('id')
+                ->all();
+            $initialImages = $product->images->whereIn('variant_id', $sameColorIds)->values();
+        }
+
+        if ($initialImages->isEmpty()) {
+            $initialImages = $product->images->values();
+        }
     @endphp
 
     <!-- Breadcrumbs -->
@@ -82,24 +107,30 @@
 
             <!-- Assurance Cards -->
             <div class="grid grid-cols-2 gap-3 text-xs">
-                <div class="flex items-center gap-2.5 bg-white p-3.5 rounded-2xl border border-slate-200/80">
+                <button type="button"
+                        data-open-warranty-policy
+                        aria-haspopup="dialog"
+                        class="flex w-full cursor-pointer items-center gap-2.5 rounded-2xl border border-slate-200/80 bg-white p-3.5 text-left hover:border-blue-300">
                     <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
                         <i class="fa-solid fa-shield-check text-base"></i>
                     </div>
                     <div>
                         <div class="font-bold text-slate-800">Bảo hành chính hãng</div>
-                        <div class="text-slate-500 text-[11px]">{{ $product->warranty_months > 0 ? $product->warranty_months . ' tháng toàn quốc' : 'Không bảo hành' }}</div>
+                        <div class="text-slate-500 text-[11px]">{{ $product->warranty_months > 0 ? $product->warranty_months . ' tháng' : 'Không bảo hành' }} · Xem chính sách</div>
                     </div>
-                </div>
-                <div class="flex items-center gap-2.5 bg-white p-3.5 rounded-2xl border border-slate-200/80">
+                </button>
+                <button type="button"
+                        data-open-warranty-policy
+                        aria-haspopup="dialog"
+                        class="flex w-full cursor-pointer items-center gap-2.5 rounded-2xl border border-slate-200/80 bg-white p-3.5 text-left hover:border-blue-300">
                     <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
                         <i class="fa-solid fa-arrows-rotate text-base"></i>
                     </div>
                     <div>
-                        <div class="font-bold text-slate-800">1 Đổi 1 trong 30 ngày</div>
-                        <div class="text-slate-500 text-[11px]">Nếu phát sinh lỗi NSX</div>
+                        <div class="font-bold text-slate-800">Điều kiện đổi máy</div>
+                        <div class="text-slate-500 text-[11px]">Xem điều khoản bảo hành</div>
                     </div>
-                </div>
+                </button>
             </div>
         </div>
 
@@ -116,7 +147,7 @@
                         <span>{{ $product->brand?->name }}</span>
                     </a>
                     <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                        <span>Mã SKU: <strong id="skuDisplay" class="text-slate-800 font-mono">{{ $product->sku_master }}</strong></span>
+                        <span>Mã SKU: <strong id="skuDisplay" class="text-slate-800 font-mono">{{ $initialVariant?->sku ?? $product->sku_master }}</strong></span>
                         <span>•</span>
                         <span>Đã bán: <strong class="text-slate-800">{{ $product->total_sold }}</strong></span>
                         @php
@@ -166,7 +197,12 @@
                     @if($product->battery_mah || $product->battery_wh)
                         <span class="text-slate-600"><i class="fa-solid fa-battery-three-quarters text-slate-500 mr-1"></i> Pin: <strong>{{ $product->battery_mah ? $product->battery_mah . 'mAh' : $product->battery_wh . 'Wh' }}</strong></span>
                     @endif
-                    <span class="font-semibold text-blue-700"><i class="fa-solid fa-shield-halved mr-1"></i> Bảo hành: <strong>{{ $product->warranty_months > 0 ? $product->warranty_months . ' tháng' : 'Không bảo hành' }}</strong></span>
+                    <button type="button"
+                            data-open-warranty-policy
+                            aria-haspopup="dialog"
+                            class="font-semibold text-blue-700 hover:text-blue-900">
+                        <i class="fa-solid fa-shield-halved mr-1"></i> Bảo hành: <strong>{{ $product->warranty_months > 0 ? $product->warranty_months . ' tháng' : 'Không bảo hành' }}</strong>
+                    </button>
                 </div>
 
                 <!-- Live Price Card -->
@@ -286,10 +322,13 @@
                 @endif
 
                 <!-- Stock Availability Badge -->
+                @php
+                    $initialStock = (int) ($initialVariant?->stock_quantity ?? 0);
+                @endphp
                 <div class="flex items-center gap-2 pt-2 text-xs">
                     <span id="stockBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                         <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                        <span id="stockText">Còn hàng ({{ $product->variants->first()?->stock_quantity ?? 10 }} máy sẵn tại kho)</span>
+                        <span id="stockText">{{ $initialStock > 0 ? "Còn hàng ({$initialStock} máy sẵn tại kho)" : 'Tạm hết hàng (Đặt trước giao sau 48h)' }}</span>
                     </span>
                 </div>
 
@@ -474,7 +513,12 @@
                             @endif
                             <div class="px-4 py-2.5 flex justify-between gap-4">
                                 <span class="text-slate-500 font-medium">Thời hạn bảo hành</span>
-                                <span class="text-slate-900 font-bold text-right">{{ $product->warranty_months > 0 ? $product->warranty_months . ' tháng' : 'Không bảo hành' }}</span>
+                                <button type="button"
+                                        data-open-warranty-policy
+                                        aria-haspopup="dialog"
+                                        class="text-right font-bold text-slate-900 hover:text-blue-700">
+                                    {{ $product->warranty_months > 0 ? $product->warranty_months . ' tháng' : 'Không bảo hành' }}
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -509,6 +553,23 @@
         </div>
     @endif
 
+    <dialog id="product-warranty-policy"
+            aria-labelledby="product-warranty-policy-title"
+            class="w-[calc(100%-2rem)] max-w-3xl rounded-2xl p-0 shadow-2xl backdrop:bg-slate-950/60">
+        <div class="max-h-[85vh] overflow-y-auto p-4 sm:p-6">
+            <div class="mb-5 flex items-start justify-between gap-4">
+                <h2 id="product-warranty-policy-title" class="text-lg font-bold text-slate-900">Chính sách bảo hành</h2>
+                <button type="button"
+                        data-close-warranty-policy
+                        aria-label="Đóng chính sách bảo hành"
+                        class="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            @include('store.warranty._policy-details', ['policy' => $warrantyPolicy])
+        </div>
+    </dialog>
+
 </div>
 @endsection
 
@@ -517,6 +578,7 @@
     id="product-page-data"
     data-variants="{{ $product->variants->toJson() }}"
     data-images="{{ $product->images->toJson() }}"
+    data-initial-variant-id="{{ $initialVariant?->id ?? '' }}"
     data-cart-url="{{ route('cart.index') }}"
     hidden
 ></div>
@@ -524,8 +586,9 @@
     const productPageData = document.getElementById('product-page-data');
     const variants = JSON.parse(productPageData.dataset.variants);
     const images = JSON.parse(productPageData.dataset.images);
+    const initialVariantId = Number(productPageData.dataset.initialVariantId || 0);
     const cartUrl = productPageData.dataset.cartUrl;
-    let currentVariant = variants.length > 0 ? variants[0] : null;
+    let currentVariant = variants.find(v => v.id === initialVariantId) || (variants.length > 0 ? variants[0] : null);
     let currentAngleFilter = 'all';
 
     function formatVND(amount) {
@@ -535,8 +598,25 @@
     // ===== Build Gallery Thumbnails Dynamically =====
     function buildGalleryForVariant(variantId) {
         const container = document.getElementById('galleryThumbnails');
-        // Filter images for this variant
-        const variantImages = images.filter(img => img.variant_id === variantId);
+        // Filter images for this variant, falling back to same-color siblings or product gallery
+        let variantImages = images.filter(img => img.variant_id === variantId);
+
+        if (variantImages.length === 0) {
+            const targetVariant = variants.find(v => v.id === variantId);
+            const targetColor = (targetVariant?.color_name || '').trim().toLowerCase();
+            if (targetColor) {
+                const sameColorIds = new Set(
+                    variants
+                        .filter(v => (v.color_name || '').trim().toLowerCase() === targetColor)
+                        .map(v => v.id)
+                );
+                variantImages = images.filter(img => sameColorIds.has(img.variant_id));
+            }
+        }
+
+        if (variantImages.length === 0) {
+            variantImages = images;
+        }
 
         // Clear old thumbnails
         container.innerHTML = '';
@@ -879,5 +959,18 @@
     if (currentVariant) {
         buildGalleryForVariant(currentVariant.id);
     }
+
+    const warrantyPolicyDialog = document.getElementById('product-warranty-policy');
+    document.querySelectorAll('[data-open-warranty-policy]').forEach((button) => {
+        button.addEventListener('click', () => warrantyPolicyDialog?.showModal());
+    });
+    document.querySelector('[data-close-warranty-policy]')?.addEventListener('click', () => {
+        warrantyPolicyDialog?.close();
+    });
+    warrantyPolicyDialog?.addEventListener('click', (event) => {
+        if (event.target === warrantyPolicyDialog) {
+            warrantyPolicyDialog.close();
+        }
+    });
 </script>
 @endpush

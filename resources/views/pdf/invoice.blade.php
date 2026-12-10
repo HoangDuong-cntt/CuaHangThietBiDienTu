@@ -89,7 +89,15 @@
         <tbody>
             @foreach ($order->items as $item)
                 <tr>
-                    <td>{{ $item->product_name }} {{ $item->variant_info ? ' - '.$item->variant_info : '' }}</td>
+                    <td>
+                        {{ $item->product_name }} {{ $item->variant_info ? ' - '.$item->variant_info : '' }}
+                        @foreach ($item->devices as $device)
+                            @if ($device->warranty_code)
+                                <br><span class="muted">Mã bảo hành: {{ $device->warranty_code }}</span>
+                                <br><span class="muted">Tra cứu: {{ route('warranty.form', ['identifier' => $device->warranty_code]) }}</span>
+                            @endif
+                        @endforeach
+                    </td>
                     <td>{{ $item->quantity }}</td>
                     <td>{{ number_format($item->unit_price, 0, ',', '.') }} ₫</td>
                     <td>{{ number_format($item->total_price, 0, ',', '.') }} ₫</td>

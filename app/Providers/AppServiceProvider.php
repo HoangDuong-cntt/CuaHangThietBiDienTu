@@ -8,7 +8,9 @@ use App\Services\BannerService;
 use App\Services\CartService;
 use App\Services\CustomerCollectionService;
 use App\Services\HomepageMarketingService;
+use App\Services\LogSmsGateway;
 use App\Services\MarketingVideoService;
+use App\Services\SmsGateway;
 use App\Support\PasswordPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -24,7 +26,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(SmsGateway::class, LogSmsGateway::class);
     }
 
     /**
@@ -149,7 +151,17 @@ class AppServiceProvider extends ServiceProvider
                     ], 429, $headers);
                 }
 
-                return response($message, 429, $headers);
+                $previousUrl = url()->previous();
+                $backUrl = ($previousUrl !== '' && $previousUrl !== $request->fullUrl())
+                    ? $previousUrl
+                    : route('home');
+
+                return response()->view('errors.429', [
+                    'message' => $message,
+                    'actionLabel' => $actionLabel,
+                    'retryAfter' => $retryAfter,
+                    'backUrl' => $backUrl,
+                ], 429, $headers);
             };
         };
 
@@ -215,6 +227,42 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(12)
                 ->by((string) $request->ip())
                 ->response($limitResponse('tra cứu thông tin đơn hàng'));
+        });
+
+        RateLimiter::for('warranty-lookup', static function (Request $request) use ($limitResponse): array {
+            $identifier = mb_strtoupper(trim((string) $request->input('identifier', '')));
+            if ($identifier === '' && $request->filled('order_code')) {
+                $identifier = mb_strtoupper(trim((string) $request->input('order_code', '')));
+            }
+            $normalizedIdentifier = preg_replace('/[\s-]+/', '', $identifier) ?? '';
+            if (preg_match('/^[0-9+().-]+$/', $identifier) === 1) {
+                $normalizedIdentifier = preg_replace('/\D+/', '', $identifier) ?? '';
+            }
+            $identifierHash = hash('sha256', $normalizedIdentifier === '' ? (string) $request->ip() : $normalizedIdentifier);
+
+            return [
+                Limit::perMinute(12)
+                    ->by('warranty-ip:'.$request->ip())
+                    ->response($limitResponse('tra cứu bảo hành')),
+                Limit::perMinute(6)
+                    ->by('warranty-identifier:'.$identifierHash)
+                    ->response($limitResponse('tra cứu bảo hành')),
+            ];
+        });
+
+        RateLimiter::for('service-request-lookup', static function (Request $request) use ($limitResponse): array {
+            $ticketCode = mb_strtoupper(trim((string) $request->input('ticket_code', '')));
+            $phone = preg_replace('/\D+/', '', (string) $request->input('customer_phone', '')) ?? '';
+            $lookupHash = hash('sha256', $ticketCode.'|'.$phone);
+
+            return [
+                Limit::perMinute(12)
+                    ->by('service-request-lookup-ip:'.$request->ip())
+                    ->response($limitResponse('tra cứu phiếu dịch vụ')),
+                Limit::perMinute(6)
+                    ->by('service-request-lookup:'.$lookupHash)
+                    ->response($limitResponse('tra cứu phiếu dịch vụ')),
+            ];
         });
 
         RateLimiter::for('reviews-submit', static function (Request $request) use ($limitResponse): Limit {
