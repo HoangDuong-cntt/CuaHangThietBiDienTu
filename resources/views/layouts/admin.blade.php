@@ -36,6 +36,9 @@
             color: #1d4ed8 !important;
             background-color: #f8fafc !important;
         }
+        .admin-nav-link:hover svg {
+            color: #1d4ed8 !important;
+        }
         .admin-nav-link.active {
             color: #ffffff !important;
             background-color: #2563eb !important;
@@ -157,7 +160,7 @@
                         @if(auth()->user()->isStaff())
                             <a href="{{ route('admin.quick-lookup.index') }}"
                                class="admin-nav-link {{ request()->routeIs('admin.quick-lookup.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 {{ request()->routeIs('admin.quick-lookup.*') ? 'text-white' : 'text-blue-500' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <svg class="w-4 h-4 {{ request()->routeIs('admin.quick-lookup.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
                                 </svg>
                                 <span>Tra cứu SP nhanh (CSKH)</span>
@@ -167,7 +170,7 @@
                         @if(auth()->user()->hasPermission('manage_orders') || auth()->user()->hasPermission('view_inventory') || auth()->user()->isStaff())
                             <a href="{{ route('admin.orders.index') }}"
                                class="admin-nav-link {{ request()->routeIs('admin.orders.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 {{ request()->routeIs('admin.orders.*') ? 'text-white' : 'text-emerald-500' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <svg class="w-4 h-4 {{ request()->routeIs('admin.orders.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
                                 </svg>
                                 <span>Đơn hàng &amp; Vận chuyển</span>
@@ -175,7 +178,7 @@
 
                             <a href="{{ route('admin.inventory.low-stock') }}"
                                class="admin-nav-link {{ request()->routeIs('admin.inventory.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 {{ request()->routeIs('admin.inventory.*') ? 'text-white' : 'text-amber-500' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <svg class="w-4 h-4 {{ request()->routeIs('admin.inventory.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
                                 </svg>
                                 <span>Cảnh báo tồn kho</span>
@@ -186,7 +189,7 @@
                             <a href="{{ route('admin.coupons.index') }}"
                                class="admin-nav-link {{ request()->routeIs('admin.coupons.*') ? 'active' : '' }} justify-between">
                                 <div class="flex items-center gap-2.5">
-                                    <svg class="w-4 h-4 {{ request()->routeIs('admin.coupons.*') ? 'text-white' : 'text-indigo-500' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <svg class="w-4 h-4 {{ request()->routeIs('admin.coupons.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/>
                                     </svg>
                                     <span>Voucher &amp; Giảm giá</span>
@@ -197,7 +200,7 @@
                         @if(auth()->user()->hasPermission('manage_loyalty'))
                             <a href="{{ route('admin.loyalty.members.index') }}"
                                class="admin-nav-link {{ request()->routeIs('admin.loyalty.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 {{ request()->routeIs('admin.loyalty.*') ? 'text-white' : 'text-amber-500' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <svg class="w-4 h-4 {{ request()->routeIs('admin.loyalty.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.11a.563.563 0 00.475.344l5.518.442c.499.04.701.663.321.988l-4.203 3.604a.563.563 0 00-.182.557l1.285 5.379a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0l-4.725 2.885a.562.562 0 01-.84-.61l1.285-5.379a.563.563 0 00-.182-.557L2.046 10.383a.562.562 0 01.321-.988l5.518-.442a.563.563 0 00.475-.344l2.125-5.11z"/>
                                 </svg>
                                 <span>Hội viên tích điểm</span>
@@ -206,31 +209,31 @@
 
                         @if(auth()->user()->hasPermission('manage_products'))
                             <a href="{{ route('admin.products.index') }}" class="admin-nav-link {{ request()->routeIs('admin.products.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <svg class="w-4 h-4 {{ request()->routeIs('admin.products.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
                                 </svg>
                                 <span>Quản lý sản phẩm</span>
                             </a>
                             <a href="{{ route('admin.specifications.index') }}" class="admin-nav-link {{ request()->routeIs('admin.specifications.*', 'admin.specification-groups.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 text-violet-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 6h16M4 12h10M4 18h16M18 10v4m-2-2h4"/></svg>
+                                <svg class="w-4 h-4 {{ request()->routeIs('admin.specifications.*', 'admin.specification-groups.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 6h16M4 12h10M4 18h16M18 10v4m-2-2h4"/></svg>
                                 <span>Thông số kỹ thuật</span>
                             </a>
                         @endif
 
                         @if(auth()->user()->hasPermission('manage_categories'))
                             <a href="{{ route('admin.categories.index') }}" class="admin-nav-link {{ request()->routeIs('admin.categories.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 text-teal-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+                                <svg class="w-4 h-4 {{ request()->routeIs('admin.categories.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
                                 <span>Danh mục sản phẩm</span>
                             </a>
                             <a href="{{ route('admin.brands.index') }}" class="admin-nav-link {{ request()->routeIs('admin.brands.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 7h.01M3 3h7l11 11-7 7L3 10V3z"/></svg>
+                                <svg class="w-4 h-4 {{ request()->routeIs('admin.brands.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 7h.01M3 3h7l11 11-7 7L3 10V3z"/></svg>
                                 <span>Thương hiệu</span>
                             </a>
                         @endif
 
                         @if(auth()->user()->hasPermission('manage_reviews'))
                             <a href="{{ route('admin.reviews.index') }}" class="admin-nav-link {{ request()->routeIs('admin.reviews.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <svg class="w-4 h-4 {{ request()->routeIs('admin.reviews.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>
                                 </svg>
                                 <span>Đánh giá sản phẩm</span>
@@ -239,19 +242,19 @@
 
                         @if(auth()->user()->hasPermission('manage_banners'))
                             <a href="{{ route('admin.banners.index') }}" class="admin-nav-link {{ request()->routeIs('admin.banners.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 {{ request()->routeIs('admin.banners.*') ? 'text-white' : 'text-sky-500' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <svg class="w-4 h-4 {{ request()->routeIs('admin.banners.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
                                 </svg>
                                 <span>Banner &amp; Quảng cáo</span>
                             </a>
                             <a href="{{ route('admin.marketing.campaigns.index') }}" class="admin-nav-link {{ request()->routeIs('admin.marketing.campaigns.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 {{ request()->routeIs('admin.marketing.campaigns.*') ? 'text-white' : 'text-rose-500' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <svg class="w-4 h-4 {{ request()->routeIs('admin.marketing.campaigns.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13 10V3L4 14h7v7l9-11h-7z"/>
                                 </svg>
                                 <span>Chiến dịch Hot Sale</span>
                             </a>
                             <a href="{{ route('admin.marketing.homepage.index') }}" class="admin-nav-link {{ request()->routeIs('admin.marketing.homepage.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 {{ request()->routeIs('admin.marketing.homepage.*') ? 'text-white' : 'text-violet-500' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <svg class="w-4 h-4 {{ request()->routeIs('admin.marketing.homepage.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z"/>
                                 </svg>
                                 <span>Bố cục &amp; Lối tắt</span>

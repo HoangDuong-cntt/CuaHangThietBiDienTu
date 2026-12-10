@@ -177,9 +177,9 @@
                                         </span>
                                         <span class="flex items-center gap-1.5 shrink-0">
                                             @if(($cat->products_count ?? 0) > 0)
-                                                <span class="text-[10px] font-mono text-slate-400">{{ $cat->products_count }}</span>
+                                                <span class="text-[10px] font-mono tabular-nums text-slate-500">{{ $cat->products_count }}</span>
                                             @endif
-                                            <i class="fa-solid fa-chevron-right text-[9px] text-slate-300 group-hover/cat:text-blue-500"></i>
+                                            <i class="fa-solid fa-chevron-right text-[9px] text-slate-400 group-hover/cat:text-blue-500"></i>
                                         </span>
                                     </a>
 
@@ -197,7 +197,7 @@
                                                        class="flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-blue-50 hover:text-blue-700 transition-colors">
                                                         <span class="truncate">{{ $child->name }}</span>
                                                         @if(($child->products_count ?? 0) > 0)
-                                                            <span class="text-[10px] font-mono text-slate-400">{{ $child->products_count }} SP</span>
+                                                            <span class="text-[10px] font-mono tabular-nums text-slate-500">{{ $child->products_count }} SP</span>
                                                         @endif
                                                     </a>
                                                 @endforeach
@@ -206,18 +206,18 @@
                                     @endif
                                 </li>
                             @empty
-                                <li class="px-4 py-6 text-center text-xs text-slate-400">Đang cập nhật danh mục</li>
+                                <li class="px-4 py-6 text-center text-xs text-slate-500">Đang cập nhật danh mục</li>
                             @endforelse
                         </ul>
 
                         <div class="p-3 border-t border-slate-100 bg-slate-50/70 rounded-b-2xl flex items-center justify-between gap-2">
                             <a href="{{ route('compare.index') }}" class="text-[11px] font-semibold text-slate-600 hover:text-blue-600 flex items-center gap-1.5">
-                                <i class="fa-solid fa-scale-balanced text-blue-500"></i>
+                                <i class="fa-solid fa-scale-balanced text-blue-600"></i>
                                 <span>So sánh máy</span>
                             </a>
                             <button type="button" onclick="window.SmartTechAI && window.SmartTechAI.openChat();"
-                                    class="text-[11px] font-bold text-purple-600 hover:text-purple-700 flex items-center gap-1 cursor-pointer">
-                                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                                    class="text-[11px] font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1 cursor-pointer">
+                                <i class="fa-solid fa-microchip"></i>
                                 <span>Hỏi AI</span>
                             </button>
                         </div>
@@ -272,9 +272,15 @@
                                                         </span>
                                                     @endif
 
-                                                    <h1 class="text-xl sm:text-2xl lg:text-[28px] font-black text-white tracking-tight leading-snug line-clamp-2">
-                                                        {{ $banner->title }}
-                                                    </h1>
+                                                    @if($loop->first)
+                                                        <h1 class="text-xl sm:text-2xl lg:text-[28px] font-black text-white tracking-[-0.025em] leading-snug line-clamp-2">
+                                                            {{ $banner->title }}
+                                                        </h1>
+                                                    @else
+                                                        <h2 class="text-xl sm:text-2xl lg:text-[28px] font-black text-white tracking-[-0.025em] leading-snug line-clamp-2">
+                                                            {{ $banner->title }}
+                                                        </h2>
+                                                    @endif
 
                                                     @if(! empty($banner->subtitle))
                                                         <p class="text-xs sm:text-sm text-slate-200/95 leading-relaxed line-clamp-2">
@@ -449,7 +455,7 @@
                         </div>
                         <div>
                             <div class="font-bold text-slate-900 text-xs sm:text-sm">100% chính hãng</div>
-                            <div class="text-[11px] text-slate-400">An tâm từ lần chạm đầu tiên</div>
+                            <div class="text-[11px] text-slate-600">An tâm từ lần chạm đầu tiên</div>
                         </div>
                     </div>
 
@@ -459,7 +465,7 @@
                         </div>
                         <div>
                             <div class="font-bold text-slate-900 text-xs sm:text-sm">Giao nhanh toàn quốc</div>
-                            <div class="text-[11px] text-slate-400">Miễn phí với đơn từ 2 triệu</div>
+                            <div class="text-[11px] text-slate-600">Miễn phí với đơn từ 2 triệu</div>
                         </div>
                     </div>
 
@@ -469,7 +475,7 @@
                         </div>
                         <div>
                             <div class="font-bold text-slate-900 text-xs sm:text-sm">Đổi mới 30 ngày</div>
-                            <div class="text-[11px] text-slate-400">Nếu có lỗi từ nhà sản xuất</div>
+                            <div class="text-[11px] text-slate-600">Nếu có lỗi từ nhà sản xuất</div>
                         </div>
                     </div>
 
@@ -479,7 +485,7 @@
                         </div>
                         <div>
                             <div class="font-bold text-slate-900 text-xs sm:text-sm">Tư vấn tận tâm</div>
-                            <div class="text-[11px] text-slate-400">Đúng nhu cầu, đúng ngân sách</div>
+                            <div class="text-[11px] text-slate-600">Đúng nhu cầu, đúng ngân sách</div>
                         </div>
                     </div>
                 </div>
@@ -522,7 +528,7 @@
                                     <div class="flex items-center gap-2 bg-black/25 backdrop-blur-xs px-3.5 py-2 rounded-2xl border border-white/15"
                                          data-countdown-end="{{ $camp->expires_at->toIso8601String() }}">
                                         <span class="text-[11px] font-semibold text-white/85">Kết thúc sau:</span>
-                                        <div class="flex items-center gap-1 font-mono text-xs font-black">
+                                        <div class="flex items-center gap-1 font-mono text-xs font-black tabular-nums">
                                             <span class="cd-days px-2 py-1 rounded-lg bg-white text-slate-900">00</span>
                                             <span>:</span>
                                             <span class="cd-hours px-2 py-1 rounded-lg bg-white text-slate-900">00</span>
@@ -617,10 +623,10 @@
                                                         </h3>
                                                     </a>
 
-                                                    <div class="flex items-baseline gap-2 mb-2.5">
+                                                    <div class="flex items-baseline gap-2 mb-2.5 tabular-nums">
                                                         <span class="text-base font-black text-rose-600">{{ $prod['price_formatted'] }}</span>
                                                         @if($prod['is_on_sale'])
-                                                            <span class="text-[11px] text-slate-400 line-through">{{ $prod['base_price_formatted'] }}</span>
+                                                            <span class="text-[11px] text-slate-500 line-through">{{ $prod['base_price_formatted'] }}</span>
                                                         @endif
                                                     </div>
                                                 </div>
@@ -631,11 +637,12 @@
                                                             <div class="w-full h-4 rounded-full bg-rose-100 overflow-hidden relative flex items-center justify-center">
                                                                 <div class="absolute inset-y-0 left-0 bg-gradient-to-r from-rose-500 to-orange-500 rounded-full"
                                                                      style="width: {{ $prod['sold_percentage'] }}%;"></div>
-                                                                <span class="relative z-10 text-[10px] font-extrabold text-rose-950">
+                                                                <span class="relative z-10 text-[10px] font-extrabold text-rose-950 tabular-nums inline-flex items-center gap-1">
                                                                     @if(($prod['remaining_slots'] ?? 1) === 0)
                                                                         Cháy suất ưu đãi ({{ $prod['sold_count'] }}/{{ $prod['stock_limit'] }})
                                                                     @else
-                                                                        🔥 Đã bán {{ $prod['sold_count'] }}/{{ $prod['stock_limit'] }} suất
+                                                                        <i class="fa-solid fa-fire-flame-curved text-orange-600 text-[9px]"></i>
+                                                                        <span>Đã bán {{ $prod['sold_count'] }}/{{ $prod['stock_limit'] }} suất</span>
                                                                     @endif
                                                                 </span>
                                                             </div>
@@ -678,10 +685,10 @@
                                                 </h3>
                                             </a>
 
-                                            <div class="flex items-baseline gap-2 mb-2.5">
+                                            <div class="flex items-baseline gap-2 mb-2.5 tabular-nums">
                                                 <span class="text-base font-black text-rose-600">{{ $prod['price_formatted'] }}</span>
                                                 @if($prod['is_on_sale'])
-                                                    <span class="text-[11px] text-slate-400 line-through">{{ $prod['base_price_formatted'] }}</span>
+                                                    <span class="text-[11px] text-slate-500 line-through">{{ $prod['base_price_formatted'] }}</span>
                                                 @endif
                                             </div>
                                         </div>
@@ -692,11 +699,12 @@
                                                     <div class="w-full h-4 rounded-full bg-rose-100 overflow-hidden relative flex items-center justify-center">
                                                         <div class="absolute inset-y-0 left-0 bg-gradient-to-r from-rose-500 to-orange-500 rounded-full"
                                                              style="width: {{ $prod['sold_percentage'] }}%;"></div>
-                                                        <span class="relative z-10 text-[10px] font-extrabold text-rose-950">
+                                                        <span class="relative z-10 text-[10px] font-extrabold text-rose-950 tabular-nums inline-flex items-center gap-1">
                                                             @if(($prod['remaining_slots'] ?? 1) === 0)
                                                                 Cháy suất ưu đãi ({{ $prod['sold_count'] }}/{{ $prod['stock_limit'] }})
                                                             @else
-                                                                🔥 Đã bán {{ $prod['sold_count'] }}/{{ $prod['stock_limit'] }} suất
+                                                                <i class="fa-solid fa-fire-flame-curved text-orange-600 text-[9px]"></i>
+                                                                <span>Đã bán {{ $prod['sold_count'] }}/{{ $prod['stock_limit'] }} suất</span>
                                                             @endif
                                                         </span>
                                                     </div>
@@ -722,8 +730,8 @@
             <section id="mid-strip-banners" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
                     <div>
-                        <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">{{ $section->title }}</h2>
-                        <p class="text-xs text-slate-400">{{ $section->subtitle }}</p>
+                        <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-[-0.02em]">{{ $section->title }}</h2>
+                        <p class="text-xs sm:text-sm text-slate-600 mt-0.5">{{ $section->subtitle }}</p>
                     </div>
 
                     @if($midStripBanners->count() > 3)
@@ -848,8 +856,8 @@
             <!-- ==================== BẠN ĐANG TÌM GÌ? (6 CATEGORIES) ==================== -->
             <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div class="mb-6">
-                    <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">{{ $section->title }}</h2>
-                    <p class="text-xs text-slate-400">{{ $section->subtitle }}</p>
+                    <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-[-0.02em]">{{ $section->title }}</h2>
+                    <p class="text-xs sm:text-sm text-slate-600 mt-0.5">{{ $section->subtitle }}</p>
                 </div>
 
                 <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
@@ -913,8 +921,8 @@
             <!-- ==================== BANNER NGÀNH HÀNG CHUYÊN BIỆT ==================== -->
             <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div class="mb-5">
-                    <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">{{ $section->title }}</h2>
-                    <p class="text-xs text-slate-400">{{ $section->subtitle }}</p>
+                    <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-[-0.02em]">{{ $section->title }}</h2>
+                    <p class="text-xs sm:text-sm text-slate-600 mt-0.5">{{ $section->subtitle }}</p>
                 </div>
 
                 <div class="grid grid-cols-1 {{ $categorySpotlights->count() > 1 ? 'md:grid-cols-2' : '' }} gap-4">
@@ -964,8 +972,8 @@
             <!-- ==================== CHUYÊN TRANG THƯƠNG HIỆU CHÍNH HÃNG ==================== -->
             <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div class="mb-5">
-                    <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">{{ $section->title }}</h2>
-                    <p class="text-xs text-slate-400">{{ $section->subtitle }}</p>
+                    <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-[-0.02em]">{{ $section->title }}</h2>
+                    <p class="text-xs sm:text-sm text-slate-600 mt-0.5">{{ $section->subtitle }}</p>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1011,8 +1019,8 @@
             <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
                     <div>
-                        <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">{{ $section->title }}</h2>
-                        <p class="text-xs text-slate-400">{{ $section->subtitle }}</p>
+                        <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-[-0.02em]">{{ $section->title }}</h2>
+                        <p class="text-xs sm:text-sm text-slate-600 mt-0.5">{{ $section->subtitle }}</p>
                     </div>
                     <a href="{{ route('shop.index') }}" class="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1 group">
                         <span>Xem tất cả sản phẩm</span>
@@ -1086,8 +1094,8 @@
                                         <span>{{ number_format((float) $product['average_rating'], 1) }} ({{ $product['reviews_count'] }} đánh giá)</span>
                                     </div>
                                 @else
-                                    <div class="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium">
-                                        <i class="fa-regular fa-star text-[10px] text-slate-300"></i>
+                                    <div class="flex items-center gap-1.5 text-[11px] text-slate-500 font-medium">
+                                        <i class="fa-regular fa-star text-[10px] text-slate-400"></i>
                                         <span>Chưa có đánh giá</span>
                                     </div>
                                 @endif
@@ -1098,7 +1106,7 @@
                                     </h3>
                                 </a>
 
-                                <div class="text-[11px] text-slate-400 font-medium truncate">
+                                <div class="text-[11px] text-slate-600 font-medium truncate">
                                     @if(! empty($product['screen_size']))
                                         <span>{{ $product['screen_size'] }}" &bull; </span>
                                     @endif
@@ -1111,10 +1119,10 @@
 
                             <div class="pt-3 mt-3 border-t border-slate-100">
                                 <div class="flex items-baseline justify-between gap-2 mb-3">
-                                    <div>
+                                    <div class="tabular-nums">
                                         <span class="text-sm font-extrabold text-slate-900">{{ $product['price_formatted'] }}</span>
                                         @if($product['is_on_sale'])
-                                            <span class="text-[11px] text-slate-400 line-through ml-1.5">{{ $product['base_price_formatted'] }}</span>
+                                            <span class="text-[11px] text-slate-500 line-through ml-1.5">{{ $product['base_price_formatted'] }}</span>
                                         @endif
                                     </div>
                                     <span class="text-[10px] text-emerald-600 font-medium flex items-center gap-1">
@@ -1135,29 +1143,29 @@
             </section>
 
         @elseif($section->key === 'ai_assistant')
-            <!-- ==================== TRỢ LÝ AI ==================== -->
+            <!-- ==================== TRỢ LÝ AI (PRECISION TECH STUDIO) ==================== -->
             <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div class="rounded-3xl bg-gradient-to-br from-[#F5F3FF] via-[#F3EEFF] to-[#EDE9FE] p-8 sm:p-12 border border-purple-100 shadow-xs relative overflow-hidden">
+                <div class="rounded-3xl bg-slate-950 p-8 sm:p-12 border border-slate-800 shadow-lg relative overflow-hidden">
                     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
                         <div class="lg:col-span-6 space-y-4">
-                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-100/90 text-purple-700 font-bold text-[10px] tracking-wider uppercase border border-purple-200/60">
-                                <i class="fa-solid fa-sparkles text-[10px]"></i>
-                                {{ $section->title }}
+                            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/15 text-blue-300 font-bold text-[10px] tracking-wider uppercase border border-blue-500/30">
+                                <i class="fa-solid fa-microchip text-[10px]"></i>
+                                <span>{{ $section->title }}</span>
                             </span>
 
-                            <h2 class="text-2xl sm:text-3xl lg:text-4xl font-black text-slate-900 tracking-tight leading-tight">
+                            <h2 class="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-[-0.025em] leading-tight">
                                 Không rành công nghệ?<br>
                                 Đã có D&amp;D hiểu bạn.
                             </h2>
 
-                            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-md">
-                                Chia sẻ nhu cầu và ngân sách. Trợ lý AI sẽ giúp bạn tìm thiết bị phù hợp, chỉ trong vài phút.
+                            <p class="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-md">
+                                Chia sẻ nhu cầu và ngân sách. Trợ lý AI sẽ giúp bạn đối chiếu cấu hình và chọn thiết bị phù hợp chỉ trong vài phút.
                             </p>
 
                             <div class="pt-2">
                                 <button type="button"
                                         onclick="window.SmartTechAI && window.SmartTechAI.openChat();"
-                                        class="px-6 py-3 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-bold shadow-md shadow-purple-600/20 transition-all flex items-center gap-2 cursor-pointer hover:-translate-y-0.5">
+                                        class="px-6 py-3 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-md shadow-blue-600/25 transition-colors inline-flex items-center gap-2 cursor-pointer">
                                     <span>Tìm thiết bị phù hợp</span>
                                     <span class="text-xs">&rarr;</span>
                                 </button>
@@ -1165,42 +1173,42 @@
                         </div>
 
                         <div class="lg:col-span-6">
-                            <div class="rounded-2xl bg-white p-5 border border-slate-100 shadow-sm space-y-3.5 max-w-md ml-auto">
-                                <div class="flex items-center gap-1.5 text-emerald-600 font-semibold text-[11px]">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                                    <span>Luôn sẵn sàng lắng nghe</span>
+                            <div class="rounded-2xl bg-slate-900 p-5 border border-slate-800 shadow-sm space-y-3.5 max-w-md ml-auto">
+                                <div class="flex items-center gap-1.5 text-emerald-400 font-semibold text-[11px]">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                                    <span>Sẵn sàng tư vấn cấu hình</span>
                                 </div>
 
-                                <div class="p-3.5 rounded-2xl bg-slate-100/90 text-xs text-slate-800 font-medium">
+                                <div class="p-3.5 rounded-2xl bg-slate-800/90 text-xs text-slate-100 font-medium border border-slate-700/60">
                                     Tôi cần máy tính học thiết kế, ngân sách 25 triệu.
                                 </div>
 
-                                <div class="p-3.5 rounded-2xl bg-purple-50/70 border border-purple-100/70 text-xs text-slate-800 space-y-2.5">
-                                    <div class="flex items-start gap-1.5">
-                                        <span class="text-purple-600 font-bold text-xs mt-0.5">✦</span>
-                                        <p class="text-[11px] leading-relaxed text-slate-600">
-                                            Mình gợi ý máy có bộ nhớ từ 16GB và màn hình chuẩn màu để bạn sáng tạo thoải mái hơn.
+                                <div class="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 text-xs text-slate-200 space-y-2.5">
+                                    <div class="flex items-start gap-2">
+                                        <i class="fa-solid fa-microchip text-blue-400 text-xs mt-0.5 shrink-0"></i>
+                                        <p class="text-[11px] leading-relaxed text-slate-300">
+                                            Gợi ý máy có RAM từ 16GB và màn hình chuẩn màu 100% sRGB để bạn làm đồ họa mượt mà hơn.
                                         </p>
                                     </div>
 
                                     <div class="flex flex-wrap gap-1.5 pt-0.5">
                                         <a href="{{ route('shop.index', ['category' => 'laptop-do-hoa']) }}"
-                                           class="px-3 py-1 rounded-full bg-white hover:bg-purple-600 hover:text-white text-slate-600 font-medium text-[10px] border border-slate-200 transition-colors shadow-2xs">
+                                           class="px-3 py-1 rounded-full bg-slate-800 hover:bg-blue-600 text-slate-200 hover:text-white font-medium text-[10px] border border-slate-700 transition-colors">
                                             Màn hình chuẩn màu
                                         </a>
                                         <a href="{{ route('shop.index', ['category' => 'laptop']) }}"
-                                           class="px-3 py-1 rounded-full bg-white hover:bg-purple-600 hover:text-white text-slate-600 font-medium text-[10px] border border-slate-200 transition-colors shadow-2xs">
+                                           class="px-3 py-1 rounded-full bg-slate-800 hover:bg-blue-600 text-slate-200 hover:text-white font-medium text-[10px] border border-slate-700 transition-colors">
                                             Bộ nhớ 16GB
                                         </a>
                                         <a href="{{ route('shop.index', ['weight' => 'ultralight']) }}"
-                                           class="px-3 py-1 rounded-full bg-white hover:bg-purple-600 hover:text-white text-slate-600 font-medium text-[10px] border border-slate-200 transition-colors shadow-2xs">
+                                           class="px-3 py-1 rounded-full bg-slate-800 hover:bg-blue-600 text-slate-200 hover:text-white font-medium text-[10px] border border-slate-700 transition-colors">
                                             Mỏng nhẹ
                                         </a>
                                     </div>
                                 </div>
 
                                 <div class="pt-1 text-right">
-                                    <a href="{{ route('shop.index', ['category' => 'laptop-do-hoa']) }}" class="text-xs font-semibold text-purple-700 hover:text-purple-800 flex items-center justify-end gap-1">
+                                    <a href="{{ route('shop.index', ['category' => 'laptop-do-hoa']) }}" class="text-xs font-semibold text-blue-400 hover:text-blue-300 inline-flex items-center justify-end gap-1 transition-colors">
                                         <span>Khám phá 3 lựa chọn dành cho bạn</span>
                                         <span class="text-xs">&rarr;</span>
                                     </a>
@@ -1217,13 +1225,13 @@
                 <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
                     <div class="space-y-1.5">
                         <div class="flex flex-wrap items-center gap-2.5">
-                            <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">{{ $section->title }}</h2>
+                            <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-[-0.02em]">{{ $section->title }}</h2>
                             <span id="tech-news-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-100 text-[10px] font-bold text-blue-600">
                                 <span class="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse"></span>
                                 <span>Đang tải tin mới...</span>
                             </span>
                         </div>
-                        <p class="text-xs text-slate-400">{{ $section->subtitle }}</p>
+                        <p class="text-xs sm:text-sm text-slate-600">{{ $section->subtitle }}</p>
                     </div>
 
                     <div class="flex items-center justify-between sm:justify-end gap-3">
@@ -1257,11 +1265,11 @@
                                 </div>
                                 <div class="p-5 flex-1 flex flex-col justify-between gap-3">
                                     <div class="space-y-2">
-                                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">GÓC LÀM VIỆC</span>
+                                        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">GÓC LÀM VIỆC</span>
                                         <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors leading-snug line-clamp-2">Gọn một góc bàn. Rộng một khoảng sáng tạo.</h3>
-                                        <p class="text-xs text-slate-500 line-clamp-2 leading-relaxed">Cách sắp xếp lại bàn làm việc tối giản với màn hình rời, bàn phím không dây và ánh sáng dịu.</p>
+                                        <p class="text-xs text-slate-600 line-clamp-2 leading-relaxed">Cách sắp xếp lại bàn làm việc tối giản với màn hình rời, bàn phím không dây và ánh sáng dịu.</p>
                                     </div>
-                                    <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-400 font-medium flex items-center justify-between">
+                                    <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-500 font-medium flex items-center justify-between">
                                         <span>5 phút đọc &bull; Cảm hứng mỗi ngày</span>
                                         <span>&nearr;</span>
                                     </div>
@@ -1277,11 +1285,11 @@
                                 </div>
                                 <div class="p-5 flex-1 flex flex-col justify-between gap-3">
                                     <div class="space-y-2">
-                                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">TƯ VẤN CHỌN MUA</span>
+                                        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">TƯ VẤN CHỌN MUA</span>
                                         <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors leading-snug line-clamp-2">Chọn máy tính đầu tiên: Bắt đầu từ điều bạn cần.</h3>
-                                        <p class="text-xs text-slate-500 line-clamp-2 leading-relaxed">Xác định đúng nhu cầu học tập, di chuyển hay đồ họa để chọn đúng máy ngay từ đầu.</p>
+                                        <p class="text-xs text-slate-600 line-clamp-2 leading-relaxed">Xác định đúng nhu cầu học tập, di chuyển hay đồ họa để chọn đúng máy ngay từ đầu.</p>
                                     </div>
-                                    <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-400 font-medium flex items-center justify-between">
+                                    <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-500 font-medium flex items-center justify-between">
                                         <span>7 phút đọc &bull; Hướng dẫn chọn mua</span>
                                         <span>&nearr;</span>
                                     </div>
@@ -1297,11 +1305,11 @@
                                 </div>
                                 <div class="p-5 flex-1 flex flex-col justify-between gap-3">
                                     <div class="space-y-2">
-                                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">MẸO HAY MỖI NGÀY</span>
+                                        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">MẸO HAY MỖI NGÀY</span>
                                         <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors leading-snug line-clamp-2">Pin bền hơn từ những thói quen nhỏ mỗi ngày.</h3>
-                                        <p class="text-xs text-slate-500 line-clamp-2 leading-relaxed">Những mẹo sạc và bảo vệ pin đơn giản giúp thiết bị duy trì hiệu năng lâu dài.</p>
+                                        <p class="text-xs text-slate-600 line-clamp-2 leading-relaxed">Những mẹo sạc và bảo vệ pin đơn giản giúp thiết bị duy trì hiệu năng lâu dài.</p>
                                     </div>
-                                    <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-400 font-medium flex items-center justify-between">
+                                    <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-500 font-medium flex items-center justify-between">
                                         <span>4 phút đọc &bull; Sử dụng thông minh</span>
                                         <span>&nearr;</span>
                                     </div>
@@ -1320,20 +1328,20 @@
                 <div class="rounded-3xl bg-[#F8FAFC] border border-slate-200/70 p-8 sm:p-10 flex flex-col md:flex-row items-center justify-between gap-6 shadow-2xs">
                     <div class="space-y-1 text-center md:text-left">
                         <h3 class="text-lg font-bold text-slate-900 tracking-tight">{{ $section->title }}</h3>
-                        <p class="text-xs text-slate-400">{{ $section->subtitle }}</p>
+                        <p class="text-xs sm:text-sm text-slate-600">{{ $section->subtitle }}</p>
                     </div>
 
                     <div class="w-full md:w-auto max-w-md shrink-0">
                         <form onsubmit="event.preventDefault(); window.showToast('Cảm ơn bạn đã đăng ký nhận tin từ D&D.!'); this.reset();" class="flex flex-col sm:flex-row gap-2">
                             <input type="email" placeholder="Địa chỉ thư điện tử của bạn" required
-                                   class="px-5 py-3 rounded-full bg-white border border-slate-200 text-slate-800 placeholder-slate-400 text-xs focus:outline-hidden focus:border-blue-500 w-full sm:w-64 shadow-2xs">
+                                   class="px-5 py-3 rounded-full bg-white border border-slate-200 text-slate-800 placeholder-slate-500 text-xs focus:outline-hidden focus:border-blue-500 w-full sm:w-64 shadow-2xs">
                             <button type="submit"
                                     class="px-6 py-3 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors whitespace-nowrap shadow-xs cursor-pointer flex items-center justify-center gap-1.5">
                                 <span>Đăng ký nhận tin</span>
                                 <span class="text-xs">&rarr;</span>
                             </button>
                         </form>
-                        <p class="text-[10px] text-slate-400 mt-2 text-center md:text-left">Bằng việc đăng ký, bạn đồng ý với Chính sách bảo mật của D&amp;D</p>
+                        <p class="text-[11px] text-slate-500 mt-2 text-center md:text-left">Bằng việc đăng ký, bạn đồng ý với Chính sách bảo mật của D&amp;D</p>
                     </div>
                 </div>
             </section>
@@ -1740,7 +1748,7 @@
                                 <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors leading-snug line-clamp-2">${safeTitle}</h3>
                                 <p class="text-xs text-slate-500 line-clamp-2 leading-relaxed">${safeExcerpt}</p>
                             </div>
-                            <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-400 font-medium flex items-center justify-between">
+                            <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-500 font-medium flex items-center justify-between">
                                 <span>${safeDate}</span>
                                 <span>&nearr;</span>
                             </div>
@@ -1858,8 +1866,8 @@
                                 <i class="fa-solid fa-star text-[10px]"></i>
                                 <span>${Number(p.average_rating || 0).toFixed(1)} (${p.reviews_count} đánh giá)</span>
                             </div>` : `
-                            <div class="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium">
-                                <i class="fa-regular fa-star text-[10px] text-slate-300"></i>
+                            <div class="flex items-center gap-1.5 text-[11px] text-slate-500 font-medium">
+                                <i class="fa-regular fa-star text-[10px] text-slate-400"></i>
                                 <span>Chưa có đánh giá</span>
                             </div>`}
 
@@ -1867,7 +1875,7 @@
                                 <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-1 leading-snug">${safeName}</h3>
                             </a>
 
-                            <div class="text-[11px] text-slate-400 font-medium truncate">
+                            <div class="text-[11px] text-slate-600 font-medium truncate">
                                 ${p.screen_size ? `<span>${esc(p.screen_size)}" &bull; </span>` : ''}
                                 ${p.weight_grams ? `<span>${p.weight_grams < 1000 ? esc(p.weight_grams) + 'g' : (Number(p.weight_grams)/1000).toFixed(1) + 'kg'} &bull; </span>` : ''}
                                 <span>${p.warranty_months > 0 ? `${parseInt(p.warranty_months, 10)} tháng bảo hành` : 'Không bảo hành'}</span>
@@ -1876,9 +1884,9 @@
 
                         <div class="pt-3 mt-3 border-t border-slate-100">
                             <div class="flex items-baseline justify-between gap-2 mb-3">
-                                <div>
+                                <div class="tabular-nums">
                                     <span class="text-sm font-extrabold text-slate-900">${safePrice}</span>
-                                    ${p.is_on_sale ? `<span class="text-[11px] text-slate-400 line-through ml-1.5">${safeBasePrice}</span>` : ''}
+                                    ${p.is_on_sale ? `<span class="text-[11px] text-slate-500 line-through ml-1.5">${safeBasePrice}</span>` : ''}
                                 </div>
                                 <span class="text-[10px] text-emerald-600 font-medium flex items-center gap-1">
                                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Còn hàng

@@ -261,14 +261,16 @@
                 <button type="button" 
                         @click="staffTab = 'existing'"
                         :class="staffTab === 'existing' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-900'"
-                        class="py-2 px-3 rounded-md transition-all flex items-center justify-center gap-1.5">
-                    <span>⚡ Từ khách hàng có sẵn</span>
+                        class="py-2 px-3 rounded-md transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-user-check text-blue-600 text-[11px]"></i>
+                    <span>Từ khách hàng có sẵn</span>
                 </button>
                 <button type="button" 
                         @click="staffTab = 'new'"
                         :class="staffTab === 'new' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-900'"
-                        class="py-2 px-3 rounded-md transition-all flex items-center justify-center gap-1.5">
-                    <span>➕ Tạo tài khoản mới</span>
+                        class="py-2 px-3 rounded-md transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-user-plus text-slate-600 text-[11px]"></i>
+                    <span>Tạo tài khoản mới</span>
                 </button>
             </div>
 

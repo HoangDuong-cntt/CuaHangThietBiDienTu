@@ -560,34 +560,34 @@
                                 </span>
 
                                 <!-- Ticket Box -->
-                                <div class="rounded-xl bg-gradient-to-br from-indigo-600 to-purple-700 text-white p-4 relative overflow-hidden shadow-md">
-                                    <div class="absolute -right-6 -bottom-6 w-24 h-24 rounded-full bg-white/10 pointer-events-none"></div>
+                                <div class="rounded-xl bg-gradient-to-br from-slate-900 via-slate-900 to-blue-950 border border-slate-800 text-white p-4 relative overflow-hidden shadow-md">
+                                    <div class="absolute -right-6 -bottom-6 w-24 h-24 rounded-full bg-blue-500/10 pointer-events-none"></div>
 
-                                    <div class="flex items-center justify-between border-b border-white/20 pb-2.5 mb-3">
+                                    <div class="flex items-center justify-between border-b border-white/15 pb-2.5 mb-3">
                                         <div class="flex items-center gap-2">
-                                            <div class="w-6 h-6 rounded bg-white text-indigo-700 flex items-center justify-center font-bold text-[10px]">
+                                            <div class="w-6 h-6 rounded bg-blue-600 text-white flex items-center justify-center font-bold text-[10px]">
                                                 D&D
                                             </div>
-                                            <span class="text-[10px] font-bold tracking-wider text-indigo-100 uppercase">SMARTTECH VOUCHER</span>
+                                            <span class="text-[10px] font-bold tracking-wider text-slate-300 uppercase">D&amp;D VOUCHER</span>
                                         </div>
-                                        <span class="px-2 py-0.5 rounded text-[9px] font-bold bg-white/20 text-white"
+                                        <span class="px-2 py-0.5 rounded text-[9px] font-bold bg-blue-500/20 text-blue-200 border border-blue-400/30"
                                               x-text="formData.discount_type === 'percentage' ? (formData.discount_value || '0') + '% OFF' : 'GIẢM TIỀN MẶT'">
                                         </span>
                                     </div>
 
                                     <!-- Code Big Title -->
-                                    <div class="text-xl font-bold font-mono tracking-wider text-white mb-2"
+                                    <div class="text-xl font-bold font-mono tracking-wider text-white mb-2 tabular-nums"
                                          x-text="formData.code || 'MÃ VOUCHER'">
                                     </div>
 
                                     <!-- Benefit Description -->
-                                    <div class="text-xs text-indigo-100 font-medium mb-3">
+                                    <div class="text-xs text-slate-300 font-medium mb-3">
                                         <template x-if="formData.discount_type === 'percentage'">
                                             <span>
-                                                Giảm <strong class="text-white font-bold" x-text="(formData.discount_value || '0') + '%'"></strong> 
-                                                cho đơn hàng từ <strong class="text-white" x-text="formatMoney(formData.min_order_amount)"></strong>
+                                                Giảm <strong class="text-white font-bold tabular-nums" x-text="(formData.discount_value || '0') + '%'"></strong> 
+                                                cho đơn hàng từ <strong class="text-white tabular-nums" x-text="formatMoney(formData.min_order_amount)"></strong>
                                                 <template x-if="formData.max_discount_amount">
-                                                    <span class="block text-[10px] text-indigo-200 mt-0.5">
+                                                    <span class="block text-[10px] text-slate-400 mt-0.5 tabular-nums">
                                                         (Trần giảm tối đa: <span x-text="formatMoney(formData.max_discount_amount)"></span>)
                                                     </span>
                                                 </template>
@@ -595,14 +595,14 @@
                                         </template>
                                         <template x-if="formData.discount_type === 'fixed_amount'">
                                             <span>
-                                                Giảm ngay <strong class="text-emerald-300 font-bold" x-text="formatMoney(formData.discount_value)"></strong> 
-                                                cho đơn từ <strong class="text-white" x-text="formatMoney(formData.min_order_amount)"></strong>
+                                                Giảm ngay <strong class="text-emerald-300 font-bold tabular-nums" x-text="formatMoney(formData.discount_value)"></strong> 
+                                                cho đơn từ <strong class="text-white tabular-nums" x-text="formatMoney(formData.min_order_amount)"></strong>
                                             </span>
                                         </template>
                                     </div>
 
                                     <!-- Footer info inside ticket -->
-                                    <div class="pt-2 border-t border-white/20 flex items-center justify-between text-[10px] font-mono text-indigo-200">
+                                    <div class="pt-2 border-t border-white/15 flex items-center justify-between text-[10px] font-mono text-slate-400 tabular-nums">
                                         <span>Quota: <span class="text-white" x-text="formData.usage_limit || 'Vô hạn'"></span></span>
                                         <span x-text="formData.expires_at ? 'HSD: ' + formData.expires_at.replace('T', ' ') : 'Vô thời hạn'"></span>
                                     </div>

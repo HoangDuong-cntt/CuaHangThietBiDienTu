@@ -278,7 +278,7 @@
                     <a href="{{ route('cart.index') }}" class="px-3.5 py-2 text-sm font-semibold text-slate-700 hover:text-blue-600 rounded-full hover:bg-slate-100 transition-colors flex items-center gap-2 relative" title="Giỏ hàng">
                         <i class="fa-solid fa-cart-shopping text-slate-500 text-base"></i>
                         <span class="hidden sm:inline">Giỏ hàng</span>
-                        <span class="min-w-[20px] h-[20px] px-1.5 bg-blue-600 text-[11px] font-bold text-white rounded-full flex items-center justify-center ml-0.5" data-cart-count>{{ $cartCount ?? 0 }}</span>
+                        <span class="min-w-[20px] h-[20px] px-1.5 bg-blue-600 text-[11px] font-bold text-white rounded-full flex items-center justify-center ml-0.5 tabular-nums" data-cart-count>{{ $cartCount ?? 0 }}</span>
                     </a>
                 </nav>
             </div>
@@ -306,21 +306,21 @@
                     </a>
                 </div>
 
-                <div class="flex items-center gap-3.5 lg:gap-4 xl:gap-6 text-slate-500 pl-3.5 xl:pl-5 border-l border-slate-200">
+                <div class="flex items-center gap-3.5 lg:gap-4 xl:gap-6 text-slate-600 pl-3.5 xl:pl-5 border-l border-slate-200">
                     <a href="{{ route('shop.index', ['sort' => 'sale']) }}" class="hover:text-blue-600 font-semibold transition-colors flex items-center gap-1">
                         <span>Ưu đãi hôm nay</span>
                     </a>
-                    <a href="{{ route('tech-corner.index') }}" class="hover:text-blue-600 font-semibold transition-colors flex items-center gap-1 {{ request()->routeIs('tech-corner.*') ? 'text-blue-600 font-bold' : 'text-slate-500' }}">
+                    <a href="{{ route('tech-corner.index') }}" class="hover:text-blue-600 font-semibold transition-colors flex items-center gap-1 {{ request()->routeIs('tech-corner.*') ? 'text-blue-600 font-bold' : 'text-slate-600' }}">
                         <span>Góc công nghệ</span>
-                        <span class="text-xs">↗</span>
+                        <span class="text-xs">&nearr;</span>
                     </a>
-                    <a href="{{ route('compare.index') }}" class="hover:text-blue-600 transition-colors flex items-center gap-1.5 text-xs xl:text-[13px] text-slate-400">
-                        <i class="fa-solid fa-scale-balanced text-xs"></i>
+                    <a href="{{ route('compare.index') }}" class="hover:text-blue-600 transition-colors flex items-center gap-1.5 text-xs xl:text-[13px] text-slate-600">
+                        <i class="fa-solid fa-scale-balanced text-xs text-slate-500"></i>
                         <span>So sánh</span>
                     </a>
-                    <button type="button" onclick="window.openWishlistDrawer && window.openWishlistDrawer()" class="px-2.5 py-1.5 rounded-full hover:bg-rose-50 hover:text-red-500 transition-colors flex items-center gap-1.5 text-xs xl:text-[13px] {{ ($wishlistCount ?? 0) > 0 ? 'text-red-500 font-semibold' : 'text-slate-500' }} cursor-pointer" title="Bộ sưu tập yêu thích & đã xem">
+                    <button type="button" onclick="window.openWishlistDrawer && window.openWishlistDrawer()" class="px-2.5 py-1.5 rounded-full hover:bg-rose-50 hover:text-red-500 transition-colors flex items-center gap-1.5 text-xs xl:text-[13px] {{ ($wishlistCount ?? 0) > 0 ? 'text-red-500 font-semibold' : 'text-slate-600' }} cursor-pointer" title="Bộ sưu tập yêu thích & đã xem">
                         <i id="wishlist-header-icon" class="{{ ($wishlistCount ?? 0) > 0 ? 'fa-solid fa-heart text-red-500' : 'fa-regular fa-heart' }} text-xl leading-none"></i>
-                        <span id="wishlist-badge" class="{{ ($wishlistCount ?? 0) > 0 ? '' : 'hidden' }} px-1.5 py-0.5 bg-red-500 text-[11px] leading-none font-bold text-white rounded-full">{{ ($wishlistCount ?? 0) > 0 ? $wishlistCount : '' }}</span>
+                        <span id="wishlist-badge" class="{{ ($wishlistCount ?? 0) > 0 ? '' : 'hidden' }} px-1.5 py-0.5 bg-red-500 text-[11px] leading-none font-bold text-white rounded-full tabular-nums">{{ ($wishlistCount ?? 0) > 0 ? $wishlistCount : '' }}</span>
                     </button>
                 </div>
             </div>
@@ -341,46 +341,50 @@
                     <div class="flex items-center gap-1">
                         <span class="text-2xl font-black tracking-tight text-slate-900">D&D<span class="text-blue-600 font-extrabold text-3xl leading-none">.</span></span>
                     </div>
-                    <p class="text-xs text-slate-500 leading-relaxed font-medium">
+                    <p class="text-xs text-slate-600 leading-relaxed font-medium">
                         Tinh chọn công nghệ.<br>Trọn vẹn trải nghiệm.
                     </p>
-                    <p class="text-xs text-slate-400">
-                        Cùng bạn chọn đúng điều mình cần.
+                    <p class="text-xs text-slate-500">
+                        Cùng bạn chọn đúng thiết bị mình cần.
                     </p>
                 </div>
 
                 <!-- Column: Khám phá D&D -->
                 <div>
-                    <h4 class="text-slate-900 text-xs font-bold tracking-wider mb-4">Khám phá D&D</h4>
-                    <ul class="space-y-2.5 text-xs text-slate-500">
-                        <li><a href="{{ route('shop.index') }}" class="hover:text-blue-600 transition-colors">Về chúng tôi</a></li>
+                    <h4 class="text-slate-900 text-xs font-bold uppercase tracking-wider mb-4">Khám phá D&D</h4>
+                    <ul class="space-y-2.5 text-xs text-slate-600">
+                        <li><a href="{{ route('shop.index') }}" class="hover:text-blue-600 transition-colors">Cửa hàng thiết bị</a></li>
+                        <li><a href="{{ route('shop.index', ['sort' => 'sale']) }}" class="hover:text-blue-600 transition-colors">Ưu đãi hôm nay</a></li>
                         <li><a href="{{ route('tech-corner.index') }}" class="hover:text-blue-600 transition-colors">Góc công nghệ</a></li>
-                        <li><a href="{{ route('shop.index') }}" class="hover:text-blue-600 transition-colors">Hệ thống cửa hàng</a></li>
-                        <li><a href="{{ route('shop.index') }}" class="hover:text-blue-600 transition-colors">Cơ hội nghề nghiệp</a></li>
+                        <li><a href="{{ route('compare.index') }}" class="hover:text-blue-600 transition-colors">So sánh đối chiếu</a></li>
                     </ul>
                 </div>
 
                 <!-- Column: Hỗ trợ khách hàng -->
                 <div>
-                    <h4 class="text-slate-900 text-xs font-bold tracking-wider mb-4">Hỗ trợ khách hàng</h4>
-                    <ul class="space-y-2.5 text-xs text-slate-500">
-                        <li><a href="{{ route('orders.track.form') }}" class="hover:text-blue-600 transition-colors">Hướng dẫn mua hàng</a></li>
-                        <li><a href="{{ route('orders.track.form') }}" class="hover:text-blue-600 transition-colors">Giao hàng &amp; thanh toán</a></li>
+                    <h4 class="text-slate-900 text-xs font-bold uppercase tracking-wider mb-4">Hỗ trợ khách hàng</h4>
+                    <ul class="space-y-2.5 text-xs text-slate-600">
+                        <li><a href="{{ route('orders.track.form') }}" class="hover:text-blue-600 transition-colors">Tra cứu đơn hàng</a></li>
                         <li><a href="{{ route('warranty.form') }}" class="hover:text-blue-600 transition-colors">Đổi trả &amp; bảo hành</a></li>
-                        <li><a href="{{ route('warranty.form') }}" class="hover:text-blue-600 transition-colors">Chính sách bảo mật</a></li>
+                        <li><a href="{{ auth()->check() ? route('loyalty.show') : route('login') }}" class="hover:text-blue-600 transition-colors">Hội viên tích điểm</a></li>
+                        <li>
+                            <button type="button" onclick="window.SmartTechAI && window.SmartTechAI.openChat()" class="hover:text-blue-600 transition-colors cursor-pointer text-left">
+                                Trợ lý tư vấn cấu hình
+                            </button>
+                        </li>
                     </ul>
                 </div>
 
                 <!-- Column: Luôn ở đây vì bạn -->
                 <div>
-                    <h4 class="text-slate-900 text-xs font-bold tracking-wider mb-4">Luôn ở đây vì bạn</h4>
-                    <ul class="space-y-2 text-xs text-slate-500">
-                        <li>Tư vấn: <span class="font-bold text-slate-800">1800 0000</span></li>
-                        <li>Hỗ trợ: <span class="font-bold text-slate-800">1800 0001</span></li>
-                        <li class="text-slate-400">8:00 - 21:00, mỗi ngày</li>
+                    <h4 class="text-slate-900 text-xs font-bold uppercase tracking-wider mb-4">Luôn ở đây vì bạn</h4>
+                    <ul class="space-y-2 text-xs text-slate-600">
+                        <li>Tư vấn: <span class="font-bold text-slate-900 tabular-nums">1800 0000</span></li>
+                        <li>Hỗ trợ: <span class="font-bold text-slate-900 tabular-nums">1800 0001</span></li>
+                        <li class="text-slate-500">08:00 - 21:00, mỗi ngày</li>
                         <li class="pt-1">
                             <button type="button" onclick="window.SmartTechAI && window.SmartTechAI.openChat()" class="text-xs text-blue-600 hover:text-blue-700 font-semibold flex items-center gap-1 cursor-pointer">
-                                <span>Kết nối với D&D</span>
+                                <span>Kết nối với D&amp;D</span>
                                 <span>&nearr;</span>
                             </button>
                         </li>
@@ -389,10 +393,10 @@
             </div>
 
             <!-- Bottom Bar with Copyright & Payment Methods -->
-            <div class="border-t border-slate-100 mt-12 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-4">
-                <div>&copy; 2026 D&D Studio. Công nghệ cho cuộc sống hiện đại.</div>
-                <div class="flex items-center gap-6 text-[11px] text-slate-400">
-                    <span class="flex items-center gap-1"><i class="fa-solid fa-lock text-slate-300"></i> Thanh toán an toàn</span>
+            <div class="border-t border-slate-200/80 mt-12 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
+                <div>&copy; 2026 D&amp;D Studio. Công nghệ cho cuộc sống hiện đại.</div>
+                <div class="flex items-center gap-6 text-[11px] text-slate-500">
+                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-lock text-slate-400"></i> Thanh toán an toàn</span>
                     <span>Thẻ ngân hàng</span>
                     <span>Chuyển khoản</span>
                 </div>

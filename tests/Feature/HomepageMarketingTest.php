@@ -797,6 +797,21 @@ class HomepageMarketingTest extends TestCase
         $homeResponse->assertSee('Cháy suất ưu đãi (10/10)');
     }
 
+    public function test_homepage_uses_single_semantic_h1_and_precision_tech_studio_ai_showcase(): void
+    {
+        $this->seed([
+            BannerSeeder::class,
+            HomepageMarketingSeeder::class,
+        ]);
+
+        $response = $this->get(route('home'))->assertOk();
+        $html = $response->getContent();
+
+        $this->assertSame(1, substr_count((string) $html, '<h1'));
+        $response->assertSee('Tìm thiết bị phù hợp');
+        $response->assertDontSee('#7C3AED');
+    }
+
     private function fakeImageUpload(string $filename): UploadedFile
     {
         $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', true);

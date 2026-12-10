@@ -149,22 +149,22 @@
                     <a href="#reviews-section" class="flex items-center gap-1.5 hover:opacity-80 transition">
                         @if($reviewsCount > 0)
                             <x-star-rating :rating="$averageRating" size-class="text-xs" />
-                            <span class="font-bold text-slate-700 ml-0.5">{{ number_format($averageRating, 1) }} / 5.0</span>
-                            <span class="text-slate-400">({{ $reviewsCount }} đánh giá)</span>
+                            <span class="font-bold text-slate-700 ml-0.5 tabular-nums">{{ number_format($averageRating, 1) }} / 5.0</span>
+                            <span class="text-slate-500">({{ $reviewsCount }} đánh giá)</span>
                         @else
                             <x-star-rating :rating="0" size-class="text-xs" />
-                            <span class="font-medium text-slate-400 ml-0.5">Chưa có đánh giá</span>
+                            <span class="font-medium text-slate-500 ml-0.5">Chưa có đánh giá</span>
                         @endif
                     </a>
                     <span class="text-slate-300">|</span>
                     @if($product->screen_size)
-                        <span class="text-slate-600"><i class="fa-solid fa-tv text-slate-400 mr-1"></i> Màn hình: <strong>{{ $product->screen_size }}"</strong></span>
+                        <span class="text-slate-600"><i class="fa-solid fa-tv text-slate-500 mr-1"></i> Màn hình: <strong>{{ $product->screen_size }}"</strong></span>
                     @endif
                     @if($product->weight_grams)
-                        <span class="text-slate-600"><i class="fa-solid fa-feather text-slate-400 mr-1"></i> Trọng lượng: <strong>{{ round($product->weight_grams / 1000, 2) }}kg</strong></span>
+                        <span class="text-slate-600"><i class="fa-solid fa-feather text-slate-500 mr-1"></i> Trọng lượng: <strong>{{ round($product->weight_grams / 1000, 2) }}kg</strong></span>
                     @endif
                     @if($product->battery_mah || $product->battery_wh)
-                        <span class="text-slate-600"><i class="fa-solid fa-battery-three-quarters text-slate-400 mr-1"></i> Pin: <strong>{{ $product->battery_mah ? $product->battery_mah . 'mAh' : $product->battery_wh . 'Wh' }}</strong></span>
+                        <span class="text-slate-600"><i class="fa-solid fa-battery-three-quarters text-slate-500 mr-1"></i> Pin: <strong>{{ $product->battery_mah ? $product->battery_mah . 'mAh' : $product->battery_wh . 'Wh' }}</strong></span>
                     @endif
                     <span class="font-semibold text-blue-700"><i class="fa-solid fa-shield-halved mr-1"></i> Bảo hành: <strong>{{ $product->warranty_months > 0 ? $product->warranty_months . ' tháng' : 'Không bảo hành' }}</strong></span>
                 </div>
@@ -176,12 +176,12 @@
                 @endphp
                 <div class="bg-[#F8FAFC] border border-slate-200/70 rounded-2xl p-4 md:p-5 flex flex-wrap items-baseline justify-between gap-4">
                     <div>
-                        <span class="text-xs text-slate-500 font-medium block">Giá bán chính hãng (Đã gồm VAT):</span>
-                        <div class="flex items-baseline gap-3 mt-1 flex-wrap">
+                        <span class="text-xs text-slate-600 font-medium block">Giá bán chính hãng (Đã gồm VAT):</span>
+                        <div class="flex items-baseline gap-3 mt-1 flex-wrap tabular-nums">
                             <span id="salePriceDisplay" class="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">
                                 {{ number_format($displaySalePrice, 0, ',', '.') }}₫
                             </span>
-                            <span id="basePriceDisplay" class="text-base text-slate-400 line-through font-semibold {{ $displayBasePrice <= $displaySalePrice ? 'hidden' : '' }}">
+                            <span id="basePriceDisplay" class="text-base text-slate-500 line-through font-semibold {{ $displayBasePrice <= $displaySalePrice ? 'hidden' : '' }}">
                                 {{ number_format($displayBasePrice, 0, ',', '.') }}₫
                             </span>
                             <span id="discountBadge" class="bg-rose-50 text-rose-600 border border-rose-100 text-xs font-bold px-2.5 py-0.5 rounded-full {{ $displayBasePrice <= $displaySalePrice ? 'hidden' : '' }}">
@@ -191,11 +191,11 @@
                     </div>
 
                     <!-- Installment Box -->
-                    <div class="text-right">
-                        <span class="text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
+                    <div class="text-right tabular-nums">
+                        <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
                             <i class="fa-solid fa-bolt mr-1"></i> Trả góp 0%
                         </span>
-                        <div id="installmentEstimate" class="text-xs text-slate-500 mt-1">
+                        <div id="installmentEstimate" class="text-xs text-slate-600 mt-1">
                             Chỉ từ <strong>{{ number_format(round($displaySalePrice / 12), 0, ',', '.') }}₫</strong>/tháng
                         </div>
                     </div>
@@ -278,7 +278,7 @@
                                     data-storage="{{ $cfg->storage ?? '' }}"
                                 >
                                     <span class="text-slate-900 font-extrabold">{{ $cfg->ram ? $cfg->ram . ($cfg->storage ? ' - ' : '') : '' }}{{ $cfg->storage }}</span>
-                                    <span class="config-price text-[11px] font-bold text-blue-600 mt-0.5">{{ number_format($cfgPrice, 0, ',', '.') }}₫</span>
+                                    <span class="config-price text-[11px] font-bold tabular-nums text-blue-600 mt-0.5">{{ number_format($cfgPrice, 0, ',', '.') }}₫</span>
                                 </button>
                             @endforeach
                         </div>
