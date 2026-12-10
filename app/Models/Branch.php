@@ -59,6 +59,16 @@ class Branch extends Model
         return $this->hasMany(Order::class);
     }
 
+    public function serviceAppointmentSlots(): HasMany
+    {
+        return $this->hasMany(ServiceAppointmentSlot::class);
+    }
+
+    public function serviceRequests(): HasMany
+    {
+        return $this->hasMany(ServiceRequest::class);
+    }
+
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);

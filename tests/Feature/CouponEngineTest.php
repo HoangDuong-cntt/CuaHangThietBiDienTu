@@ -264,11 +264,12 @@ class CouponEngineTest extends TestCase
             'used_at' => now(),
         ]);
 
-        $response = $this->postJson(route('api.coupons.apply'), [
-            'code' => 'WELCOME50',
-            'subtotal' => 500000,
-            'user_id' => $this->customerUser->id,
-        ]);
+        $response = $this->actingAs($this->customerUser)
+            ->postJson(route('api.coupons.apply'), [
+                'code' => 'WELCOME50',
+                'subtotal' => 500000,
+                'user_id' => $this->customerUser->id,
+            ]);
 
         $response->assertStatus(422);
         $response->assertJson([

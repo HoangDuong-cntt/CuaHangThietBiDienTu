@@ -14,3 +14,9 @@ Schedule::call(function (): void {
     $ledger->activateDuePoints();
     $ledger->expireDuePoints();
 })->name('loyalty-points-maintenance')->everyMinute()->withoutOverlapping();
+
+Schedule::command('maintenance-reminders:dispatch')
+    ->dailyAt('09:00')
+    ->timezone('Asia/Ho_Chi_Minh')
+    ->name('maintenance-reminder-dispatch')
+    ->withoutOverlapping();
