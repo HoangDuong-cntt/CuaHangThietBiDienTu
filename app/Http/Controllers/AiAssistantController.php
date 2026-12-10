@@ -34,6 +34,7 @@ class AiAssistantController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Tin nhắn này vừa được gửi. Vui lòng đợi vài giây trước khi gửi lại.',
+                'retry_after' => 3,
             ], 429);
         }
 

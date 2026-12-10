@@ -337,6 +337,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::post('/products', [ProductManagementController::class, 'store'])->name('products.store');
         Route::get('/products/{product}/edit', [ProductManagementController::class, 'edit'])->name('products.edit');
         Route::put('/products/{product}', [ProductManagementController::class, 'update'])->name('products.update');
+        Route::delete('/products/{product}/images/{image}', [ProductManagementController::class, 'destroyImage'])->name('products.images.destroy');
         Route::delete('/products/{product}', [ProductManagementController::class, 'destroy'])->name('products.destroy');
 
         Route::get('/specifications', [SpecificationController::class, 'index'])->name('specifications.index');

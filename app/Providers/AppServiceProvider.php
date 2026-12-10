@@ -72,7 +72,17 @@ class AppServiceProvider extends ServiceProvider
                     ], 429, $headers);
                 }
 
-                return response($message, 429, $headers);
+                $previousUrl = url()->previous();
+                $backUrl = ($previousUrl !== '' && $previousUrl !== $request->fullUrl())
+                    ? $previousUrl
+                    : route('home');
+
+                return response()->view('errors.429', [
+                    'message' => $message,
+                    'actionLabel' => $actionLabel,
+                    'retryAfter' => $retryAfter,
+                    'backUrl' => $backUrl,
+                ], 429, $headers);
             };
         };
 

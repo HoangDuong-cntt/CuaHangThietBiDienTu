@@ -57,8 +57,8 @@
                 </select>
                 @error('brand_id')<span class="mt-1 block text-xs font-normal text-red-600">{{ $message }}</span>@enderror
             </label>
-            <label class="text-xs font-semibold text-slate-700">Giá niêm yết (₫) <input type="number" id="base-price-input" name="base_price" required min="0" step="1" value="{{ old('base_price', $product->base_price) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
-            <label class="text-xs font-semibold text-slate-700">Giá khuyến mãi (₫) <input type="number" name="sale_price" min="0" step="1" value="{{ old('sale_price', $product->sale_price) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
+            <label class="text-xs font-semibold text-slate-700">Giá niêm yết (₫) <input type="number" id="base-price-input" name="base_price" required min="0" step="1" value="{{ old('base_price', $product->base_price !== null ? rtrim(rtrim((string) $product->base_price, '0'), '.') : '') }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
+            <label class="text-xs font-semibold text-slate-700">Giá khuyến mãi (₫) <input type="number" name="sale_price" min="0" step="1" value="{{ old('sale_price', $product->sale_price !== null ? rtrim(rtrim((string) $product->sale_price, '0'), '.') : '') }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
             <label class="text-xs font-semibold text-slate-700">Thời hạn bảo hành (tháng) <input type="number" name="warranty_months" required min="0" max="600" value="{{ old('warranty_months', $product->warranty_months ?? 12) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"><span class="mt-1 block text-[10px] font-normal text-slate-500">Nhập 0 nếu sản phẩm không có bảo hành.</span></label>
             <label class="flex items-start gap-2 text-sm font-semibold text-slate-700">
                 <input type="hidden" name="tracks_devices" value="0">
@@ -67,8 +67,8 @@
             </label>
             <label class="text-xs font-semibold text-slate-700">Khối lượng (gram) <input type="number" name="weight_grams" min="0" value="{{ old('weight_grams', $product->weight_grams) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
             <label class="text-xs font-semibold text-slate-700">Dung lượng pin (mAh) <input type="number" name="battery_mah" min="0" value="{{ old('battery_mah', $product->battery_mah) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
-            <label class="text-xs font-semibold text-slate-700">Dung lượng pin (Wh) <input type="number" name="battery_wh" min="0" step="0.01" value="{{ old('battery_wh', $product->battery_wh) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
-            <label class="text-xs font-semibold text-slate-700">Kích thước màn hình (inch) <input type="number" name="screen_size" min="0" step="0.01" value="{{ old('screen_size', $product->screen_size) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
+            <label class="text-xs font-semibold text-slate-700">Dung lượng pin (Wh) <input type="number" name="battery_wh" min="0" max="9999.99" step="0.01" placeholder="VD: 21.06" value="{{ old('battery_wh', $product->battery_wh) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal">@error('battery_wh')<span class="mt-1 block text-xs font-normal text-red-600">{{ $message }}</span>@enderror</label>
+            <label class="text-xs font-semibold text-slate-700">Kích thước màn hình (inch) <input type="number" name="screen_size" min="0" max="99.99" step="0.01" placeholder="VD: 6.9" value="{{ old('screen_size', $product->screen_size) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal">@error('screen_size')<span class="mt-1 block text-xs font-normal text-red-600">{{ $message }}</span>@enderror</label>
             <label class="text-xs font-semibold text-slate-700">Tổng đã bán <input type="number" name="total_sold" min="0" required value="{{ old('total_sold', $product->total_sold ?? 0) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
             <label class="flex items-center gap-2 self-end pb-2 text-sm font-semibold text-slate-700"><input type="checkbox" name="is_active" value="1" @checked(old('is_active', $product->is_active ?? true)) class="rounded border-slate-300 text-blue-600"> Đang hiển thị / kinh doanh</label>
             <div class="md:col-span-2">
@@ -136,6 +136,25 @@
                     + Thêm biến thể
                 </button>
             </div>
+        </div>
+
+        <div class="mb-4 flex flex-col gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/60 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <label class="inline-flex cursor-pointer items-start gap-2.5 text-xs text-emerald-950">
+                <input type="hidden" name="auto_sync_color_images" value="0">
+                <input
+                    type="checkbox"
+                    id="auto-sync-color-images"
+                    name="auto_sync_color_images"
+                    value="1"
+                    @checked((bool) old('auto_sync_color_images', true))
+                    class="mt-0.5 rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500"
+                >
+                <span>
+                    <strong class="font-bold">Tự động dùng chung ảnh cho các biến thể cùng màu</strong>
+                    <span class="mt-0.5 block text-[11px] font-normal text-emerald-800/90">Bỏ ảnh vào 1 bản dung lượng (VD: Đỏ 256GB) sẽ tự áp dụng ngay cho tất cả dung lượng khác cùng màu (Đỏ 512GB, 1TB, 2TB).</span>
+                </span>
+            </label>
+            <div id="color-sync-status" class="hidden shrink-0 rounded-full bg-emerald-600 px-3 py-1 text-[11px] font-semibold text-white"></div>
         </div>
 
         <!-- Variant Matrix Generator -->
@@ -251,8 +270,13 @@
                         </div>
                         <label class="text-xs font-semibold text-slate-700">RAM <input name="variants[{{ $index }}][ram]" value="{{ old("variants.{$index}.ram", $variant->ram) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
                         <label class="text-xs font-semibold text-slate-700">Dung lượng lưu trữ <input name="variants[{{ $index }}][storage]" value="{{ old("variants.{$index}.storage", $variant->storage) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
-                        <label class="text-xs font-semibold text-slate-700">Giá bán (₫) <input type="number" name="variants[{{ $index }}][price]" min="0" step="1" required value="{{ old("variants.{$index}.price", $variant->price ?: $product->base_price) }}" data-auto-fill="{{ $variant->exists || old("variants.{$index}.price") ? 'false' : 'true' }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
-                        <label class="text-xs font-semibold text-slate-700">Giá khuyến mãi (₫) <input type="number" name="variants[{{ $index }}][sale_price]" min="0" step="1" value="{{ old("variants.{$index}.sale_price", $variant->sale_price) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
+                        @php
+                            $variantPriceValue = $variant->price ?: $product->base_price;
+                            $variantPriceFormatted = $variantPriceValue !== null ? rtrim(rtrim((string) $variantPriceValue, '0'), '.') : '';
+                            $variantSaleFormatted = $variant->sale_price !== null ? rtrim(rtrim((string) $variant->sale_price, '0'), '.') : '';
+                        @endphp
+                        <label class="text-xs font-semibold text-slate-700">Giá bán (₫) <input type="number" name="variants[{{ $index }}][price]" min="0" step="1" required value="{{ old("variants.{$index}.price", $variantPriceFormatted) }}" data-auto-fill="{{ $variant->exists || old("variants.{$index}.price") ? 'false' : 'true' }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
+                        <label class="text-xs font-semibold text-slate-700">Giá khuyến mãi (₫) <input type="number" name="variants[{{ $index }}][sale_price]" min="0" step="1" value="{{ old("variants.{$index}.sale_price", $variantSaleFormatted) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
                         <label class="text-xs font-semibold text-slate-700">Tồn kho <input type="number" name="variants[{{ $index }}][stock_quantity]" min="0" required value="{{ old("variants.{$index}.stock_quantity", $variant->stock_quantity ?? 0) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
                         <label class="text-xs font-semibold text-slate-700">Ngưỡng cảnh báo tồn <input type="number" name="variants[{{ $index }}][low_stock_threshold]" min="0" required value="{{ old("variants.{$index}.low_stock_threshold", $variant->low_stock_threshold ?? 5) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
                         <label class="flex items-center gap-2 self-end pb-2 text-xs font-semibold text-slate-700"><input type="checkbox" name="variants[{{ $index }}][is_active]" value="1" @checked(old("variants.{$index}.is_active", $variant->is_active ?? true)) class="rounded border-slate-300 text-blue-600"> Biến thể đang bán</label>
@@ -270,11 +294,30 @@
                                 </label>
                                 <div class="dropzone-previews mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3"></div>
                                 @foreach($variantImages->get($angle, collect()) as $savedImage)
-                                    <div class="mt-2 flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 p-2">
-                                        <img src="{{ $savedImage->image_url }}" alt="{{ $label }}" class="h-16 w-16 rounded bg-white object-contain">
-                                        <label class="flex items-center gap-1.5 text-[11px] font-normal text-rose-700">
-                                            <input type="checkbox" name="variants[{{ $index }}][remove_images][]" value="{{ $savedImage->id }}" class="rounded border-slate-300"> Xóa ảnh này
-                                        </label>
+                                    @php
+                                        $isDefaultCatalogImg = str_starts_with((string) $savedImage->getRawOriginal('image_url'), '/images/catalog/');
+                                    @endphp
+                                    <div class="saved-image-item mt-2 flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2 transition-opacity" data-saved-image-id="{{ $savedImage->id }}">
+                                        <div class="flex items-center gap-2.5 min-w-0">
+                                            <img src="{{ $savedImage->image_url }}" alt="{{ $label }}" class="h-14 w-14 shrink-0 rounded-md border border-slate-200/70 bg-white object-contain">
+                                            <div class="min-w-0">
+                                                @if($isDefaultCatalogImg)
+                                                    <span class="inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">Ảnh mặc định</span>
+                                                    <p class="mt-0.5 text-[10px] font-normal text-slate-500">Tự gắn khi import Excel</p>
+                                                @else
+                                                    <span class="block text-[11px] font-semibold text-slate-700">Ảnh đã lưu</span>
+                                                @endif
+                                            </div>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            class="delete-saved-image-btn inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-rose-600 transition-colors hover:bg-rose-600 hover:text-white cursor-pointer disabled:opacity-50"
+                                            data-delete-url="{{ route('admin.products.images.destroy', [$product, $savedImage]) }}"
+                                            title="Xóa ngay ảnh này khỏi sản phẩm"
+                                        >
+                                            <i class="fa-regular fa-trash-can text-[11px]"></i>
+                                            <span>Xóa ảnh</span>
+                                        </button>
                                     </div>
                                 @endforeach
                             </div>
@@ -523,9 +566,51 @@
         categorySelect.addEventListener('change', showSpecifications);
         showSpecifications();
 
-        // ===== Drag & Drop Upload & Preview =====
+        // ===== Drag & Drop Upload & Preview + Auto-sync Same Color =====
         const dropzoneFiles = new WeakMap();
         let draggedPreview = null;
+        const autoSyncCheckbox = document.getElementById('auto-sync-color-images');
+        const colorSyncStatus = document.getElementById('color-sync-status');
+        let colorSyncStatusTimer = null;
+
+        const angleLabels = {
+            main: 'Ảnh mặt trước',
+            back: 'Ảnh mặt sau',
+            ports: 'Ảnh cổng kết nối / cạnh',
+        };
+
+        const normalizeColorKey = (val) => String(val || '').trim().toLocaleLowerCase('vi-VN').replace(/\s+/g, ' ');
+
+        const showColorSyncStatus = (message) => {
+            if (!colorSyncStatus || !message) return;
+            colorSyncStatus.textContent = message;
+            colorSyncStatus.classList.remove('hidden');
+            if (colorSyncStatusTimer) clearTimeout(colorSyncStatusTimer);
+            colorSyncStatusTimer = setTimeout(() => {
+                colorSyncStatus.classList.add('hidden');
+            }, 4500);
+        };
+
+        const getSameColorVariantCards = (sourceCard) => {
+            const rawColor = (sourceCard?.querySelector('[name$="[color_name]"]')?.value || '').trim();
+            const colorKey = normalizeColorKey(rawColor);
+            if (!colorKey) return { rawColor: '', siblings: [] };
+
+            const siblings = Array.from(list.querySelectorAll('.variant-card')).filter((card) => {
+                if (card === sourceCard) return false;
+                const cardColorKey = normalizeColorKey(card.querySelector('[name$="[color_name]"]')?.value || '');
+                return cardColorKey === colorKey;
+            });
+
+            return { rawColor, siblings };
+        };
+
+        const flashSyncedDropzone = (box) => {
+            box.classList.add('border-emerald-400', 'bg-emerald-50/50');
+            setTimeout(() => {
+                box.classList.remove('border-emerald-400', 'bg-emerald-50/50');
+            }, 1400);
+        };
 
         const renderDropzoneFiles = (box, files) => {
             const input = box.querySelector('.dropzone-input');
@@ -569,7 +654,63 @@
             clearBtn.classList.toggle('hidden', files.length === 0);
         };
 
-        const setDropzoneFiles = (box, incomingFiles, append = false) => {
+        const syncDropzoneToSameColor = (sourceBox, files) => {
+            if (!autoSyncCheckbox?.checked) return 0;
+
+            const sourceCard = sourceBox.closest('.variant-card');
+            const angle = sourceBox.dataset.angle;
+            const { rawColor, siblings } = getSameColorVariantCards(sourceCard);
+            if (!rawColor || siblings.length === 0) return 0;
+
+            siblings.forEach((card) => {
+                const targetBox = card.querySelector(`.dropzone-box[data-angle="${angle}"]`);
+                if (!targetBox) return;
+                renderDropzoneFiles(targetBox, [...files]);
+                flashSyncedDropzone(targetBox);
+            });
+
+            const label = angleLabels[angle] || 'Ảnh';
+            if (files.length > 0) {
+                showColorSyncStatus(`✓ Đã tự áp dụng ${label} cho ${siblings.length} biến thể cùng màu "${rawColor}"`);
+            } else {
+                showColorSyncStatus(`✓ Đã bỏ ảnh mới (${label}) trên ${siblings.length} biến thể cùng màu "${rawColor}"`);
+            }
+
+            return siblings.length;
+        };
+
+        const inheritPendingImagesFromSameColor = (targetCard) => {
+            if (!autoSyncCheckbox?.checked || !targetCard) return;
+
+            const { rawColor, siblings } = getSameColorVariantCards(targetCard);
+            if (!rawColor || siblings.length === 0) return;
+
+            let inherited = false;
+            ['main', 'back', 'ports'].forEach((angle) => {
+                const targetBox = targetCard.querySelector(`.dropzone-box[data-angle="${angle}"]`);
+                if (!targetBox) return;
+                const targetFiles = dropzoneFiles.get(targetBox) || [];
+                if (targetFiles.length > 0) return;
+
+                const donor = siblings.find((card) => {
+                    const box = card.querySelector(`.dropzone-box[data-angle="${angle}"]`);
+                    return (dropzoneFiles.get(box) || []).length > 0;
+                });
+
+                if (donor) {
+                    const donorBox = donor.querySelector(`.dropzone-box[data-angle="${angle}"]`);
+                    renderDropzoneFiles(targetBox, [...(dropzoneFiles.get(donorBox) || [])]);
+                    flashSyncedDropzone(targetBox);
+                    inherited = true;
+                }
+            });
+
+            if (inherited) {
+                showColorSyncStatus(`✓ Đã tự nhận ảnh mới từ biến thể cùng màu "${rawColor}"`);
+            }
+        };
+
+        const setDropzoneFiles = (box, incomingFiles, append = false, shouldAutoSync = true) => {
             const input = box.querySelector('.dropzone-input');
             const currentFiles = dropzoneFiles.get(box) || Array.from(input.files || []);
             const acceptedFiles = Array.from(incomingFiles).filter((file) => {
@@ -584,13 +725,23 @@
                 return true;
             });
 
-            renderDropzoneFiles(box, append ? [...currentFiles, ...acceptedFiles] : acceptedFiles);
+            const nextFiles = append ? [...currentFiles, ...acceptedFiles] : acceptedFiles;
+            renderDropzoneFiles(box, nextFiles);
+            if (shouldAutoSync) {
+                syncDropzoneToSameColor(box, nextFiles);
+            }
         };
 
         list.addEventListener('change', (event) => {
-            if (!event.target.matches('.dropzone-input')) return;
-            const box = event.target.closest('.dropzone-box');
-            setDropzoneFiles(box, event.target.files || [], true);
+            if (event.target.matches('.dropzone-input')) {
+                const box = event.target.closest('.dropzone-box');
+                setDropzoneFiles(box, event.target.files || [], true, true);
+                return;
+            }
+
+            if (event.target.matches('.color-name-input')) {
+                inheritPendingImagesFromSameColor(event.target.closest('.variant-card'));
+            }
         });
 
         list.addEventListener('click', (event) => {
@@ -604,6 +755,7 @@
                 if (hexInput) hexInput.value = presetBtn.dataset.presetHex;
                 if (picker) picker.value = presetBtn.dataset.presetHex;
                 checkColorConsistency(card);
+                inheritPendingImagesFromSameColor(card);
                 return;
             }
 
@@ -624,24 +776,84 @@
 
             const clearBtn = event.target.closest('.clear-dropzone');
             if (clearBtn) {
-                setDropzoneFiles(clearBtn.closest('.dropzone-box'), []);
+                setDropzoneFiles(clearBtn.closest('.dropzone-box'), [], false, true);
                 return;
             }
 
             const removePreview = event.target.closest('[data-remove-file-index]');
             if (removePreview) {
                 const box = removePreview.closest('.dropzone-box');
-                const files = dropzoneFiles.get(box) || [];
+                const files = [...(dropzoneFiles.get(box) || [])];
                 files.splice(Number(removePreview.dataset.removeFileIndex), 1);
                 renderDropzoneFiles(box, files);
+                syncDropzoneToSameColor(box, files);
+                return;
+            }
+
+            const deleteSavedBtn = event.target.closest('.delete-saved-image-btn');
+            if (deleteSavedBtn) {
+                const baseDeleteUrl = deleteSavedBtn.dataset.deleteUrl;
+                const row = deleteSavedBtn.closest('.saved-image-item');
+                if (!baseDeleteUrl || !row || deleteSavedBtn.disabled) return;
+
+                const syncSameColor = Boolean(autoSyncCheckbox?.checked);
+                const deleteUrl = syncSameColor
+                    ? `${baseDeleteUrl}${baseDeleteUrl.includes('?') ? '&' : '?'}sync_same_color=1`
+                    : baseDeleteUrl;
+
+                deleteSavedBtn.disabled = true;
+                const defaultHtml = deleteSavedBtn.innerHTML;
+                deleteSavedBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-[11px]"></i><span>Đang xóa...</span>';
+                row.classList.add('opacity-60');
+
+                const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
+                    || document.querySelector('#product-form input[name="_token"]')?.value
+                    || '';
+
+                fetch(deleteUrl, {
+                    method: 'DELETE',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrf,
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                })
+                    .then(async (res) => {
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok || !data.success) {
+                            throw new Error(data.message || 'Không thể xóa ảnh, vui lòng thử lại.');
+                        }
+
+                        const deletedIds = Array.isArray(data.deleted_ids) && data.deleted_ids.length > 0
+                            ? data.deleted_ids
+                            : [row.dataset.savedImageId];
+
+                        deletedIds.forEach((id) => {
+                            list.querySelectorAll(`.saved-image-item[data-saved-image-id="${id}"]`).forEach((el) => el.remove());
+                        });
+
+                        if (row.isConnected) {
+                            row.remove();
+                        }
+
+                        if (deletedIds.length > 1 && data.message) {
+                            showColorSyncStatus(`✓ ${data.message}`);
+                        }
+                    })
+                    .catch((err) => {
+                        row.classList.remove('opacity-60');
+                        deleteSavedBtn.disabled = false;
+                        deleteSavedBtn.innerHTML = defaultHtml;
+                        alert(err.message || 'Lỗi kết nối khi xóa ảnh.');
+                    });
                 return;
             }
 
             const syncBtn = event.target.closest('.sync-color-images');
             if (syncBtn) {
                 const sourceCard = syncBtn.closest('.variant-card');
-                const colorName = (sourceCard.querySelector('[name$="[color_name]"]')?.value || '').trim().toLowerCase();
-                if (!colorName) {
+                const { rawColor, siblings } = getSameColorVariantCards(sourceCard);
+                if (!rawColor) {
                     alert('Vui lòng nhập Tên màu trước khi đồng bộ ảnh.');
                     return;
                 }
@@ -657,20 +869,22 @@
                     return;
                 }
 
-                let syncedCount = 0;
-                list.querySelectorAll('.variant-card').forEach((card) => {
-                    if (card === sourceCard) return;
-                    const cardColor = (card.querySelector('[name$="[color_name]"]')?.value || '').trim().toLowerCase();
-                    if (cardColor !== colorName) return;
+                if (siblings.length === 0) {
+                    alert(`Không tìm thấy biến thể khác có cùng màu "${rawColor}".`);
+                    return;
+                }
 
+                siblings.forEach((card) => {
                     Object.entries(sourceFiles).forEach(([angle, files]) => {
                         const targetBox = card.querySelector(`.dropzone-box[data-angle="${angle}"]`);
-                        if (targetBox) setDropzoneFiles(targetBox, files);
+                        if (targetBox) {
+                            setDropzoneFiles(targetBox, files, false, false);
+                            flashSyncedDropzone(targetBox);
+                        }
                     });
-                    syncedCount++;
                 });
 
-                alert(syncedCount > 0 ? `Đã đồng bộ ảnh sang ${syncedCount} biến thể cùng màu.` : 'Không tìm thấy biến thể khác có cùng tên màu.');
+                showColorSyncStatus(`✓ Đã đồng bộ ảnh sang ${siblings.length} biến thể cùng màu "${rawColor}"`);
             }
         });
 
@@ -704,13 +918,14 @@
             if (targetPreview && draggedPreview && targetPreview.closest('.dropzone-box') === draggedPreview.closest('.dropzone-box')) {
                 event.preventDefault();
                 const box = targetPreview.closest('.dropzone-box');
-                const files = dropzoneFiles.get(box) || [];
+                const files = [...(dropzoneFiles.get(box) || [])];
                 const fromIndex = Number(draggedPreview.dataset.fileIndex);
                 const toIndex = Number(targetPreview.dataset.fileIndex);
                 const [movedFile] = files.splice(fromIndex, 1);
                 files.splice(toIndex, 0, movedFile);
                 draggedPreview = null;
                 renderDropzoneFiles(box, files);
+                syncDropzoneToSameColor(box, files);
                 return;
             }
 
@@ -718,7 +933,7 @@
             if (!box) return;
             event.preventDefault();
             box.classList.remove('border-blue-500', 'bg-blue-50/60');
-            if (event.dataTransfer?.files?.length) setDropzoneFiles(box, event.dataTransfer.files, true);
+            if (event.dataTransfer?.files?.length) setDropzoneFiles(box, event.dataTransfer.files, true, true);
         });
 
         list.addEventListener('dragend', () => {
@@ -799,13 +1014,18 @@
             const defaultStock = mgStock.value !== '' ? mgStock.value : '10';
             const defaultThreshold = mgThreshold.value !== '' ? mgThreshold.value : '5';
 
-            // Nếu đang có đúng 1 biến thể trống chưa nhập SKU/ID thì xóa đi để thay bằng ma trận mới
+            // Nếu đang có đúng 1 biến thể trống chưa nhập SKU/ID hoặc chỉ là biến thể mặc định sau import Excel (chưa có màu/RAM/bộ nhớ và chưa khóa đơn hàng) thì thay bằng ma trận mới
             const existingCards = Array.from(list.querySelectorAll('.variant-card'));
             if (existingCards.length === 1) {
                 const onlyCard = existingCards[0];
                 const hasId = Boolean(onlyCard.querySelector('[name$="[id]"]')?.value);
-                const hasSku = Boolean((onlyCard.querySelector('[name$="[sku]"]')?.value || '').trim());
-                if (!hasId && !hasSku) {
+                const skuVal = (onlyCard.querySelector('[name$="[sku]"]')?.value || '').trim();
+                const hasColor = Boolean((onlyCard.querySelector('[name$="[color_name]"]')?.value || '').trim());
+                const hasRam = Boolean((onlyCard.querySelector('[name$="[ram]"]')?.value || '').trim());
+                const hasStorage = Boolean((onlyCard.querySelector('[name$="[storage]"]')?.value || '').trim());
+                const canRemove = Boolean(onlyCard.querySelector('.remove-variant'));
+                const isUntouchedImportDefault = canRemove && !hasColor && !hasRam && !hasStorage && /-DEFAULT$/i.test(skuVal);
+                if ((!hasId && !skuVal) || isUntouchedImportDefault) {
                     onlyCard.remove();
                 }
             }
@@ -845,6 +1065,7 @@
                         card.querySelector('[name$="[sale_price]"]').value = defaultSalePrice;
                         card.querySelector('[name$="[stock_quantity]"]').value = defaultStock;
                         card.querySelector('[name$="[low_stock_threshold]"]').value = defaultThreshold;
+                        inheritPendingImagesFromSameColor(card);
                         created++;
                     });
                 });

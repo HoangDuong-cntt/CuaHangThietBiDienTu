@@ -24,15 +24,15 @@
 <body class="flex flex-col min-h-screen bg-white text-slate-800 antialiased selection:bg-blue-600 selection:text-white">
 
     <!-- TOP ANNOUNCEMENT BAR (MATCHING MOCKUP: #0F172A) -->
-    <div class="bg-[#0F172A] text-slate-300 text-xs font-medium py-2 px-4 border-b border-slate-900">
-        <div class="max-w-7xl mx-auto flex items-center justify-between text-xs">
-            <div class="flex items-center gap-2">
-                <span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+    <div class="bg-[#0F172A] text-slate-300 text-xs sm:text-[13px] font-medium py-2.5 px-4 border-b border-slate-900">
+        <div class="max-w-7xl mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <span class="inline-block w-2 h-2 rounded-full bg-emerald-400"></span>
                 <span>Giao hàng miễn phí cho đơn từ 2 triệu &bull; Đổi mới trong 30 ngày</span>
             </div>
-            <a href="{{ route('shop.index') }}" class="text-white hover:text-blue-300 font-semibold transition-colors flex items-center gap-1">
+            <a href="{{ route('shop.index') }}" class="text-white hover:text-blue-300 font-semibold transition-colors flex items-center gap-1.5">
                 <span>Khám phá ngay</span>
-                <span class="text-xs">&rarr;</span>
+                <span class="text-sm">&rarr;</span>
             </a>
         </div>
     </div>
@@ -40,14 +40,14 @@
     <!-- MAIN NAVBAR -->
     <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-16 gap-4">
+            <div class="flex items-center justify-between h-20 gap-4 sm:gap-6">
 
                 <!-- Logo D&D. -->
                 <a href="{{ route('home') }}" class="flex items-center gap-1 shrink-0 group">
-                    <span class="text-2xl font-black tracking-tight text-slate-900 group-hover:text-blue-600 transition-colors">D&D<span class="text-blue-600 font-extrabold text-3xl leading-none">.</span></span>
+                    <span class="text-3xl sm:text-[34px] font-black tracking-tight text-slate-900 group-hover:text-blue-600 transition-colors leading-none">D&D<span class="text-blue-600 font-extrabold text-4xl leading-none">.</span></span>
                 </a>
 
-                <div class="flex-1 max-w-xl relative" id="autocomplete-wrapper">
+                <div class="flex-1 max-w-2xl relative" id="autocomplete-wrapper">
                     <form action="{{ route('shop.index') }}" method="GET" class="relative">
                         <div class="relative flex items-center">
                                 <input
@@ -57,21 +57,21 @@
                                     value="{{ request('q') }}"
                                     placeholder="Bạn đang tìm thiết bị nào?"
                                     autocomplete="off"
-                                    class="w-full pl-4 pr-16 py-2 text-sm bg-slate-100 hover:bg-slate-100/90 focus:bg-white text-slate-900
+                                    class="w-full pl-5 pr-20 py-3 text-sm sm:text-[15px] bg-slate-100 hover:bg-slate-100/90 focus:bg-white text-slate-900
                                     rounded-full border border-transparent focus:border-slate-300 focus:outline-hidden focus:ring-2
                                     focus:ring-blue-500/10 transition-all placeholder:text-slate-400"
                                 >
 
                                 <!-- Nút xoá chữ -->
-                                <button type="button" id="clear-search-btn" class="hidden absolute right-10 text-slate-400
-                                hover:text-slate-600 text-xs">
+                                <button type="button" id="clear-search-btn" class="hidden absolute right-12 text-slate-400
+                                hover:text-slate-600 text-sm p-1">
                                     <i class="fa-solid fa-circle-xmark"></i>
                                 </button>
 
                                 <!-- Nút kính lúp có thể click để tìm kiếm -->
-                                <button type="submit" class="absolute right-3 text-slate-400 hover:text-blue-600 transition-colors p-1 flex
+                                <button type="submit" class="absolute right-3.5 text-slate-400 hover:text-blue-600 transition-colors p-1.5 flex
                                 items-center justify-center cursor-pointer">
-                                    <i class="fa-solid fa-magnifying-glass text-sm"></i>
+                                    <i class="fa-solid fa-magnifying-glass text-base"></i>
                                 </button>
                             </div>
                     </form>
@@ -92,15 +92,15 @@
                 </div>
 
                 <!-- Navigation Links & Actions matching screenshot: Tư vấn | Tài khoản | Giỏ hàng -->
-                <nav class="flex items-center gap-1.5 sm:gap-3 shrink-0">
+                <nav class="flex items-center gap-2 sm:gap-3.5 shrink-0">
                     <!-- Tư vấn Button -->
                     <button 
                         type="button" 
                         onclick="window.SmartTechAI && window.SmartTechAI.openChat()" 
-                        class="px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-blue-600 rounded-full hover:bg-slate-100 transition-colors flex items-center gap-1.5 cursor-pointer"
+                        class="px-3.5 py-2 text-sm font-semibold text-slate-700 hover:text-blue-600 rounded-full hover:bg-slate-100 transition-colors flex items-center gap-2 cursor-pointer"
                         title="Tư vấn AI & CSKH"
                     >
-                        <i class="fa-solid fa-headset text-slate-500"></i>
+                        <i class="fa-solid fa-headset text-slate-500 text-base"></i>
                         <span class="hidden sm:inline">Tư vấn</span>
                     </button>
 
@@ -111,10 +111,10 @@
                                 type="button"
                                 id="user-menu-btn"
                                 onclick="toggleUserDropdown()" 
-                                class="px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-blue-600 rounded-full hover:bg-slate-100 transition-colors flex items-center gap-1.5 cursor-pointer"
+                                class="px-3.5 py-2 text-sm font-semibold text-slate-700 hover:text-blue-600 rounded-full hover:bg-slate-100 transition-colors flex items-center gap-2 cursor-pointer"
                                 title="Tài khoản"
                             >
-                                <i class="fa-regular fa-user text-slate-500"></i>
+                                <i class="fa-regular fa-user text-slate-500 text-base"></i>
                                 <span class="hidden sm:inline">Tài khoản</span>
                             </button>
 
@@ -150,17 +150,17 @@
                                 type="button"
                                 id="user-menu-btn"
                                 onclick="toggleUserDropdown()"
-                                class="px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-blue-600 rounded-lg hover:bg-slate-100 transition-colors flex items-center gap-1.5 cursor-pointer"
+                                class="px-3.5 py-2 text-sm font-semibold text-slate-700 hover:text-blue-600 rounded-lg hover:bg-slate-100 transition-colors flex items-center gap-2 cursor-pointer"
                             >
                                 @if(Auth::user()->avatar)
-                                    <img src="{{ str_starts_with(Auth::user()->avatar, 'http') ? Auth::user()->avatar : asset('storage/' . Auth::user()->avatar) }}" alt="{{ Auth::user()->name }}" class="w-5 h-5 rounded-full object-cover">
+                                    <img src="{{ str_starts_with(Auth::user()->avatar, 'http') ? Auth::user()->avatar : asset('storage/' . Auth::user()->avatar) }}" alt="{{ Auth::user()->name }}" class="w-6 h-6 rounded-full object-cover">
                                 @else
-                                    <div class="w-5 h-5 rounded-full bg-blue-600 text-white text-[10px] font-bold flex items-center justify-center uppercase">
+                                    <div class="w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center uppercase">
                                         {{ mb_substr(Auth::user()->name, 0, 1) }}
                                     </div>
                                 @endif
-                                <span class="max-w-[100px] truncate">{{ Auth::user()->name }}</span>
-                                <i class="fa-solid fa-chevron-down text-[9px] text-slate-400"></i>
+                                <span class="max-w-[120px] truncate">{{ Auth::user()->name }}</span>
+                                <i class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i>
                             </button>
 
                             <div id="user-dropdown" class="hidden absolute right-0 top-full mt-2 w-56 bg-white rounded-2xl shadow-xl border border-slate-100 p-2 z-50 text-xs">
@@ -229,10 +229,10 @@
                     </div>
 
                     <!-- Giỏ hàng Button with live badge -->
-                    <a href="{{ route('cart.index') }}" class="px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-blue-600 rounded-full hover:bg-slate-100 transition-colors flex items-center gap-1.5 relative" title="Giỏ hàng">
-                        <i class="fa-solid fa-cart-shopping text-slate-500"></i>
+                    <a href="{{ route('cart.index') }}" class="px-3.5 py-2 text-sm font-semibold text-slate-700 hover:text-blue-600 rounded-full hover:bg-slate-100 transition-colors flex items-center gap-2 relative" title="Giỏ hàng">
+                        <i class="fa-solid fa-cart-shopping text-slate-500 text-base"></i>
                         <span class="hidden sm:inline">Giỏ hàng</span>
-                        <span class="min-w-[18px] h-[18px] px-1 bg-blue-600 text-[10px] font-bold text-white rounded-full flex items-center justify-center ml-0.5" data-cart-count>{{ $cartCount ?? 0 }}</span>
+                        <span class="min-w-[20px] h-[20px] px-1.5 bg-blue-600 text-[11px] font-bold text-white rounded-full flex items-center justify-center ml-0.5" data-cart-count>{{ $cartCount ?? 0 }}</span>
                     </a>
                 </nav>
             </div>
@@ -240,9 +240,9 @@
 
         <!-- SECONDARY CATEGORY BAR (QUICK FILTERS) matching screenshot:
              Máy tính xách tay | Điện thoại | Máy tính bảng | Màn hình | Phụ kiện || Ưu đãi hôm nay | Góc công nghệ ↗ -->
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-slate-100 py-2.5">
-            <div class="flex items-center justify-between overflow-x-auto scrollbar-none text-xs font-medium text-slate-600 gap-6 whitespace-nowrap">
-                <div class="flex items-center gap-6">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-slate-100 py-3">
+            <div class="flex items-center justify-between overflow-x-auto scrollbar-none text-[13px] xl:text-sm font-medium text-slate-600 gap-4 xl:gap-7 whitespace-nowrap">
+                <div class="flex items-center gap-4 lg:gap-5 xl:gap-7">
                     <a href="{{ route('shop.index', ['category' => 'laptop']) }}" class="hover:text-blue-600 transition-colors flex items-center gap-1.5 {{ request('category') === 'laptop' ? 'text-blue-600 font-bold' : '' }}">
                         <span>Máy tính xách tay</span>
                     </a>
@@ -260,21 +260,21 @@
                     </a>
                 </div>
 
-                <div class="flex items-center gap-5 text-slate-500 pl-4 border-l border-slate-200">
+                <div class="flex items-center gap-3.5 lg:gap-4 xl:gap-6 text-slate-500 pl-3.5 xl:pl-5 border-l border-slate-200">
                     <a href="{{ route('shop.index', ['sort' => 'sale']) }}" class="hover:text-blue-600 font-semibold transition-colors flex items-center gap-1">
                         <span>Ưu đãi hôm nay</span>
                     </a>
-                    <a href="{{ route('tech-corner.index') }}" class="hover:text-blue-600 font-semibold transition-colors flex items-center gap-0.5 {{ request()->routeIs('tech-corner.*') ? 'text-blue-600 font-bold' : 'text-slate-500' }}">
+                    <a href="{{ route('tech-corner.index') }}" class="hover:text-blue-600 font-semibold transition-colors flex items-center gap-1 {{ request()->routeIs('tech-corner.*') ? 'text-blue-600 font-bold' : 'text-slate-500' }}">
                         <span>Góc công nghệ</span>
-                        <span class="text-[10px]">↗</span>
+                        <span class="text-xs">↗</span>
                     </a>
-                    <a href="{{ route('compare.index') }}" class="hover:text-blue-600 transition-colors flex items-center gap-1 text-[11px] text-slate-400">
-                        <i class="fa-solid fa-scale-balanced text-[10px]"></i>
+                    <a href="{{ route('compare.index') }}" class="hover:text-blue-600 transition-colors flex items-center gap-1.5 text-xs xl:text-[13px] text-slate-400">
+                        <i class="fa-solid fa-scale-balanced text-xs"></i>
                         <span>So sánh</span>
                     </a>
-                    <button type="button" onclick="window.openWishlistDrawer && window.openWishlistDrawer()" class="hover:text-red-500 transition-colors flex items-center gap-1 text-[11px] {{ ($wishlistCount ?? 0) > 0 ? 'text-red-500 font-semibold' : 'text-slate-400' }} cursor-pointer" title="Bộ sưu tập yêu thích & đã xem">
-                        <i id="wishlist-header-icon" class="{{ ($wishlistCount ?? 0) > 0 ? 'fa-solid fa-heart text-red-500' : 'fa-regular fa-heart' }} text-[10px]"></i>
-                        <span id="wishlist-badge" class="{{ ($wishlistCount ?? 0) > 0 ? '' : 'hidden' }} px-1 bg-red-500 text-[8px] font-bold text-white rounded-full">{{ ($wishlistCount ?? 0) > 0 ? $wishlistCount : '' }}</span>
+                    <button type="button" onclick="window.openWishlistDrawer && window.openWishlistDrawer()" class="px-2.5 py-1.5 rounded-full hover:bg-rose-50 hover:text-red-500 transition-colors flex items-center gap-1.5 text-xs xl:text-[13px] {{ ($wishlistCount ?? 0) > 0 ? 'text-red-500 font-semibold' : 'text-slate-500' }} cursor-pointer" title="Bộ sưu tập yêu thích & đã xem">
+                        <i id="wishlist-header-icon" class="{{ ($wishlistCount ?? 0) > 0 ? 'fa-solid fa-heart text-red-500' : 'fa-regular fa-heart' }} text-xl leading-none"></i>
+                        <span id="wishlist-badge" class="{{ ($wishlistCount ?? 0) > 0 ? '' : 'hidden' }} px-1.5 py-0.5 bg-red-500 text-[11px] leading-none font-bold text-white rounded-full">{{ ($wishlistCount ?? 0) > 0 ? $wishlistCount : '' }}</span>
                     </button>
                 </div>
             </div>
@@ -571,8 +571,8 @@
             }
             if (headerIcon) {
                 headerIcon.className = safeCount > 0
-                    ? 'fa-solid fa-heart text-red-500 text-[10px]'
-                    : 'fa-regular fa-heart text-[10px]';
+                    ? 'fa-solid fa-heart text-red-500 text-xl leading-none'
+                    : 'fa-regular fa-heart text-xl leading-none';
             }
         }
 

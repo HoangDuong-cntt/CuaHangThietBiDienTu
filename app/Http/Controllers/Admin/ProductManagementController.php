@@ -6,16 +6,19 @@ use App\Http\Controllers\Controller;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\ProductImage;
 use App\Models\ProductVariant;
 use App\Models\SpecificationGroup;
 use App\Services\AtomicStockService;
 use App\Support\HtmlSanitizer;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -176,6 +179,67 @@ class ProductManagementController extends Controller
         return redirect()->route('admin.products.index')->with('success', "Đã xóa sản phẩm [{$productName}].");
     }
 
+    public function destroyImage(Request $request, Product $product, ProductImage $image): JsonResponse
+    {
+        abort_unless((int) $image->product_id === (int) $product->id, 404);
+
+        $deletedId = (int) $image->id;
+        $rawPath = (string) $image->getRawOriginal('image_url');
+        $deletedIds = [$deletedId];
+
+        if ($request->boolean('sync_same_color') && $image->variant_id !== null) {
+            $sourceVariant = ProductVariant::query()
+                ->where('product_id', $product->id)
+                ->find($image->variant_id);
+
+            $colorKey = $this->normalizeColorKey($sourceVariant?->color_name);
+            if ($colorKey !== '') {
+                $sameColorVariantIds = ProductVariant::query()
+                    ->where('product_id', $product->id)
+                    ->get()
+                    ->filter(fn (ProductVariant $variant): bool => $this->normalizeColorKey($variant->color_name) === $colorKey)
+                    ->pluck('id')
+                    ->all();
+
+                $matchingIds = ProductImage::query()
+                    ->where('product_id', $product->id)
+                    ->whereIn('variant_id', $sameColorVariantIds)
+                    ->where('angle_type', $image->angle_type)
+                    ->where('image_url', $rawPath)
+                    ->pluck('id')
+                    ->map(fn ($id): int => (int) $id)
+                    ->all();
+
+                if ($matchingIds !== []) {
+                    $deletedIds = array_values(array_unique([...$deletedIds, ...$matchingIds]));
+                }
+            }
+        }
+
+        ProductImage::query()
+            ->where('product_id', $product->id)
+            ->whereIn('id', $deletedIds)
+            ->delete();
+
+        if (
+            str_starts_with($rawPath, '/storage/products/')
+            && ! ProductImage::where('image_url', $rawPath)->exists()
+        ) {
+            Storage::disk('public')->delete(ltrim(substr($rawPath, strlen('/storage/')), '/'));
+        }
+
+        $syncedCount = count($deletedIds);
+
+        return response()->json([
+            'success' => true,
+            'deleted_id' => $deletedId,
+            'deleted_ids' => $deletedIds,
+            'message' => $syncedCount > 1
+                ? "Đã xóa ảnh trên {$syncedCount} biến thể cùng màu."
+                : 'Đã xóa ảnh sản phẩm.',
+        ]);
+    }
+
     /** @return array<string, mixed> */
     private function validateProduct(Request $request, ?Product $product = null): array
     {
@@ -192,12 +256,13 @@ class ProductManagementController extends Controller
             'tracks_devices' => ['nullable', 'boolean'],
             'weight_grams' => ['nullable', 'integer', 'min:0'],
             'battery_mah' => ['nullable', 'integer', 'min:0'],
-            'battery_wh' => ['nullable', 'numeric', 'min:0'],
-            'screen_size' => ['nullable', 'numeric', 'min:0'],
+            'battery_wh' => ['nullable', 'numeric', 'min:0', 'max:9999.99'],
+            'screen_size' => ['nullable', 'numeric', 'min:0', 'max:99.99'],
             'description' => ['nullable', 'string'],
             'ai_summary_json' => ['nullable', 'json'],
             'total_sold' => ['required', 'integer', 'min:0'],
             'is_active' => ['nullable', 'boolean'],
+            'auto_sync_color_images' => ['nullable', 'boolean'],
             'variants' => ['required', 'array', 'min:1'],
             'variants.*.id' => $product
                 ? ['nullable', 'integer', Rule::exists('product_variants', 'id')->where('product_id', $product->id)]
@@ -252,6 +317,8 @@ class ProductManagementController extends Controller
             'brand_id.required' => 'Vui lòng chọn thương hiệu.',
             'brand_id.exists' => 'Thương hiệu đã chọn không hợp lệ.',
             'sale_price.lte' => 'Giá khuyến mãi của sản phẩm không được cao hơn giá gốc.',
+            'battery_wh.max' => 'Dung lượng pin (Wh) không được vượt quá 9999.99 Wh (VD: 21.06 Wh).',
+            'screen_size.max' => 'Kích thước màn hình không được vượt quá 99.99 inch.',
             'variants.*.color_name.required_with' => 'Vui lòng nhập Tên màu khi đã chọn Mã màu.',
             'variants.*.color_hex.regex' => 'Mã màu phải có định dạng #RRGGBB.',
             'variants.*.images.*.max' => 'Mỗi ảnh không được vượt quá 5 MB.',
@@ -328,6 +395,12 @@ class ProductManagementController extends Controller
         }
 
         $seenCombinations = [];
+        $storedUploadsByHash = [];
+        /** @var array<string, list<ProductVariant>> $savedVariantsByColor */
+        $savedVariantsByColor = [];
+        /** @var array<string, array<string, list<string>>> $uploadedUrlsByColorAngle */
+        $uploadedUrlsByColorAngle = [];
+
         foreach ($variants as $index => $variantData) {
             $submittedColorName = trim((string) ($variantData['color_name'] ?? ''));
             if ($allowedColorMap->isNotEmpty() && $submittedColorName !== '' && ! $allowedColorMap->has(mb_strtolower($submittedColorName))) {
@@ -382,6 +455,11 @@ class ProductManagementController extends Controller
             ]);
             $product->variants()->save($variant);
 
+            $colorKey = $this->normalizeColorKey($variant->color_name);
+            if ($colorKey !== '') {
+                $savedVariantsByColor[$colorKey][] = $variant;
+            }
+
             $removeImageIds = collect($variantData['remove_images'] ?? [])->filter()->map(fn ($id): int => (int) $id);
             if ($removeImageIds->isNotEmpty()) {
                 $variant->images()->whereIn('id', $removeImageIds)->delete();
@@ -391,21 +469,143 @@ class ProductManagementController extends Controller
                 $uploadedFiles = $request->file("variants.{$index}.images.{$angle}", []);
                 $uploadedFiles = $uploadedFiles instanceof UploadedFile ? [$uploadedFiles] : $uploadedFiles;
                 $sortOrder = (int) $variant->images()->max('sort_order');
+                $existingRawUrls = DB::table('product_images')
+                    ->where('variant_id', $variant->id)
+                    ->where('angle_type', $angle)
+                    ->pluck('image_url')
+                    ->all();
 
                 foreach (is_array($uploadedFiles) ? $uploadedFiles : [] as $file) {
                     if (! $file instanceof UploadedFile) {
                         continue;
                     }
 
-                    $variant->images()->create([
-                        'product_id' => $product->id,
-                        'image_url' => '/storage/'.$file->store('products', 'public'),
-                        'angle_type' => $angle,
-                        'sort_order' => ++$sortOrder,
-                    ]);
+                    $realPath = $file->getRealPath();
+                    $fileHash = is_string($realPath) && is_file($realPath) ? hash_file('sha256', $realPath) : false;
+
+                    if (is_string($fileHash) && isset($storedUploadsByHash[$fileHash])) {
+                        $imageUrl = $storedUploadsByHash[$fileHash];
+                    } else {
+                        $imageUrl = '/storage/'.$file->store('products', 'public');
+                        if (is_string($fileHash)) {
+                            $storedUploadsByHash[$fileHash] = $imageUrl;
+                        }
+                    }
+
+                    if (! in_array($imageUrl, $existingRawUrls, true)) {
+                        $variant->images()->create([
+                            'product_id' => $product->id,
+                            'image_url' => $imageUrl,
+                            'angle_type' => $angle,
+                            'sort_order' => ++$sortOrder,
+                        ]);
+                        $existingRawUrls[] = $imageUrl;
+                    }
+
+                    if ($colorKey !== '' && ! in_array($imageUrl, $uploadedUrlsByColorAngle[$colorKey][$angle] ?? [], true)) {
+                        $uploadedUrlsByColorAngle[$colorKey][$angle][] = $imageUrl;
+                    }
                 }
             }
         }
+
+        if ($request->boolean('auto_sync_color_images', true)) {
+            $this->syncSharedColorImages($product, $savedVariantsByColor, $uploadedUrlsByColorAngle);
+        }
+    }
+
+    /**
+     * @param  array<string, list<ProductVariant>>  $savedVariantsByColor
+     * @param  array<string, array<string, list<string>>>  $uploadedUrlsByColorAngle
+     */
+    private function syncSharedColorImages(Product $product, array $savedVariantsByColor, array $uploadedUrlsByColorAngle): void
+    {
+        foreach ($savedVariantsByColor as $colorKey => $colorVariants) {
+            if (count($colorVariants) < 2) {
+                continue;
+            }
+
+            foreach (['main', 'back', 'ports'] as $angle) {
+                $newUrls = array_values(array_unique($uploadedUrlsByColorAngle[$colorKey][$angle] ?? []));
+
+                if ($newUrls !== []) {
+                    foreach ($colorVariants as $variant) {
+                        $existingRawUrls = DB::table('product_images')
+                            ->where('variant_id', $variant->id)
+                            ->where('angle_type', $angle)
+                            ->pluck('image_url')
+                            ->all();
+
+                        $sortOrder = (int) $variant->images()->max('sort_order');
+
+                        foreach ($newUrls as $url) {
+                            if (in_array($url, $existingRawUrls, true)) {
+                                continue;
+                            }
+
+                            $variant->images()->create([
+                                'product_id' => $product->id,
+                                'image_url' => $url,
+                                'angle_type' => $angle,
+                                'sort_order' => ++$sortOrder,
+                            ]);
+                            $existingRawUrls[] = $url;
+                        }
+                    }
+
+                    continue;
+                }
+
+                $sourceSavedUrls = [];
+                foreach ($colorVariants as $variant) {
+                    $rawUrls = DB::table('product_images')
+                        ->where('variant_id', $variant->id)
+                        ->where('angle_type', $angle)
+                        ->orderBy('sort_order')
+                        ->pluck('image_url')
+                        ->filter(fn ($url): bool => is_string($url) && $url !== '' && ! str_starts_with($url, '/images/catalog/'))
+                        ->values()
+                        ->all();
+
+                    if ($rawUrls !== []) {
+                        $sourceSavedUrls = $rawUrls;
+                        break;
+                    }
+                }
+
+                if ($sourceSavedUrls === []) {
+                    continue;
+                }
+
+                foreach ($colorVariants as $variant) {
+                    $hasAnyImage = DB::table('product_images')
+                        ->where('variant_id', $variant->id)
+                        ->where('angle_type', $angle)
+                        ->exists();
+
+                    if ($hasAnyImage) {
+                        continue;
+                    }
+
+                    $sortOrder = (int) $variant->images()->max('sort_order');
+                    foreach ($sourceSavedUrls as $url) {
+                        $variant->images()->create([
+                            'product_id' => $product->id,
+                            'image_url' => $url,
+                            'angle_type' => $angle,
+                            'sort_order' => ++$sortOrder,
+                        ]);
+                    }
+                }
+            }
+        }
+    }
+
+    private function normalizeColorKey(?string $colorName): string
+    {
+        $normalized = preg_replace('/\s+/u', ' ', trim((string) $colorName));
+
+        return mb_strtolower((string) $normalized);
     }
 
     /** @param array<int, string|null> $specifications */

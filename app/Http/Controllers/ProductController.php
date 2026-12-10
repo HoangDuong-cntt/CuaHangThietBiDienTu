@@ -129,7 +129,20 @@ class ProductController extends Controller
             ->limit(4)
             ->get();
 
-        $initialVariant = $product->variants->first();
+        $variantIdsWithImages = $product->images
+            ->pluck('variant_id')
+            ->filter()
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->all();
+
+        $initialVariant = $product->variants->first(
+            fn ($v): bool => filled($v->color_name) && in_array((int) $v->id, $variantIdsWithImages, true)
+        )
+            ?? $product->variants->first(fn ($v): bool => in_array((int) $v->id, $variantIdsWithImages, true))
+            ?? $product->variants->first(fn ($v): bool => filled($v->color_name) || filled($v->ram) || filled($v->storage))
+            ?? $product->variants->first();
+
         $initialPriceVnd = (int) round((float) ($initialVariant?->currentPrice() ?? $product->sale_price ?? $product->base_price));
         $loyaltyMultiplierBasisPoints = $this->orderLoyaltyService->multiplierFor($request->user());
         $loyaltyRules = $this->loyaltySettings->all();
@@ -142,6 +155,7 @@ class ProductController extends Controller
         return view('products.show', compact(
             'product',
             'warrantyPolicy',
+            'initialVariant',
             'specificationsByGroup',
             'relatedProducts',
             'estimatedLoyaltyPoints',

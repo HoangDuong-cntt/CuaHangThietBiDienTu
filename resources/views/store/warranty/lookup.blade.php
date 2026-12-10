@@ -14,7 +14,7 @@
 
         @if ($errors->any())
             <div class="form-errors" role="alert">
-                @foreach ($errors->all() as $error)
+                @foreach ($otherErrors as $error)
                     <p>{{ $error }}</p>
                 @endforeach
             </div>
