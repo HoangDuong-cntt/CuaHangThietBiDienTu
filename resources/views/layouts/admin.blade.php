@@ -237,6 +237,27 @@
                             </a>
                         @endif
 
+                        @if(auth()->user()->hasPermission('manage_banners'))
+                            <a href="{{ route('admin.banners.index') }}" class="admin-nav-link {{ request()->routeIs('admin.banners.*') ? 'active' : '' }}">
+                                <svg class="w-4 h-4 {{ request()->routeIs('admin.banners.*') ? 'text-white' : 'text-sky-500' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                                </svg>
+                                <span>Banner &amp; Quảng cáo</span>
+                            </a>
+                            <a href="{{ route('admin.marketing.campaigns.index') }}" class="admin-nav-link {{ request()->routeIs('admin.marketing.campaigns.*') ? 'active' : '' }}">
+                                <svg class="w-4 h-4 {{ request()->routeIs('admin.marketing.campaigns.*') ? 'text-white' : 'text-rose-500' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                                </svg>
+                                <span>Chiến dịch Hot Sale</span>
+                            </a>
+                            <a href="{{ route('admin.marketing.homepage.index') }}" class="admin-nav-link {{ request()->routeIs('admin.marketing.homepage.*') ? 'active' : '' }}">
+                                <svg class="w-4 h-4 {{ request()->routeIs('admin.marketing.homepage.*') ? 'text-white' : 'text-violet-500' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z"/>
+                                </svg>
+                                <span>Bố cục &amp; Lối tắt</span>
+                            </a>
+                        @endif
+
                     </div>
                 @endif
 

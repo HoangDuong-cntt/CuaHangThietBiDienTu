@@ -17,19 +17,54 @@
             @endif
         </nav>
 
-        <div class="bg-[#F5F7FA] rounded-3xl p-8 sm:p-10 border border-slate-200/60 relative overflow-hidden shadow-2xs">
-            <div class="relative z-10 max-w-2xl space-y-2">
-                <span class="text-blue-600 font-bold text-[11px] uppercase tracking-wider block">
-                    CÔNG NGHỆ TINH GỌN &bull; TRẢI NGHIỆM TRỌN VẸN
-                </span>
-                <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-                    Hệ Thống Thiết Bị Thông Minh D&D.
-                </h1>
-                <p class="text-xs sm:text-sm text-slate-500 leading-relaxed font-normal">
-                    Khám phá thiết bị công nghệ chính hãng từ Apple, Asus, Dell, MSI, Lenovo, Samsung, Xiaomi. Sử dụng bộ lọc thông số sâu và trợ lý AI để chọn máy ưng ý nhất!
-                </p>
+        @if(isset($categoryShopBanners) && $categoryShopBanners->isNotEmpty())
+            <div class="grid grid-cols-1 {{ $categoryShopBanners->count() > 1 ? 'md:grid-cols-2' : '' }} gap-4 mb-2">
+                @foreach($categoryShopBanners as $catBanner)
+                    <a href="{{ ! empty($catBanner->link_url) ? route('banners.go', $catBanner) : '#' }}"
+                       @if($catBanner->open_in_new_tab) target="_blank" rel="noopener noreferrer" @endif
+                       data-banner-impression="{{ $catBanner->id }}"
+                       class="group relative rounded-3xl overflow-hidden border border-slate-200/80 bg-slate-900 shadow-sm aspect-[21/7] block">
+                        <picture class="block w-full h-full">
+                            @if(! empty($catBanner->mobile_image_url))
+                                <source media="(max-width: 639px)" srcset="{{ $catBanner->mobile_image_url }}">
+                            @endif
+                            <img src="{{ $catBanner->image_url }}"
+                                 alt="{{ $catBanner->alt_text ?: $catBanner->title }}"
+                                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                                 onerror="this.src='/images/placeholder.svg'">
+                        </picture>
+                        @if($catBanner->show_overlay)
+                            <div class="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-900/55 to-transparent"></div>
+                            <div class="absolute inset-0 p-6 sm:p-8 flex flex-col justify-center max-w-xl space-y-2">
+                                @if(! empty($catBanner->badge_text))
+                                    <span class="px-2.5 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-bold uppercase tracking-wider w-fit">
+                                        {{ $catBanner->badge_text }}
+                                    </span>
+                                @endif
+                                <h1 class="text-xl sm:text-2xl font-black text-white leading-snug">{{ $catBanner->title }}</h1>
+                                @if(! empty($catBanner->subtitle))
+                                    <p class="text-xs sm:text-sm text-slate-200 line-clamp-2">{{ $catBanner->subtitle }}</p>
+                                @endif
+                            </div>
+                        @endif
+                    </a>
+                @endforeach
             </div>
-        </div>
+        @else
+            <div class="bg-[#F5F7FA] rounded-3xl p-8 sm:p-10 border border-slate-200/60 relative overflow-hidden shadow-2xs">
+                <div class="relative z-10 max-w-2xl space-y-2">
+                    <span class="text-blue-600 font-bold text-[11px] uppercase tracking-wider block">
+                        CÔNG NGHỆ TINH GỌN &bull; TRẢI NGHIỆM TRỌN VẸN
+                    </span>
+                    <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                        Hệ Thống Thiết Bị Thông Minh D&D.
+                    </h1>
+                    <p class="text-xs sm:text-sm text-slate-500 leading-relaxed font-normal">
+                        Khám phá thiết bị công nghệ chính hãng từ Apple, Asus, Dell, MSI, Lenovo, Samsung, Xiaomi. Sử dụng bộ lọc thông số sâu và trợ lý AI để chọn máy ưng ý nhất!
+                    </p>
+                </div>
+            </div>
+        @endif
     </div>
 
     <!-- MAIN SHOP LAYOUT: SIDEBAR + PRODUCT GRID -->
@@ -420,6 +455,7 @@
                         class="px-3 py-1.5 bg-slate-50 hover:bg-slate-100 rounded-xl border border-slate-200 text-slate-700 text-xs font-semibold focus:outline-hidden focus:border-blue-500 cursor-pointer shadow-2xs"
                     >
                         <option value="newest" {{ request('sort', 'newest') === 'newest' ? 'selected' : '' }}>Mới nhất</option>
+                        <option value="sale" {{ request('sort') === 'sale' ? 'selected' : '' }}>Ưu đãi / Giảm sâu nhất</option>
                         <option value="price_asc" {{ request('sort') === 'price_asc' ? 'selected' : '' }}>Giá: Thấp đến Cao</option>
                         <option value="price_desc" {{ request('sort') === 'price_desc' ? 'selected' : '' }}>Giá: Cao đến Thấp</option>
                         <option value="bestseller" {{ request('sort') === 'bestseller' ? 'selected' : '' }}>Bán chạy nhất</option>

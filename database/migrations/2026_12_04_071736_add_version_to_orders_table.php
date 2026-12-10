@@ -11,9 +11,11 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('orders', function (Blueprint $table) {
-            $table->unsignedInteger('version')->default(1)->after('payment_status');
-        });
+        if (! Schema::hasColumn('orders', 'version')) {
+            Schema::table('orders', function (Blueprint $table): void {
+                $table->unsignedInteger('version')->default(1)->after('payment_status');
+            });
+        }
     }
 
     /**
@@ -21,8 +23,10 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('orders', function (Blueprint $table) {
-            $table->dropColumn('version');
-        });
+        if (Schema::hasColumn('orders', 'version')) {
+            Schema::table('orders', function (Blueprint $table): void {
+                $table->dropColumn('version');
+            });
+        }
     }
 };

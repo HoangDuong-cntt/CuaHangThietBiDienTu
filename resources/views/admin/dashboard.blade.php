@@ -282,13 +282,31 @@
                         @endif
 
                         @if(auth()->user()->hasPermission('manage_reviews') || auth()->user()->hasPermission('manage_banners'))
-                            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                                 <div class="font-bold text-yellow-700 flex items-center gap-2">
                                     <span>⭐</span> Đánh giá &amp; Banners
                                 </div>
                                 <p class="text-[11px] text-slate-500">
                                     Kiểm duyệt phản hồi của khách hàng và điều chỉnh slider banner trang chủ.
                                 </p>
+                                <div class="flex flex-wrap items-center gap-2 pt-0.5">
+                                    @if(auth()->user()->hasPermission('manage_reviews'))
+                                        <a href="{{ route('admin.reviews.index') }}" class="text-[11px] font-semibold text-blue-600 hover:text-blue-700">
+                                            Quản lý Đánh giá &rarr;
+                                        </a>
+                                    @endif
+                                    @if(auth()->user()->hasPermission('manage_banners'))
+                                        <a href="{{ route('admin.banners.index') }}" class="text-[11px] font-semibold text-sky-600 hover:text-sky-700">
+                                            Quản lý Banner &rarr;
+                                        </a>
+                                        <a href="{{ route('admin.marketing.campaigns.index') }}" class="text-[11px] font-semibold text-rose-600 hover:text-rose-700">
+                                            Chiến dịch Hot Sale &rarr;
+                                        </a>
+                                        <a href="{{ route('admin.marketing.homepage.index') }}" class="text-[11px] font-semibold text-violet-600 hover:text-violet-700">
+                                            Bố cục Trang chủ &rarr;
+                                        </a>
+                                    @endif
+                                </div>
                             </div>
                         @endif
                     </div>

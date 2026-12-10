@@ -13,20 +13,28 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('orders', function (Blueprint $table): void {
-            $table->timestamp('completed_at')->nullable()->after('delivered_at');
-            $table->decimal('loyalty_discount_amount', 15, 2)->default(0)->after('discount_amount');
+            if (! Schema::hasColumn('orders', 'completed_at')) {
+                $table->timestamp('completed_at')->nullable()->after('delivered_at');
+            }
+
+            if (! Schema::hasColumn('orders', 'loyalty_discount_amount')) {
+                $table->decimal('loyalty_discount_amount', 15, 2)->default(0)->after('discount_amount');
+            }
         });
 
-        Schema::table('loyalty_point_transactions', function (Blueprint $table): void {
-            $table->foreignId('source_transaction_id')
-                ->nullable()
-                ->after('order_id')
-                ->constrained('loyalty_point_transactions')
-                ->nullOnDelete();
-        });
+        if (! Schema::hasColumn('loyalty_point_transactions', 'source_transaction_id')) {
+            Schema::table('loyalty_point_transactions', function (Blueprint $table): void {
+                $table->foreignId('source_transaction_id')
+                    ->nullable()
+                    ->after('order_id')
+                    ->constrained('loyalty_point_transactions')
+                    ->nullOnDelete();
+            });
+        }
 
         DB::table('orders')
             ->where('status', 'completed')
+            ->whereNull('completed_at')
             ->orderBy('id')
             ->chunkById(500, function ($orders): void {
                 foreach ($orders as $order) {
@@ -51,12 +59,21 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('loyalty_point_transactions', function (Blueprint $table): void {
-            $table->dropConstrainedForeignId('source_transaction_id');
-        });
+        if (Schema::hasColumn('loyalty_point_transactions', 'source_transaction_id')) {
+            Schema::table('loyalty_point_transactions', function (Blueprint $table): void {
+                $table->dropConstrainedForeignId('source_transaction_id');
+            });
+        }
 
         Schema::table('orders', function (Blueprint $table): void {
-            $table->dropColumn(['completed_at', 'loyalty_discount_amount']);
+            $columns = array_values(array_filter(
+                ['completed_at', 'loyalty_discount_amount'],
+                static fn (string $column): bool => Schema::hasColumn('orders', $column)
+            ));
+
+            if ($columns !== []) {
+                $table->dropColumn($columns);
+            }
         });
     }
 };
