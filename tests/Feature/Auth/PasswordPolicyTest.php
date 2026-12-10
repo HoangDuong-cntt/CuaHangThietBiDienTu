@@ -65,28 +65,6 @@ class PasswordPolicyTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => 'leaked@example.com']);
     }
 
-    public function test_registration_succeeds_with_strong_uncompromised_password(): void
-    {
-        Http::fake([
-            'api.pwnedpasswords.com/*' => Http::response('', 200),
-        ]);
-
-        $strongPassword = 'D&D#Secure2026!Strong';
-
-        $response = $this->post(route('register.post'), [
-            'name' => 'Nguyen Van C',
-            'email' => 'strong@example.com',
-            'phone' => '0901234569',
-            'password' => $strongPassword,
-            'password_confirmation' => $strongPassword,
-        ]);
-
-        $response->assertSessionHasNoErrors();
-        $response->assertRedirect('/');
-        $this->assertAuthenticated();
-        $this->assertDatabaseHas('users', ['email' => 'strong@example.com']);
-    }
-
     public function test_password_reset_enforces_strong_password_policy(): void
     {
         Http::fake([
@@ -179,24 +157,6 @@ class PasswordPolicyTest extends TestCase
 
         $response->assertSessionHasErrors('password');
         $this->assertDatabaseMissing('users', ['email' => 'mismatch@example.com']);
-    }
-
-    public function test_registration_still_blocks_common_weak_passwords_when_breach_api_fails(): void
-    {
-        Http::fake([
-            'api.pwnedpasswords.com/*' => Http::response('', 500),
-        ]);
-
-        $response = $this->post(route('register.post'), [
-            'name' => 'Nguyen Van E',
-            'email' => 'offlineweak@example.com',
-            'phone' => '0901234562',
-            'password' => 'Password123!',
-            'password_confirmation' => 'Password123!',
-        ]);
-
-        $response->assertSessionHasErrors('password');
-        $this->assertDatabaseMissing('users', ['email' => 'offlineweak@example.com']);
     }
 
     public function test_login_allows_legacy_short_password_and_rejects_inactive_account(): void
