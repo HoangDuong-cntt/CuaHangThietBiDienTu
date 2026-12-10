@@ -36,8 +36,8 @@
         'cta_url' => route('shop.index', ['category' => 'dien-thoai']),
         'price' => '21.990.000đ',
         'note' => 'Thu cũ đổi mới trợ giá cao • Bảo hành chính hãng 12 tháng',
-        'image' => asset('images/catalog/phone-flagship.jpg'),
-        'alt' => 'Điện thoại thông minh chính hãng tại D&D.',
+        'image' => asset('images/catalog/iphone-18-pro-max-hero.jpg'),
+        'alt' => 'iPhone 18 Pro Max chính hãng tại D&D.',
         ],
         [
         'key' => 'keyboard',
@@ -129,7 +129,7 @@
                         @foreach($heroSlides as $idx => $slide)
                         <button
                             type="button"
-                            onclick="window.goToHeroSlide({ $idx })"
+                            onclick="window.goToHeroSlide({{ $idx }})"
                             data-hero-dot="{{ $idx }}"
                             class="hero-slide-pill px-3.5 py-1.5 rounded-full text-[11px] font-bold transition-all cursor-pointer {{ $idx === 0 ? 'bg-slate-900 text-white shadow-xs' : 'bg-white/80 hover:bg-white text-slate-600 border border-slate-200/80' }}">
                             {{ $slide['label'] }}
@@ -567,88 +567,151 @@
     </section>
 
     <!-- ==================== 6. MỘT CHÚT CẢM HỨNG CÔNG NGHỆ (GÓC CÔNG NGHỆ) ==================== -->
+    <!-- ==================== 6. MỘT CHÚT CẢM HỨNG CÔNG NGHỆ (SLIDER TIN TỨC API + GÓC CÔNG NGHỆ) ==================== -->
     <section id="tech-corner" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
-            <div>
-                <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Một chút cảm hứng công nghệ.</h2>
-                <p class="text-xs text-slate-400">Gợi ý hữu ích để bạn chọn đúng và dùng thích hơn.</p>
+            <div class="space-y-1.5">
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Một chút cảm hứng công nghệ.</h2>
+                    <span id="tech-news-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-100 text-[10px] font-bold text-blue-600">
+                        <span class="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse"></span>
+                        <span>Đang tải tin mới...</span>
+                    </span>
+                </div>
+                <p class="text-xs text-slate-400">Tin tức công nghệ mới nhất cập nhật từ API và gợi ý hữu ích giúp bạn chọn đúng, dùng thích hơn.</p>
             </div>
-            <a href="{{ route('tech-corner.index') }}" class="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1 group">
-                <span>Khám phá góc công nghệ</span>
-                <span class="text-xs group-hover:translate-x-0.5 transition-transform">&nearr;</span>
-            </a>
+
+            <div class="flex items-center justify-between sm:justify-end gap-3">
+                <div class="flex items-center gap-1.5">
+                    <button
+                        type="button"
+                        id="tech-news-prev"
+                        onclick="window.prevTechNewsSlide && window.prevTechNewsSlide()"
+                        class="w-9 h-9 rounded-full bg-white border border-slate-200 hover:border-blue-300 hover:bg-blue-50 text-slate-600 hover:text-blue-600 flex items-center justify-center transition-all shadow-2xs cursor-pointer"
+                        aria-label="Tin công nghệ trước">
+                        <i class="fa-solid fa-chevron-left text-xs"></i>
+                    </button>
+                    <button
+                        type="button"
+                        id="tech-news-next"
+                        onclick="window.nextTechNewsSlide && window.nextTechNewsSlide()"
+                        class="w-9 h-9 rounded-full bg-white border border-slate-200 hover:border-blue-300 hover:bg-blue-50 text-slate-600 hover:text-blue-600 flex items-center justify-center transition-all shadow-2xs cursor-pointer"
+                        aria-label="Tin công nghệ tiếp theo">
+                        <i class="fa-solid fa-chevron-right text-xs"></i>
+                    </button>
+                </div>
+
+                <a href="{{ route('tech-corner.index') }}" class="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1 group whitespace-nowrap pl-1">
+                    <span>Khám phá góc công nghệ</span>
+                    <span class="text-xs group-hover:translate-x-0.5 transition-transform">&nearr;</span>
+                </a>
+            </div>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <!-- Article 1: Gọn một góc bàn -->
-            <a href="{{ route('tech-corner.show', 'minimalist-workspace') }}" class="tilt-card rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-md transition-all group block" data-tilt>
-                <div class="h-48 bg-[#F8FAFC] overflow-hidden relative">
-                    <img
-                        src="{{ asset('images/blog-workspace.jpg') }}"
-                        alt="Gọn một góc bàn. Rộng một khoảng sáng tạo."
-                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
-                        onerror="this.src='/images/placeholder.svg'">
+        <div id="tech-news-slider" class="relative overflow-hidden py-1">
+            <div id="tech-news-track" class="flex transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] -mx-3 will-change-transform">
+                <!-- Article 1: Gọn một góc bàn -->
+                <div class="tech-news-slide w-full sm:w-1/2 lg:w-1/3 shrink-0 px-3" data-curated-slide="true">
+                    <a href="{{ route('tech-corner.show', 'minimalist-workspace') }}" class="tilt-card rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-md transition-all group flex flex-col h-full" data-tilt>
+                        <div class="h-48 bg-[#F8FAFC] overflow-hidden relative shrink-0">
+                            <img
+                                src="{{ asset('images/blog-workspace.jpg') }}"
+                                alt="Gọn một góc bàn. Rộng một khoảng sáng tạo."
+                                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                                onerror="this.src='/images/placeholder.svg'">
+                            <span class="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-white/90 backdrop-blur-xs text-[10px] font-bold text-slate-700 border border-slate-200/80 shadow-2xs">
+                                Góc công nghệ D&amp;D
+                            </span>
+                        </div>
+                        <div class="p-5 flex-1 flex flex-col justify-between gap-3">
+                            <div class="space-y-2">
+                                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                                    GÓC LÀM VIỆC
+                                </span>
+                                <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors leading-snug line-clamp-2">
+                                    Gọn một góc bàn. Rộng một khoảng sáng tạo.
+                                </h3>
+                                <p class="text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                                    Cách sắp xếp lại bàn làm việc tối giản với màn hình rời, bàn phím không dây và ánh sáng dịu.
+                                </p>
+                            </div>
+                            <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-400 font-medium flex items-center justify-between">
+                                <span>5 phút đọc &bull; Cảm hứng mỗi ngày</span>
+                                <span>&nearr;</span>
+                            </div>
+                        </div>
+                    </a>
                 </div>
-                <div class="p-5 space-y-2">
-                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                        GÓC LÀM VIỆC
-                    </span>
-                    <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors leading-snug">
-                        Gọn một góc bàn.<br>Rộng một khoảng sáng tạo.
-                    </h3>
-                    <div class="pt-2 text-[11px] text-slate-400 font-medium flex items-center justify-between">
-                        <span>5 phút đọc &bull; Cảm hứng mỗi ngày</span>
-                        <span>&nearr;</span>
-                    </div>
-                </div>
-            </a>
 
-            <!-- Article 2: Chọn máy tính đầu tiên -->
-            <a href="{{ route('tech-corner.show', 'choosing-your-first-computer') }}" class="tilt-card rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-md transition-all group block" data-tilt>
-                <div class="h-48 bg-[#F8FAFC] overflow-hidden relative">
-                    <img
-                        src="{{ asset('images/blog-first-laptop.jpg') }}"
-                        alt="Chọn máy tính đầu tiên: Bắt đầu từ điều bạn cần."
-                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
-                        onerror="this.src='/images/placeholder.svg'">
+                <!-- Article 2: Chọn máy tính đầu tiên -->
+                <div class="tech-news-slide w-full sm:w-1/2 lg:w-1/3 shrink-0 px-3" data-curated-slide="true">
+                    <a href="{{ route('tech-corner.show', 'choosing-your-first-computer') }}" class="tilt-card rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-md transition-all group flex flex-col h-full" data-tilt>
+                        <div class="h-48 bg-[#F8FAFC] overflow-hidden relative shrink-0">
+                            <img
+                                src="{{ asset('images/blog-first-laptop.jpg') }}"
+                                alt="Chọn máy tính đầu tiên: Bắt đầu từ điều bạn cần."
+                                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                                onerror="this.src='/images/placeholder.svg'">
+                            <span class="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-white/90 backdrop-blur-xs text-[10px] font-bold text-slate-700 border border-slate-200/80 shadow-2xs">
+                                Góc công nghệ D&amp;D
+                            </span>
+                        </div>
+                        <div class="p-5 flex-1 flex flex-col justify-between gap-3">
+                            <div class="space-y-2">
+                                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                                    TƯ VẤN CHỌN MUA
+                                </span>
+                                <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors leading-snug line-clamp-2">
+                                    Chọn máy tính đầu tiên: Bắt đầu từ điều bạn cần.
+                                </h3>
+                                <p class="text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                                    Xác định đúng nhu cầu học tập, di chuyển hay đồ họa để chọn đúng máy ngay từ đầu.
+                                </p>
+                            </div>
+                            <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-400 font-medium flex items-center justify-between">
+                                <span>7 phút đọc &bull; Hướng dẫn chọn mua</span>
+                                <span>&nearr;</span>
+                            </div>
+                        </div>
+                    </a>
                 </div>
-                <div class="p-5 space-y-2">
-                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                        TƯ VẤN CHỌN MUA
-                    </span>
-                    <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors leading-snug">
-                        Chọn máy tính đầu tiên:<br>Bắt đầu từ điều bạn cần.
-                    </h3>
-                    <div class="pt-2 text-[11px] text-slate-400 font-medium flex items-center justify-between">
-                        <span>7 phút đọc &bull; Hướng dẫn chọn mua</span>
-                        <span>&nearr;</span>
-                    </div>
-                </div>
-            </a>
 
-            <!-- Article 3: Pin bền hơn -->
-            <a href="{{ route('tech-corner.show', 'everyday-battery-care') }}" class="tilt-card rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-md transition-all group block" data-tilt>
-                <div class="h-48 bg-[#F8FAFC] overflow-hidden relative">
-                    <img
-                        src="{{ asset('images/blog-battery-habits.jpg') }}"
-                        alt="Pin bền hơn từ những thói quen nhỏ mỗi ngày."
-                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
-                        onerror="this.src='/images/placeholder.svg'">
+                <!-- Article 3: Pin bền hơn -->
+                <div class="tech-news-slide w-full sm:w-1/2 lg:w-1/3 shrink-0 px-3" data-curated-slide="true">
+                    <a href="{{ route('tech-corner.show', 'everyday-battery-care') }}" class="tilt-card rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-md transition-all group flex flex-col h-full" data-tilt>
+                        <div class="h-48 bg-[#F8FAFC] overflow-hidden relative shrink-0">
+                            <img
+                                src="{{ asset('images/blog-battery-habits.jpg') }}"
+                                alt="Pin bền hơn từ những thói quen nhỏ mỗi ngày."
+                                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                                onerror="this.src='/images/placeholder.svg'">
+                            <span class="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-white/90 backdrop-blur-xs text-[10px] font-bold text-slate-700 border border-slate-200/80 shadow-2xs">
+                                Góc công nghệ D&amp;D
+                            </span>
+                        </div>
+                        <div class="p-5 flex-1 flex flex-col justify-between gap-3">
+                            <div class="space-y-2">
+                                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                                    MẸO HAY MỖI NGÀY
+                                </span>
+                                <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors leading-snug line-clamp-2">
+                                    Pin bền hơn từ những thói quen nhỏ mỗi ngày.
+                                </h3>
+                                <p class="text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                                    Những mẹo sạc và bảo vệ pin đơn giản giúp thiết bị duy trì hiệu năng lâu dài.
+                                </p>
+                            </div>
+                            <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-400 font-medium flex items-center justify-between">
+                                <span>4 phút đọc &bull; Sử dụng thông minh</span>
+                                <span>&nearr;</span>
+                            </div>
+                        </div>
+                    </a>
                 </div>
-                <div class="p-5 space-y-2">
-                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                        MẸO HAY MỖI NGÀY
-                    </span>
-                    <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors leading-snug">
-                        Pin bền hơn từ những<br>thói quen nhỏ mỗi ngày.
-                    </h3>
-                    <div class="pt-2 text-[11px] text-slate-400 font-medium flex items-center justify-between">
-                        <span>4 phút đọc &bull; Sử dụng thông minh</span>
-                        <span>&nearr;</span>
-                    </div>
-                </div>
-            </a>
+            </div>
         </div>
+
+        <div id="tech-news-dots" class="flex items-center justify-center gap-2 mt-5" role="tablist" aria-label="Trang tin công nghệ"></div>
     </section>
 
     <!-- ==================== 7. ĐIỀU HAY TIẾP THEO, GỬI RIÊNG BẠN (NEWSLETTER) ==================== -->
@@ -816,6 +879,226 @@
         startAutoplay();
     })();
 
+    // ==================== TECH NEWS API CAROUSEL SLIDER ====================
+    (function initTechNewsSlider() {
+        const slider = document.getElementById('tech-news-slider');
+        const track = document.getElementById('tech-news-track');
+        const dotsWrap = document.getElementById('tech-news-dots');
+        const badgeEl = document.getElementById('tech-news-badge');
+        if (!slider || !track) return;
+
+        const esc = window.escapeHtml || ((val) => String(val ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m])));
+        const isSafeUrl = (u) => typeof u === 'string' && (/^https?:\/\//i.test(u) || u.startsWith('/'));
+
+        let currentIndex = 0;
+        let autoplayTimer = null;
+
+        function getPerView() {
+            const w = window.innerWidth;
+            if (w >= 1024) return 3;
+            if (w >= 640) return 2;
+            return 1;
+        }
+
+        function getSlideCount() {
+            return track.querySelectorAll('.tech-news-slide').length;
+        }
+
+        function getMaxIndex() {
+            return Math.max(0, getSlideCount() - getPerView());
+        }
+
+        function renderDots() {
+            if (!dotsWrap) return;
+            const perView = getPerView();
+            const total = getSlideCount();
+            const pages = Math.max(1, Math.ceil(total / perView));
+            const maxIdx = getMaxIndex();
+
+            if (pages <= 1) {
+                dotsWrap.innerHTML = '';
+                return;
+            }
+
+            const activePage = currentIndex >= maxIdx ? pages - 1 : Math.floor(currentIndex / perView);
+
+            dotsWrap.innerHTML = Array.from({ length: pages }, (_, p) => {
+                const isActive = p === activePage;
+                return `<button type="button" data-tech-page="${p}" aria-label="Trang tin ${p + 1}" class="h-2 rounded-full transition-all cursor-pointer ${isActive ? 'w-6 bg-blue-600' : 'w-2 bg-slate-300 hover:bg-slate-400'}"></button>`;
+            }).join('');
+
+            dotsWrap.querySelectorAll('[data-tech-page]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const page = parseInt(btn.getAttribute('data-tech-page'), 10) || 0;
+                    goTo(Math.min(page * getPerView(), getMaxIndex()), true);
+                });
+            });
+        }
+
+        function updatePosition() {
+            const perView = getPerView();
+            const maxIdx = getMaxIndex();
+            if (currentIndex > maxIdx) {
+                currentIndex = maxIdx;
+            }
+            const shiftPct = (currentIndex * 100) / perView;
+            track.style.transform = `translate3d(-${shiftPct}%, 0, 0)`;
+            renderDots();
+        }
+
+        function goTo(index, resetTimer = true) {
+            const maxIdx = getMaxIndex();
+            if (maxIdx <= 0) {
+                currentIndex = 0;
+                updatePosition();
+                return;
+            }
+            if (index > maxIdx) {
+                currentIndex = 0;
+            } else if (index < 0) {
+                currentIndex = maxIdx;
+            } else {
+                currentIndex = index;
+            }
+            updatePosition();
+            if (resetTimer) {
+                startNewsAutoplay();
+            }
+        }
+
+        function stopNewsAutoplay() {
+            if (autoplayTimer) {
+                clearInterval(autoplayTimer);
+                autoplayTimer = null;
+            }
+        }
+
+        function startNewsAutoplay() {
+            stopNewsAutoplay();
+            if (getMaxIndex() <= 0 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                return;
+            }
+            autoplayTimer = setInterval(() => {
+                goTo(currentIndex + 1, false);
+            }, 5500);
+        }
+
+        window.nextTechNewsSlide = () => goTo(currentIndex + 1, true);
+        window.prevTechNewsSlide = () => goTo(currentIndex - 1, true);
+
+        slider.addEventListener('mouseenter', stopNewsAutoplay);
+        slider.addEventListener('mouseleave', startNewsAutoplay);
+
+        let touchStartX = 0;
+        slider.addEventListener('touchstart', (e) => {
+            touchStartX = e.changedTouches[0]?.screenX || 0;
+            stopNewsAutoplay();
+        }, { passive: true });
+        slider.addEventListener('touchend', (e) => {
+            const diff = touchStartX - (e.changedTouches[0]?.screenX || 0);
+            if (Math.abs(diff) > 45) {
+                if (diff > 0) {
+                    window.nextTechNewsSlide();
+                } else {
+                    window.prevTechNewsSlide();
+                }
+            } else {
+                startNewsAutoplay();
+            }
+        }, { passive: true });
+
+        window.addEventListener('resize', updatePosition);
+
+        function buildNewsSlideHtml(item) {
+            const safeUrl = isSafeUrl(item.url) ? esc(item.url) : '#tech-corner';
+            const safeImg = isSafeUrl(item.image) ? esc(item.image) : '/images/blog-workspace.jpg';
+            const safeTitle = esc(item.title);
+            const safeExcerpt = esc(item.excerpt);
+            const safeCategory = esc(item.category_label || 'TIN CÔNG NGHỆ');
+            const safeSource = esc(item.source || 'Tin công nghệ');
+            const safeDate = esc(item.published_at || 'Vừa cập nhật');
+            const externalAttrs = item.is_external ? ' target="_blank" rel="noopener noreferrer"' : '';
+
+            return `
+                <div class="tech-news-slide w-full sm:w-1/2 lg:w-1/3 shrink-0 px-3">
+                    <a href="${safeUrl}"${externalAttrs} class="tilt-card rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-md transition-all group flex flex-col h-full" data-tilt>
+                        <div class="h-48 bg-[#F8FAFC] overflow-hidden relative shrink-0">
+                            <img
+                                src="${safeImg}"
+                                alt="${safeTitle}"
+                                loading="lazy"
+                                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                                onerror="this.src='/images/blog-workspace.jpg'">
+                            <span class="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-slate-900/80 backdrop-blur-xs text-[10px] font-bold text-white shadow-2xs">
+                                ${safeSource}
+                            </span>
+                        </div>
+                        <div class="p-5 flex-1 flex flex-col justify-between gap-3">
+                            <div class="space-y-2">
+                                <span class="text-[10px] font-bold text-blue-600/85 uppercase tracking-wider block">
+                                    ${safeCategory}
+                                </span>
+                                <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors leading-snug line-clamp-2">
+                                    ${safeTitle}
+                                </h3>
+                                <p class="text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                                    ${safeExcerpt}
+                                </p>
+                            </div>
+                            <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-400 font-medium flex items-center justify-between">
+                                <span>${safeDate}</span>
+                                <span>&nearr;</span>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+            `;
+        }
+
+        // Render initial dots for SSR slides, then hydrate live Tech News API
+        updatePosition();
+
+        fetch('/api/tech-news?limit=9', {
+            headers: { Accept: 'application/json' },
+        })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+                if (!data || !data.success || !Array.isArray(data.items) || data.items.length === 0) {
+                    if (badgeEl) {
+                        badgeEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span><span>Góc công nghệ D&amp;D</span>';
+                    }
+                    return;
+                }
+
+                if (data.source === 'live') {
+                    const liveHtml = data.items.map(buildNewsSlideHtml).join('');
+                    const curatedNodes = Array.from(track.querySelectorAll('[data-curated-slide="true"]'));
+                    const curatedHtml = curatedNodes.map((el) => el.outerHTML).join('');
+                    track.innerHTML = liveHtml + curatedHtml;
+
+                    if (badgeEl) {
+                        const firstSource = esc(data.items[0]?.source || 'API Tin công nghệ');
+                        badgeEl.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-[10px] font-bold text-emerald-700';
+                        badgeEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span><span>Live • ${firstSource}</span>`;
+                    }
+                } else if (badgeEl) {
+                    badgeEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span><span>Góc công nghệ D&amp;D</span>';
+                }
+
+                currentIndex = 0;
+                updatePosition();
+                startNewsAutoplay();
+                if (window.initTiltEffects) {
+                    window.initTiltEffects();
+                }
+            })
+            .catch(() => {
+                if (badgeEl) {
+                    badgeEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span><span>Góc công nghệ D&amp;D</span>';
+                }
+            });
+    })();
+
     // ==================== FEATURED PRODUCTS TAB SWITCHER ====================
     async function switchFeaturedTab(tabName, btn) {
         // 1. Cập nhật giao diện nút tab
@@ -940,6 +1223,9 @@
             // Re-bind 3D tilt effects
             if (window.initTiltEffects) window.initTiltEffects();
         }
+    } catch (e) {
+        console.error('Lỗi khi chuyển tab sản phẩm:', e);
+    }
     }
 </script>
 @endpush
