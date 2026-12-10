@@ -126,7 +126,7 @@ class BannerSeeder extends Seeder
                 'badge_text' => 'THU CŨ',
                 'subtitle' => 'Định giá nhanh 5 phút, lên đời Flagship mới.',
                 'image_url' => '/images/catalog/phone-flagship.jpg',
-                'link_url' => '/shop?category=dien-thoai',
+                'link_url' => '/thu-cu-doi-moi',
                 'cta_text' => 'Lên đời ngay',
                 'sort_order' => 2,
                 'show_overlay' => true,

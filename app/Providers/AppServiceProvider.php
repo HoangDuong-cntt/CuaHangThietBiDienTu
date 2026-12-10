@@ -15,6 +15,7 @@ use App\Support\PasswordPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
@@ -54,10 +55,32 @@ class AppServiceProvider extends ServiceProvider
                 $cartCount = (int) $request->attributes->get('resolved_cart_count', 0);
             }
 
+            if (! $request->attributes->has('resolved_header_notifications')) {
+                $unreadCount = 0;
+                $recentNotifications = collect();
+                $authUser = $request->user();
+
+                if ($authUser !== null && Schema::hasTable('notifications')) {
+                    $unreadCount = $authUser->unreadNotifications()->count();
+                    $recentNotifications = $authUser->notifications()->latest()->limit(8)->get();
+                }
+
+                $request->attributes->set('resolved_header_notifications', [
+                    'unread' => $unreadCount,
+                    'recent' => $recentNotifications,
+                ]);
+            }
+            $headerNotifs = (array) $request->attributes->get('resolved_header_notifications', [
+                'unread' => 0,
+                'recent' => collect(),
+            ]);
+
             $view->with([
                 'cartCount' => $cartCount,
                 'wishlistProductIds' => $wishlistProductIds,
                 'wishlistCount' => count($wishlistProductIds),
+                'headerUnreadNotificationsCount' => (int) ($headerNotifs['unread'] ?? 0),
+                'headerRecentNotifications' => $headerNotifs['recent'] ?? collect(),
             ]);
         });
 

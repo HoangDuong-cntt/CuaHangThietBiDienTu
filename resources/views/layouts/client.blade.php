@@ -174,6 +174,109 @@
                         <span class="hidden sm:inline">Tư vấn</span>
                     </button>
 
+                    @auth
+                        <!-- Notification Bell Popover -->
+                        @php
+                            $unreadNotifCount = (int) ($headerUnreadNotificationsCount ?? 0);
+                            $recentNotifs = $headerRecentNotifications ?? collect();
+                        @endphp
+                        <div class="relative" id="notif-menu-wrapper">
+                            <button
+                                type="button"
+                                id="notif-menu-btn"
+                                onclick="toggleNotifDropdown()"
+                                class="relative w-10 h-10 rounded-full hover:bg-slate-100 text-slate-600 hover:text-blue-600 transition-colors flex items-center justify-center cursor-pointer"
+                                title="Thông báo"
+                                aria-label="Thông báo"
+                            >
+                                <i class="{{ $unreadNotifCount > 0 ? 'fa-solid fa-bell text-slate-800' : 'fa-regular fa-bell' }} text-lg"></i>
+                                <span id="header-notif-badge"
+                                      class="{{ $unreadNotifCount > 0 ? '' : 'hidden' }} absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-extrabold leading-none flex items-center justify-center ring-2 ring-white tabular-nums">
+                                    {{ $unreadNotifCount > 99 ? '99+' : $unreadNotifCount }}
+                                </span>
+                            </button>
+
+                            <div id="notif-dropdown"
+                                 class="hidden absolute right-0 top-full mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200/80 z-50 overflow-hidden">
+                                <div class="px-4 py-3 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-sm font-extrabold text-slate-900">Thông báo</span>
+                                        <span id="header-notif-subtitle"
+                                              class="{{ $unreadNotifCount > 0 ? '' : 'hidden' }} px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">
+                                            {{ $unreadNotifCount }} chưa đọc
+                                        </span>
+                                    </div>
+                                    <button type="button"
+                                            id="header-notif-read-all-btn"
+                                            onclick="markAllHeaderNotifsRead()"
+                                            class="{{ $unreadNotifCount > 0 ? '' : 'hidden' }} text-[11px] font-semibold text-blue-600 hover:text-blue-800 hover:underline cursor-pointer">
+                                        Đọc tất cả
+                                    </button>
+                                </div>
+
+                                <div id="header-notif-list" class="max-h-96 overflow-y-auto divide-y divide-slate-100">
+                                    @forelse($recentNotifs as $notif)
+                                        @php
+                                            $data = is_array($notif->data) ? $notif->data : [];
+                                            $isUnread = $notif->read_at === null;
+                                            $notifType = (string) ($data['type'] ?? '');
+                                            $targetUrl = (string) ($data['url'] ?? (isset($data['reminder_type']) ? route('service-requests.create') : route('notifications.index')));
+                                            $iconBg = $notifType === 'trade_in'
+                                                ? 'bg-blue-100 text-blue-600'
+                                                : (isset($data['reminder_type']) ? 'bg-amber-100 text-amber-600' : 'bg-slate-100 text-slate-600');
+                                            $iconClass = $notifType === 'trade_in'
+                                                ? 'fa-solid fa-arrows-rotate'
+                                                : (isset($data['reminder_type']) ? 'fa-solid fa-screwdriver-wrench' : 'fa-regular fa-bell');
+                                        @endphp
+                                        <a href="{{ $targetUrl }}"
+                                           data-notif-id="{{ $notif->id }}"
+                                           data-notif-unread="{{ $isUnread ? '1' : '0' }}"
+                                           onclick="return handleHeaderNotifClick(event, this)"
+                                           class="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 transition-colors {{ $isUnread ? 'bg-blue-50/50' : '' }}">
+                                            <span class="w-9 h-9 rounded-full {{ $iconBg }} flex items-center justify-center shrink-0 mt-0.5">
+                                                <i class="{{ $iconClass }} text-xs"></i>
+                                            </span>
+                                            <div class="flex-1 min-w-0">
+                                                <p class="text-xs {{ $isUnread ? 'font-bold text-slate-900' : 'font-semibold text-slate-700' }} leading-snug">
+                                                    {{ $data['title'] ?? 'Thông báo mới' }}
+                                                </p>
+                                                @if(!empty($data['message']))
+                                                    <p class="text-[11px] text-slate-600 mt-0.5 line-clamp-2 leading-relaxed">
+                                                        {{ $data['message'] }}
+                                                    </p>
+                                                @endif
+                                                <p class="text-[10px] {{ $isUnread ? 'text-blue-600 font-semibold' : 'text-slate-400' }} mt-1">
+                                                    {{ $notif->created_at?->diffForHumans() }}
+                                                </p>
+                                            </div>
+                                            <span data-notif-dot
+                                                  class="{{ $isUnread ? '' : 'hidden' }} w-2.5 h-2.5 rounded-full bg-blue-600 shrink-0 mt-2"></span>
+                                        </a>
+                                    @empty
+                                        <div class="px-4 py-10 text-center space-y-2">
+                                            <span class="w-11 h-11 rounded-full bg-slate-100 text-slate-400 inline-flex items-center justify-center">
+                                                <i class="fa-regular fa-bell-slash text-base"></i>
+                                            </span>
+                                            <p class="text-xs font-semibold text-slate-600">Bạn chưa có thông báo nào</p>
+                                            <p class="text-[11px] text-slate-400">Thông báo đơn hàng, thu cũ đổi mới và nhắc lịch bảo trì sẽ hiện tại đây.</p>
+                                        </div>
+                                    @endforelse
+                                </div>
+
+                                <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs">
+                                    <a href="{{ route('maintenance-notification-preferences.edit') }}"
+                                       class="text-[11px] text-slate-500 hover:text-slate-800 font-medium">
+                                        <i class="fa-solid fa-sliders mr-1"></i>Cài đặt
+                                    </a>
+                                    <a href="{{ route('notifications.index') }}"
+                                       class="text-xs font-bold text-blue-600 hover:text-blue-800">
+                                        Xem tất cả thông báo →
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    @endauth
+
                     <!-- Tài khoản Dropdown Menu -->
                     <div class="relative" id="user-menu-wrapper">
                         @guest
@@ -251,10 +354,6 @@
                                     <i class="fa-solid fa-id-card text-blue-600 w-4"></i>
                                     <span>Hồ sơ & Địa chỉ</span>
                                 </a>
-                                <a href="{{ route('notifications.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
-                                    <i class="fa-regular fa-bell text-blue-600 w-4"></i>
-                                    <span>Thông báo</span>
-                                </a>
                                 <a href="{{ route('maintenance-notification-preferences.edit') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
                                     <i class="fa-solid fa-sliders text-slate-500 w-4"></i>
                                     <span>Cài đặt nhắc lịch</span>
@@ -266,6 +365,10 @@
                                 <a href="{{ route('loyalty.show') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
                                     <i class="fa-solid fa-star text-amber-500 w-4"></i>
                                     <span>Hội viên tích điểm</span>
+                                </a>
+                                <a href="{{ route('customer.trade-in.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
+                                    <i class="fa-solid fa-arrows-rotate text-blue-600 w-4"></i>
+                                    <span>Phiếu Thu cũ đổi mới</span>
                                 </a>
                                 <a href="{{ route('warranty.form') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
                                     <i class="fa-solid fa-shield-halved text-amber-500 w-4"></i>
@@ -334,6 +437,9 @@
                     <a href="{{ route('shop.index', ['sort' => 'sale']) }}" class="hover:text-blue-600 font-semibold transition-colors flex items-center gap-1">
                         <span>Ưu đãi hôm nay</span>
                     </a>
+                    <a href="{{ route('trade-in.index') }}" class="hover:text-blue-600 font-semibold transition-colors flex items-center gap-1 {{ request()->routeIs('trade-in.*') ? 'text-blue-600 font-bold' : 'text-slate-600' }}">
+                        <span>Thu cũ đổi mới</span>
+                    </a>
                     <a href="{{ route('tech-corner.index') }}" class="hover:text-blue-600 font-semibold transition-colors flex items-center gap-1 {{ request()->routeIs('tech-corner.*') ? 'text-blue-600 font-bold' : 'text-slate-600' }}">
                         <span>Góc công nghệ</span>
                         <span class="text-xs">&nearr;</span>
@@ -391,6 +497,7 @@
                         <li><a href="{{ route('orders.track.form') }}" class="hover:text-blue-600 transition-colors">Tra cứu đơn hàng</a></li>
                         <li><a href="{{ route('warranty.form') }}" class="hover:text-blue-600 transition-colors">Đổi trả &amp; bảo hành</a></li>
                         <li><a href="{{ auth()->check() ? route('loyalty.show') : route('login') }}" class="hover:text-blue-600 transition-colors">Hội viên tích điểm</a></li>
+                        <li><a href="{{ route('trade-in.index') }}" class="hover:text-blue-600 transition-colors">Thu cũ đổi mới</a></li>
                         <li>
                             <button type="button" onclick="window.SmartTechAI && window.SmartTechAI.openChat()" class="hover:text-blue-600 transition-colors cursor-pointer text-left">
                                 Trợ lý tư vấn cấu hình
@@ -1050,17 +1157,130 @@
         // Toggle User Account Dropdown
         function toggleUserDropdown() {
             const dropdown = document.getElementById('user-dropdown');
+            const notifDropdown = document.getElementById('notif-dropdown');
+            if (notifDropdown) {
+                notifDropdown.classList.add('hidden');
+            }
             if (dropdown) {
                 dropdown.classList.toggle('hidden');
             }
         }
 
-        // Close user dropdown when clicking outside
+        function toggleNotifDropdown() {
+            const notifDropdown = document.getElementById('notif-dropdown');
+            const userDropdown = document.getElementById('user-dropdown');
+            if (userDropdown) {
+                userDropdown.classList.add('hidden');
+            }
+            if (notifDropdown) {
+                notifDropdown.classList.toggle('hidden');
+            }
+        }
+
+        function updateHeaderNotifBadge(count) {
+            const badge = document.getElementById('header-notif-badge');
+            const subtitle = document.getElementById('header-notif-subtitle');
+            const readAllBtn = document.getElementById('header-notif-read-all-btn');
+            const num = Math.max(0, Number(count || 0));
+
+            if (badge) {
+                if (num > 0) {
+                    badge.textContent = num > 99 ? '99+' : String(num);
+                    badge.classList.remove('hidden');
+                } else {
+                    badge.classList.add('hidden');
+                }
+            }
+            if (subtitle) {
+                if (num > 0) {
+                    subtitle.textContent = `${num} chưa đọc`;
+                    subtitle.classList.remove('hidden');
+                } else {
+                    subtitle.classList.add('hidden');
+                }
+            }
+            if (readAllBtn) {
+                readAllBtn.classList.toggle('hidden', num <= 0);
+            }
+        }
+
+        function handleHeaderNotifClick(event, anchor) {
+            const isUnread = anchor.getAttribute('data-notif-unread') === '1';
+            const notifId = anchor.getAttribute('data-notif-id');
+            const href = anchor.getAttribute('href');
+
+            if (!isUnread || !notifId) {
+                return true;
+            }
+
+            event.preventDefault();
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            fetch(`/notifications/${encodeURIComponent(notifId)}/read`, {
+                method: 'PATCH',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                },
+            })
+                .then(res => res.ok ? res.json() : null)
+                .then(data => {
+                    anchor.setAttribute('data-notif-unread', '0');
+                    anchor.classList.remove('bg-blue-50/50');
+                    anchor.querySelector('[data-notif-dot]')?.classList.add('hidden');
+                    if (data && typeof data.unread_count !== 'undefined') {
+                        updateHeaderNotifBadge(data.unread_count);
+                    }
+                })
+                .catch(() => {})
+                .finally(() => {
+                    if (href) {
+                        window.location.href = href;
+                    }
+                });
+
+            return false;
+        }
+
+        function markAllHeaderNotifsRead() {
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            fetch('/notifications/read-all', {
+                method: 'PATCH',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                },
+            })
+                .then(res => res.ok ? res.json() : null)
+                .then(() => {
+                    updateHeaderNotifBadge(0);
+                    document.querySelectorAll('#header-notif-list [data-notif-unread="1"]').forEach(el => {
+                        el.setAttribute('data-notif-unread', '0');
+                        el.classList.remove('bg-blue-50/50');
+                        el.querySelector('[data-notif-dot]')?.classList.add('hidden');
+                    });
+                })
+                .catch(() => {});
+        }
+
+        // Close user & notification dropdowns when clicking outside or pressing Escape
         document.addEventListener('click', function(e) {
             const wrapper = document.getElementById('user-menu-wrapper');
             const dropdown = document.getElementById('user-dropdown');
             if (wrapper && dropdown && !wrapper.contains(e.target)) {
                 dropdown.classList.add('hidden');
+            }
+
+            const notifWrapper = document.getElementById('notif-menu-wrapper');
+            const notifDropdown = document.getElementById('notif-dropdown');
+            if (notifWrapper && notifDropdown && !notifWrapper.contains(e.target)) {
+                notifDropdown.classList.add('hidden');
+            }
+        });
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                document.getElementById('user-dropdown')?.classList.add('hidden');
+                document.getElementById('notif-dropdown')?.classList.add('hidden');
             }
         });
 

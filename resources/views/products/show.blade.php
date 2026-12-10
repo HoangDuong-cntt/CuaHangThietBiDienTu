@@ -374,6 +374,21 @@
                         <span class="text-[10px] font-medium opacity-90">Giao hàng tận nơi hoặc nhận tại cửa hàng</span>
                     </button>
                 </div>
+
+                <!-- Trade-In CTA -->
+                <a href="{{ route('trade-in.index', ['target_product' => $product->id]) }}"
+                   class="w-full mt-2 py-3 px-4 rounded-2xl border border-amber-200 bg-amber-50/80 hover:bg-amber-100/80 text-amber-950 transition-colors flex items-center justify-between gap-3 group">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-arrows-rotate text-xs"></i>
+                        </span>
+                        <div class="text-left">
+                            <p class="text-xs font-extrabold leading-tight">Thu cũ lên đời {{ $product->name }}</p>
+                            <p class="text-[11px] text-amber-800">Định giá nhanh 30 giây · Trợ giá lên đời đến 3.000.000 đ</p>
+                        </div>
+                    </div>
+                    <i class="fa-solid fa-chevron-right text-xs text-amber-700 group-hover:translate-x-0.5 transition-transform"></i>
+                </a>
             </div>
 
             <!-- AI Summary Widget (Phân hệ AI D&D) -->

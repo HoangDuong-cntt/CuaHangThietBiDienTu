@@ -24,6 +24,8 @@ use App\Http\Controllers\Admin\ServiceSlotController;
 use App\Http\Controllers\Admin\SpecificationController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Admin\StoreSettingController;
+use App\Http\Controllers\Admin\TradeInDeviceController as AdminTradeInDeviceController;
+use App\Http\Controllers\Admin\TradeInRequestController as AdminTradeInRequestController;
 use App\Http\Controllers\Admin\WarrantyPolicyController as AdminWarrantyPolicyController;
 use App\Http\Controllers\AiAssistantController;
 use App\Http\Controllers\Api\CouponApiController;
@@ -50,6 +52,7 @@ use App\Http\Controllers\ProductComparisonController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\TechCornerController;
+use App\Http\Controllers\TradeInController;
 use App\Http\Controllers\WarrantyPolicyController;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
@@ -151,6 +154,20 @@ Route::get('/service-requests/track', [ServiceRequestController::class, 'trackin
 Route::post('/service-requests/track', [ServiceRequestController::class, 'track'])
     ->middleware(['antispam', 'throttle:service-request-lookup'])
     ->name('service-requests.track');
+
+// Thu cũ đổi mới (Công khai — hỗ trợ cả khách vãng lai & khách đã đăng nhập)
+Route::prefix('thu-cu-doi-moi')->name('trade-in.')->group(function () {
+    Route::get('/', [TradeInController::class, 'index'])->name('index');
+    Route::post('/estimate', [TradeInController::class, 'estimate'])
+        ->middleware('throttle:catalog-search')
+        ->name('estimate');
+    Route::get('/products/search', [TradeInController::class, 'searchTargetProducts'])
+        ->middleware('throttle:catalog-search')
+        ->name('products.search');
+    Route::post('/', [TradeInController::class, 'store'])
+        ->middleware(['throttle:10,1'])
+        ->name('store');
+});
 Route::get('/payments/vnpay/return', [PaymentController::class, 'returned'])->name('payments.vnpay.return');
 Route::get('/payments/vnpay/ipn', [PaymentController::class, 'ipn'])->name('payments.vnpay.ipn');
 
@@ -248,6 +265,10 @@ Route::middleware('auth')->group(function () {
     Route::put('/maintenance-notification-preferences', [MaintenanceNotificationPreferenceController::class, 'update'])
         ->name('maintenance-notification-preferences.update');
     Route::get('/loyalty', [LoyaltyController::class, 'show'])->name('loyalty.show');
+    Route::get('/tai-khoan/thu-cu-doi-moi', [TradeInController::class, 'customerIndex'])->name('customer.trade-in.index');
+    Route::post('/tai-khoan/thu-cu-doi-moi/{tradeInRequest}/respond', [TradeInController::class, 'customerRespond'])
+        ->whereNumber('tradeInRequest')
+        ->name('customer.trade-in.respond');
 
     // Đánh giá sản phẩm (Thành viên 1 - Verified Purchase)
     Route::post('/reviews', [ReviewController::class, 'store'])
@@ -445,6 +466,25 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
             Route::post('/{video}/toggle-status', [MarketingVideoController::class, 'toggleStatus'])->name('toggle-status');
             Route::delete('/{video}', [MarketingVideoController::class, 'destroy'])->name('destroy');
         });
+    });
+
+    // Quản lý Thu cũ đổi mới (Bảng giá & Duyệt phiếu thẩm định)
+    Route::middleware('permission:manage_trade_in')->prefix('trade-in')->name('trade-in.')->group(function () {
+        Route::get('/devices', [AdminTradeInDeviceController::class, 'index'])->name('devices.index');
+        Route::post('/devices', [AdminTradeInDeviceController::class, 'store'])->name('devices.store');
+        Route::post('/devices/sync-from-catalog', [AdminTradeInDeviceController::class, 'syncFromCatalog'])->name('devices.sync-catalog');
+        Route::put('/devices/{device}', [AdminTradeInDeviceController::class, 'update'])->name('devices.update');
+        Route::patch('/devices/{device}/quick-price', [AdminTradeInDeviceController::class, 'quickPrice'])->name('devices.quick-price');
+        Route::post('/devices/{device}/toggle-status', [AdminTradeInDeviceController::class, 'toggleStatus'])->name('devices.toggle');
+        Route::delete('/devices/{device}', [AdminTradeInDeviceController::class, 'destroy'])->name('devices.destroy');
+
+        Route::get('/requests', [AdminTradeInRequestController::class, 'index'])->name('requests.index');
+        Route::get('/requests/{tradeInRequest}', [AdminTradeInRequestController::class, 'show'])
+            ->whereNumber('tradeInRequest')
+            ->name('requests.show');
+        Route::put('/requests/{tradeInRequest}', [AdminTradeInRequestController::class, 'update'])
+            ->whereNumber('tradeInRequest')
+            ->name('requests.update');
     });
 
     // Ma trận Phân quyền & Vai trò (RBAC)

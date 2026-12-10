@@ -21,6 +21,7 @@ class DatabaseSeeder extends Seeder
             BannerSeeder::class,
             HomepageMarketingSeeder::class,
             MarketingVideoSeeder::class,
+            TradeInDeviceSeeder::class,
             ReviewSeeder::class,
         ]);
     }

@@ -43,7 +43,7 @@ class HomepageMarketingSeeder extends Seeder
                 'icon_class' => 'fa-solid fa-arrows-rotate',
                 'badge_text' => 'TRỢ GIÁ 3TR',
                 'badge_color' => 'amber',
-                'link_url' => '/shop?category=dien-thoai',
+                'link_url' => '/thu-cu-doi-moi',
                 'sort_order' => 2,
                 'is_active' => true,
             ],
