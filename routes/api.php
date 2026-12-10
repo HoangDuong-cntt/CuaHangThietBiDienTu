@@ -3,6 +3,7 @@
 use App\Http\Controllers\AiAssistantController;
 use App\Http\Controllers\Api\CouponApiController;
 use App\Http\Controllers\Api\SepayWebhookController;
+use App\Http\Controllers\Api\TechNewsApiController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\ProductComparisonController;
 use Illuminate\Http\Request;
@@ -34,6 +35,11 @@ Route::prefix('products')->middleware('throttle:catalog-search')->group(function
     Route::get('/compare', [ProductComparisonController::class, 'apiCompare']);
     Route::get('/compare-search', [ProductComparisonController::class, 'searchForCompare']);
 });
+
+// Tin tức công nghệ (API cho slider trang chủ)
+Route::get('/tech-news', [TechNewsApiController::class, 'index'])
+    ->middleware('throttle:catalog-search')
+    ->name('api.tech-news.index');
 
 // Yêu thích (Wishlist) & Xem gần đây (Recently Viewed)
 Route::middleware(['web'])->group(function () {
