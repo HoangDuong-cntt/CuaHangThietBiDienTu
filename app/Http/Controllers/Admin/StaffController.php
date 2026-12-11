@@ -36,7 +36,9 @@ class StaffController extends Controller
         }
 
         $staffMembers = $query->latest()->paginate(15)->withQueryString();
-        $roles = Role::all();
+        $roles = Role::query()
+            ->when(! $request->user()?->isAdmin(), fn ($q) => $q->where('name', '!=', 'admin'))
+            ->get();
 
         // Danh sách tài khoản khách hàng có sẵn gần đây để tiện bổ nhiệm trực tiếp
         $availableCustomers = User::where('role', 'customer')
@@ -93,6 +95,7 @@ class StaffController extends Controller
 
         $user = User::findOrFail($request->integer('user_id'));
         $role = Role::findOrFail($request->integer('role_id'));
+        $this->guardAdminPrivilegeEscalation($request->user(), $role, $user);
         $systemRole = $role->name === 'admin' ? 'admin' : 'staff';
 
         $user->update([
@@ -122,6 +125,7 @@ class StaffController extends Controller
             ], PasswordPolicy::messages());
 
             $role = Role::findOrFail($request->integer('role_id'));
+            $this->guardAdminPrivilegeEscalation($request->user(), $role, $existingUser);
             $systemRole = $role->name === 'admin' ? 'admin' : 'staff';
 
             $updateData = [
@@ -163,6 +167,7 @@ class StaffController extends Controller
         ]));
 
         $role = Role::findOrFail($request->integer('role_id'));
+        $this->guardAdminPrivilegeEscalation($request->user(), $role);
         $systemRole = $role->name === 'admin' ? 'admin' : 'staff';
 
         User::create([
@@ -185,6 +190,10 @@ class StaffController extends Controller
     public function update(Request $request, int $id): RedirectResponse
     {
         $staff = User::findOrFail($id);
+
+        if ($staff->isAdmin() && ! $request->user()?->isAdmin()) {
+            abort(403, 'Chỉ Quản trị viên tối cao (Admin) mới được phép chỉnh sửa tài khoản Admin.');
+        }
 
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -217,6 +226,7 @@ class StaffController extends Controller
         }
 
         $role = Role::findOrFail($request->integer('role_id'));
+        $this->guardAdminPrivilegeEscalation($request->user(), $role, $staff);
         $systemRole = $role->name === 'admin' ? 'admin' : 'staff';
 
         $data = [
@@ -242,6 +252,10 @@ class StaffController extends Controller
     {
         $staff = User::findOrFail($id);
 
+        if ($staff->isAdmin() && ! auth()->user()?->isAdmin()) {
+            abort(403, 'Chỉ Quản trị viên tối cao (Admin) mới được phép hạ quyền tài khoản Admin.');
+        }
+
         if ($staff->id === auth()->id()) {
             return back()->with('error', 'Bạn không thể tự hạ quyền tài khoản của chính mình.');
         }
@@ -262,6 +276,10 @@ class StaffController extends Controller
     {
         $staff = User::findOrFail($id);
 
+        if ($staff->isAdmin() && ! auth()->user()?->isAdmin()) {
+            abort(403, 'Chỉ Quản trị viên tối cao (Admin) mới được phép khóa hoặc mở khóa tài khoản Admin.');
+        }
+
         if ($staff->id === auth()->id()) {
             return back()->with('error', 'Bạn không thể tự khóa tài khoản của chính mình.');
         }
@@ -273,5 +291,23 @@ class StaffController extends Controller
         $statusStr = $staff->is_active ? 'Kích hoạt' : 'Tạm khóa';
 
         return back()->with('success', "Đã {$statusStr} tài khoản {$staff->name} thành công!");
+    }
+
+    /**
+     * Ngăn nhân sự không phải Admin tự gán quyền Admin hoặc can thiệp tài khoản Admin.
+     */
+    private function guardAdminPrivilegeEscalation(?User $actor, Role $targetRole, ?User $targetUser = null): void
+    {
+        if ($actor?->isAdmin()) {
+            return;
+        }
+
+        if ($targetRole->name === 'admin') {
+            abort(403, 'Chỉ Quản trị viên tối cao (Admin) mới được phép gán vai trò Quản trị viên tối cao.');
+        }
+
+        if ($targetUser?->isAdmin()) {
+            abort(403, 'Chỉ Quản trị viên tối cao (Admin) mới được phép thay đổi vai trò của tài khoản Admin.');
+        }
     }
 }

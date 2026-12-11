@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminNotificationController as LowStockNotificationController;
 use App\Http\Controllers\Admin\BannerController;
 use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\BrandController;
@@ -8,6 +9,7 @@ use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DeviceManagementController;
 use App\Http\Controllers\Admin\HomepageMarketingController;
+use App\Http\Controllers\Admin\InventoryAlertController;
 use App\Http\Controllers\Admin\LoyaltyManagementController;
 use App\Http\Controllers\Admin\MaintenanceReminderPolicyController;
 use App\Http\Controllers\Admin\MarketingCampaignController;
@@ -319,6 +321,16 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         ->name('notifications.read');
     Route::patch('/notifications/read-all', [AdminNotificationController::class, 'markAllRead'])
         ->name('notifications.read-all');
+    // Cổng vào thông minh: chuyển hướng tới trang quản trị đầu tiên mà nhân viên có quyền
+    Route::get('/', function (Request $request) {
+        $targetRoute = $request->user()?->firstAccessibleAdminRoute();
+
+        if ($targetRoute === null) {
+            abort(403, 'Tài khoản của bạn chưa được cấp quyền truy cập nghiệp vụ quản trị nào. Vui lòng liên hệ Quản trị viên.');
+        }
+
+        return redirect()->route($targetRoute);
+    })->name('entry');
 
     // Dashboard tổng quan
     Route::get('/dashboard', [DashboardController::class, 'index'])
@@ -326,30 +338,14 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         ->name('dashboard');
 
     // Tra cứu nhanh thông tin sản phẩm cho CSKH & Nhân viên bán hàng
-    Route::get('/quick-lookup', [ProductQuickLookupController::class, 'index'])->name('quick-lookup.index');
-    Route::get('/quick-lookup/search', [ProductQuickLookupController::class, 'search'])->name('quick-lookup.search');
-    Route::get('/quick-lookup/{product}', [ProductQuickLookupController::class, 'show'])->whereNumber('product')->name('quick-lookup.show');
+    Route::middleware('permission:quick_lookup')->group(function () {
+        Route::get('/quick-lookup', [ProductQuickLookupController::class, 'index'])->name('quick-lookup.index');
+        Route::get('/quick-lookup/search', [ProductQuickLookupController::class, 'search'])->name('quick-lookup.search');
+        Route::get('/quick-lookup/{product}', [ProductQuickLookupController::class, 'show'])->whereNumber('product')->name('quick-lookup.show');
+    });
 
-    // Quản lý Đơn hàng & Kho hàng (Thành viên 4)
+    // Quản lý Đơn hàng & Vận chuyển
     Route::middleware('permission:manage_orders')->group(function () {
-        Route::get('/devices', [DeviceManagementController::class, 'index'])->name('devices.index');
-        Route::post('/devices', [DeviceManagementController::class, 'store'])->name('devices.store');
-        Route::patch('/devices/{device}/identifiers', [DeviceManagementController::class, 'updateIdentifiers'])->name('devices.identifiers.update');
-        Route::patch('/devices/{device}/return', [DeviceManagementController::class, 'markReturned'])->name('devices.return');
-        Route::post('/devices/{device}/replacement', [DeviceManagementController::class, 'replace'])->name('devices.replace');
-        Route::post('/devices/{device}/service-histories', [DeviceManagementController::class, 'storeServiceHistory'])->name('devices.histories.store');
-        Route::get('/service-requests', [AdminServiceRequestController::class, 'index'])->name('service-requests.index');
-        Route::get('/service-requests/{serviceRequest}', [AdminServiceRequestController::class, 'show'])->name('service-requests.show');
-        Route::patch('/service-requests/{serviceRequest}/status', [AdminServiceRequestController::class, 'updateStatus'])->name('service-requests.status.update');
-        Route::post('/service-requests/{serviceRequest}/quote', [AdminServiceRequestController::class, 'sendQuote'])->name('service-requests.quote');
-        Route::patch('/service-requests/{serviceRequest}/assignment', [AdminServiceRequestController::class, 'assignTechnician'])->name('service-requests.assignment');
-        Route::get('/service-slots', [ServiceSlotController::class, 'index'])->name('service-slots.index');
-        Route::post('/service-slots', [ServiceSlotController::class, 'store'])->name('service-slots.store');
-        Route::put('/service-slots/{serviceSlot}', [ServiceSlotController::class, 'update'])->name('service-slots.update');
-        Route::get('/maintenance-reminders', [MaintenanceReminderPolicyController::class, 'index'])
-            ->name('maintenance-reminders.index');
-        Route::put('/maintenance-reminders/{category}', [MaintenanceReminderPolicyController::class, 'update'])
-            ->name('maintenance-reminders.update');
         Route::get('/orders', [OrderManagementController::class, 'index'])->name('orders.index');
         Route::get('/orders/{orderCode}/invoice', [OrderManagementController::class, 'invoice'])->name('orders.invoice');
         Route::get('/orders/{orderCode}/edit', [OrderManagementController::class, 'edit'])->name('orders.edit');
@@ -360,9 +356,58 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::post('/orders/{orderCode}/refund', [OrderManagementController::class, 'refund'])->name('orders.refund');
     });
 
-    Route::get('/inventory/low-stock', [OrderManagementController::class, 'lowStock'])
-        ->middleware('permission:view_inventory')
-        ->name('inventory.low-stock');
+    // Bảo hành & Hậu mãi: Thiết bị bảo hành
+    Route::middleware('permission:manage_warranty_devices')->group(function () {
+        Route::get('/devices', [DeviceManagementController::class, 'index'])->name('devices.index');
+        Route::post('/devices', [DeviceManagementController::class, 'store'])->name('devices.store');
+        Route::patch('/devices/{device}/identifiers', [DeviceManagementController::class, 'updateIdentifiers'])->name('devices.identifiers.update');
+        Route::patch('/devices/{device}/return', [DeviceManagementController::class, 'markReturned'])->name('devices.return');
+        Route::post('/devices/{device}/replacement', [DeviceManagementController::class, 'replace'])->name('devices.replace');
+        Route::post('/devices/{device}/service-histories', [DeviceManagementController::class, 'storeServiceHistory'])->name('devices.histories.store');
+    });
+
+    // Bảo hành & Hậu mãi: Phiếu bảo trì & Khung giờ phục vụ
+    Route::middleware('permission:manage_service_requests')->group(function () {
+        Route::get('/service-requests', [AdminServiceRequestController::class, 'index'])->name('service-requests.index');
+        Route::get('/service-requests/{serviceRequest}', [AdminServiceRequestController::class, 'show'])->name('service-requests.show');
+        Route::patch('/service-requests/{serviceRequest}/status', [AdminServiceRequestController::class, 'updateStatus'])->name('service-requests.status.update');
+        Route::post('/service-requests/{serviceRequest}/quote', [AdminServiceRequestController::class, 'sendQuote'])->name('service-requests.quote');
+        Route::patch('/service-requests/{serviceRequest}/assignment', [AdminServiceRequestController::class, 'assignTechnician'])->name('service-requests.assignment');
+        Route::get('/service-slots', [ServiceSlotController::class, 'index'])->name('service-slots.index');
+        Route::post('/service-slots', [ServiceSlotController::class, 'store'])->name('service-slots.store');
+        Route::put('/service-slots/{serviceSlot}', [ServiceSlotController::class, 'update'])->name('service-slots.update');
+    });
+
+    // Bảo hành & Hậu mãi: Chính sách nhắc lịch bảo trì
+    Route::middleware('permission:manage_maintenance_reminders')->group(function () {
+        Route::get('/maintenance-reminders', [MaintenanceReminderPolicyController::class, 'index'])
+            ->name('maintenance-reminders.index');
+        Route::put('/maintenance-reminders/{category}', [MaintenanceReminderPolicyController::class, 'update'])
+            ->name('maintenance-reminders.update');
+    });
+
+    // Bảo hành & Hậu mãi: Chính sách bảo hành sản phẩm
+    Route::middleware('permission:manage_warranty_policies')->group(function () {
+        Route::get('/warranty-policies', [AdminWarrantyPolicyController::class, 'index'])->name('warranty-policies.index');
+        Route::put('/warranty-policies/categories/{category}', [AdminWarrantyPolicyController::class, 'updateCategory'])->name('warranty-policies.categories.update');
+        Route::put('/warranty-policies/products/{product}', [AdminWarrantyPolicyController::class, 'updateProduct'])->name('warranty-policies.products.update');
+    });
+
+    // Thông báo nội bộ dành riêng cho Admin / Nhân sự quản trị
+    Route::post('/notifications/{id}/read', [LowStockNotificationController::class, 'markAsRead'])
+        ->name('notifications.low-stock.read');
+    Route::post('/notifications/read-all', [LowStockNotificationController::class, 'markAllAsRead'])
+        ->name('notifications.low-stock.read-all');
+
+    // Cảnh báo tồn kho & Nhập hàng nhanh đa chi nhánh
+    Route::middleware('permission:view_inventory')->group(function () {
+        Route::get('/inventory/low-stock', [InventoryAlertController::class, 'index'])->name('inventory.low-stock');
+        Route::get('/inventory/low-stock/export', [InventoryAlertController::class, 'export'])->name('inventory.low-stock.export');
+    });
+    Route::middleware('permission:manage_branches|manage_products')->group(function () {
+        Route::post('/inventory/restock', [InventoryAlertController::class, 'restock'])->name('inventory.restock');
+        Route::patch('/inventory/threshold', [InventoryAlertController::class, 'updateThreshold'])->name('inventory.threshold');
+    });
 
     Route::middleware('permission:manage_loyalty')->prefix('loyalty')->name('loyalty.')->group(function () {
         Route::get('/rules', [LoyaltyManagementController::class, 'rules'])->name('rules.edit');
@@ -373,11 +418,8 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::get('/reports', [LoyaltyManagementController::class, 'report'])->name('reports');
     });
 
-    // Quản lý sản phẩm, biến thể và thông số kỹ thuật.
+    // Quản lý sản phẩm, biến thể & nhập dữ liệu
     Route::middleware('permission:manage_products')->group(function () {
-        Route::get('/warranty-policies', [AdminWarrantyPolicyController::class, 'index'])->name('warranty-policies.index');
-        Route::put('/warranty-policies/categories/{category}', [AdminWarrantyPolicyController::class, 'updateCategory'])->name('warranty-policies.categories.update');
-        Route::put('/warranty-policies/products/{product}', [AdminWarrantyPolicyController::class, 'updateProduct'])->name('warranty-policies.products.update');
         Route::get('/products', [ProductManagementController::class, 'index'])->name('products.index');
         Route::get('/products/data-health', [ProductDataHealthController::class, 'index'])->name('products.data-health');
         Route::post('/products/brand/bulk', [ProductManagementController::class, 'bulkAssignBrand'])->name('products.brand.bulk');
@@ -393,7 +435,10 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::put('/products/{product}', [ProductManagementController::class, 'update'])->name('products.update');
         Route::delete('/products/{product}/images/{image}', [ProductManagementController::class, 'destroyImage'])->name('products.images.destroy');
         Route::delete('/products/{product}', [ProductManagementController::class, 'destroy'])->name('products.destroy');
+    });
 
+    // Quản lý nhóm & thông số kỹ thuật
+    Route::middleware('permission:manage_specifications')->group(function () {
         Route::get('/specifications', [SpecificationController::class, 'index'])->name('specifications.index');
         Route::post('/specification-groups', [SpecificationController::class, 'storeGroup'])->name('specification-groups.store');
         Route::put('/specification-groups/{group}', [SpecificationController::class, 'updateGroup'])->name('specification-groups.update');
@@ -434,7 +479,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::delete('/reviews/{review}', [AdminReviewController::class, 'destroy'])->name('reviews.destroy');
     });
 
-    // Quản lý Banner & Tiếp thị trang chủ (Thành viên 1)
+    // Quản lý Banner & Bố cục trang chủ
     Route::middleware('permission:manage_banners')->group(function () {
         Route::get('/banners', [BannerController::class, 'index'])->name('banners.index');
         Route::post('/banners', [BannerController::class, 'store'])->name('banners.store');
@@ -445,17 +490,6 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::post('/banners/{banner}/duplicate', [BannerController::class, 'duplicate'])->name('banners.duplicate');
         Route::post('/banners/{banner}/reset-metrics', [BannerController::class, 'resetMetrics'])->name('banners.reset-metrics');
         Route::delete('/banners/{banner}', [BannerController::class, 'destroy'])->name('banners.destroy');
-
-        // Chiến dịch Hot Sale / Flash Sale trang chủ
-        Route::prefix('marketing/campaigns')->name('marketing.campaigns.')->group(function () {
-            Route::get('/', [MarketingCampaignController::class, 'index'])->name('index');
-            Route::post('/', [MarketingCampaignController::class, 'store'])->name('store');
-            Route::get('/products/search', [MarketingCampaignController::class, 'searchProducts'])->name('products.search');
-            Route::put('/{campaign}', [MarketingCampaignController::class, 'update'])->name('update');
-            Route::post('/{campaign}/toggle-status', [MarketingCampaignController::class, 'toggleStatus'])->name('toggle-status');
-            Route::put('/{campaign}/products', [MarketingCampaignController::class, 'syncProducts'])->name('products.sync');
-            Route::delete('/{campaign}', [MarketingCampaignController::class, 'destroy'])->name('destroy');
-        });
 
         // Bố cục khối trang chủ & Lối tắt khuyến mãi
         Route::prefix('marketing/homepage')->name('marketing.homepage.')->group(function () {
@@ -468,18 +502,29 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
             Route::post('/shortcuts/reorder', [HomepageMarketingController::class, 'reorderShortcuts'])->name('shortcuts.reorder');
             Route::delete('/shortcuts/{shortcut}', [HomepageMarketingController::class, 'destroyShortcut'])->name('shortcuts.destroy');
         });
+    });
 
-        // Video Review & YouTube Shorts trang chủ
-        Route::prefix('marketing/videos')->name('marketing.videos.')->group(function () {
-            Route::get('/', [MarketingVideoController::class, 'index'])->name('index');
-            Route::post('/', [MarketingVideoController::class, 'store'])->name('store');
-            Route::post('/inspect', [MarketingVideoController::class, 'inspect'])->name('inspect');
-            Route::post('/sync-rss', [MarketingVideoController::class, 'syncRss'])->name('sync-rss');
-            Route::post('/reorder', [MarketingVideoController::class, 'reorder'])->name('reorder');
-            Route::put('/{video}', [MarketingVideoController::class, 'update'])->name('update');
-            Route::post('/{video}/toggle-status', [MarketingVideoController::class, 'toggleStatus'])->name('toggle-status');
-            Route::delete('/{video}', [MarketingVideoController::class, 'destroy'])->name('destroy');
-        });
+    // Chiến dịch Hot Sale / Flash Sale trang chủ
+    Route::middleware('permission:manage_campaigns')->prefix('marketing/campaigns')->name('marketing.campaigns.')->group(function () {
+        Route::get('/', [MarketingCampaignController::class, 'index'])->name('index');
+        Route::post('/', [MarketingCampaignController::class, 'store'])->name('store');
+        Route::get('/products/search', [MarketingCampaignController::class, 'searchProducts'])->name('products.search');
+        Route::put('/{campaign}', [MarketingCampaignController::class, 'update'])->name('update');
+        Route::post('/{campaign}/toggle-status', [MarketingCampaignController::class, 'toggleStatus'])->name('toggle-status');
+        Route::put('/{campaign}/products', [MarketingCampaignController::class, 'syncProducts'])->name('products.sync');
+        Route::delete('/{campaign}', [MarketingCampaignController::class, 'destroy'])->name('destroy');
+    });
+
+    // Video Review & YouTube Shorts trang chủ
+    Route::middleware('permission:manage_videos')->prefix('marketing/videos')->name('marketing.videos.')->group(function () {
+        Route::get('/', [MarketingVideoController::class, 'index'])->name('index');
+        Route::post('/', [MarketingVideoController::class, 'store'])->name('store');
+        Route::post('/inspect', [MarketingVideoController::class, 'inspect'])->name('inspect');
+        Route::post('/sync-rss', [MarketingVideoController::class, 'syncRss'])->name('sync-rss');
+        Route::post('/reorder', [MarketingVideoController::class, 'reorder'])->name('reorder');
+        Route::put('/{video}', [MarketingVideoController::class, 'update'])->name('update');
+        Route::post('/{video}/toggle-status', [MarketingVideoController::class, 'toggleStatus'])->name('toggle-status');
+        Route::delete('/{video}', [MarketingVideoController::class, 'destroy'])->name('destroy');
     });
 
     // Quản lý Thu cũ đổi mới (Bảng giá & Duyệt phiếu thẩm định)
@@ -502,51 +547,37 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     });
 
     // Ma trận Phân quyền & Vai trò (RBAC)
-    Route::get('/roles', [RolePermissionController::class, 'index'])
-        ->middleware('permission:manage_roles')
-        ->name('roles.index');
-    Route::post('/roles/matrix', [RolePermissionController::class, 'updateMatrix'])
-        ->middleware('permission:manage_roles')
-        ->name('roles.update-matrix');
-    Route::post('/roles', [RolePermissionController::class, 'storeRole'])
-        ->middleware('permission:manage_roles')
-        ->name('roles.store');
-    Route::delete('/roles/{id}', [RolePermissionController::class, 'destroyRole'])
-        ->middleware('permission:manage_roles')
-        ->name('roles.destroy');
+    Route::middleware('permission:manage_roles')->group(function () {
+        Route::get('/roles', [RolePermissionController::class, 'index'])->name('roles.index');
+        Route::post('/roles/matrix', [RolePermissionController::class, 'updateMatrix'])->name('roles.update-matrix');
+        Route::post('/roles', [RolePermissionController::class, 'storeRole'])->name('roles.store');
+        Route::delete('/roles/{id}', [RolePermissionController::class, 'destroyRole'])->name('roles.destroy');
+    });
 
     // Quản lý Nhân sự & Phân vai trò
-    Route::get('/staff', [StaffController::class, 'index'])
-        ->middleware('permission:manage_users')
-        ->name('staff.index');
-    Route::get('/staff/search-users', [StaffController::class, 'searchUsers'])
-        ->middleware('permission:manage_users')
-        ->name('staff.search-users');
-    Route::post('/staff/assign-existing', [StaffController::class, 'assignExisting'])
-        ->middleware('permission:manage_users')
-        ->name('staff.assign-existing');
-    Route::post('/staff', [StaffController::class, 'store'])
-        ->middleware('permission:manage_users')
-        ->name('staff.store');
-    Route::put('/staff/{id}', [StaffController::class, 'update'])
-        ->middleware('permission:manage_users')
-        ->name('staff.update');
-    Route::post('/staff/{id}/toggle-status', [StaffController::class, 'toggleStatus'])
-        ->middleware('permission:manage_users')
-        ->name('staff.toggle-status');
-    Route::post('/staff/{id}/demote', [StaffController::class, 'demote'])
-        ->middleware('permission:manage_users')
-        ->name('staff.demote');
+    Route::middleware('permission:manage_users')->group(function () {
+        Route::get('/staff', [StaffController::class, 'index'])->name('staff.index');
+        Route::get('/staff/search-users', [StaffController::class, 'searchUsers'])->name('staff.search-users');
+        Route::post('/staff/assign-existing', [StaffController::class, 'assignExisting'])->name('staff.assign-existing');
+        Route::post('/staff', [StaffController::class, 'store'])->name('staff.store');
+        Route::put('/staff/{id}', [StaffController::class, 'update'])->name('staff.update');
+        Route::post('/staff/{id}/toggle-status', [StaffController::class, 'toggleStatus'])->name('staff.toggle-status');
+        Route::post('/staff/{id}/demote', [StaffController::class, 'demote'])->name('staff.demote');
+    });
 
-    // Cấu hình Địa chỉ Cửa hàng & Vận chuyển (Chỉ Admin)
-    Route::get('/settings/store', [StoreSettingController::class, 'edit'])->name('settings.store.edit');
-    Route::put('/settings/store', [StoreSettingController::class, 'update'])->name('settings.store.update');
+    // Cấu hình Địa chỉ Cửa hàng & Vận chuyển
+    Route::middleware('permission:manage_store_settings')->group(function () {
+        Route::get('/settings/store', [StoreSettingController::class, 'edit'])->name('settings.store.edit');
+        Route::put('/settings/store', [StoreSettingController::class, 'update'])->name('settings.store.update');
+    });
 
-    // Quản lý Đa chi nhánh & Tồn kho chi nhánh (Chỉ Admin)
-    Route::get('/branches', [BranchController::class, 'index'])->name('branches.index');
-    Route::post('/branches', [BranchController::class, 'store'])->name('branches.store');
-    Route::put('/branches/{branch}', [BranchController::class, 'update'])->name('branches.update');
-    Route::patch('/branches/{branch}/default', [BranchController::class, 'setDefault'])->name('branches.default');
-    Route::get('/branches/{branch}/inventory', [BranchController::class, 'inventory'])->name('branches.inventory');
-    Route::put('/branches/{branch}/inventory', [BranchController::class, 'updateInventory'])->name('branches.inventory.update');
+    // Quản lý Đa chi nhánh & Tồn kho chi nhánh
+    Route::middleware('permission:manage_branches')->group(function () {
+        Route::get('/branches', [BranchController::class, 'index'])->name('branches.index');
+        Route::post('/branches', [BranchController::class, 'store'])->name('branches.store');
+        Route::put('/branches/{branch}', [BranchController::class, 'update'])->name('branches.update');
+        Route::patch('/branches/{branch}/default', [BranchController::class, 'setDefault'])->name('branches.default');
+        Route::get('/branches/{branch}/inventory', [BranchController::class, 'inventory'])->name('branches.inventory');
+        Route::put('/branches/{branch}/inventory', [BranchController::class, 'updateInventory'])->name('branches.inventory.update');
+    });
 });

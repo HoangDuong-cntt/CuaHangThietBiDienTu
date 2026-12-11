@@ -7,6 +7,7 @@ use App\Models\Branch;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderStatusHistory;
+use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\User;
 use App\Models\UserAddress;
@@ -26,6 +27,7 @@ class OrderService
         private readonly LoyaltySettings $loyaltySettings,
         private readonly AtomicStockService $atomicStockService,
         private readonly OrderInventoryReservationService $inventoryReservationService,
+        private readonly CampaignStockService $campaignStockService,
     ) {}
 
     /**
@@ -250,9 +252,20 @@ class OrderService
                         $variant->forceFill(['last_sold_at' => now()])->save();
                     }
 
+                    $campaignConsumption = $this->campaignStockService->consumeForOrderItem(
+                        (int) $variant->product_id,
+                        (int) $cartItem->quantity,
+                    );
+
+                    Product::query()
+                        ->whereKey($variant->product_id)
+                        ->increment('total_sold', (int) $cartItem->quantity);
+
                     OrderItem::query()->create([
                         'order_id' => $order->id,
                         'product_variant_id' => $variant->id,
+                        'marketing_campaign_product_id' => $campaignConsumption['campaign_product_id'],
+                        'campaign_quantity' => $campaignConsumption['consumed_quantity'],
                         'product_name' => $variant->product->name,
                         'variant_info' => $this->variantDescription($variant),
                         'quantity' => $cartItem->quantity,

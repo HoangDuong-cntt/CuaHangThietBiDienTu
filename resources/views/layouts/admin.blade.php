@@ -365,9 +365,10 @@
                             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M18 8a6 6 0 00-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 004 0"/>
                             </svg>
-                            @if($adminNotificationCount > 0)
+                            @php($combinedAdminNotificationCount = $adminNotificationCount + ($adminUnreadNotificationsCount ?? 0))
+                            @if($combinedAdminNotificationCount > 0)
                                 <span class="absolute -right-1 -top-1 min-w-4 rounded-full bg-rose-600 px-1 text-center text-[10px] font-bold leading-4 text-white">
-                                    {{ $adminNotificationCount > 99 ? '99+' : $adminNotificationCount }}
+                                    {{ $combinedAdminNotificationCount > 99 ? '99+' : $combinedAdminNotificationCount }}
                                 </span>
                             @endif
                         </summary>
@@ -375,7 +376,7 @@
                         <div class="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl sm:w-96">
                             <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
                                 <span class="text-sm font-bold text-slate-800">Thông báo quản trị</span>
-                                <span class="text-xs font-medium text-slate-500">{{ $adminUnreadNotificationCount }} chưa đọc</span>
+                                <span class="text-xs font-medium text-slate-500">{{ $adminUnreadNotificationCount + ($adminUnreadNotificationsCount ?? 0) }} chưa đọc</span>
                             </div>
 
                             <div class="max-h-80 overflow-y-auto">
@@ -386,6 +387,18 @@
                                         <span class="mt-1 block text-xs text-slate-600">{{ $notification->data['message'] }}</span>
                                         <span class="mt-1 block text-[11px] text-slate-400">{{ $notification->created_at->diffForHumans() }}</span>
                                     </a>
+                                @endforeach
+
+                                @foreach(($adminRecentNotifications ?? collect()) as $notification)
+                                    @php($notificationData = is_array($notification->data) ? $notification->data : [])
+                                    <form action="{{ route('admin.notifications.low-stock.read', $notification->id) }}" method="POST">
+                                        @csrf
+                                        <button type="submit" class="w-full border-b border-slate-100 px-4 py-3 text-left transition-colors hover:bg-slate-50">
+                                            <span class="block text-sm font-semibold text-slate-800">{{ $notificationData['title'] ?? 'Cảnh báo tồn kho' }}</span>
+                                            <span class="mt-1 block text-xs text-slate-600">{{ $notificationData['message'] ?? '' }}</span>
+                                            <span class="mt-1 block text-[11px] text-slate-400">{{ $notification->created_at?->diffForHumans() }}</span>
+                                        </button>
+                                    </form>
                                 @endforeach
 
                                 @if($expiringOrderCount > 0)

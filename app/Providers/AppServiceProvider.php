@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\ProductVariant;
 use App\Models\Review;
 use App\Notifications\AdminOperationalNotification;
+use App\Notifications\LowStockAlertNotification;
 use App\Observers\OrderObserver;
 use App\Observers\ProductVariantObserver;
 use App\Observers\ReviewObserver;
@@ -15,12 +16,17 @@ use App\Services\BannerService;
 use App\Services\CartService;
 use App\Services\CustomerCollectionService;
 use App\Services\HomepageMarketingService;
+use App\Services\InventoryAlertService;
 use App\Services\LogSmsGateway;
 use App\Services\MarketingVideoService;
 use App\Services\SmsGateway;
 use App\Support\PasswordPolicy;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
@@ -60,6 +66,8 @@ class AppServiceProvider extends ServiceProvider
         }
 
         Password::defaults(fn (): Password => PasswordPolicy::rule());
+        Carbon::setLocale(config('app.locale', 'vi'));
+        $this->configureVietnameseAuthEmails();
         $this->configureRateLimiting();
 
         view()->composer(['layouts.client', 'client.home', 'client.shop.index', 'products.show', 'products.index'], function (View $view): void {
@@ -85,8 +93,14 @@ class AppServiceProvider extends ServiceProvider
                 $authUser = $request->user();
 
                 if ($authUser !== null && Schema::hasTable('notifications')) {
-                    $unreadCount = $authUser->unreadNotifications()->count();
-                    $recentNotifications = $authUser->notifications()->latest()->limit(8)->get();
+                    $unreadCount = $authUser->unreadNotifications()
+                        ->where('type', '!=', LowStockAlertNotification::class)
+                        ->count();
+                    $recentNotifications = $authUser->notifications()
+                        ->where('type', '!=', LowStockAlertNotification::class)
+                        ->latest()
+                        ->limit(8)
+                        ->get();
                 }
 
                 $request->attributes->set('resolved_header_notifications', [
@@ -257,6 +271,77 @@ class AppServiceProvider extends ServiceProvider
                 'adminUnreadNotificationCount' => $adminUnreadNotificationCount,
                 'adminNotificationCount' => $lowStockNotificationCount + $expiringOrderCount + $adminPersistentNonInventoryUnreadCount,
             ]);
+        });
+        view()->composer('layouts.admin', function (View $view): void {
+            $request = request();
+            $authUser = $request->user();
+            $adminUnreadCount = 0;
+            $adminRecentNotifications = collect();
+            $sidebarLowStockCount = 0;
+
+            if ($authUser !== null && $authUser->isStaff()) {
+                if (Schema::hasTable('notifications') && $authUser->hasPermission('view_inventory')) {
+                    $adminUnreadCount = $authUser->unreadNotifications()
+                        ->where('type', LowStockAlertNotification::class)
+                        ->count();
+                    $adminRecentNotifications = $authUser->notifications()
+                        ->where('type', LowStockAlertNotification::class)
+                        ->latest()
+                        ->limit(10)
+                        ->get();
+                }
+
+                if ($authUser->hasPermission('view_inventory') && Schema::hasTable('product_variants')) {
+                    $sidebarLowStockCount = (int) (app(InventoryAlertService::class)->getCachedSummary()['total_actionable'] ?? 0);
+                }
+            }
+
+            $view->with([
+                'adminUnreadNotificationsCount' => $adminUnreadCount,
+                'adminRecentNotifications' => $adminRecentNotifications,
+                'sidebarLowStockCount' => $sidebarLowStockCount,
+            ]);
+        });
+    }
+
+    private function configureVietnameseAuthEmails(): void
+    {
+        VerifyEmail::toMailUsing(function (object $notifiable, string $url): MailMessage {
+            $name = isset($notifiable->name) && is_string($notifiable->name) && $notifiable->name !== ''
+                ? $notifiable->name
+                : 'Quý khách';
+
+            return (new MailMessage)
+                ->subject('Xác thực địa chỉ email tài khoản - '.config('app.name'))
+                ->greeting('Xin chào '.$name.',')
+                ->line('Cảm ơn bạn đã đăng ký tài khoản tại '.config('app.name').'.')
+                ->line('Vui lòng nhấn vào nút bên dưới để hoàn tất xác thực địa chỉ email của bạn.')
+                ->action('Xác thực địa chỉ email', $url)
+                ->line('Nếu bạn không tạo tài khoản này, vui lòng bỏ qua email này.')
+                ->salutation("Trân trọng,\n".config('app.name'));
+        });
+
+        ResetPassword::toMailUsing(function (object $notifiable, string $token): MailMessage {
+            $name = isset($notifiable->name) && is_string($notifiable->name) && $notifiable->name !== ''
+                ? $notifiable->name
+                : 'Quý khách';
+            $email = method_exists($notifiable, 'getEmailForPasswordReset')
+                ? $notifiable->getEmailForPasswordReset()
+                : ($notifiable->email ?? '');
+            $url = url(route('password.reset', [
+                'token' => $token,
+                'email' => $email,
+            ], false));
+            $expireMinutes = (int) config('auth.passwords.'.config('auth.defaults.passwords').'.expire', 60);
+
+            return (new MailMessage)
+                ->subject('Yêu cầu đặt lại mật khẩu - '.config('app.name'))
+                ->greeting('Xin chào '.$name.',')
+                ->line('Chúng tôi đã nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn.')
+                ->action('Đặt lại mật khẩu', $url)
+                ->line("Liên kết đặt lại mật khẩu này sẽ hết hạn sau {$expireMinutes} phút.")
+                ->line('Nếu bạn không yêu cầu đặt lại mật khẩu, bạn có thể an tâm bỏ qua email này.')
+                ->salutation("Trân trọng,\n".config('app.name'));
         });
     }
 

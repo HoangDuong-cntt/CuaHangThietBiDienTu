@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AiAssistantController;
+use App\Http\Controllers\Api\CampaignStatsController;
 use App\Http\Controllers\Api\CouponApiController;
 use App\Http\Controllers\Api\PaymentWebhookController;
 use App\Http\Controllers\Api\SepayWebhookController;
@@ -43,6 +44,11 @@ Route::prefix('products')->middleware('throttle:catalog-search')->group(function
 Route::get('/tech-news', [TechNewsApiController::class, 'index'])
     ->middleware('throttle:catalog-search')
     ->name('api.tech-news.index');
+
+// Thống kê Hot Sale real-time
+Route::get('/campaigns/live-stats', [CampaignStatsController::class, 'index'])
+    ->middleware('throttle:120,1')
+    ->name('api.campaigns.live-stats');
 
 // Yêu thích (Wishlist) & Xem gần đây (Recently Viewed)
 Route::middleware(['web'])->group(function () {

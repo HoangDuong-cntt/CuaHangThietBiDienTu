@@ -11,6 +11,7 @@ use App\Models\OrderItem;
 use App\Models\OrderStatusHistory;
 use App\Models\ProductVariant;
 use App\Services\AtomicStockService;
+use App\Services\CampaignStockService;
 use App\Services\DeviceRegistrationService;
 use App\Services\LoyaltyLedgerService;
 use App\Services\OrderInventoryReservationService;
@@ -306,6 +307,8 @@ class OrderManagementController extends Controller
 
             if ($nextStatus === 'cancelled') {
                 app(OrderInventoryReservationService::class)->release($order);
+
+                app(CampaignStockService::class)->restoreForOrder($order);
 
                 $order->paymentTransactions()
                     ->where('status', 'pending')
