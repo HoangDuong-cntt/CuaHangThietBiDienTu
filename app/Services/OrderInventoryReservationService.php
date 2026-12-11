@@ -59,6 +59,16 @@ class OrderInventoryReservationService
         }, attempts: 3);
     }
 
+    public function recordReservation(Order $order): void
+    {
+        $order->forceFill([
+            'inventory_reservation_status' => 'reserved',
+            'inventory_reservation_expires_at' => $this->expiryForPaymentMethod(
+                $order->payment_method,
+            ),
+        ])->save();
+    }
+
     public function commit(Order $order): bool
     {
         return DB::transaction(function () use ($order): bool {
