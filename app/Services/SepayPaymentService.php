@@ -14,6 +14,10 @@ use Illuminate\Support\Facades\Storage;
 
 class SepayPaymentService
 {
+    public function __construct(
+        private readonly OrderInventoryReservationService $inventoryReservationService,
+    ) {}
+
     public function isConfigured(): bool
     {
         $details = StoreSetting::bankTransferDetails();
@@ -98,12 +102,31 @@ class SepayPaymentService
                 return ['state' => 'wrong_payment_method', 'order_id' => null];
             }
 
-            if ($order->status !== 'pending' || $order->payment_status !== 'unpaid') {
+            if ($this->toMinorUnits((string) $order->total_amount) !== $transferAmountMinorUnits) {
+                return ['state' => 'amount_mismatch', 'order_id' => null];
+            }
+
+            $reservationExpired = $order->status === 'pending'
+                && $order->payment_status === 'unpaid'
+                && $this->inventoryReservationService->isExpired($order);
+            $lateCancelledOrder = $order->status === 'cancelled'
+                && $order->payment_status === 'unpaid';
+            $pendingUnpaidOrder = $order->status === 'pending'
+                && $order->payment_status === 'unpaid';
+
+            if (! $reservationExpired && ! $lateCancelledOrder && ! $pendingUnpaidOrder) {
                 return ['state' => 'order_not_payable', 'order_id' => null];
             }
 
-            if ($this->toMinorUnits((string) $order->total_amount) !== $transferAmountMinorUnits) {
-                return ['state' => 'amount_mismatch', 'order_id' => null];
+            if (
+                $pendingUnpaidOrder
+                && ! $reservationExpired
+                && (
+                    $order->inventory_reservation_status === 'released'
+                    || ! $this->inventoryReservationService->commit($order)
+                )
+            ) {
+                return ['state' => 'order_not_payable', 'order_id' => null];
             }
 
             $order->paymentTransactions()->create([
@@ -122,23 +145,56 @@ class SepayPaymentService
                 ],
             ]);
 
-            $order->update([
-                'payment_status' => 'paid',
-                'status' => 'confirmed',
-            ]);
+            if ($reservationExpired) {
+                $this->inventoryReservationService->release($order);
+                $reason = 'Hết thời gian giữ hàng trước khi SePay xác nhận chuyển khoản.';
+                $order->update([
+                    'status' => 'cancelled',
+                    'payment_status' => 'refund_pending',
+                    'cancel_reason' => $reason,
+                ]);
+                OrderStatusHistory::query()->create([
+                    'order_id' => $order->id,
+                    'status' => 'cancelled',
+                    'description' => $reason,
+                ]);
+                $state = 'late_payment';
+            } elseif ($lateCancelledOrder) {
+                $order->update(['payment_status' => 'refund_pending']);
+                $state = 'late_payment';
+            } else {
+                $order->update([
+                    'payment_status' => 'paid',
+                    'status' => 'confirmed',
+                ]);
+                $state = 'processed';
 
-            OrderStatusHistory::query()->create([
-                'order_id' => $order->id,
-                'status' => 'confirmed',
-                'description' => 'Đơn hàng được tự động xác nhận sau khi nhận chuyển khoản qua SePay.',
-            ]);
+                OrderStatusHistory::query()->create([
+                    'order_id' => $order->id,
+                    'status' => 'confirmed',
+                    'description' => 'Đơn hàng được tự động xác nhận sau khi nhận chuyển khoản qua SePay.',
+                ]);
+            }
 
-            return ['state' => 'processed', 'order_id' => (int) $order->getKey()];
+            return ['state' => $state, 'order_id' => (int) $order->getKey()];
         }, attempts: 3);
 
-        if ($result['state'] === 'processed') {
+        if (in_array($result['state'], ['processed', 'late_payment'], true)) {
             $order = Order::query()->with('user')->findOrFail($result['order_id']);
             Mail::to($order->user->email)->queue(new OrderStatusUpdatedMail($order));
+
+            if ($result['state'] === 'late_payment') {
+                Log::warning('SePay payment arrived after the order reservation was released.', [
+                    'order_id' => $order->id,
+                    'transaction_id' => $payload['id'],
+                ]);
+
+                return [
+                    'success' => true,
+                    'http_status' => 200,
+                    'message' => 'Payment received after order cancellation; refund is pending.',
+                ];
+            }
 
             return [
                 'success' => true,

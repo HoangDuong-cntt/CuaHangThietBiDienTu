@@ -20,9 +20,11 @@ class CheckPermissionMiddleware
 
         $user = Auth::user();
 
-        // Admin luôn có toàn quyền, nhân viên kiểm tra theo quyền hạn
-        if (! $user->hasPermission($permission)) {
-            if ($request->wantsJson()) {
+        // Admin luôn có toàn quyền, nhân viên kiểm tra theo danh sách quyền (hỗ trợ OR bằng dấu "|")
+        $requiredPermissions = array_values(array_filter(explode('|', $permission)));
+
+        if (! $user->hasAnyPermission($requiredPermissions)) {
+            if ($request->wantsJson() || $request->ajax()) {
                 return response()->json([
                     'success' => false,
                     'message' => "Bạn không có quyền thực hiện thao tác này [{$permission}].",

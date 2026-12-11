@@ -74,7 +74,7 @@
         <tr><td><strong>Số điện thoại</strong></td><td>{{ $order->receiver_phone }}</td></tr>
         <tr><td><strong>Địa chỉ nhận</strong></td><td>{{ $order->shipping_address }}</td></tr>
         <tr><td><strong>Đơn vị vận chuyển</strong></td><td>{{ $order->shipping_method }}</td></tr>
-        <tr><td><strong>Phương thức</strong></td><td>{{ strtoupper($order->payment_method) }}</td></tr>
+        <tr><td><strong>Phương thức</strong></td><td>{{ $order->paymentMethodLabel() }}</td></tr>
     </table>
 
     <table class="items">

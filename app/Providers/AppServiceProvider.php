@@ -4,24 +4,46 @@ namespace App\Providers;
 
 use App\Models\Banner;
 use App\Models\Category;
+use App\Models\Order;
+use App\Models\ProductVariant;
+use App\Models\Review;
+use App\Notifications\AdminOperationalNotification;
+use App\Notifications\LowStockAlertNotification;
+use App\Observers\OrderObserver;
+use App\Observers\ProductVariantObserver;
+use App\Observers\ReviewObserver;
 use App\Services\BannerService;
 use App\Services\CartService;
 use App\Services\CustomerCollectionService;
 use App\Services\HomepageMarketingService;
+use App\Services\InventoryAlertService;
 use App\Services\LogSmsGateway;
 use App\Services\MarketingVideoService;
 use App\Services\SmsGateway;
 use App\Support\PasswordPolicy;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 class AppServiceProvider extends ServiceProvider
 {
+    private const LOW_STOCK_NOTIFICATION_THRESHOLD = 10;
+
+    private const LOW_STOCK_NOTIFICATION_LIMIT = 5;
+
+    private const EXPIRING_ORDER_NOTIFICATION_WINDOW_MINUTES = 15;
+
+    private const EXPIRING_ORDER_NOTIFICATION_LIMIT = 5;
+
     /**
      * Register any application services.
      */
@@ -35,7 +57,17 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Order::observe(OrderObserver::class);
+        ProductVariant::observe(ProductVariantObserver::class);
+        Review::observe(ReviewObserver::class);
+
+        if (str_contains(request()->getHost(), 'ngrok')) {
+            URL::forceScheme('https');
+        }
+
         Password::defaults(fn (): Password => PasswordPolicy::rule());
+        Carbon::setLocale(config('app.locale', 'vi'));
+        $this->configureVietnameseAuthEmails();
         $this->configureRateLimiting();
 
         view()->composer(['layouts.client', 'client.home', 'client.shop.index', 'products.show', 'products.index'], function (View $view): void {
@@ -61,8 +93,15 @@ class AppServiceProvider extends ServiceProvider
                 $authUser = $request->user();
 
                 if ($authUser !== null && Schema::hasTable('notifications')) {
-                    $unreadCount = $authUser->unreadNotifications()->count();
-                    $recentNotifications = $authUser->notifications()->latest()->limit(8)->get();
+                    $adminTypes = [LowStockAlertNotification::class, AdminOperationalNotification::class];
+                    $unreadCount = $authUser->unreadNotifications()
+                        ->whereNotIn('type', $adminTypes)
+                        ->count();
+                    $recentNotifications = $authUser->notifications()
+                        ->whereNotIn('type', $adminTypes)
+                        ->latest()
+                        ->limit(8)
+                        ->get();
                 }
 
                 $request->attributes->set('resolved_header_notifications', [
@@ -156,6 +195,128 @@ class AppServiceProvider extends ServiceProvider
             $view->with([
                 'categoryShopBanners' => $categoryBanners,
             ]);
+        });
+
+        view()->composer('layouts.admin', function (View $view): void {
+            $user = request()->user();
+            $expiringOrderCount = 0;
+            $expiringOrders = collect();
+            $adminUnifiedNotifications = collect();
+            $adminUnreadNotificationsCount = 0;
+            $sidebarLowStockCount = 0;
+            $sidebarPendingOrdersCount = 0;
+
+            if ($user !== null && $user->isStaff()) {
+                $allowedCategories = [];
+                if ($user->hasPermission('manage_orders')) {
+                    $allowedCategories = ['orders', 'payments'];
+
+                    if (Schema::hasTable('orders')) {
+                        $sidebarPendingOrdersCount = Order::query()->where('status', 'pending')->count();
+
+                        if (Schema::hasColumn('orders', 'inventory_reservation_status')) {
+                            $expiringOrdersQuery = Order::query()
+                                ->where('status', 'pending')
+                                ->whereIn('payment_status', ['unpaid', 'failed'])
+                                ->where('inventory_reservation_status', 'reserved')
+                                ->whereBetween('inventory_reservation_expires_at', [
+                                    now(),
+                                    now()->addMinutes(self::EXPIRING_ORDER_NOTIFICATION_WINDOW_MINUTES),
+                                ]);
+
+                            $expiringOrderCount = (clone $expiringOrdersQuery)->count();
+                            $expiringOrders = (clone $expiringOrdersQuery)
+                                ->orderBy('inventory_reservation_expires_at')
+                                ->limit(self::EXPIRING_ORDER_NOTIFICATION_LIMIT)
+                                ->get();
+                        }
+                    }
+                }
+
+                if ($user->hasPermission('manage_reviews')) {
+                    $allowedCategories[] = 'reviews';
+                }
+
+                if ($user->hasPermission('view_inventory')) {
+                    $allowedCategories[] = 'inventory';
+
+                    if (Schema::hasTable('product_variants')) {
+                        $sidebarLowStockCount = (int) (app(InventoryAlertService::class)->getCachedSummary()['total_actionable'] ?? 0);
+                    }
+                }
+
+                if (Schema::hasTable('notifications') && ($allowedCategories !== [] || $user->hasPermission('view_inventory'))) {
+                    $notifQuery = $user->notifications()
+                        ->where(function ($query) use ($allowedCategories, $user): void {
+                            if ($allowedCategories !== []) {
+                                $query->where(function ($q) use ($allowedCategories): void {
+                                    $q->where('type', AdminOperationalNotification::class)
+                                        ->whereIn('data->category', $allowedCategories);
+                                });
+                            }
+
+                            if ($user->hasPermission('view_inventory')) {
+                                $query->orWhere('type', LowStockAlertNotification::class);
+                            }
+                        });
+
+                    $adminUnreadNotificationsCount = (clone $notifQuery)->whereNull('read_at')->count();
+                    $adminUnifiedNotifications = (clone $notifQuery)
+                        ->latest()
+                        ->limit(10)
+                        ->get();
+                }
+            }
+
+            $view->with([
+                'expiringOrderCount' => $expiringOrderCount,
+                'expiringOrders' => $expiringOrders,
+                'adminUnifiedNotifications' => $adminUnifiedNotifications,
+                'adminUnreadNotificationsCount' => $adminUnreadNotificationsCount,
+                'sidebarLowStockCount' => $sidebarLowStockCount,
+                'sidebarPendingOrdersCount' => $sidebarPendingOrdersCount,
+            ]);
+        });
+    }
+
+    private function configureVietnameseAuthEmails(): void
+    {
+        VerifyEmail::toMailUsing(function (object $notifiable, string $url): MailMessage {
+            $name = isset($notifiable->name) && is_string($notifiable->name) && $notifiable->name !== ''
+                ? $notifiable->name
+                : 'Quý khách';
+
+            return (new MailMessage)
+                ->subject('Xác thực địa chỉ email tài khoản - '.config('app.name'))
+                ->greeting('Xin chào '.$name.',')
+                ->line('Cảm ơn bạn đã đăng ký tài khoản tại '.config('app.name').'.')
+                ->line('Vui lòng nhấn vào nút bên dưới để hoàn tất xác thực địa chỉ email của bạn.')
+                ->action('Xác thực địa chỉ email', $url)
+                ->line('Nếu bạn không tạo tài khoản này, vui lòng bỏ qua email này.')
+                ->salutation("Trân trọng,\n".config('app.name'));
+        });
+
+        ResetPassword::toMailUsing(function (object $notifiable, string $token): MailMessage {
+            $name = isset($notifiable->name) && is_string($notifiable->name) && $notifiable->name !== ''
+                ? $notifiable->name
+                : 'Quý khách';
+            $email = method_exists($notifiable, 'getEmailForPasswordReset')
+                ? $notifiable->getEmailForPasswordReset()
+                : ($notifiable->email ?? '');
+            $url = url(route('password.reset', [
+                'token' => $token,
+                'email' => $email,
+            ], false));
+            $expireMinutes = (int) config('auth.passwords.'.config('auth.defaults.passwords').'.expire', 60);
+
+            return (new MailMessage)
+                ->subject('Yêu cầu đặt lại mật khẩu - '.config('app.name'))
+                ->greeting('Xin chào '.$name.',')
+                ->line('Chúng tôi đã nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn.')
+                ->action('Đặt lại mật khẩu', $url)
+                ->line("Liên kết đặt lại mật khẩu này sẽ hết hạn sau {$expireMinutes} phút.")
+                ->line('Nếu bạn không yêu cầu đặt lại mật khẩu, bạn có thể an tâm bỏ qua email này.')
+                ->salutation("Trân trọng,\n".config('app.name'));
         });
     }
 

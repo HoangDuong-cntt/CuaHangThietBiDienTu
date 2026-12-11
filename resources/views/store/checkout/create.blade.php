@@ -257,21 +257,28 @@
             <section class="form-section">
                 <h2>Phương thức thanh toán</h2>
                 <label class="payment-option">
-                    <input type="radio" name="payment_method" value="cod" checked>
+                    <input type="radio" name="payment_method" value="cod" @checked(old('payment_method', 'cod') === 'cod')>
                     <span><strong>Thanh toán khi nhận hàng (COD)</strong><small>Thanh toán trực tiếp cho đơn vị vận chuyển.</small></span>
                 </label>
                 <label class="payment-option">
-                    <input type="radio" name="payment_method" value="vnpay" @disabled(! $vnpayEnabled)>
+                    <input type="radio" name="payment_method" value="vnpay" @checked(old('payment_method') === 'vnpay') @disabled(! $vnpayEnabled)>
                     <span>
                         <strong>Thanh toán trực tuyến VNPay</strong>
-                        <small>{{ $vnpayEnabled ? 'Thanh toán qua VNPay Sandbox.' : 'Phương thức thanh toán trực tuyến hiện chưa khả dụng.' }}</small>
+                        <small>{{ $vnpayEnabled ? ($vnpayMode === 'production' ? 'Thanh toán trực tuyến qua cổng VNPay.' : 'Thanh toán trực tuyến qua cổng VNPay (môi trường thử nghiệm).') : 'Phương thức thanh toán trực tuyến hiện chưa khả dụng.' }}</small>
                     </span>
                 </label>
                 <label class="payment-option">
-                    <input type="radio" name="payment_method" value="bank_transfer" @disabled(! $bankTransferEnabled)>
+                    <input type="radio" name="payment_method" value="bank_transfer" @checked(old('payment_method') === 'bank_transfer') @disabled(! $bankTransferEnabled)>
                     <span>
                         <strong>Chuyển khoản ngân hàng bằng QR</strong>
                         <small>{{ $bankTransferEnabled ? 'SePay tự xác nhận sau khi nhận đủ tiền và đúng mã đơn.' : 'Phương thức chưa được cấu hình.' }}</small>
+                    </span>
+                </label>
+                <label class="payment-option">
+                    <input type="radio" name="payment_method" value="momo" @checked(old('payment_method') === 'momo') @disabled(! $momoEnabled)>
+                    <span>
+                        <strong>Ví MoMo</strong>
+                        <small>{{ $momoEnabled ? 'Thanh toán nhanh qua ứng dụng ví MoMo (hỗ trợ ví trả sau nếu tài khoản đủ điều kiện).' : 'Cổng thanh toán MoMo hiện chưa được cấu hình.' }}</small>
                     </span>
                 </label>
             </section>
@@ -362,6 +369,7 @@
                 <span>Tổng thanh toán</span>
                 <strong
                     data-checkout-total
+                    data-total="{{ (int) round($subtotal - $discountAmount + $shippingFee) }}"
                     data-subtotal="{{ (int) round($subtotal) }}"
                     data-discount="{{ (int) round($discountAmount) }}"
                     data-loyalty-discount="{{ $loyaltyDiscountAmount }}"
@@ -378,6 +386,21 @@
 @push('scripts')
 <script>
 (function initCheckoutValidation() {
+    const paymentReturnMarker = 'checkout-payment-return-to-orders';
+    const navigationEntry = performance.getEntriesByType('navigation')[0];
+    if (navigationEntry?.type !== 'back_forward') {
+        sessionStorage.removeItem(paymentReturnMarker);
+    }
+    window.addEventListener('pageshow', (event) => {
+        if (
+            (event.persisted || navigationEntry?.type === 'back_forward')
+            && sessionStorage.getItem(paymentReturnMarker) === '1'
+        ) {
+            sessionStorage.removeItem(paymentReturnMarker);
+            window.location.replace(@json(route('orders.index')));
+        }
+    });
+
     const form = document.getElementById('checkout-form');
     if (!form) return;
 
@@ -387,7 +410,6 @@
     const clientAlert = document.getElementById('checkout-client-alert');
     const clientAlertText = document.getElementById('checkout-client-alert-text');
     const requiredInputs = Array.from(form.querySelectorAll('[data-required-field]'));
-
     function setFieldError(input, message) {
         input.classList.add('!border-rose-400', '!bg-rose-50/30');
         const errorEl = form.querySelector(`[data-error-for="${input.name}"]`);
@@ -618,11 +640,14 @@
             const maxPoints = parseInt(checkoutTotalEl.dataset.maxPoints || '0', 10) || 0;
             const requestedPoints = Math.max(0, parseInt(pointsInputEl?.value || '0', 10) || 0);
             const loyaltyDiscount = Math.min(requestedPoints, maxPoints) * pointValue;
-            checkoutTotalEl.textContent = formatVnd(Math.max(0, subtotal - discount - loyaltyDiscount + fee));
+            const total = Math.max(0, subtotal - discount - loyaltyDiscount + fee);
+            checkoutTotalEl.dataset.total = String(Math.round(total));
+            checkoutTotalEl.textContent = formatVnd(total);
             if (loyaltyDiscountRowEl && loyaltyDiscountEl) {
                 loyaltyDiscountRowEl.classList.toggle('hidden', loyaltyDiscount <= 0);
                 loyaltyDiscountEl.textContent = '-' + formatVnd(loyaltyDiscount);
             }
+            syncInstallmentEstimate();
         }
 
         syncCardActiveStyles();
@@ -792,6 +817,19 @@
 
             firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
             setTimeout(() => firstInvalid.focus({ preventScroll: true }), 220);
+        }
+    });
+
+    form.addEventListener('submit', (event) => {
+        if (event.defaultPrevented) {
+            return;
+        }
+
+        const selectedPaymentMethod = form.querySelector('input[name="payment_method"]:checked')?.value;
+        if (['bank_transfer', 'vnpay', 'momo'].includes(selectedPaymentMethod)) {
+            sessionStorage.setItem(paymentReturnMarker, '1');
+        } else {
+            sessionStorage.removeItem(paymentReturnMarker);
         }
     });
 })();

@@ -75,7 +75,8 @@ class MaintenanceReminderNotification extends Notification
             ->greeting('Xin chào '.$notifiable->name)
             ->line($this->message())
             ->action('Đặt lịch dịch vụ', route('service-requests.create'))
-            ->line('Bạn có thể thay đổi các kênh nhận nhắc lịch trong phần cài đặt thông báo.');
+            ->line('Bạn có thể thay đổi các kênh nhận nhắc lịch trong phần cài đặt thông báo.')
+            ->salutation("Trân trọng,\n".config('app.name'));
     }
 
     /**

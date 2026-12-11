@@ -6,13 +6,15 @@ use App\Mail\OrderStatusUpdatedMail;
 use App\Models\Device;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
-use App\Models\ProductVariant;
 use App\Models\StoreSetting;
 use App\Services\AtomicStockService;
+use App\Services\CampaignStockService;
 use App\Services\DeviceRegistrationService;
 use App\Services\LoyaltyLedgerService;
 use App\Services\LoyaltySettings;
+use App\Services\OrderInventoryReservationService;
 use App\Services\OrderLoyaltyService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -49,6 +51,7 @@ class OrderController extends Controller
         $bankTransferDetails = $order->payment_method === 'bank_transfer'
             ? StoreSetting::bankTransferDetails()
             : null;
+        $reservationExpiresAt = app(OrderInventoryReservationService::class)->expiresAt($order);
         $redeemedPoints = abs((int) $order->loyaltyPointTransactions->where('type', 'redeem')->sum('points'));
         $earnedTransaction = $order->loyaltyPointTransactions->firstWhere('type', 'earn_pending');
         $earnedPoints = $earnedTransaction ? (int) $earnedTransaction->points : 0;
@@ -59,6 +62,7 @@ class OrderController extends Controller
         return view('store.orders.show', [
             'order' => $order,
             'bankTransferDetails' => $bankTransferDetails,
+            'reservationExpiresAt' => $reservationExpiresAt,
             'bankTransferQrUrl' => $bankTransferDetails !== null
                 && $bankTransferDetails['qr_image_path'] !== ''
                 && Storage::disk('public')->exists($bankTransferDetails['qr_image_path'])
@@ -70,6 +74,19 @@ class OrderController extends Controller
             'estimatedPoints' => $estimatedPoints,
             'loyaltyPendingDays' => $loyaltySettings->all()['pending_days'],
         ]);
+    }
+
+    public function paymentStatus(Request $request, string $orderCode): JsonResponse
+    {
+        $order = Order::query()
+            ->where('order_code', $orderCode)
+            ->where('user_id', $request->user()->getKey())
+            ->firstOrFail();
+
+        return response()->json([
+            'status' => $order->status,
+            'payment_status' => $order->payment_status,
+        ])->header('Cache-Control', 'no-store, private');
     }
 
     public function cancel(Request $request, string $orderCode): RedirectResponse
@@ -94,19 +111,16 @@ class OrderController extends Controller
                 ]);
             }
 
-            if ($order->payment_method === 'bank_transfer' && $order->payment_status === 'paid') {
+            if (
+                in_array($order->payment_method, ['bank_transfer', 'paypal', 'momo', 'zalopay'], true)
+                && $order->payment_status === 'paid'
+            ) {
                 throw ValidationException::withMessages([
-                    'cancel_reason' => 'Đơn hàng đã thanh toán chuyển khoản. Vui lòng liên hệ cửa hàng để được hỗ trợ hủy hoặc hoàn tiền.',
+                    'cancel_reason' => 'Đơn hàng đã thanh toán. Vui lòng liên hệ cửa hàng để được hỗ trợ hủy hoặc hoàn tiền.',
                 ]);
             }
 
-            foreach ($order->items()->orderBy('product_variant_id')->get() as $item) {
-                ProductVariant::query()
-                    ->whereKey($item->product_variant_id)
-                    ->lockForUpdate()
-                    ->firstOrFail()
-                    ->increment('stock_quantity', $item->quantity);
-            }
+            app(OrderInventoryReservationService::class)->release($order);
 
             $isPaidVnpay = $order->payment_method === 'vnpay'
                 && $order->payment_status === 'paid';
@@ -117,9 +131,13 @@ class OrderController extends Controller
                 'payment_status' => $isPaidVnpay ? 'refund_pending' : $order->payment_status,
                 'version' => ((int) $order->version) + 1,
             ])->save();
+            app(CampaignStockService::class)->restoreForOrder($order);
             app(LoyaltyLedgerService::class)->refundOrderRedemptions($order);
 
-            if ($order->payment_method === 'vnpay' && $order->payment_status !== 'refund_pending') {
+            if (
+                in_array($order->payment_method, ['vnpay', 'paypal', 'momo', 'zalopay'], true)
+                && ! $isPaidVnpay
+            ) {
                 $order->paymentTransactions()
                     ->where('status', 'pending')
                     ->update(['status' => 'expired']);
@@ -139,9 +157,10 @@ class OrderController extends Controller
 
         Mail::to($order->user->email)->queue(new OrderStatusUpdatedMail($order));
 
-        $message = $order->payment_status === 'refund_pending'
-            ? 'Đơn hàng đã được hủy. Tiền VNPay đang chờ quản trị viên hoàn tiền.'
-            : 'Đơn hàng đã được hủy và tồn kho đã được hoàn lại.';
+        $message = match (true) {
+            $order->payment_status === 'refund_pending' => 'Đơn hàng đã được hủy. Tiền VNPay đang chờ quản trị viên hoàn tiền.',
+            default => 'Đơn hàng đã được hủy và tồn kho đã được hoàn lại.',
+        };
 
         return redirect()
             ->route('orders.show', ['orderCode' => $order->order_code])

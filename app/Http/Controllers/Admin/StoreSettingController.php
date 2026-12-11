@@ -17,8 +17,6 @@ class StoreSettingController extends Controller
      */
     public function edit(Request $request): View
     {
-        abort_unless($request->user()?->isAdmin(), 403, 'Chỉ Quản trị viên (Admin) mới có quyền cấu hình địa chỉ cửa hàng.');
-
         $weightSettings = StoreSetting::weightSettings();
         $bankTransferDetails = StoreSetting::bankTransferDetails();
 
@@ -45,8 +43,6 @@ class StoreSettingController extends Controller
      */
     public function update(Request $request): RedirectResponse
     {
-        abort_unless($request->user()?->isAdmin(), 403, 'Chỉ Quản trị viên (Admin) mới có quyền cấu hình địa chỉ cửa hàng.');
-
         $validated = $request->validate([
             'store_name' => ['required', 'string', 'max:255'],
             'store_phone' => ['required', 'string', 'max:20'],

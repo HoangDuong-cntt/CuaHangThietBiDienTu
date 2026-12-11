@@ -355,7 +355,7 @@ class ServiceRequestController extends Controller
         $isOwner = $serviceRequest->user_id === $user->id;
         $isAuthorizedStaff = $user instanceof User
             && $user->isStaff()
-            && $user->hasPermission('manage_orders');
+            && $user->hasAnyPermission(['manage_service_requests', 'manage_orders']);
 
         abort_unless($isOwner || $isAuthorizedStaff, 403);
         abort_unless(Storage::disk('local')->exists($attachment->path), 404);
