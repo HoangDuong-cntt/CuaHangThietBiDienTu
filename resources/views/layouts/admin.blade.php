@@ -341,6 +341,103 @@
 
             <!-- Header Action Controls -->
             <div class="flex items-center gap-3">
+                @if(auth()->user()->hasPermission('view_inventory') || auth()->user()->hasPermission('manage_orders') || auth()->user()->hasPermission('manage_reviews'))
+                    <details class="relative">
+                        <summary aria-label="Thông báo quản trị" title="Thông báo quản trị"
+                                 class="relative flex h-9 w-9 list-none cursor-pointer items-center justify-center rounded-full border border-slate-200 text-slate-600 transition-colors hover:bg-slate-50 hover:text-blue-600 [&::-webkit-details-marker]:hidden">
+                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M18 8a6 6 0 00-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 004 0"/>
+                            </svg>
+                            @php($combinedAdminNotificationCount = $adminNotificationCount + ($adminUnreadNotificationsCount ?? 0))
+                            @if($combinedAdminNotificationCount > 0)
+                                <span class="absolute -right-1 -top-1 min-w-4 rounded-full bg-rose-600 px-1 text-center text-[10px] font-bold leading-4 text-white">
+                                    {{ $combinedAdminNotificationCount > 99 ? '99+' : $combinedAdminNotificationCount }}
+                                </span>
+                            @endif
+                        </summary>
+
+                        <div class="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl sm:w-96">
+                            <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+                                <span class="text-sm font-bold text-slate-800">Thông báo quản trị</span>
+                                <span class="text-xs font-medium text-slate-500">{{ $adminUnreadNotificationCount + ($adminUnreadNotificationsCount ?? 0) }} chưa đọc</span>
+                            </div>
+
+                            <div class="max-h-80 overflow-y-auto">
+                                @foreach($adminNotifications as $notification)
+                                    <a href="{{ $notification->data['url'] }}"
+                                       class="block border-b border-slate-100 px-4 py-3 transition-colors hover:bg-slate-50">
+                                        <span class="block text-sm font-semibold text-slate-800">{{ $notification->data['title'] }}</span>
+                                        <span class="mt-1 block text-xs text-slate-600">{{ $notification->data['message'] }}</span>
+                                        <span class="mt-1 block text-[11px] text-slate-400">{{ $notification->created_at->diffForHumans() }}</span>
+                                    </a>
+                                @endforeach
+
+                                @foreach(($adminRecentNotifications ?? collect()) as $notification)
+                                    @php($notificationData = is_array($notification->data) ? $notification->data : [])
+                                    <form action="{{ route('admin.notifications.low-stock.read', $notification->id) }}" method="POST">
+                                        @csrf
+                                        <button type="submit" class="w-full border-b border-slate-100 px-4 py-3 text-left transition-colors hover:bg-slate-50">
+                                            <span class="block text-sm font-semibold text-slate-800">{{ $notificationData['title'] ?? 'Cảnh báo tồn kho' }}</span>
+                                            <span class="mt-1 block text-xs text-slate-600">{{ $notificationData['message'] ?? '' }}</span>
+                                            <span class="mt-1 block text-[11px] text-slate-400">{{ $notification->created_at?->diffForHumans() }}</span>
+                                        </button>
+                                    </form>
+                                @endforeach
+
+                                @if($expiringOrderCount > 0)
+                                    <div class="border-b border-slate-100 px-4 py-2 text-xs font-bold uppercase tracking-wide text-amber-700">
+                                        Sắp hết thời gian giữ hàng (15 phút)
+                                    </div>
+                                    @foreach($expiringOrders as $order)
+                                        <a href="{{ route('admin.orders.show', $order->order_code) }}"
+                                           class="block border-b border-slate-100 px-4 py-3 transition-colors hover:bg-amber-50">
+                                            <span class="block text-sm font-semibold text-slate-800">Đơn {{ $order->order_code }}</span>
+                                            <span class="mt-1 block text-xs text-slate-600">Cần xử lý trước {{ $order->inventory_reservation_expires_at->format('H:i') }}</span>
+                                        </a>
+                                    @endforeach
+                                @endif
+
+                                @if(auth()->user()->hasPermission('view_inventory'))
+                                    <div class="border-b border-slate-100 px-4 py-2 text-xs font-bold uppercase tracking-wide text-rose-700">
+                                        Tồn kho dưới 10 ({{ $lowStockNotificationCount }} biến thể)
+                                    </div>
+                                    @forelse($lowStockNotifications as $variant)
+                                        <a href="{{ route('admin.quick-lookup.show', $variant->product_id) }}"
+                                           class="block border-b border-slate-100 px-4 py-3 transition-colors last:border-b-0 hover:bg-slate-50">
+                                            <span class="block truncate text-sm font-semibold text-slate-800">
+                                                {{ $variant->product->name }}{{ $variant->color_name ? ' · '.$variant->color_name : '' }}
+                                            </span>
+                                            <span class="mt-1 block text-xs text-slate-500">
+                                                SKU {{ $variant->sku }} · Còn {{ $variant->stock_quantity }} sản phẩm
+                                            </span>
+                                        </a>
+                                    @empty
+                                        <p class="px-4 py-3 text-center text-xs text-slate-500">Không có biến thể dưới 10 sản phẩm.</p>
+                                    @endforelse
+                                    @if($lowStockNotificationCount > $lowStockNotifications->count())
+                                        <p class="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
+                                            Còn {{ $lowStockNotificationCount - $lowStockNotifications->count() }} biến thể khác.
+                                        </p>
+                                    @endif
+                                    <a href="{{ route('admin.inventory.low-stock', ['under_ten' => 1]) }}"
+                                       class="block border-t border-slate-100 px-4 py-3 text-center text-xs font-semibold text-blue-700 hover:bg-blue-50">
+                                        Xem danh sách dưới 10 sản phẩm
+                                    </a>
+                                @endif
+
+                                @if($adminNotificationCount === 0)
+                                    <p class="px-4 py-5 text-center text-sm text-slate-500">Không có thông báo cần xử lý.</p>
+                                @endif
+                            </div>
+
+                            <a href="{{ route('admin.notifications.index') }}"
+                               class="block border-t border-slate-100 px-4 py-3 text-center text-xs font-semibold text-blue-700 hover:bg-blue-50">
+                                Xem tất cả thông báo
+                            </a>
+                        </div>
+                    </details>
+                @endif
+
                 <a href="{{ route('admin.quick-lookup.index') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-200 bg-blue-50/80 hover:bg-blue-100 text-xs font-semibold text-blue-700 transition-colors shadow-2xs">
                     <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>

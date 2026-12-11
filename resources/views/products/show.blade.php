@@ -235,6 +235,7 @@
                             Chỉ từ <strong>{{ number_format(round($displaySalePrice / 12), 0, ',', '.') }}₫</strong>/tháng
                         </div>
                     </div>
+
                 </div>
 
                 <div
@@ -758,10 +759,6 @@
             basePriceEl.classList.add('hidden');
             discountBadgeEl.classList.add('hidden');
         }
-
-        // Update Installment estimate
-        const installmentMonthly = Math.round(effectiveSalePrice / 12);
-        document.getElementById('installmentEstimate').innerHTML = `Chỉ từ <strong>${formatVND(installmentMonthly)}</strong>/tháng`;
 
         // Update Stock status
         const stockText = document.getElementById('stockText');

@@ -11,7 +11,7 @@ class MarketingCampaignRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->hasPermission('manage_banners') ?? false;
+        return $this->user()?->hasPermission('manage_campaigns') ?? false;
     }
 
     protected function prepareForValidation(): void

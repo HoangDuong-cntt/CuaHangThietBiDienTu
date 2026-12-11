@@ -129,4 +129,67 @@ class User extends Authenticatable implements MustVerifyEmail
 
         return $this->roleModel?->hasPermission($permissionName) ?? false;
     }
+
+    /**
+     * Kiểm tra người dùng có ít nhất một quyền trong danh sách hay không.
+     *
+     * @param  list<string>  $permissions
+     */
+    public function hasAnyPermission(array $permissions): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        if (! $this->isStaff()) {
+            return false;
+        }
+
+        foreach ($permissions as $permission) {
+            if ($this->hasPermission($permission)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Trả về tên route đầu tiên trong phân hệ quản trị mà tài khoản có quyền truy cập.
+     */
+    public function firstAccessibleAdminRoute(): ?string
+    {
+        $candidates = [
+            'view_dashboard' => 'admin.dashboard',
+            'quick_lookup' => 'admin.quick-lookup.index',
+            'manage_orders' => 'admin.orders.index',
+            'manage_service_requests' => 'admin.service-requests.index',
+            'manage_warranty_devices' => 'admin.devices.index',
+            'manage_products' => 'admin.products.index',
+            'view_inventory' => 'admin.inventory.low-stock',
+            'manage_campaigns' => 'admin.marketing.campaigns.index',
+            'manage_coupons' => 'admin.coupons.index',
+            'manage_banners' => 'admin.banners.index',
+            'manage_videos' => 'admin.marketing.videos.index',
+            'manage_trade_in' => 'admin.trade-in.requests.index',
+            'manage_reviews' => 'admin.reviews.index',
+            'manage_loyalty' => 'admin.loyalty.members.index',
+            'manage_categories' => 'admin.categories.index',
+            'manage_specifications' => 'admin.specifications.index',
+            'manage_warranty_policies' => 'admin.warranty-policies.index',
+            'manage_maintenance_reminders' => 'admin.maintenance-reminders.index',
+            'manage_users' => 'admin.staff.index',
+            'manage_roles' => 'admin.roles.index',
+            'manage_branches' => 'admin.branches.index',
+            'manage_store_settings' => 'admin.settings.store.edit',
+        ];
+
+        foreach ($candidates as $permission => $routeName) {
+            if ($this->hasPermission($permission)) {
+                return $routeName;
+            }
+        }
+
+        return null;
+    }
 }

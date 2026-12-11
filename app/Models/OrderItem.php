@@ -14,6 +14,8 @@ class OrderItem extends Model
     protected $fillable = [
         'order_id',
         'product_variant_id',
+        'marketing_campaign_product_id',
+        'campaign_quantity',
         'product_name',
         'variant_info',
         'quantity',
@@ -27,6 +29,7 @@ class OrderItem extends Model
     {
         return [
             'quantity' => 'integer',
+            'campaign_quantity' => 'integer',
             'unit_price' => 'decimal:2',
             'total_price' => 'decimal:2',
             'warranty_expires_at' => 'date',
@@ -42,6 +45,11 @@ class OrderItem extends Model
     public function variant(): BelongsTo
     {
         return $this->belongsTo(ProductVariant::class, 'product_variant_id');
+    }
+
+    public function campaignProduct(): BelongsTo
+    {
+        return $this->belongsTo(MarketingCampaignProduct::class, 'marketing_campaign_product_id');
     }
 
     public function review(): HasOne

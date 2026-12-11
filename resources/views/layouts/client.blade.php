@@ -354,9 +354,17 @@
                                     <i class="fa-solid fa-shield-halved text-amber-500 w-4"></i>
                                     <span>Tra cứu bảo hành</span>
                                 </a>
-                                @if(Auth::user()->isAdmin() || Auth::user()->isStaff())
+                                <a href="{{ route('service-requests.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
+                                    <i class="fa-solid fa-screwdriver-wrench text-blue-600 w-4"></i>
+                                    <span>Phiếu bảo trì &amp; sửa chữa</span>
+                                </a>
+                                <a href="{{ route('service-requests.create') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
+                                    <i class="fa-solid fa-calendar-plus text-emerald-600 w-4"></i>
+                                    <span>Đặt lịch dịch vụ</span>
+                                </a>
+                                @if(Auth::user()->isStaff() && Auth::user()->firstAccessibleAdminRoute() !== null)
                                     <div class="my-1 border-t border-slate-100"></div>
-                                    <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-indigo-700 hover:bg-indigo-50 font-bold transition-colors">
+                                    <a href="{{ route('admin.entry') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-indigo-700 hover:bg-indigo-50 font-bold transition-colors">
                                         <i class="fa-solid fa-gauge-high text-indigo-600 w-4"></i>
                                         <span>Bảng quản trị Admin</span>
                                     </a>

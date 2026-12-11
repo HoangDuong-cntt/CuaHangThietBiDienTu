@@ -1,0 +1,182 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Order;
+use App\Models\ProductVariant;
+use App\Models\Review;
+use App\Models\User;
+use App\Notifications\AdminOperationalNotification;
+
+class AdminNotificationService
+{
+    public function syncLowStockNotifications(): void
+    {
+        ProductVariant::query()
+            ->where('is_active', true)
+            ->where('stock_quantity', '<', 10)
+            ->each(fn (ProductVariant $variant) => $this->notifyLowStock($variant, false));
+    }
+
+    public function orderCreated(Order $order): void
+    {
+        $isCashOnDelivery = $order->payment_method === 'cod';
+
+        $this->notifyUsersWithPermission(
+            'manage_orders',
+            new AdminOperationalNotification(
+                category: 'orders',
+                event: $isCashOnDelivery ? 'new_cod_order' : 'new_order',
+                title: $isCashOnDelivery ? 'Có đơn hàng COD mới' : 'Có đơn hàng mới',
+                message: sprintf(
+                    'Đơn hàng %s vừa được tạo, tổng tiền %s đ.',
+                    $order->order_code,
+                    number_format((float) $order->total_amount, 0, ',', '.'),
+                ),
+                severity: 'high',
+                url: route('admin.orders.show', $order->order_code),
+                details: [
+                    'order_code' => $order->order_code,
+                    'payment_method' => $order->payment_method,
+                ],
+            ),
+        );
+    }
+
+    public function paymentStatusChanged(Order $order): void
+    {
+        [$title, $message, $severity] = match ($order->payment_status) {
+            'paid' => [
+                'Thanh toán thành công',
+                sprintf('Đơn hàng %s đã được thanh toán.', $order->order_code),
+                'success',
+            ],
+            'failed' => [
+                'Thanh toán thất bại',
+                sprintf('Đơn hàng %s chưa thanh toán thành công; cần kiểm tra giao dịch.', $order->order_code),
+                'high',
+            ],
+            'refund_pending' => [
+                'Đơn hàng cần hoàn tiền',
+                sprintf('Đơn hàng %s đang chờ xử lý hoàn tiền.', $order->order_code),
+                'urgent',
+            ],
+            'refunded' => [
+                'Đã ghi nhận hoàn tiền',
+                sprintf('Đơn hàng %s đã được ghi nhận hoàn tiền.', $order->order_code),
+                'success',
+            ],
+            default => [null, null, null],
+        };
+
+        if ($title === null || $message === null || $severity === null) {
+            return;
+        }
+
+        $this->notifyUsersWithPermission(
+            'manage_orders',
+            new AdminOperationalNotification(
+                category: 'payments',
+                event: 'payment_'.$order->payment_status,
+                title: $title,
+                message: $message,
+                severity: $severity,
+                url: route('admin.orders.show', $order->order_code),
+                details: [
+                    'order_code' => $order->order_code,
+                    'payment_status' => $order->payment_status,
+                ],
+            ),
+        );
+    }
+
+    public function pendingReviewCreated(Review $review): void
+    {
+        $review->loadMissing(['product', 'user']);
+
+        $this->notifyUsersWithPermission(
+            'manage_reviews',
+            new AdminOperationalNotification(
+                category: 'reviews',
+                event: 'review_pending',
+                title: 'Có đánh giá mới chờ duyệt',
+                message: sprintf(
+                    '%s vừa đánh giá sản phẩm %s.',
+                    $review->user->name,
+                    $review->product->name,
+                ),
+                severity: 'normal',
+                url: route('admin.reviews.index'),
+                details: [
+                    'review_id' => $review->getKey(),
+                    'product_id' => $review->product_id,
+                ],
+            ),
+        );
+    }
+
+    public function notifyLowStock(ProductVariant $variant, bool $onlyIfUnread = true): void
+    {
+        $variant->loadMissing('product');
+
+        $notification = new AdminOperationalNotification(
+            category: 'inventory',
+            event: 'low_stock',
+            title: 'Cảnh báo tồn kho thấp',
+            message: sprintf(
+                'Biến thể %s (SKU %s) còn chỉ %s sản phẩm.',
+                optional($variant->product)->name ?? $variant->sku,
+                $variant->sku,
+                $variant->stock_quantity,
+            ),
+            severity: 'high',
+            url: route('admin.inventory.low-stock'),
+            details: [
+                'variant_id' => $variant->getKey(),
+                'sku' => $variant->sku,
+                'stock_quantity' => (int) $variant->stock_quantity,
+                'product_id' => $variant->product_id,
+            ],
+        );
+
+        User::query()
+            ->whereIn('role', ['admin', 'staff'])
+            ->where('is_active', true)
+            ->with('roleModel.permissions')
+            ->get()
+            ->filter(fn (User $user): bool => $user->hasPermission('view_inventory'))
+            ->each(fn (User $user) => $this->notifyIfAbsent($user, $notification, $variant, $onlyIfUnread));
+    }
+
+    private function notifyIfAbsent(User $user, AdminOperationalNotification $notification, ProductVariant $variant, bool $onlyIfUnread): void
+    {
+        $existingNotifications = $user->notifications()
+            ->where('type', AdminOperationalNotification::class)
+            ->where('data->category', 'inventory')
+            ->where('data->event', 'low_stock')
+            ->where('data->details.variant_id', $variant->getKey());
+
+        if ($onlyIfUnread) {
+            $existingNotifications->whereNull('read_at');
+        }
+
+        $exists = $existingNotifications->exists();
+
+        if (! $exists) {
+            $user->notify($notification);
+        }
+    }
+
+    private function notifyUsersWithPermission(
+        string $permission,
+        AdminOperationalNotification $notification,
+    ): void {
+        User::query()
+            ->whereIn('role', ['admin', 'staff'])
+            ->where('is_active', true)
+            ->with('roleModel.permissions')
+            ->get()
+            ->filter(fn (User $user): bool => $user->hasPermission($permission))
+            ->each(fn (User $user) => $user->notify($notification));
+    }
+}

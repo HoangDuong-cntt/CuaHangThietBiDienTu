@@ -11,6 +11,7 @@ services:
         ports:
             - '${APP_PORT:-80}:80'
             - '${VITE_PORT:-5173}:${VITE_PORT:-5173}'
+        restart: unless-stopped
         environment:
             WWWUSER: '${WWWUSER}'
             LARAVEL_SAIL: 1
@@ -56,6 +57,25 @@ services:
             mailpit:
                 condition: service_started
         restart: unless-stopped
+    scheduler:
+        image: 'sail-8.5/app'
+        command:
+            - php
+            - artisan
+            - schedule:work
+        environment:
+            WWWUSER: '${WWWUSER}'
+            LARAVEL_SAIL: 1
+        volumes:
+            - '.:/var/www/html'
+        networks:
+            - sail
+        depends_on:
+            mysql:
+                condition: service_healthy
+            mailpit:
+                condition: service_started
+        restart: unless-stopped
     mysql:
         image: 'mysql:8.4'
         ports:
@@ -73,6 +93,7 @@ services:
             - './docker/mysql/create-testing-database.sh:/docker-entrypoint-initdb.d/10-create-testing-database.sh'
         networks:
             - sail
+        restart: unless-stopped
         healthcheck:
             test:
                 - CMD
@@ -89,6 +110,7 @@ services:
             - 'sail-redis:/data'
         networks:
             - sail
+        restart: unless-stopped
         healthcheck:
             test:
                 - CMD
@@ -103,6 +125,7 @@ services:
             - '${FORWARD_MAILPIT_DASHBOARD_PORT:-8025}:8025'
         networks:
             - sail
+        restart: unless-stopped
     phpmyadmin:
         image: 'phpmyadmin:latest'
         ports:
@@ -113,8 +136,28 @@ services:
             PMA_PORT: 3306
         networks:
             - sail
+        restart: unless-stopped
         depends_on:
             - mysql
+    ngrok:
+        image: 'ngrok/ngrok:alpine'
+        entrypoint:
+            - /bin/sh
+            - -c
+        command:
+            - |
+                if [ -z "$$NGROK_AUTHTOKEN" ]; then
+                    echo "NGROK_AUTHTOKEN is empty; waiting for the token before starting the Ngrok tunnel."
+                    while :; do sleep 3600; done
+                fi
+                exec ngrok http laravel.test:80 --url https://mushy-undermost-chop.ngrok-free.dev
+        environment:
+            NGROK_AUTHTOKEN: '${NGROK_AUTHTOKEN:-}'
+        networks:
+            - sail
+        depends_on:
+            - laravel.test
+        restart: unless-stopped
 networks:
     sail:
         driver: bridge

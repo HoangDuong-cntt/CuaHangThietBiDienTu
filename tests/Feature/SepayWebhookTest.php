@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Mail\OrderStatusUpdatedMail;
+use App\Models\Branch;
+use App\Models\BranchInventory;
 use App\Models\Brand;
 use App\Models\Cart;
 use App\Models\Category;
@@ -78,6 +80,12 @@ class SepayWebhookTest extends TestCase
             'price' => 12000000,
             'stock_quantity' => 5,
         ]);
+        $branch = Branch::query()->where('is_default', true)->firstOrFail();
+        BranchInventory::query()->create([
+            'branch_id' => $branch->id,
+            'product_variant_id' => $variant->id,
+            'stock_quantity' => 5,
+        ]);
         $cart = Cart::query()->create(['user_id' => $user->id]);
         $cart->items()->create([
             'product_variant_id' => $variant->id,
@@ -123,6 +131,7 @@ class SepayWebhookTest extends TestCase
             ->assertSee(number_format($order->total_amount, 0, ',', '.'))
             ->assertSee($order->order_code)
             ->assertSee('src="'.asset('storage/bank-transfer/bank-qr.png').'"', false)
+            ->assertSee('payment-status')
             ->assertDontSee('https://unreachable.example/storage/');
     }
 
@@ -166,6 +175,68 @@ class SepayWebhookTest extends TestCase
 
         $this->assertSame(1, PaymentTransaction::query()->where('gateway', 'sepay')->count());
         Mail::assertQueued(OrderStatusUpdatedMail::class, 1);
+    }
+
+    public function test_late_sepay_transfer_waits_for_a_manual_refund_instead_of_reconfirming_the_order(): void
+    {
+        Mail::fake();
+        $this->configureBankTransfer();
+        $variant = ProductVariant::factory()->create(['stock_quantity' => 3]);
+        $order = Order::factory()->create([
+            'payment_method' => 'bank_transfer',
+            'payment_status' => 'unpaid',
+            'status' => 'pending',
+            'inventory_reservation_status' => 'reserved',
+            'inventory_reservation_expires_at' => now()->subMinute(),
+        ]);
+        $order->items()->create([
+            'product_variant_id' => $variant->id,
+            'product_name' => $variant->product->name,
+            'quantity' => 2,
+            'unit_price' => 12000000,
+            'total_price' => 24000000,
+        ]);
+        $payload = $this->successPayload($order);
+
+        $this->sendWebhook($payload)
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('message', 'Payment received after order cancellation; refund is pending.');
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'status' => 'cancelled',
+            'payment_status' => 'refund_pending',
+            'inventory_reservation_status' => 'released',
+        ]);
+        $this->assertDatabaseHas('payment_transactions', [
+            'order_id' => $order->id,
+            'transaction_ref' => 'SEPAY-'.$payload['id'],
+            'status' => 'success',
+        ]);
+        $this->assertSame(5, $variant->fresh()->stock_quantity);
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)
+            ->get(route('admin.orders.show', $order->order_code))
+            ->assertOk()
+            ->assertSee('SePay không tự hoàn tiền');
+
+        $this->actingAs($admin)
+            ->post(route('admin.orders.refund', $order->order_code), [
+                'refund_reason' => 'Đã chuyển khoản hoàn lại qua ngân hàng',
+            ])
+            ->assertRedirect(route('admin.orders.show', $order->order_code));
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'payment_status' => 'refunded',
+        ]);
+        $this->assertDatabaseHas('payment_transactions', [
+            'order_id' => $order->id,
+            'status' => 'refunded',
+            'refund_reason' => 'Đã chuyển khoản hoàn lại qua ngân hàng',
+        ]);
     }
 
     public function test_sepay_webhook_rejects_bad_signatures_and_incorrect_transfer_amounts(): void

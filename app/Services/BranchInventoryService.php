@@ -64,10 +64,20 @@ class BranchInventoryService
             }
 
             $inventory->decrement('stock_quantity', $qty);
+            $after = $available - $qty;
+            $threshold = (int) $inventory->low_stock_threshold;
 
             if ($variant = ProductVariant::query()->lockForUpdate()->find($variantId)) {
                 $variant->last_sold_at = now();
                 $variant->syncTotalStockQuantity();
+
+                app(InventoryAlertService::class)->notifyThresholdCrossed(
+                    branch: $branch,
+                    variant: $variant,
+                    beforeQty: $available,
+                    afterQty: $after,
+                    threshold: $threshold,
+                );
             }
         }
     }

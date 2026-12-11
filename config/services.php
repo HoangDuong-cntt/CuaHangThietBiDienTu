@@ -47,10 +47,39 @@ return [
     ],
 
     'vnpay' => [
+        'mode' => env('VNPAY_MODE', 'sandbox'),
         'tmn_code' => env('VNPAY_TMN_CODE'),
         'hash_secret' => env('VNPAY_HASH_SECRET'),
-        'payment_url' => env('VNPAY_PAYMENT_URL', 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html'),
+        'payment_url' => match (env('VNPAY_MODE', 'sandbox')) {
+            'sandbox' => 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html',
+            'production' => 'https://pay.vnpay.vn/vpcpay.html',
+            default => null,
+        },
         'return_url' => env('VNPAY_RETURN_URL', env('APP_URL').'/payments/vnpay/return'),
+    ],
+
+    'paypal' => [
+        'mode' => env('PAYPAL_MODE', 'sandbox'),
+        'client_id' => env('PAYPAL_CLIENT_ID'),
+        'client_secret' => env('PAYPAL_CLIENT_SECRET'),
+        'base_url' => match (env('PAYPAL_MODE', 'sandbox')) {
+            'sandbox' => env('PAYPAL_BASE_URL', 'https://api-m.sandbox.paypal.com'),
+            'production' => 'https://api-m.paypal.com',
+            default => null,
+        },
+        'vnd_per_usd' => env('PAYPAL_VND_PER_USD'),
+    ],
+
+    'momo' => [
+        'mode' => env('MOMO_MODE', 'sandbox'),
+        'partner_code' => env('MOMO_PARTNER_CODE'),
+        'access_key' => env('MOMO_ACCESS_KEY'),
+        'secret_key' => env('MOMO_SECRET_KEY'),
+        'payment_url' => match (env('MOMO_MODE', 'sandbox')) {
+            'sandbox' => env('MOMO_PAYMENT_URL', 'https://test-payment.momo.vn/v2/gateway/api/create'),
+            'production' => 'https://payment.momo.vn/v2/gateway/api/create',
+            default => null,
+        },
     ],
 
     'sepay' => [
