@@ -242,18 +242,6 @@ Route::middleware('auth')->group(function () {
     Route::post('/orders/{orderCode}/payment/retry', [PaymentController::class, 'retry'])
         ->middleware('throttle:checkout-submit')
         ->name('orders.payment.retry');
-    Route::get('/service-requests', [ServiceRequestController::class, 'index'])->name('service-requests.index');
-    Route::get('/service-requests/create', [ServiceRequestController::class, 'create'])->name('service-requests.create');
-    Route::post('/service-requests', [ServiceRequestController::class, 'store'])
-        ->middleware(['antispam', 'throttle:checkout-submit'])
-        ->name('service-requests.store');
-    Route::get('/service-requests/{ticketCode}', [ServiceRequestController::class, 'show'])->name('service-requests.show');
-    Route::post('/service-requests/{ticketCode}/quote-response', [ServiceRequestController::class, 'respondToQuote'])
-        ->middleware('throttle:checkout-submit')
-        ->name('service-requests.quote-response');
-    Route::get('/service-request-attachments/{attachment}', [ServiceRequestController::class, 'downloadAttachment'])
-        ->whereNumber('attachment')
-        ->name('service-request-attachments.show');
     Route::get('/notifications', [CustomerNotificationController::class, 'index'])->name('notifications.index');
     Route::patch('/notifications/read-all', [CustomerNotificationController::class, 'markAllRead'])->name('notifications.read-all');
     Route::patch('/notifications/{notificationId}/read', [CustomerNotificationController::class, 'markRead'])
@@ -349,26 +337,6 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::patch('/devices/{device}/return', [DeviceManagementController::class, 'markReturned'])->name('devices.return');
         Route::post('/devices/{device}/replacement', [DeviceManagementController::class, 'replace'])->name('devices.replace');
         Route::post('/devices/{device}/service-histories', [DeviceManagementController::class, 'storeServiceHistory'])->name('devices.histories.store');
-    });
-
-    // Bảo hành & Hậu mãi: Phiếu bảo trì & Khung giờ phục vụ
-    Route::middleware('permission:manage_service_requests')->group(function () {
-        Route::get('/service-requests', [AdminServiceRequestController::class, 'index'])->name('service-requests.index');
-        Route::get('/service-requests/{serviceRequest}', [AdminServiceRequestController::class, 'show'])->name('service-requests.show');
-        Route::patch('/service-requests/{serviceRequest}/status', [AdminServiceRequestController::class, 'updateStatus'])->name('service-requests.status.update');
-        Route::post('/service-requests/{serviceRequest}/quote', [AdminServiceRequestController::class, 'sendQuote'])->name('service-requests.quote');
-        Route::patch('/service-requests/{serviceRequest}/assignment', [AdminServiceRequestController::class, 'assignTechnician'])->name('service-requests.assignment');
-        Route::get('/service-slots', [ServiceSlotController::class, 'index'])->name('service-slots.index');
-        Route::post('/service-slots', [ServiceSlotController::class, 'store'])->name('service-slots.store');
-        Route::put('/service-slots/{serviceSlot}', [ServiceSlotController::class, 'update'])->name('service-slots.update');
-    });
-
-    // Bảo hành & Hậu mãi: Chính sách nhắc lịch bảo trì
-    Route::middleware('permission:manage_maintenance_reminders')->group(function () {
-        Route::get('/maintenance-reminders', [MaintenanceReminderPolicyController::class, 'index'])
-            ->name('maintenance-reminders.index');
-        Route::put('/maintenance-reminders/{category}', [MaintenanceReminderPolicyController::class, 'update'])
-            ->name('maintenance-reminders.update');
     });
 
     // Bảo hành & Hậu mãi: Chính sách bảo hành sản phẩm

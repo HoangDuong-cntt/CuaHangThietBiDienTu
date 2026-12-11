@@ -25,7 +25,7 @@ class RbacMatrix
     }
 
     /**
-     * Danh sách đầy đủ 24 quyền hạn nghiệp vụ cửa hàng.
+     * Danh sách đầy đủ 22 quyền hạn nghiệp vụ cửa hàng.
      *
      * @return list<array{name: string, group_name: string, description: string}>
      */
@@ -66,16 +66,6 @@ class RbacMatrix
                 'name' => 'manage_warranty_devices',
                 'group_name' => 'Bảo hành & Hậu mãi',
                 'description' => 'Quản lý thiết bị bảo hành & mã kích hoạt bảo hành',
-            ],
-            [
-                'name' => 'manage_service_requests',
-                'group_name' => 'Bảo hành & Hậu mãi',
-                'description' => 'Quản lý phiếu bảo trì, lịch hẹn & khung giờ phục vụ',
-            ],
-            [
-                'name' => 'manage_maintenance_reminders',
-                'group_name' => 'Bảo hành & Hậu mãi',
-                'description' => 'Cấu hình chính sách nhắc lịch bảo trì tự động',
             ],
             [
                 'name' => 'manage_warranty_policies',
@@ -211,8 +201,6 @@ class RbacMatrix
                 'permissions' => [
                     'quick_lookup',
                     'manage_warranty_devices',
-                    'manage_service_requests',
-                    'manage_maintenance_reminders',
                     'manage_warranty_policies',
                 ],
             ],
@@ -248,8 +236,9 @@ class RbacMatrix
             );
         }
 
-        // Xóa quyền thừa không còn sử dụng (export_reports)
-        Permission::query()->where('name', 'export_reports')->delete();
+        Permission::query()
+            ->whereIn('name', ['export_reports', 'manage_service_requests', 'manage_maintenance_reminders'])
+            ->delete();
 
         $permissionIdsByName = Permission::query()->pluck('id', 'name');
 

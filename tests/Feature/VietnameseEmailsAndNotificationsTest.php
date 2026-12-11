@@ -3,10 +3,8 @@
 namespace Tests\Feature;
 
 use App\Mail\OrderConfirmationMail;
-use App\Models\MaintenanceReminderPolicy;
 use App\Models\Order;
 use App\Models\User;
-use App\Notifications\MaintenanceReminderNotification;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -58,27 +56,6 @@ class VietnameseEmailsAndNotificationsTest extends TestCase
         $this->assertStringContainsString('Yêu cầu đặt lại mật khẩu', $mailMessage->subject);
         $this->assertStringContainsString('Xin chào Lê Thị Hoa', $html);
         $this->assertStringContainsString('Đặt lại mật khẩu', $html);
-        $this->assertStringContainsString('Trân trọng,', $html);
-        $this->assertStringContainsString('Bảo lưu mọi quyền.', $html);
-
-        foreach (self::FORBIDDEN_ENGLISH_STRINGS as $english) {
-            $this->assertStringNotContainsString($english, $html);
-        }
-    }
-
-    public function test_maintenance_reminder_email_is_fully_vietnamese(): void
-    {
-        $user = User::factory()->create(['name' => 'Phạm Quốc Bảo']);
-        $notification = new MaintenanceReminderNotification(
-            reminderType: (string) array_key_first(MaintenanceReminderPolicy::TYPES),
-            deviceName: 'MacBook Pro M3',
-            dueDate: '20/12/2026',
-        );
-        $mailMessage = $notification->toMail($user);
-        $html = (string) $mailMessage->render();
-
-        $this->assertStringContainsString('Xin chào Phạm Quốc Bảo', $html);
-        $this->assertStringContainsString('Đặt lịch dịch vụ', $html);
         $this->assertStringContainsString('Trân trọng,', $html);
         $this->assertStringContainsString('Bảo lưu mọi quyền.', $html);
 
