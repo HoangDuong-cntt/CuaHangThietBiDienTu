@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
+use App\Notifications\LowStockAlertNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,7 +15,11 @@ class NotificationController extends Controller
     public function index(Request $request): ViewResponse
     {
         return View::make('customer.notifications.index', [
-            'notifications' => $request->user()->notifications()->latest()->paginate(20),
+            'notifications' => $request->user()
+                ->notifications()
+                ->where('type', '!=', LowStockAlertNotification::class)
+                ->latest()
+                ->paginate(20),
         ]);
     }
 
@@ -22,6 +27,7 @@ class NotificationController extends Controller
     {
         $notification = $request->user()
             ->notifications()
+            ->where('type', '!=', LowStockAlertNotification::class)
             ->whereKey($notificationId)
             ->firstOrFail();
         $notification->markAsRead();
@@ -29,7 +35,10 @@ class NotificationController extends Controller
         if ($request->expectsJson()) {
             return response()->json([
                 'success' => true,
-                'unread_count' => $request->user()->unreadNotifications()->count(),
+                'unread_count' => $request->user()
+                    ->unreadNotifications()
+                    ->where('type', '!=', LowStockAlertNotification::class)
+                    ->count(),
             ]);
         }
 
@@ -40,6 +49,7 @@ class NotificationController extends Controller
     {
         $request->user()
             ->unreadNotifications()
+            ->where('type', '!=', LowStockAlertNotification::class)
             ->update(['read_at' => now()]);
 
         if ($request->expectsJson()) {

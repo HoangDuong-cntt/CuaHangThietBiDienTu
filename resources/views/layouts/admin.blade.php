@@ -70,9 +70,279 @@
            class="admin-sidebar fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-200 flex flex-col transition-transform duration-200 ease-in-out lg:sticky lg:top-0 lg:bottom-auto lg:h-screen lg:self-start shrink-0 shadow-sm lg:shadow-none">
 
         <!-- Brand & Workspace Header -->
-        <div class="flex-1 min-h-0 flex flex-col">
+        @php
+            $currentUser = auth()->user();
+
+            $sidebarGroups = [
+                [
+                    'key' => 'overview',
+                    'label' => 'Tổng quan',
+                    'dot' => 'bg-blue-500',
+                    'items' => [
+                        [
+                            'label' => 'Dashboard Báo cáo',
+                            'route' => 'admin.dashboard',
+                            'active' => request()->routeIs('admin.dashboard'),
+                            'permission' => 'view_dashboard',
+                            'icon' => 'M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z',
+                        ],
+                    ],
+                ],
+                [
+                    'key' => 'sales',
+                    'label' => 'Bán hàng & CSKH',
+                    'dot' => 'bg-emerald-500',
+                    'items' => [
+                        [
+                            'label' => 'Tra cứu SP nhanh (CSKH)',
+                            'route' => 'admin.quick-lookup.index',
+                            'active' => request()->routeIs('admin.quick-lookup.*'),
+                            'permission' => 'quick_lookup',
+                            'icon' => 'M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z',
+                        ],
+                        [
+                            'label' => 'Đơn hàng & Vận chuyển',
+                            'route' => 'admin.orders.index',
+                            'active' => request()->routeIs('admin.orders.*'),
+                            'permission' => 'manage_orders',
+                            'icon' => 'M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z',
+                        ],
+                        [
+                            'label' => 'Hội viên tích điểm',
+                            'route' => 'admin.loyalty.members.index',
+                            'active' => request()->routeIs('admin.loyalty.*'),
+                            'permission' => 'manage_loyalty',
+                            'icon' => 'M11.48 3.499a.562.562 0 011.04 0l2.125 5.11a.563.563 0 00.475.344l5.518.442c.499.04.701.663.321.988l-4.203 3.604a.563.563 0 00-.182.557l1.285 5.379a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0l-4.725 2.885a.562.562 0 01-.84-.61l1.285-5.379a.563.563 0 00-.182-.557L2.046 10.383a.562.562 0 01.321-.988l5.518-.442a.563.563 0 00.475-.344l2.125-5.11z',
+                        ],
+                        [
+                            'label' => 'Đánh giá sản phẩm',
+                            'route' => 'admin.reviews.index',
+                            'active' => request()->routeIs('admin.reviews.*'),
+                            'permission' => 'manage_reviews',
+                            'icon' => 'M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z',
+                        ],
+                    ],
+                ],
+                [
+                    'key' => 'warranty',
+                    'label' => 'Bảo hành & Hậu mãi',
+                    'dot' => 'bg-cyan-500',
+                    'items' => [
+                        [
+                            'label' => 'Thiết bị bảo hành',
+                            'route' => 'admin.devices.index',
+                            'active' => request()->routeIs('admin.devices.*'),
+                            'permission' => 'manage_warranty_devices',
+                            'icon' => 'M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z',
+                        ],
+                        [
+                            'label' => 'Phiếu bảo trì & Lịch hẹn',
+                            'route' => 'admin.service-requests.index',
+                            'active' => request()->routeIs('admin.service-requests.*', 'admin.service-slots.*'),
+                            'permission' => 'manage_service_requests',
+                            'icon' => 'M8 7h8m-8 5h8m-8 5h4m-7 4h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z',
+                        ],
+                        [
+                            'label' => 'Nhắc lịch bảo trì',
+                            'route' => 'admin.maintenance-reminders.index',
+                            'active' => request()->routeIs('admin.maintenance-reminders.*'),
+                            'permission' => 'manage_maintenance_reminders',
+                            'icon' => 'M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9',
+                        ],
+                        [
+                            'label' => 'Chính sách bảo hành',
+                            'route' => 'admin.warranty-policies.index',
+                            'active' => request()->routeIs('admin.warranty-policies.*'),
+                            'permission' => 'manage_warranty_policies',
+                            'icon' => 'M12 3l7 4v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V7l7-4zm-3 9l2 2 4-4',
+                        ],
+                    ],
+                ],
+                [
+                    'key' => 'catalog',
+                    'label' => 'Sản phẩm & Kho',
+                    'dot' => 'bg-indigo-500',
+                    'items' => [
+                        [
+                            'label' => 'Quản lý sản phẩm',
+                            'route' => 'admin.products.index',
+                            'active' => request()->routeIs('admin.products.*'),
+                            'permission' => 'manage_products',
+                            'icon' => 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4',
+                        ],
+                        [
+                            'label' => 'Cảnh báo tồn kho',
+                            'route' => 'admin.inventory.low-stock',
+                            'active' => request()->routeIs('admin.inventory.*'),
+                            'permission' => 'view_inventory',
+                            'icon' => 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z',
+                        ],
+                        [
+                            'label' => 'Danh mục sản phẩm',
+                            'route' => 'admin.categories.index',
+                            'active' => request()->routeIs('admin.categories.*'),
+                            'permission' => 'manage_categories',
+                            'icon' => 'M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z',
+                        ],
+                        [
+                            'label' => 'Thương hiệu',
+                            'route' => 'admin.brands.index',
+                            'active' => request()->routeIs('admin.brands.*'),
+                            'permission' => 'manage_categories',
+                            'icon' => 'M7 7h.01M3 3h7l11 11-7 7L3 10V3z',
+                        ],
+                        [
+                            'label' => 'Thông số kỹ thuật',
+                            'route' => 'admin.specifications.index',
+                            'active' => request()->routeIs('admin.specifications.*', 'admin.specification-groups.*'),
+                            'permission' => 'manage_specifications',
+                            'icon' => 'M4 6h16M4 12h10M4 18h16M18 10v4m-2-2h4',
+                        ],
+                    ],
+                ],
+                [
+                    'key' => 'marketing',
+                    'label' => 'Tiếp thị & Thu cũ',
+                    'dot' => 'bg-rose-500',
+                    'items' => [
+                        [
+                            'label' => 'Chiến dịch Hot Sale',
+                            'route' => 'admin.marketing.campaigns.index',
+                            'active' => request()->routeIs('admin.marketing.campaigns.*'),
+                            'permission' => 'manage_campaigns',
+                            'icon' => 'M13 10V3L4 14h7v7l9-11h-7z',
+                        ],
+                        [
+                            'label' => 'Voucher & Giảm giá',
+                            'route' => 'admin.coupons.index',
+                            'active' => request()->routeIs('admin.coupons.*'),
+                            'permission' => 'manage_coupons',
+                            'icon' => 'M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z',
+                        ],
+                        [
+                            'label' => 'Banner & Quảng cáo',
+                            'route' => 'admin.banners.index',
+                            'active' => request()->routeIs('admin.banners.*'),
+                            'permission' => 'manage_banners',
+                            'icon' => 'M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z',
+                        ],
+                        [
+                            'label' => 'Bố cục & Lối tắt',
+                            'route' => 'admin.marketing.homepage.index',
+                            'active' => request()->routeIs('admin.marketing.homepage.*'),
+                            'permission' => 'manage_banners',
+                            'icon' => 'M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z',
+                        ],
+                        [
+                            'label' => 'Video Shorts & Review',
+                            'route' => 'admin.marketing.videos.index',
+                            'active' => request()->routeIs('admin.marketing.videos.*'),
+                            'permission' => 'manage_videos',
+                            'icon' => 'M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664zM21 12a9 9 0 11-18 0 9 9 0 0118 0z',
+                        ],
+                        [
+                            'label' => 'Phiếu Thu cũ đổi mới',
+                            'route' => 'admin.trade-in.requests.index',
+                            'active' => request()->routeIs('admin.trade-in.requests.*'),
+                            'permission' => 'manage_trade_in',
+                            'icon' => 'M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15',
+                        ],
+                        [
+                            'label' => 'Bảng giá Thu cũ',
+                            'route' => 'admin.trade-in.devices.index',
+                            'active' => request()->routeIs('admin.trade-in.devices.*'),
+                            'permission' => 'manage_trade_in',
+                            'icon' => 'M7 7h.01M3 3h7l11 11-7 7L3 10V3z',
+                        ],
+                    ],
+                ],
+                [
+                    'key' => 'system',
+                    'label' => 'Hệ thống & Nhân sự',
+                    'dot' => 'bg-amber-500',
+                    'items' => [
+                        [
+                            'label' => 'Ma trận Phân quyền',
+                            'route' => 'admin.roles.index',
+                            'active' => request()->routeIs('admin.roles.*'),
+                            'permission' => 'manage_roles',
+                            'icon' => 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z',
+                        ],
+                        [
+                            'label' => 'Quản lý Nhân sự',
+                            'route' => 'admin.staff.index',
+                            'active' => request()->routeIs('admin.staff.*'),
+                            'permission' => 'manage_users',
+                            'icon' => 'M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z',
+                        ],
+                        [
+                            'label' => 'Quản lý Chi nhánh',
+                            'route' => 'admin.branches.index',
+                            'active' => request()->routeIs('admin.branches.*'),
+                            'permission' => 'manage_branches',
+                            'icon' => 'M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4',
+                        ],
+                        [
+                            'label' => 'Địa chỉ & Vận chuyển',
+                            'route' => 'admin.settings.store.edit',
+                            'active' => request()->routeIs('admin.settings.*'),
+                            'permission' => 'manage_store_settings',
+                            'icon' => 'M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z',
+                        ],
+                    ],
+                ],
+            ];
+
+            $visibleSidebarGroups = [];
+            $defaultOpenGroups = [];
+
+            foreach ($sidebarGroups as $group) {
+                $allowedItems = array_values(array_filter(
+                    $group['items'],
+                    static fn (array $item): bool => $currentUser->hasPermission($item['permission']),
+                ));
+
+                if ($allowedItems === []) {
+                    continue;
+                }
+
+                $hasActive = collect($allowedItems)->contains(static fn (array $item): bool => (bool) $item['active']);
+                $group['items'] = $allowedItems;
+                $group['has_active'] = $hasActive;
+                $visibleSidebarGroups[] = $group;
+
+                if ($hasActive || count($visibleSidebarGroups) <= 2) {
+                    $defaultOpenGroups[$group['key']] = true;
+                }
+            }
+        @endphp
+
+        <div class="flex-1 min-h-0 flex flex-col"
+             x-data="{
+                 navSearch: '',
+                 openGroups: (() => {
+                     const defaults = @js($defaultOpenGroups);
+                     try {
+                         const saved = JSON.parse(localStorage.getItem('admin_sidebar_groups_v2') || '{}');
+                         return Object.assign({}, saved, defaults);
+                     } catch (_) {
+                         return defaults;
+                     }
+                 })(),
+                 toggleGroup(key) {
+                     this.openGroups[key] = !this.openGroups[key];
+                     try {
+                         localStorage.setItem('admin_sidebar_groups_v2', JSON.stringify(this.openGroups));
+                     } catch (_) {}
+                 },
+                 matchesSearch(label) {
+                     const q = this.navSearch.trim().toLowerCase();
+                     if (!q) return true;
+                     return label.toLowerCase().includes(q);
+                 }
+             }">
             <div class="h-16 px-5 border-b border-slate-200 flex items-center justify-between shrink-0">
-                <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2.5 group">
+                <a href="{{ route('admin.entry') }}" class="flex items-center gap-2.5 group">
                     <span class="text-xl font-black tracking-tight text-slate-900 group-hover:text-blue-600 transition-colors">
                         D&D<span class="text-blue-600 font-extrabold text-2xl leading-none">.</span>
                     </span>
@@ -88,225 +358,77 @@
                 </button>
             </div>
 
-            <!-- Navigation Sections -->
-            <nav class="flex-1 min-h-0 p-3.5 space-y-5 overflow-y-auto">
-
-                <!-- Group: CORE / TỔNG QUAN -->
-                @if(auth()->user()->hasPermission('view_dashboard'))
-                    <div class="space-y-1">
-                        <span class="px-3 text-[10px] font-mono uppercase tracking-wider text-slate-400 font-bold">TỔNG QUAN</span>
-
-                        <a href="{{ route('admin.dashboard') }}"
-                           class="admin-nav-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}">
-                            <svg class="w-4 h-4 {{ request()->routeIs('admin.dashboard') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
-                            </svg>
-                            <span>Dashboard Báo cáo</span>
-                        </a>
+            <!-- Tìm nhanh nghiệp vụ trong bảng chọn -->
+            @if(count($visibleSidebarGroups) > 1)
+                <div class="px-3.5 pt-3 pb-1 shrink-0">
+                    <div class="relative">
+                        <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                        </svg>
+                        <input type="text"
+                               x-model="navSearch"
+                               placeholder="Tìm nhanh nghiệp vụ..."
+                               class="w-full pl-8 pr-7 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-blue-400 focus:ring-1 focus:ring-blue-400 transition-colors">
+                        <button type="button"
+                                x-show="navSearch.length > 0"
+                                @click="navSearch = ''"
+                                class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs">&times;</button>
                     </div>
-                @endif
+                </div>
+            @endif
 
-                <!-- Group: BẢO MẬT & PHÂN QUYỀN (RBAC) -->
-                @if(auth()->user()->hasPermission('manage_roles') || auth()->user()->hasPermission('manage_users'))
-                    <div class="space-y-1">
-                        <span class="px-3 text-[10px] font-mono uppercase tracking-wider text-slate-400 font-bold">BẢO MẬT &amp; NHÂN SỰ</span>
+            <!-- Navigation Sections (6 Nhóm gọn gàng, tự ẩn nhóm không có quyền) -->
+            <nav class="flex-1 min-h-0 p-3 space-y-2 overflow-y-auto">
+                @foreach($visibleSidebarGroups as $group)
+                    @php
+                        $groupItemLabels = array_column($group['items'], 'label');
+                    @endphp
+                    <div class="rounded-xl border border-transparent"
+                         x-show="navSearch.trim() === '' || @js($groupItemLabels).some(l => matchesSearch(l))"
+                         :class="openGroups['{{ $group['key'] }}'] ? 'bg-slate-50/70 border-slate-200/70 p-1.5' : 'px-1 py-0.5'">
 
-                        @if(auth()->user()->hasPermission('manage_roles'))
-                            <a href="{{ route('admin.roles.index') }}"
-                               class="admin-nav-link {{ request()->routeIs('admin.roles.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 {{ request()->routeIs('admin.roles.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                        <button type="button"
+                                @click="toggleGroup('{{ $group['key'] }}')"
+                                class="w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider text-slate-500 hover:text-slate-900 hover:bg-slate-100/80 transition-colors cursor-pointer">
+                            <span class="flex items-center gap-2">
+                                <span class="w-1.5 h-1.5 rounded-full {{ $group['dot'] }}"></span>
+                                <span>{{ $group['label'] }}</span>
+                            </span>
+                            <span class="flex items-center gap-1.5">
+                                <span class="px-1.5 py-0.2 rounded-full bg-white text-[9px] font-mono text-slate-400 border border-slate-200">
+                                    {{ count($group['items']) }}
+                                </span>
+                                <svg class="w-3.5 h-3.5 text-slate-400 transition-transform duration-150"
+                                     :class="(openGroups['{{ $group['key'] }}'] || navSearch.trim() !== '') ? 'rotate-180' : ''"
+                                     fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
                                 </svg>
-                                <span>Ma trận Phân quyền (RBAC)</span>
-                            </a>
-                        @endif
+                            </span>
+                        </button>
 
-                        @if(auth()->user()->hasPermission('manage_users'))
-                            <a href="{{ route('admin.staff.index') }}"
-                               class="admin-nav-link {{ request()->routeIs('admin.staff.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 {{ request()->routeIs('admin.staff.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/>
-                                </svg>
-                                <span>Quản lý Nhân sự</span>
-                            </a>
-                        @endif
-
-                        @if(auth()->user()->isAdmin())
-                            <a href="{{ route('admin.branches.index') }}"
-                               class="admin-nav-link {{ request()->routeIs('admin.branches.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 {{ request()->routeIs('admin.branches.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
-                                </svg>
-                                <span>Quản lý Chi nhánh</span>
-                            </a>
-
-                            <a href="{{ route('admin.settings.store.edit') }}"
-                               class="admin-nav-link {{ request()->routeIs('admin.settings.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 {{ request()->routeIs('admin.settings.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                </svg>
-                                <span>Địa chỉ &amp; Vận chuyển</span>
-                            </a>
-                        @endif
-                    </div>
-                @endif
-
-                <!-- Group: CÁC MODULE CHUYÊN MÔN -->
-                @if(auth()->user()->isStaff() || auth()->user()->hasPermission('manage_products') || auth()->user()->hasPermission('manage_categories') || auth()->user()->hasPermission('manage_orders') || auth()->user()->hasPermission('view_inventory') || auth()->user()->hasPermission('manage_coupons') || auth()->user()->hasPermission('manage_reviews') || auth()->user()->hasPermission('manage_banners') || auth()->user()->hasPermission('manage_loyalty'))
-                    <div class="space-y-1">
-                        <span class="px-3 text-[10px] font-mono uppercase tracking-wider text-slate-400 font-bold">NGHIỆP VỤ CỬA HÀNG</span>
-
-                        @if(auth()->user()->isStaff())
-                            <a href="{{ route('admin.quick-lookup.index') }}"
-                               class="admin-nav-link {{ request()->routeIs('admin.quick-lookup.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 {{ request()->routeIs('admin.quick-lookup.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                                </svg>
-                                <span>Tra cứu SP nhanh (CSKH)</span>
-                            </a>
-                        @endif
-
-                        @if(auth()->user()->hasPermission('manage_orders') || auth()->user()->hasPermission('view_inventory') || auth()->user()->isStaff())
-                            <a href="{{ route('admin.orders.index') }}"
-                               class="admin-nav-link {{ request()->routeIs('admin.orders.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 {{ request()->routeIs('admin.orders.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
-                                </svg>
-                                <span>Đơn hàng &amp; Vận chuyển</span>
-                            </a>
-
-                            @if(auth()->user()->hasPermission('manage_orders'))
-                                <a href="{{ route('admin.service-requests.index') }}"
-                                   class="admin-nav-link {{ request()->routeIs('admin.service-requests.*', 'admin.service-slots.*') ? 'active' : '' }}">
-                                    <svg class="w-4 h-4 {{ request()->routeIs('admin.service-requests.*', 'admin.service-slots.*') ? 'text-white' : 'text-blue-500' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 7h8m-8 5h8m-8 5h4m-7 4h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z"/>
-                                    </svg>
-                                    <span>Phiếu bảo trì &amp; lịch hẹn</span>
+                        <div x-show="openGroups['{{ $group['key'] }}'] || navSearch.trim() !== ''"
+                             x-transition.opacity.duration.150ms
+                             class="mt-1 space-y-0.5">
+                            @foreach($group['items'] as $item)
+                                <a href="{{ route($item['route']) }}"
+                                   x-show="matchesSearch(@js($item['label']))"
+                                   class="admin-nav-link justify-between {{ $item['active'] ? 'active' : '' }}">
+                                    <span class="flex items-center gap-2.5 min-w-0">
+                                        <svg class="w-4 h-4 shrink-0 {{ $item['active'] ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="{{ $item['icon'] }}"/>
+                                        </svg>
+                                        <span class="truncate">{{ $item['label'] }}</span>
+                                    </span>
+                                    @if($item['route'] === 'admin.inventory.low-stock' && ($sidebarLowStockCount ?? 0) > 0)
+                                        <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold tabular-nums shrink-0 {{ $item['active'] ? 'bg-white/25 text-white' : 'bg-rose-500 text-white' }}">
+                                            {{ ($sidebarLowStockCount ?? 0) > 99 ? '99+' : $sidebarLowStockCount }}
+                                        </span>
+                                    @endif
                                 </a>
-                                <a href="{{ route('admin.maintenance-reminders.index') }}"
-                                   class="admin-nav-link {{ request()->routeIs('admin.maintenance-reminders.*') ? 'active' : '' }}">
-                                    <svg class="w-4 h-4 {{ request()->routeIs('admin.maintenance-reminders.*') ? 'text-white' : 'text-amber-500' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
-                                    </svg>
-                                    <span>Nhắc lịch bảo trì</span>
-                                </a>
-                            @endif
-
-                            <a href="{{ route('admin.inventory.low-stock') }}"
-                               class="admin-nav-link {{ request()->routeIs('admin.inventory.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 {{ request()->routeIs('admin.inventory.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-                                </svg>
-                                <span>Cảnh báo tồn kho</span>
-                            </a>
-                        @endif
-
-                        @if(auth()->user()->hasPermission('manage_coupons'))
-                            <a href="{{ route('admin.coupons.index') }}"
-                               class="admin-nav-link {{ request()->routeIs('admin.coupons.*') ? 'active' : '' }} justify-between">
-                                <div class="flex items-center gap-2.5">
-                                    <svg class="w-4 h-4 {{ request()->routeIs('admin.coupons.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/>
-                                    </svg>
-                                    <span>Voucher &amp; Giảm giá</span>
-                                </div>
-                            </a>
-                        @endif
-
-                        @if(auth()->user()->hasPermission('manage_loyalty'))
-                            <a href="{{ route('admin.loyalty.members.index') }}"
-                               class="admin-nav-link {{ request()->routeIs('admin.loyalty.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 {{ request()->routeIs('admin.loyalty.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.11a.563.563 0 00.475.344l5.518.442c.499.04.701.663.321.988l-4.203 3.604a.563.563 0 00-.182.557l1.285 5.379a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0l-4.725 2.885a.562.562 0 01-.84-.61l1.285-5.379a.563.563 0 00-.182-.557L2.046 10.383a.562.562 0 01.321-.988l5.518-.442a.563.563 0 00.475-.344l2.125-5.11z"/>
-                                </svg>
-                                <span>Hội viên tích điểm</span>
-                            </a>
-                        @endif
-
-                        @if(auth()->user()->hasPermission('manage_products'))
-                            <a href="{{ route('admin.products.index') }}" class="admin-nav-link {{ request()->routeIs('admin.products.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 {{ request()->routeIs('admin.products.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
-                                </svg>
-                                <span>Quản lý sản phẩm</span>
-                            </a>
-                            <a href="{{ route('admin.warranty-policies.index') }}" class="admin-nav-link {{ request()->routeIs('admin.warranty-policies.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 3l7 4v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V7l7-4zm-3 9l2 2 4-4"/></svg>
-                                <span>Chính sách bảo hành</span>
-                            </a>
-                            <a href="{{ route('admin.specifications.index') }}" class="admin-nav-link {{ request()->routeIs('admin.specifications.*', 'admin.specification-groups.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 {{ request()->routeIs('admin.specifications.*', 'admin.specification-groups.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 6h16M4 12h10M4 18h16M18 10v4m-2-2h4"/></svg>
-                                <span>Thông số kỹ thuật</span>
-                            </a>
-                        @endif
-
-                        @if(auth()->user()->hasPermission('manage_categories'))
-                            <a href="{{ route('admin.categories.index') }}" class="admin-nav-link {{ request()->routeIs('admin.categories.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 {{ request()->routeIs('admin.categories.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
-                                <span>Danh mục sản phẩm</span>
-                            </a>
-                            <a href="{{ route('admin.brands.index') }}" class="admin-nav-link {{ request()->routeIs('admin.brands.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 {{ request()->routeIs('admin.brands.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 7h.01M3 3h7l11 11-7 7L3 10V3z"/></svg>
-                                <span>Thương hiệu</span>
-                            </a>
-                        @endif
-
-                        @if(auth()->user()->hasPermission('manage_reviews'))
-                            <a href="{{ route('admin.reviews.index') }}" class="admin-nav-link {{ request()->routeIs('admin.reviews.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 {{ request()->routeIs('admin.reviews.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>
-                                </svg>
-                                <span>Đánh giá sản phẩm</span>
-                            </a>
-                        @endif
-
-                        @if(auth()->user()->hasPermission('manage_banners'))
-                            <a href="{{ route('admin.banners.index') }}" class="admin-nav-link {{ request()->routeIs('admin.banners.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 {{ request()->routeIs('admin.banners.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-                                </svg>
-                                <span>Banner &amp; Quảng cáo</span>
-                            </a>
-                            <a href="{{ route('admin.marketing.campaigns.index') }}" class="admin-nav-link {{ request()->routeIs('admin.marketing.campaigns.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 {{ request()->routeIs('admin.marketing.campaigns.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-                                </svg>
-                                <span>Chiến dịch Hot Sale</span>
-                            </a>
-                            <a href="{{ route('admin.marketing.homepage.index') }}" class="admin-nav-link {{ request()->routeIs('admin.marketing.homepage.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 {{ request()->routeIs('admin.marketing.homepage.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z"/>
-                                </svg>
-                                <span>Bố cục &amp; Lối tắt</span>
-                            </a>
-                            <a href="{{ route('admin.marketing.videos.index') }}" class="admin-nav-link {{ request()->routeIs('admin.marketing.videos.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 {{ request()->routeIs('admin.marketing.videos.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                                </svg>
-                                <span>Video Shorts &amp; Review</span>
-                            </a>
-                        @endif
-
-                        @if(auth()->user()->hasPermission('manage_trade_in'))
-                            <a href="{{ route('admin.trade-in.requests.index') }}" class="admin-nav-link {{ request()->routeIs('admin.trade-in.requests.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 {{ request()->routeIs('admin.trade-in.requests.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                                </svg>
-                                <span>Phiếu Thu cũ đổi mới</span>
-                            </a>
-                            <a href="{{ route('admin.trade-in.devices.index') }}" class="admin-nav-link {{ request()->routeIs('admin.trade-in.devices.*') ? 'active' : '' }}">
-                                <svg class="w-4 h-4 {{ request()->routeIs('admin.trade-in.devices.*') ? 'text-white' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 7h.01M3 3h7l11 11-7 7L3 10V3z"/>
-                                </svg>
-                                <span>Bảng giá Thu cũ</span>
-                            </a>
-                        @endif
-
+                            @endforeach
+                        </div>
                     </div>
-                @endif
-
+                @endforeach
             </nav>
         </div>
 
@@ -350,20 +472,109 @@
 
                 <!-- Breadcrumb -->
                 <div class="flex items-center gap-2 text-xs font-medium text-slate-500">
-                    <a href="{{ route('admin.dashboard') }}" class="hover:text-blue-600 transition-colors">Admin</a>
+                    <a href="{{ route('admin.entry') }}" class="hover:text-blue-600 transition-colors">Admin</a>
                     <span class="text-slate-300">/</span>
                     <span class="text-slate-900 font-semibold">@yield('title', 'Bảng điều khiển')</span>
                 </div>
             </div>
 
             <!-- Header Action Controls -->
-            <div class="flex items-center gap-3">
-                <a href="{{ route('admin.quick-lookup.index') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-200 bg-blue-50/80 hover:bg-blue-100 text-xs font-semibold text-blue-700 transition-colors shadow-2xs">
-                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                    </svg>
-                    <span class="hidden sm:inline">Tra cứu nhanh SP</span>
-                </a>
+            <div class="flex items-center gap-2.5 sm:gap-3">
+                @if(auth()->user()->hasPermission('view_inventory'))
+                    <!-- Chuông thông báo nội bộ dành riêng cho Admin & Nhân viên kho -->
+                    <div class="relative" x-data="{ notifOpen: false }">
+                        <button type="button"
+                                @click="notifOpen = !notifOpen"
+                                class="relative inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-blue-600 transition-colors shadow-2xs cursor-pointer"
+                                title="Thông báo cảnh báo tồn kho (Admin)">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                            </svg>
+                            @if(($adminUnreadNotificationsCount ?? 0) > 0)
+                                <span class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center shadow-xs tabular-nums">
+                                    {{ $adminUnreadNotificationsCount > 99 ? '99+' : $adminUnreadNotificationsCount }}
+                                </span>
+                            @endif
+                        </button>
+
+                        <div x-show="notifOpen"
+                             x-cloak
+                             @click.outside="notifOpen = false"
+                             x-transition.opacity.duration.150ms
+                             class="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white border border-slate-200 shadow-xl overflow-hidden z-50">
+                            <div class="px-4 py-3 border-b border-slate-100 bg-slate-50/80 flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-bold text-slate-900">Thông báo Quản trị</span>
+                                    @if(($adminUnreadNotificationsCount ?? 0) > 0)
+                                        <span class="px-1.5 py-0.2 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold tabular-nums">
+                                            {{ $adminUnreadNotificationsCount }} chưa đọc
+                                        </span>
+                                    @endif
+                                </div>
+                                @if(($adminUnreadNotificationsCount ?? 0) > 0)
+                                    <form action="{{ route('admin.notifications.read-all') }}" method="POST">
+                                        @csrf
+                                        <button type="submit" class="text-[11px] font-semibold text-blue-600 hover:text-blue-700 cursor-pointer">
+                                            Đọc tất cả
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+
+                            <div class="max-h-80 overflow-y-auto divide-y divide-slate-100">
+                                @forelse(($adminRecentNotifications ?? collect()) as $notif)
+                                    @php
+                                        $nData = is_array($notif->data) ? $notif->data : [];
+                                        $isUnread = $notif->read_at === null;
+                                        $isOutOfStock = ($nData['severity'] ?? '') === 'out_of_stock';
+                                    @endphp
+                                    <form action="{{ route('admin.notifications.read', $notif->id) }}" method="POST">
+                                        @csrf
+                                        <button type="submit"
+                                                class="w-full text-left px-4 py-3 hover:bg-slate-50 transition-colors flex items-start gap-3 cursor-pointer {{ $isUnread ? 'bg-blue-50/40' : 'bg-white' }}">
+                                            <span class="mt-1 w-2.5 h-2.5 rounded-full shrink-0 {{ $isOutOfStock ? 'bg-rose-500' : 'bg-amber-500' }}"></span>
+                                            <div class="min-w-0 flex-1">
+                                                <div class="flex items-center justify-between gap-2">
+                                                    <span class="text-xs font-bold text-slate-900 truncate">{{ $nData['title'] ?? 'Cảnh báo tồn kho' }}</span>
+                                                    @if($isUnread)
+                                                        <span class="w-1.5 h-1.5 rounded-full bg-blue-600 shrink-0"></span>
+                                                    @endif
+                                                </div>
+                                                <p class="text-[11px] text-slate-600 mt-0.5 leading-snug">
+                                                    {{ $nData['message'] ?? '' }}
+                                                </p>
+                                                <span class="block text-[10px] text-slate-400 mt-1">
+                                                    {{ $notif->created_at?->diffForHumans() }}
+                                                </span>
+                                            </div>
+                                        </button>
+                                    </form>
+                                @empty
+                                    <div class="px-4 py-8 text-center">
+                                        <div class="text-xs font-semibold text-slate-700">Chưa có cảnh báo tồn kho mới</div>
+                                        <p class="text-[11px] text-slate-400 mt-1">Khi có đơn làm tồn kho chạm ngưỡng, thông báo sẽ hiện ngay tại đây.</p>
+                                    </div>
+                                @endforelse
+                            </div>
+
+                            <div class="px-4 py-2.5 border-t border-slate-100 bg-slate-50 text-center">
+                                <a href="{{ route('admin.inventory.low-stock') }}"
+                                   class="text-xs font-semibold text-blue-600 hover:text-blue-700">
+                                    Mở trung tâm Cảnh báo tồn kho &rarr;
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                @endif
+
+                @if(auth()->user()->hasPermission('quick_lookup'))
+                    <a href="{{ route('admin.quick-lookup.index') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-200 bg-blue-50/80 hover:bg-blue-100 text-xs font-semibold text-blue-700 transition-colors shadow-2xs">
+                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                        </svg>
+                        <span class="hidden sm:inline">Tra cứu nhanh SP</span>
+                    </a>
+                @endif
 
                 <a href="{{ url('/') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors shadow-2xs">
                     <svg class="w-3.5 h-3.5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">

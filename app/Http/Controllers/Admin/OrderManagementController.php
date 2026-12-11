@@ -12,6 +12,7 @@ use App\Models\OrderStatusHistory;
 use App\Models\ProductVariant;
 use App\Services\AtomicStockService;
 use App\Services\BranchInventoryService;
+use App\Services\CampaignStockService;
 use App\Services\DeviceRegistrationService;
 use App\Services\LoyaltyLedgerService;
 use App\Services\OrderLoyaltyService;
@@ -319,6 +320,8 @@ class OrderManagementController extends Controller
                             ->increment('stock_quantity', $item->quantity);
                     }
                 }
+
+                app(CampaignStockService::class)->restoreForOrder($order);
 
                 $order->paymentTransactions()
                     ->where('status', 'pending')
