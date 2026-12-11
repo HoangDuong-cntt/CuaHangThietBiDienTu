@@ -26,6 +26,7 @@ class OrderService
         private readonly LoyaltyPointCalculator $loyaltyPointCalculator,
         private readonly LoyaltySettings $loyaltySettings,
         private readonly AtomicStockService $atomicStockService,
+        private readonly OrderInventoryReservationService $inventoryReservationService,
         private readonly CampaignStockService $campaignStockService,
     ) {}
 
@@ -232,10 +233,10 @@ class OrderService
                     );
                 }
 
-                if ($order->payment_method === 'vnpay') {
+                if (in_array($order->payment_method, ['vnpay', 'momo'], true)) {
                     $order->paymentTransactions()->create([
                         'transaction_ref' => 'PAY'.Str::upper(Str::random(17)),
-                        'gateway' => 'vnpay',
+                        'gateway' => $order->payment_method,
                         'amount' => $order->total_amount,
                         'status' => 'pending',
                     ]);
@@ -274,6 +275,8 @@ class OrderService
                         'warranty_expires_at' => null,
                     ]);
                 }
+
+                $this->inventoryReservationService->recordReservation($order);
 
                 OrderStatusHistory::query()->create([
                     'order_id' => $order->id,

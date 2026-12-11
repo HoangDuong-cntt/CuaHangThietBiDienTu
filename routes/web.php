@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\Admin\AdminNotificationController;
+use App\Http\Controllers\Admin\AdminNotificationController as LowStockNotificationController;
 use App\Http\Controllers\Admin\BannerController;
 use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\BrandController;
@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\LoyaltyManagementController;
 use App\Http\Controllers\Admin\MaintenanceReminderPolicyController;
 use App\Http\Controllers\Admin\MarketingCampaignController;
 use App\Http\Controllers\Admin\MarketingVideoController;
+use App\Http\Controllers\Admin\NotificationController as AdminNotificationController;
 use App\Http\Controllers\Admin\OrderManagementController;
 use App\Http\Controllers\Admin\ProductDataHealthController;
 use App\Http\Controllers\Admin\ProductImportController;
@@ -44,7 +45,7 @@ use App\Http\Controllers\Customer\AddressController;
 use App\Http\Controllers\Customer\DeviceController;
 use App\Http\Controllers\Customer\LoyaltyController;
 use App\Http\Controllers\Customer\MaintenanceNotificationPreferenceController;
-use App\Http\Controllers\Customer\NotificationController;
+use App\Http\Controllers\Customer\NotificationController as CustomerNotificationController;
 use App\Http\Controllers\Customer\ProfileController;
 use App\Http\Controllers\Customer\ServiceRequestController;
 use App\Http\Controllers\MarketingVideoTrackingController;
@@ -172,6 +173,9 @@ Route::prefix('thu-cu-doi-moi')->name('trade-in.')->group(function () {
 });
 Route::get('/payments/vnpay/return', [PaymentController::class, 'returned'])->name('payments.vnpay.return');
 Route::get('/payments/vnpay/ipn', [PaymentController::class, 'ipn'])->name('payments.vnpay.ipn');
+Route::get('/payments/paypal/return', [PaymentController::class, 'paypalReturn'])->name('payments.paypal.return');
+Route::get('/payments/paypal/cancel/{orderCode}', [PaymentController::class, 'paypalCancel'])->name('payments.paypal.cancel');
+Route::get('/payments/momo/return', [PaymentController::class, 'momoReturn'])->name('payments.momo.return');
 
 // =========================================================================
 // PHÂN HỆ XÁC THỰC (GUEST ONLY)
@@ -238,7 +242,10 @@ Route::middleware('auth')->group(function () {
         ->middleware(['antispam', 'throttle:checkout-submit'])
         ->name('checkout.store');
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
+    Route::get('/orders/{orderCode}/payment-status', [OrderController::class, 'paymentStatus'])->name('orders.payment-status');
+
     Route::get('/my-devices', [DeviceController::class, 'index'])->name('devices.index');
+
     Route::get('/orders/{orderCode}', [OrderController::class, 'show'])->name('orders.show');
     Route::post('/orders/{orderCode}/cancel', [OrderController::class, 'cancel'])
         ->middleware('throttle:checkout-submit')
@@ -258,9 +265,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/service-request-attachments/{attachment}', [ServiceRequestController::class, 'downloadAttachment'])
         ->whereNumber('attachment')
         ->name('service-request-attachments.show');
-    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
-    Route::patch('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
-    Route::patch('/notifications/{notificationId}/read', [NotificationController::class, 'markRead'])
+    Route::get('/notifications', [CustomerNotificationController::class, 'index'])->name('notifications.index');
+    Route::patch('/notifications/read-all', [CustomerNotificationController::class, 'markAllRead'])->name('notifications.read-all');
+    Route::patch('/notifications/{notificationId}/read', [CustomerNotificationController::class, 'markRead'])
         ->name('notifications.read');
     Route::get('/maintenance-notification-preferences', [MaintenanceNotificationPreferenceController::class, 'edit'])
         ->name('maintenance-notification-preferences.edit');
@@ -308,6 +315,12 @@ Route::middleware('auth')->group(function () {
 // PHÂN HỆ QUẢN TRỊ ADMIN (YÊU CẦU ĐĂNG NHẬP & VAI TRÒ ADMIN/STAFF)
 // =========================================================================
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/notifications', [AdminNotificationController::class, 'index'])->name('notifications.index');
+    Route::patch('/notifications/{notification}/read', [AdminNotificationController::class, 'markRead'])
+        ->whereUuid('notification')
+        ->name('notifications.read');
+    Route::patch('/notifications/read-all', [AdminNotificationController::class, 'markAllRead'])
+        ->name('notifications.read-all');
     // Cổng vào thông minh: chuyển hướng tới trang quản trị đầu tiên mà nhân viên có quyền
     Route::get('/', function (Request $request) {
         $targetRoute = $request->user()?->firstAccessibleAdminRoute();
@@ -381,10 +394,10 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     });
 
     // Thông báo nội bộ dành riêng cho Admin / Nhân sự quản trị
-    Route::post('/notifications/{id}/read', [AdminNotificationController::class, 'markAsRead'])
-        ->name('notifications.read');
-    Route::post('/notifications/read-all', [AdminNotificationController::class, 'markAllAsRead'])
-        ->name('notifications.read-all');
+    Route::post('/notifications/{id}/read', [LowStockNotificationController::class, 'markAsRead'])
+        ->name('notifications.low-stock.read');
+    Route::post('/notifications/read-all', [LowStockNotificationController::class, 'markAllAsRead'])
+        ->name('notifications.low-stock.read-all');
 
     // Cảnh báo tồn kho & Nhập hàng nhanh đa chi nhánh
     Route::middleware('permission:view_inventory')->group(function () {

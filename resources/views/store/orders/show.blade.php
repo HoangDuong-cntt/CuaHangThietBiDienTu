@@ -19,6 +19,13 @@
         @endauth
     </div>
 
+    @if (session('status'))
+        <p class="flash-message" role="status">{{ session('status') }}</p>
+    @endif
+    @if ($errors->has('payment'))
+        <p class="flash-message form-errors" role="alert">{{ $errors->first('payment') }}</p>
+    @endif
+
     <section class="card order-status-card">
         <div class="status-heading">
             <div>
@@ -78,13 +85,18 @@
         <div class="summary-line"><span>Người nhận</span><span>{{ $order->receiver_name }} · {{ $order->receiver_phone }}</span></div>
         <div class="summary-line"><span>Địa chỉ</span><span>{{ $order->shipping_address }}</span></div>
         <div class="summary-line"><span>Đơn vị vận chuyển</span><span>{{ $order->shipping_method }} · {{ number_format($order->shipping_fee, 0, ',', '.') }} ₫</span></div>
+        <div class="summary-line"><span>Thanh toán</span><span>{{ $order->paymentMethodLabel() }} · {{ $order->paymentStatusLabel() }}</span></div>
+        @if ($order->status === 'pending' && $reservationExpiresAt && $order->payment_status !== 'paid')
+            <p class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                Hàng được giữ đến {{ $reservationExpiresAt->format('d/m/Y H:i') }}. Nếu chưa thanh toán hoặc xác nhận đơn trước thời điểm này, đơn hàng sẽ tự động bị hủy và hàng được trả về kho.
+            </p>
+        @endif
         @if ((float) $order->loyalty_discount_amount > 0)
             <div class="summary-line text-emerald-700">
                 <span>Đổi điểm hội viên{{ $redeemedPoints > 0 ? ' ('.number_format($redeemedPoints, 0, ',', '.').' điểm)' : '' }}</span>
                 <strong>-{{ number_format($order->loyalty_discount_amount, 0, ',', '.') }} ₫</strong>
             </div>
         @endif
-        <div class="summary-line"><span>Thanh toán</span><span>{{ strtoupper($order->payment_method) }} · {{ $order->payment_status === 'paid' ? 'Đã thanh toán' : 'Chưa thanh toán' }}</span></div>
         @auth
             <div class="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -112,10 +124,10 @@
                 </a>
             </div>
         @endauth
-        @if ($order->payment_method === 'vnpay' && $order->payment_status !== 'paid' && $order->status === 'pending')
+        @if (in_array($order->payment_method, ['vnpay', 'paypal', 'momo'], true) && $order->payment_status !== 'paid' && $order->status === 'pending')
             <form action="{{ route('orders.payment.retry', $order->order_code) }}" method="POST">
                 @csrf
-                <button class="button button-primary" type="submit">Thử thanh toán VNPay lại</button>
+                <button class="button button-primary" type="submit">Thử thanh toán lại</button>
             </form>
         @endif
         @if ($order->payment_method === 'bank_transfer' && $order->payment_status !== 'paid' && $order->status === 'pending' && $bankTransferDetails)
@@ -143,10 +155,56 @@
             </form>
         @endif
         @if ($order->payment_status === 'refund_pending')
-            <p class="mt-3 text-xs font-semibold text-amber-700">Đơn hàng đã hủy. Tiền VNPay đang chờ quản trị viên xác nhận hoàn tiền.</p>
+            <p class="mt-3 text-xs font-semibold text-amber-700">Đơn hàng đã hủy. Khoản thanh toán đang chờ quản trị viên xác nhận hoàn tiền.</p>
         @elseif ($order->payment_status === 'refunded')
-            <p class="mt-3 text-xs font-semibold text-emerald-700">Khoản thanh toán VNPay đã được hoàn tiền.</p>
+            <p class="mt-3 text-xs font-semibold text-emerald-700">Khoản thanh toán đã được hoàn tiền.</p>
         @endif
     </section>
 </div>
 @endsection
+
+@if ($order->payment_method === 'bank_transfer' && $order->status === 'pending' && $order->payment_status === 'unpaid')
+    @push('scripts')
+    <script>
+    (function monitorBankTransferPayment() {
+        const statusUrl = @json(route('orders.payment-status', $order->order_code));
+        const ordersUrl = @json(route('orders.index'));
+        let isMonitoring = true;
+
+        async function checkPaymentStatus() {
+            try {
+                const response = await fetch(statusUrl, {
+                    headers: { Accept: 'application/json' },
+                    cache: 'no-store',
+                });
+
+                if (response.status === 401 || response.redirected) {
+                    isMonitoring = false;
+                    window.location.replace(response.redirected ? response.url : ordersUrl);
+                    return;
+                }
+
+                if (!response.ok) {
+                    throw new Error(`Payment status request failed: ${response.status}`);
+                }
+
+                const order = await response.json();
+                if (order.status !== 'pending' || order.payment_status !== 'unpaid') {
+                    isMonitoring = false;
+                    window.location.replace(ordersUrl);
+                    return;
+                }
+            } catch (error) {
+                console.error('Unable to check bank transfer payment status.', error);
+            }
+
+            if (isMonitoring) {
+                window.setTimeout(checkPaymentStatus, 5000);
+            }
+        }
+
+        checkPaymentStatus();
+    })();
+    </script>
+    @endpush
+@endif
