@@ -35,7 +35,7 @@
                         <label class="w-24 text-[11px] font-semibold">Thứ tự<input type="number" name="sort_order" min="0" value="{{ $group->sort_order }}" required class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal"></label>
                         <button class="rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs font-bold text-blue-700">Lưu nhóm</button>
                     </form>
-                    <form method="POST" action="{{ route('admin.specification-groups.destroy', $group) }}" onsubmit="return confirm('Xóa nhóm thông số này?')">@csrf @method('DELETE')<button class="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700">Xóa nhóm</button></form>
+                    <form method="POST" action="{{ route('admin.specification-groups.destroy', $group) }}" data-confirm="Nhóm thông số [{{ $group->name }}] sẽ bị xóa." data-confirm-title="Xóa nhóm thông số?" data-confirm-button="Xóa">@csrf @method('DELETE')<button class="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700">Xóa nhóm</button></form>
                 </div>
                 <div class="divide-y divide-slate-100">
                     @forelse($group->specifications as $specification)
@@ -47,7 +47,7 @@
                             <div class="grid grid-cols-2 gap-2"><label class="text-[11px] font-semibold">So sánh<select name="compare_rule" class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-xs"><option value="none" @selected($specification->compare_rule === 'none')>Không</option><option value="higher_is_better" @selected($specification->compare_rule === 'higher_is_better')>Cao hơn tốt</option><option value="lower_is_better" @selected($specification->compare_rule === 'lower_is_better')>Thấp hơn tốt</option></select></label><label class="text-[11px] font-semibold">Thứ tự<input type="number" name="sort_order" min="0" value="{{ $specification->sort_order }}" class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-xs"></label></div>
                             <button class="rounded-lg border border-blue-200 px-3 py-2 text-xs font-bold text-blue-700">Lưu</button>
                         </form>
-                        <form method="POST" action="{{ route('admin.specifications.destroy', $specification) }}" class="-mt-3 flex justify-end px-3 pb-3" onsubmit="return confirm('Xóa trường thông số này?')">@csrf @method('DELETE')<button class="text-xs font-semibold text-rose-600">Xóa trường</button></form>
+                        <form method="POST" action="{{ route('admin.specifications.destroy', $specification) }}" class="-mt-3 flex justify-end px-3 pb-3" data-confirm="Trường thông số [{{ $specification->name }}] sẽ bị xóa." data-confirm-title="Xóa trường thông số?" data-confirm-button="Xóa">@csrf @method('DELETE')<button class="text-xs font-semibold text-rose-600">Xóa trường</button></form>
                     @empty
                         <p class="p-4 text-xs text-slate-500">Nhóm chưa có trường thông số.</p>
                     @endforelse

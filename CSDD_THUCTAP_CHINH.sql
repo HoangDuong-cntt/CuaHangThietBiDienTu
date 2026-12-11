@@ -28,6 +28,11 @@ DROP TABLE IF EXISTS `order_items`;
 DROP TABLE IF EXISTS `orders`;
 DROP TABLE IF EXISTS `cart_items`;
 DROP TABLE IF EXISTS `carts`;
+DROP TABLE IF EXISTS `marketing_videos`;
+DROP TABLE IF EXISTS `marketing_campaign_products`;
+DROP TABLE IF EXISTS `marketing_campaigns`;
+DROP TABLE IF EXISTS `marketing_shortcuts`;
+DROP TABLE IF EXISTS `homepage_sections`;
 DROP TABLE IF EXISTS `banners`;
 DROP TABLE IF EXISTS `shipping_rules`;
 DROP TABLE IF EXISTS `coupons`;
@@ -280,14 +285,130 @@ CREATE TABLE `shipping_rules` (
 
 CREATE TABLE `banners` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `placement` VARCHAR(32) NOT NULL DEFAULT 'hero_main',
+  `category_id` BIGINT UNSIGNED NULL DEFAULT NULL,
+  `coupon_id` BIGINT UNSIGNED NULL DEFAULT NULL,
   `title` VARCHAR(255) NOT NULL,
-  `image_url` VARCHAR(255) NOT NULL,
-  `link_url` VARCHAR(255) NULL DEFAULT NULL,
+  `alt_text` VARCHAR(255) NULL DEFAULT NULL,
+  `tab_label` VARCHAR(80) NULL DEFAULT NULL,
+  `badge_text` VARCHAR(80) NULL DEFAULT NULL,
+  `subtitle` VARCHAR(255) NULL DEFAULT NULL,
+  `image_url` VARCHAR(2048) NOT NULL,
+  `mobile_image_url` VARCHAR(2048) NULL DEFAULT NULL,
+  `link_url` VARCHAR(2048) NULL DEFAULT NULL,
+  `open_in_new_tab` TINYINT(1) NOT NULL DEFAULT 0,
+  `cta_text` VARCHAR(60) NULL DEFAULT NULL,
+  `sort_order` INT NOT NULL DEFAULT 0,
+  `show_overlay` TINYINT(1) NOT NULL DEFAULT 1,
+  `theme_preset` VARCHAR(32) NULL DEFAULT 'default',
+  `bg_color` VARCHAR(20) NULL DEFAULT NULL,
+  `text_color` VARCHAR(20) NULL DEFAULT NULL,
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `starts_at` TIMESTAMP NULL DEFAULT NULL,
+  `expires_at` TIMESTAMP NULL DEFAULT NULL,
+  `display_delay_seconds` TINYINT UNSIGNED NOT NULL DEFAULT 2,
+  `popup_frequency` VARCHAR(24) NOT NULL DEFAULT 'once_per_day',
+  `popup_scope` VARCHAR(16) NOT NULL DEFAULT 'home',
+  `impressions_count` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `clicks_count` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_banners_placement_active` (`placement`, `is_active`, `sort_order`),
+  KEY `idx_banners_category_active` (`category_id`, `is_active`),
+  CONSTRAINT `fk_banners_category` FOREIGN KEY (`category_id`) REFERENCES `categories` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_banners_coupon` FOREIGN KEY (`coupon_id`) REFERENCES `coupons` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `marketing_campaigns` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `name` VARCHAR(180) NOT NULL,
+  `slug` VARCHAR(180) NOT NULL,
+  `badge_text` VARCHAR(60) NULL DEFAULT NULL,
+  `subtitle` VARCHAR(255) NULL DEFAULT NULL,
+  `theme_color` VARCHAR(32) NOT NULL DEFAULT 'rose',
+  `banner_image_url` VARCHAR(2048) NULL DEFAULT NULL,
+  `link_url` VARCHAR(2048) NULL DEFAULT NULL,
+  `starts_at` TIMESTAMP NULL DEFAULT NULL,
+  `expires_at` TIMESTAMP NULL DEFAULT NULL,
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `sort_order` INT NOT NULL DEFAULT 0,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_marketing_campaigns_slug` (`slug`),
+  KEY `idx_campaigns_active_sort` (`is_active`, `sort_order`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `marketing_campaign_products` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `campaign_id` BIGINT UNSIGNED NOT NULL,
+  `product_id` BIGINT UNSIGNED NOT NULL,
+  `promo_badge` VARCHAR(60) NULL DEFAULT NULL,
+  `stock_limit` INT UNSIGNED NULL DEFAULT NULL,
+  `sold_count` INT UNSIGNED NOT NULL DEFAULT 0,
+  `sort_order` INT NOT NULL DEFAULT 0,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_campaign_product` (`campaign_id`, `product_id`),
+  KEY `idx_campaign_products_sort` (`campaign_id`, `sort_order`),
+  CONSTRAINT `fk_mcp_campaign` FOREIGN KEY (`campaign_id`) REFERENCES `marketing_campaigns` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_mcp_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `marketing_videos` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `title` VARCHAR(180) NOT NULL,
+  `video_url` VARCHAR(500) NOT NULL,
+  `youtube_id` VARCHAR(20) NOT NULL,
+  `thumbnail_url` VARCHAR(500) NULL DEFAULT NULL,
+  `channel_name` VARCHAR(80) NULL DEFAULT NULL,
+  `badge_text` VARCHAR(40) NULL DEFAULT NULL,
+  `duration_label` VARCHAR(20) NULL DEFAULT NULL,
+  `product_id` BIGINT UNSIGNED NULL DEFAULT NULL,
+  `is_short` TINYINT(1) NOT NULL DEFAULT 1,
+  `source_type` VARCHAR(20) NOT NULL DEFAULT 'manual',
+  `views_count` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `sort_order` INT UNSIGNED NOT NULL DEFAULT 0,
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_marketing_videos_youtube_id` (`youtube_id`),
+  KEY `idx_marketing_videos_active_sort` (`is_active`, `sort_order`),
+  CONSTRAINT `fk_marketing_videos_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `homepage_sections` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `key` VARCHAR(64) NOT NULL,
+  `title` VARCHAR(180) NOT NULL,
+  `subtitle` VARCHAR(255) NULL DEFAULT NULL,
+  `is_visible` TINYINT(1) NOT NULL DEFAULT 1,
+  `sort_order` INT NOT NULL DEFAULT 0,
+  `config` JSON NULL DEFAULT NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_homepage_sections_key` (`key`),
+  KEY `idx_homepage_sections_visible_sort` (`is_visible`, `sort_order`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `marketing_shortcuts` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `title` VARCHAR(80) NOT NULL,
+  `icon_class` VARCHAR(80) NULL DEFAULT NULL,
+  `image_url` VARCHAR(2048) NULL DEFAULT NULL,
+  `badge_text` VARCHAR(30) NULL DEFAULT NULL,
+  `badge_color` VARCHAR(24) NOT NULL DEFAULT 'rose',
+  `link_url` VARCHAR(2048) NOT NULL,
   `sort_order` INT NOT NULL DEFAULT 0,
   `is_active` TINYINT(1) NOT NULL DEFAULT 1,
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_marketing_shortcuts_active_sort` (`is_active`, `sort_order`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `carts` (
@@ -3702,15 +3823,59 @@ INSERT INTO `shipping_rules` (`id`, `name`, `base_fee`, `free_shipping_threshold
 (2, 'Giao hàng hỏa tốc 2H nội thành Hà Nội & TP. HCM', 55000, 10000000, 1),
 (3, 'Giao hàng tiết kiệm tuyến huyện/xã ngoại tỉnh', 25000, 3000000, 1);
 
-INSERT INTO `banners` (`id`, `title`, `image_url`, `link_url`, `sort_order`, `is_active`) VALUES
-(1, 'MacBook Air M4 2025 - Siêu nhẹ 1.24kg, Giảm ngay 1.5 Triệu', '/uploads/banners/banner-macbook-m4.jpg', '/products/macbook-air-13-inch-m4-2025', 1, 1),
-(2, 'iPhone 16 Pro Max VN/A - Sẵn hàng giao ngay toàn quốc', '/uploads/banners/banner-iphone-16pm.jpg', '/products/iphone-16-pro-max-256gb-chinh-hang-vna', 2, 1),
-(3, 'Đại tiệc Laptop Gaming RTX 4060/4070 - Chiến game đỉnh cao', '/uploads/banners/banner-gaming-fest.jpg', '/danh-muc/laptop-gaming', 3, 1),
-(4, 'Galaxy S24 Ultra & Z Fold6 - Quyền năng Galaxy AI giảm sốc 5 Triệu', '/uploads/banners/banner-galaxy-ai.jpg', '/products/samsung-galaxy-s24-ultra-5g', 4, 1),
-(5, 'Lenovo Yoga Slim 7x & ThinkPad Copilot+ PC - Kỷ nguyên AI siêu mỏng', '/uploads/banners/banner-lenovo-ai.jpg', '/danh-muc/laptop-van-phong', 5, 1),
-(6, 'Hệ sinh thái phụ kiện Logitech Master Series & Gaming Pro', '/uploads/banners/banner-logitech-master.jpg', '/danh-muc/phu-kien', 6, 1),
-(7, 'SmartTech AI Advisor - Trợ lý ảo tư vấn chọn máy đúng nhu cầu', '/uploads/banners/banner-ai-advisor.jpg', '/ai-advisor', 7, 1),
-(8, 'Chương trình Thu Cũ Đổi Mới - Trợ giá lên đến 3.000.000đ', '/uploads/banners/banner-trade-in.jpg', '/thu-cu-doi-moi', 8, 1);
+INSERT INTO `banners` (`id`, `placement`, `category_id`, `coupon_id`, `title`, `tab_label`, `badge_text`, `subtitle`, `image_url`, `mobile_image_url`, `link_url`, `cta_text`, `sort_order`, `show_overlay`, `theme_preset`, `is_active`, `display_delay_seconds`, `popup_frequency`) VALUES
+(1, 'top_bar', NULL, NULL, 'Siêu Hội Công Nghệ D&D 2026 — Thu cũ đổi mới trợ giá đến 3.000.000đ • Freeship đơn từ 2TR', NULL, 'HOT SALE', NULL, '/images/banners/hero-laptop-ai.jpg', NULL, '/shop?sort=bestseller', 'Săn deal ngay', 1, 0, 'crimson', 1, 2, 'once_per_day'),
+(2, 'top_bar', NULL, NULL, 'Đặc quyền Học sinh - Sinh viên: Giảm thêm đến 500K cho Laptop & Tablet chính hãng', NULL, 'EDU DEAL', NULL, '/images/banners/side-edu-deal.jpg', NULL, '/shop?category=laptop', 'Xem ưu đãi', 2, 0, 'ocean', 1, 2, 'once_per_day'),
+(3, 'hero_main', NULL, 1, 'Siêu Hội Laptop AI 2026 - Hiệu Năng Vượt Bậc', 'Laptop AI 2026 • Giảm 3TR', 'HOT DEAL', 'Giảm ngay đến 3 triệu đồng cho dòng Ultrabook và Laptop AI thế hệ mới.', '/images/banners/hero-laptop-ai.jpg', '/images/banners/popup-weekend-sale.jpg', '/shop?category=laptop', 'Săn deal Laptop', 1, 1, 'ocean', 1, 2, 'once_per_day'),
+(4, 'hero_main', NULL, NULL, 'Flagship Smartphone 2026 - Trả Góp 0% Lãi Suất', 'Flagship 2026 • Trả góp 0%', 'TRẢ GÓP 0%', 'Thu cũ đổi mới trợ giá cao, bảo hành chính hãng 12 tháng toàn quốc.', '/images/banners/hero-flagship-phone.jpg', NULL, '/shop?category=dien-thoai', 'Mua ngay', 2, 1, 'default', 1, 2, 'once_per_day'),
+(5, 'hero_main', NULL, NULL, 'Đại Tiệc Laptop Gaming RTX - Chiến Game Đỉnh Cao', 'Gaming RTX • Tặng Gear', 'GAMING WEEK', 'Màn hình 165Hz chuẩn màu, tản nhiệt buồng hơi, tặng kèm chuột Gaming.', '/images/banners/hero-gaming-rtx.jpg', NULL, '/shop?category=laptop-do-hoa', 'Khám phá Gaming', 3, 1, 'crimson', 1, 2, 'once_per_day'),
+(6, 'hero_main', NULL, NULL, 'Bàn Phím Cơ & Phụ Kiện Studio - Giảm Sốc Đến 50%', 'Phụ kiện Studio • Giảm 50%', 'FLASH SALE', 'Khung nhôm nguyên khối, kết nối đa thiết bị, giao nhanh trong 2 giờ.', '/images/catalog/accessories-kit.jpg', NULL, '/shop?category=phu-kien', 'Khám phá ngay', 4, 1, 'dark', 1, 2, 'once_per_day'),
+(7, 'hero_side', NULL, NULL, 'Đặc Quyền HSSV - Giảm Thêm 500K', NULL, 'EDU DEAL', 'Áp dụng cho Laptop & Tablet chính hãng.', '/images/banners/side-edu-deal.jpg', NULL, '/shop?category=laptop', 'Xem ưu đãi', 1, 1, 'default', 1, 2, 'once_per_day'),
+(8, 'hero_side', NULL, NULL, 'Thu Cũ Đổi Mới - Trợ Giá Đến 3 Triệu', NULL, 'THU CŨ', 'Định giá nhanh 5 phút, lên đời Flagship mới.', '/images/catalog/phone-flagship.jpg', NULL, '/thu-cu-doi-moi', 'Lên đời ngay', 2, 1, 'default', 1, 2, 'once_per_day'),
+(9, 'hero_side', NULL, NULL, 'Âm Thanh Hi-Res - Giảm Đến 40%', NULL, 'AUDIO SALE', 'Tai nghe chống ồn & loa di động chính hãng.', '/images/catalog/audio-headphones.jpg', NULL, '/shop?category=am-thanh', 'Nghe thử ngay', 3, 1, 'default', 1, 2, 'once_per_day'),
+(10, 'mid_strip', NULL, NULL, 'Laptop Đồ Họa & Gaming Hiệu Năng Đỉnh', NULL, 'CHUYÊN TRANG GAMING', 'Card RTX thế hệ mới, màn hình 165Hz chuẩn màu.', '/images/banners/hero-gaming-rtx.jpg', NULL, '/shop?category=laptop-do-hoa', 'Khám phá ngay', 1, 1, 'default', 1, 2, 'once_per_day'),
+(11, 'mid_strip', NULL, NULL, 'Thanh Toán VNPay / QR - Giảm Thêm Đến 500K', NULL, 'ƯU ĐÃI THANH TOÁN', 'Áp dụng đơn hàng online qua cổng VNPay & VietQR.', '/images/blog-workspace.jpg', NULL, '/shop?sort=bestseller', 'Mua sắm ngay', 2, 1, 'default', 1, 2, 'once_per_day'),
+(12, 'mid_strip', NULL, NULL, 'Bảo Hành Chính Hãng - Đổi Mới 30 Ngày', NULL, 'AN TÂM MUA SẮM', 'Tra cứu bảo hành điện tử nhanh chóng theo mã đơn.', '/images/blog-first-laptop.jpg', NULL, '/warranty', 'Tra cứu bảo hành', 3, 1, 'default', 1, 2, 'once_per_day'),
+(13, 'category_banner', 1, NULL, 'Tuần Lễ Laptop AI & Doanh Nhân — Nhẹ Tênh, Pin Cả Ngày', NULL, 'CHUYÊN TRANG LAPTOP', 'Ưu đãi riêng cho dòng Ultrabook mỏng nhẹ, tặng kèm balo & chuột không dây.', '/images/hero-macbook-2026.jpg', NULL, '/shop?category=laptop', 'Xem Laptop ngay', 1, 1, 'default', 1, 2, 'once_per_day'),
+(14, 'category_banner', 5, NULL, 'Thế Giới Smartphone 5G — Camera Pro, Trả Góp 0%', NULL, 'CHUYÊN TRANG ĐIỆN THOẠI', 'Hỗ trợ thu cũ đổi mới nhanh chóng, bảo hành chính hãng 12 tháng.', '/images/catalog/iphone-18-pro-max-hero.jpg', NULL, '/shop?category=dien-thoai', 'Xem Điện thoại', 2, 1, 'default', 1, 2, 'once_per_day'),
+(15, 'brand_spotlight', NULL, NULL, 'Apple Authorized Store', NULL, 'APPLE CHÍNH HÃNG', 'MacBook, iPhone, iPad VN/A nguyên seal.', '/images/catalog/laptop-silver.jpg', NULL, '/shop?brands=1', 'Gian hàng Apple', 1, 1, 'default', 1, 2, 'once_per_day'),
+(16, 'brand_spotlight', NULL, NULL, 'Samsung Galaxy AI Store', NULL, 'GALAXY AI', 'Flagship S-Series, Z-Fold & Tablet AMOLED.', '/images/banners/hero-flagship-phone.jpg', NULL, '/shop?brands=7', 'Gian hàng Samsung', 2, 1, 'default', 1, 2, 'once_per_day'),
+(17, 'brand_spotlight', NULL, NULL, 'ASUS ROG & Zenbook AI', NULL, 'ASUS GAMING', 'Hiệu năng đồ họa vượt chuẩn, tản nhiệt mát lạnh.', '/images/banners/hero-gaming-rtx.jpg', NULL, '/shop?brands=2', 'Gian hàng ASUS', 3, 1, 'default', 1, 2, 'once_per_day'),
+(18, 'brand_spotlight', NULL, NULL, 'Sony & Audio Hi-Res', NULL, 'CHỐNG ỒN CHỦ ĐỘNG', 'Tai nghe chống ồn hàng đầu thế giới.', '/images/catalog/audio-headphones.jpg', NULL, '/shop?brands=9', 'Khám phá Audio', 4, 1, 'default', 1, 2, 'once_per_day'),
+(19, 'popup', NULL, 1, 'Săn Deal Cuối Tuần — Giảm Thêm Đến 500K', NULL, 'ƯU ĐÃI ĐỘC QUYỀN', 'Nhập mã giảm giá khi thanh toán đơn hàng công nghệ chính hãng tại D&D.', '/images/banners/popup-weekend-sale.jpg', NULL, '/shop?sort=bestseller', 'Mua sắm ngay', 1, 1, 'default', 1, 2, 'once_per_day'),
+(20, 'floating_corner', NULL, NULL, 'Siêu Hội Gaming & Phụ Kiện Giảm 50%', NULL, 'HOT', NULL, '/images/banners/popup-weekend-sale.jpg', NULL, '/shop?category=phu-kien', 'Săn ngay', 1, 0, 'default', 1, 2, 'once_per_day');
+
+INSERT INTO `homepage_sections` (`id`, `key`, `title`, `subtitle`, `is_visible`, `sort_order`) VALUES
+(1, 'hero_center', 'Hero Command Center (Danh mục + Slider + Cột phải)', 'Khối đầu trang chuẩn bán lẻ gồm Mega Sidebar, Slider kèm tab và Banner cột phải.', 1, 1),
+(2, 'quick_shortcuts', 'Lối tắt Đặc quyền & Khuyến mãi', 'Hàng icon dẫn nhanh tới các chương trình ưu đãi nổi bật.', 1, 2),
+(3, 'usp_bar', 'Cam kết Dịch vụ D&D (4 USPs)', '100% chính hãng, giao nhanh, đổi mới 30 ngày, tư vấn tận tâm.', 1, 3),
+(4, 'hot_sale', 'HOT SALE CUỐI TUẦN', 'Giá sốc giới hạn thời gian — Săn ngay kẻo lỡ.', 1, 4),
+(5, 'mid_strip', 'Đặc quyền & Chuyên trang Ưu đãi', 'Ưu đãi thanh toán, thu cũ đổi mới và các chương trình nổi bật tại D&D.', 1, 5),
+(6, 'categories_grid', 'Bạn đang tìm gì?', 'Công nghệ phù hợp với mọi nhu cầu.', 1, 6),
+(7, 'category_spotlights', 'Chuyên trang Ngành hàng', 'Các dải banner quảng bá chuyên sâu theo từng nhóm sản phẩm.', 1, 7),
+(8, 'brand_spotlight', 'Chuyên trang Thương hiệu Chính hãng', 'Gian hàng đối tác chính thức từ Apple, Samsung, ASUS, Dell, Sony.', 1, 8),
+(9, 'featured_tabs', 'Được yêu thích. Đáng để sở hữu.', 'Những lựa chọn nổi bật, sẵn sàng cho hành trình mới của bạn.', 1, 9),
+(10, 'ai_assistant', 'Trợ lý AI D&D 2026', 'Không rành công nghệ? Đã có D&D hiểu bạn.', 1, 10),
+(11, 'video_shorts', 'Review Công Nghệ & YouTube Shorts', 'Mở hộp nhanh, trên tay thực tế và mẹo chọn thiết bị trong 60 giây.', 1, 11),
+(12, 'tech_corner', 'Một chút cảm hứng công nghệ.', 'Tin tức công nghệ mới nhất cập nhật từ API và gợi ý hữu ích giúp bạn chọn đúng, dùng thích hơn.', 1, 12),
+(13, 'newsletter', 'Điều hay tiếp theo, gửi riêng bạn.', 'Nhận ưu đãi mới và những gợi ý công nghệ đáng đọc. Vừa đủ hữu ích, không làm phiền.', 1, 13);
+
+INSERT INTO `marketing_shortcuts` (`id`, `title`, `icon_class`, `badge_text`, `badge_color`, `link_url`, `sort_order`, `is_active`) VALUES
+(1, 'Hot Sale Cuối Tuần', 'fa-solid fa-bolt', 'HOT', 'rose', '/shop?sort=bestseller', 1, 1),
+(2, 'Thu Cũ Đổi Mới', 'fa-solid fa-arrows-rotate', 'TRỢ GIÁ 3TR', 'amber', '/thu-cu-doi-moi', 2, 1),
+(3, 'Trả Góp 0%', 'fa-solid fa-credit-card', '0% LÃI', 'blue', '/shop?category=laptop', 3, 1),
+(4, 'Đặc Quyền HSSV', 'fa-solid fa-graduation-cap', '-500K', 'emerald', '/shop?category=laptop', 4, 1),
+(5, 'Tư Vấn AI 2026', 'fa-solid fa-wand-magic-sparkles', 'AI', 'violet', '/compare', 5, 1),
+(6, 'Tra Cứu Bảo Hành', 'fa-solid fa-shield-halved', '30 NGÀY', 'blue', '/warranty', 6, 1);
+
+INSERT INTO `marketing_campaigns` (`id`, `name`, `slug`, `badge_text`, `subtitle`, `theme_color`, `link_url`, `starts_at`, `expires_at`, `is_active`, `sort_order`) VALUES
+(1, 'HOT SALE CUỐI TUẦN', 'hot-sale-cuoi-tuan', 'GIỜ VÀNG GIÁ SỐC', 'Giảm giá trực tiếp trên các thiết bị công nghệ bán chạy nhất tại D&D.', 'rose', '/shop?sort=bestseller', '2026-01-01 00:00:00', '2027-12-31 23:59:59', 1, 1);
+
+INSERT INTO `marketing_campaign_products` (`campaign_id`, `product_id`, `promo_badge`, `stock_limit`, `sold_count`, `sort_order`) VALUES
+(1, 1, 'GIÁ SỐC', 20, 8, 1),
+(1, 2, 'HOT DEAL', 20, 11, 2),
+(1, 3, 'HOT DEAL', 20, 14, 3),
+(1, 201, 'HOT DEAL', 20, 17, 4);
 
 -- 9. ĐƠN HÀNG MẪU, CHI TIẾT MẶT HÀNG, LỘ TRÌNH VẬN HÀNH & GIAO DỊCH VIETQR/VNPAY
 INSERT INTO `orders` (
@@ -3948,7 +4113,7 @@ CREATE TABLE `permissions` (
 
 LOCK TABLES `permissions` WRITE;
 /*!40000 ALTER TABLE `permissions` DISABLE KEYS */;
-INSERT INTO `permissions` VALUES (1,'view_dashboard','Báo cáo','Xem bảng điều khiển và biểu đồ thống kê doanh số','2026-11-29 03:41:01','2026-11-29 03:41:01'),(2,'export_reports','Báo cáo','Xuất báo cáo doanh thu ra file Excel','2026-11-29 03:41:01','2026-11-29 03:41:01'),(3,'manage_users','Tài khoản','Xem danh sách, khóa hoặc cấp quyền cho tài khoản','2026-11-29 03:41:01','2026-11-29 03:41:01'),(4,'manage_roles','Tài khoản','Cấu hình ma trận vai trò và quyền hạn','2026-11-29 03:41:02','2026-11-29 03:41:02'),(5,'manage_products','Sản phẩm','Thêm, sửa, xóa sản phẩm, biến thể, ảnh và thông số kỹ thuật','2026-11-29 03:41:02','2026-11-29 03:41:02'),(6,'manage_categories','Sản phẩm','Quản lý danh mục và thương hiệu','2026-11-29 03:41:02','2026-11-29 03:41:02'),(7,'manage_orders','Đơn hàng & Kho','Xem, duyệt đơn, cập nhật trạng thái đơn và in hóa đơn PDF','2026-11-29 03:41:02','2026-11-29 03:41:02'),(8,'view_inventory','Đơn hàng & Kho','Xem cảnh báo tồn kho sắp hết hàng','2026-11-29 03:41:02','2026-11-29 03:41:02'),(9,'manage_coupons','Tiếp thị','Tạo, sửa và quản lý mã giảm giá voucher','2026-11-29 03:41:02','2026-11-29 03:41:02'),(10,'manage_banners','Tiếp thị','Quản lý slider và banner quảng cáo trên trang chủ','2026-11-29 03:41:02','2026-11-29 03:41:02'),(11,'manage_reviews','Đánh giá','Kiểm duyệt, ẩn/hiện và trả lời đánh giá của khách','2026-11-29 03:41:02','2026-11-29 03:41:02'),(12,'create_products','Sản phẩm','Thêm sản phẩm mới qua nhập Excel','2026-12-06 00:00:00','2026-12-06 00:00:00'),(13,'edit_products','Sản phẩm','Cập nhật sản phẩm qua nhập Excel','2026-12-06 00:00:00','2026-12-06 00:00:00'),(14,'manage_loyalty','Hội viên','Xem hội viên, cấu hình chương trình và báo cáo điểm','2026-12-06 00:00:00','2026-12-06 00:00:00');
+INSERT INTO `permissions` VALUES (1,'view_dashboard','Báo cáo','Xem bảng điều khiển và biểu đồ thống kê doanh số','2026-11-29 03:41:01','2026-11-29 03:41:01'),(2,'export_reports','Báo cáo','Xuất báo cáo doanh thu ra file Excel','2026-11-29 03:41:01','2026-11-29 03:41:01'),(3,'manage_users','Tài khoản','Xem danh sách, khóa hoặc cấp quyền cho tài khoản','2026-11-29 03:41:01','2026-11-29 03:41:01'),(4,'manage_roles','Tài khoản','Cấu hình ma trận vai trò và quyền hạn','2026-11-29 03:41:02','2026-11-29 03:41:02'),(5,'manage_products','Sản phẩm','Thêm, sửa, xóa sản phẩm, biến thể, ảnh và thông số kỹ thuật','2026-11-29 03:41:02','2026-11-29 03:41:02'),(6,'manage_categories','Sản phẩm','Quản lý danh mục và thương hiệu','2026-11-29 03:41:02','2026-11-29 03:41:02'),(7,'manage_orders','Đơn hàng & Kho','Xem, duyệt đơn, cập nhật trạng thái đơn và in hóa đơn PDF','2026-11-29 03:41:02','2026-11-29 03:41:02'),(8,'view_inventory','Đơn hàng & Kho','Xem cảnh báo tồn kho sắp hết hàng','2026-11-29 03:41:02','2026-11-29 03:41:02'),(9,'manage_coupons','Tiếp thị','Tạo, sửa và quản lý mã giảm giá voucher','2026-11-29 03:41:02','2026-11-29 03:41:02'),(10,'manage_banners','Tiếp thị','Quản lý slider và banner quảng cáo trên trang chủ','2026-11-29 03:41:02','2026-11-29 03:41:02'),(11,'manage_reviews','Đánh giá','Kiểm duyệt, ẩn/hiện và trả lời đánh giá của khách','2026-11-29 03:41:02','2026-11-29 03:41:02'),(12,'create_products','Sản phẩm','Thêm sản phẩm mới qua nhập Excel','2026-12-06 00:00:00','2026-12-06 00:00:00'),(13,'edit_products','Sản phẩm','Cập nhật sản phẩm qua nhập Excel','2026-12-06 00:00:00','2026-12-06 00:00:00'),(14,'manage_loyalty','Hội viên','Xem hội viên, cấu hình chương trình và báo cáo điểm','2026-12-06 00:00:00','2026-12-06 00:00:00'),(15,'manage_trade_in','Tiếp thị','Quản lý bảng giá và duyệt phiếu thu cũ đổi mới','2026-12-10 23:00:00','2026-12-10 23:00:00');
 /*!40000 ALTER TABLE `permissions` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -3975,7 +4140,7 @@ CREATE TABLE `role_has_permissions` (
 
 LOCK TABLES `role_has_permissions` WRITE;
 /*!40000 ALTER TABLE `role_has_permissions` DISABLE KEYS */;
-INSERT INTO `role_has_permissions` VALUES (1,1),(2,1),(3,1),(1,2),(1,3),(1,4),(1,5),(3,5),(1,6),(1,7),(2,7),(3,7),(1,8),(3,8),(1,9),(2,9),(1,10),(2,10),(1,11),(2,11),(1,12),(3,12),(1,13),(3,13),(1,14);
+INSERT INTO `role_has_permissions` VALUES (1,1),(2,1),(3,1),(1,2),(1,3),(1,4),(1,5),(3,5),(1,6),(1,7),(2,7),(3,7),(1,8),(3,8),(1,9),(2,9),(1,10),(2,10),(1,11),(2,11),(1,12),(3,12),(1,13),(3,13),(1,14),(1,15),(2,15);
 /*!40000 ALTER TABLE `role_has_permissions` ENABLE KEYS */;
 UNLOCK TABLES;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
@@ -4010,4 +4175,382 @@ UPDATE `orders` SET `completed_at` = COALESCE(`delivered_at`, `updated_at`, `cre
 
 INSERT INTO `loyalty_memberships` (`user_id`, `available_points`, `pending_points`)
 SELECT `id`, 0, 0 FROM `users`;
+
+-- =========================================================================
+-- PHẦN 3B: BẢO HÀNH THIẾT BỊ, CHÍNH SÁCH BẢO HÀNH, BẢO TRÌ & DỊCH VỤ
+-- =========================================================================
+
+ALTER TABLE `payment_transactions`
+  ADD COLUMN `refund_reason` text COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  ADD COLUMN `refunded_at` timestamp NULL DEFAULT NULL,
+  ADD COLUMN `refunded_by` bigint unsigned DEFAULT NULL,
+  ADD CONSTRAINT `payment_transactions_refunded_by_foreign` FOREIGN KEY (`refunded_by`) REFERENCES `users` (`id`) ON DELETE SET NULL;
+
+ALTER TABLE `products`
+  ADD COLUMN `tracks_devices` tinyint(1) NOT NULL DEFAULT '0' AFTER `warranty_months`;
+
+ALTER TABLE `order_items`
+  ADD COLUMN `warranty_months_snapshot` smallint unsigned DEFAULT NULL AFTER `warranty_expires_at`;
+
+DROP TABLE IF EXISTS `maintenance_notification_preferences`;
+DROP TABLE IF EXISTS `maintenance_reminders`;
+DROP TABLE IF EXISTS `maintenance_reminder_policies`;
+DROP TABLE IF EXISTS `warranty_policies`;
+DROP TABLE IF EXISTS `device_service_histories`;
+DROP TABLE IF EXISTS `service_request_attachments`;
+DROP TABLE IF EXISTS `service_request_histories`;
+DROP TABLE IF EXISTS `service_requests`;
+DROP TABLE IF EXISTS `service_appointment_slots`;
+DROP TABLE IF EXISTS `devices`;
+
+CREATE TABLE `devices` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `product_variant_id` bigint unsigned NOT NULL,
+  `order_id` bigint unsigned DEFAULT NULL,
+  `order_item_id` bigint unsigned DEFAULT NULL,
+  `user_id` bigint unsigned DEFAULT NULL,
+  `registered_by` bigint unsigned DEFAULT NULL,
+  `customer_phone` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `serial_number` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `imei` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `warranty_started_at` date NOT NULL,
+  `warranty_months_snapshot` smallint unsigned NOT NULL,
+  `warranty_expires_at` date NOT NULL,
+  `warranty_code` varchar(12) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'active',
+  `locked_at` timestamp NULL DEFAULT NULL,
+  `lock_reason` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `locked_by` bigint unsigned DEFAULT NULL,
+  `replaces_device_id` bigint unsigned DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `devices_serial_number_unique` (`serial_number`),
+  UNIQUE KEY `devices_imei_unique` (`imei`),
+  UNIQUE KEY `devices_warranty_code_unique` (`warranty_code`),
+  UNIQUE KEY `devices_replaces_device_id_unique` (`replaces_device_id`),
+  KEY `devices_user_id_customer_phone_index` (`user_id`,`customer_phone`),
+  CONSTRAINT `devices_product_variant_id_foreign` FOREIGN KEY (`product_variant_id`) REFERENCES `product_variants` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `devices_order_id_foreign` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `devices_order_item_id_foreign` FOREIGN KEY (`order_item_id`) REFERENCES `order_items` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `devices_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `devices_registered_by_foreign` FOREIGN KEY (`registered_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `devices_locked_by_foreign` FOREIGN KEY (`locked_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `devices_replaces_device_id_foreign` FOREIGN KEY (`replaces_device_id`) REFERENCES `devices` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `service_appointment_slots` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `branch_id` bigint unsigned NOT NULL,
+  `method` varchar(24) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `starts_at` datetime NOT NULL,
+  `ends_at` datetime NOT NULL,
+  `capacity` smallint unsigned NOT NULL DEFAULT '1',
+  `is_active` tinyint(1) NOT NULL DEFAULT '1',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `service_appointment_slots_branch_id_method_starts_at_unique` (`branch_id`,`method`,`starts_at`),
+  KEY `service_appointment_slots_method_is_active_starts_at_index` (`method`,`is_active`,`starts_at`),
+  CONSTRAINT `service_appointment_slots_branch_id_foreign` FOREIGN KEY (`branch_id`) REFERENCES `branches` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `service_requests` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `ticket_code` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `user_id` bigint unsigned DEFAULT NULL,
+  `device_id` bigint unsigned DEFAULT NULL,
+  `service_appointment_slot_id` bigint unsigned NOT NULL,
+  `branch_id` bigint unsigned DEFAULT NULL,
+  `assigned_technician_id` bigint unsigned DEFAULT NULL,
+  `service_type` varchar(24) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `service_method` varchar(24) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `status` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pending_intake',
+  `device_name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `serial_number` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `imei` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `customer_phone` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `description` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `service_address` text COLLATE utf8mb4_unicode_ci,
+  `service_province` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `requires_quote` tinyint(1) NOT NULL DEFAULT '0',
+  `parts_required` tinyint(1) NOT NULL DEFAULT '0',
+  `labor_amount` decimal(15,2) DEFAULT NULL,
+  `parts_amount` decimal(15,2) DEFAULT NULL,
+  `parts_description` text COLLATE utf8mb4_unicode_ci,
+  `parts_replaced` text COLLATE utf8mb4_unicode_ci,
+  `quote_note` text COLLATE utf8mb4_unicode_ci,
+  `quote_sent_at` datetime DEFAULT NULL,
+  `customer_approved_at` datetime DEFAULT NULL,
+  `customer_rejected_at` datetime DEFAULT NULL,
+  `customer_response_note` text COLLATE utf8mb4_unicode_ci,
+  `completed_at` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `service_requests_ticket_code_unique` (`ticket_code`),
+  KEY `service_requests_user_id_status_index` (`user_id`,`status`),
+  KEY `service_requests_service_appointment_slot_id_status_index` (`service_appointment_slot_id`,`status`),
+  KEY `service_requests_branch_id_status_index` (`branch_id`,`status`),
+  CONSTRAINT `service_requests_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `service_requests_device_id_foreign` FOREIGN KEY (`device_id`) REFERENCES `devices` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `service_requests_service_appointment_slot_id_foreign` FOREIGN KEY (`service_appointment_slot_id`) REFERENCES `service_appointment_slots` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `service_requests_branch_id_foreign` FOREIGN KEY (`branch_id`) REFERENCES `branches` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `service_requests_assigned_technician_id_foreign` FOREIGN KEY (`assigned_technician_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `service_request_histories` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `service_request_id` bigint unsigned NOT NULL,
+  `actor_id` bigint unsigned DEFAULT NULL,
+  `from_status` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `to_status` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `internal_note` text COLLATE utf8mb4_unicode_ci,
+  `customer_note` text COLLATE utf8mb4_unicode_ci,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `service_request_histories_service_request_id_created_at_index` (`service_request_id`,`created_at`),
+  CONSTRAINT `service_request_histories_service_request_id_foreign` FOREIGN KEY (`service_request_id`) REFERENCES `service_requests` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `service_request_histories_actor_id_foreign` FOREIGN KEY (`actor_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `service_request_attachments` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `service_request_id` bigint unsigned NOT NULL,
+  `uploaded_by` bigint unsigned DEFAULT NULL,
+  `path` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `original_name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `mime_type` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `size` int unsigned NOT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  CONSTRAINT `service_request_attachments_service_request_id_foreign` FOREIGN KEY (`service_request_id`) REFERENCES `service_requests` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `service_request_attachments_uploaded_by_foreign` FOREIGN KEY (`uploaded_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `device_service_histories` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `device_id` bigint unsigned NOT NULL,
+  `created_by` bigint unsigned DEFAULT NULL,
+  `service_request_id` bigint unsigned DEFAULT NULL,
+  `service_type` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `description` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `parts_replaced` text COLLATE utf8mb4_unicode_ci,
+  `serviced_at` date NOT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `device_service_histories_service_request_id_unique` (`service_request_id`),
+  KEY `device_service_histories_device_id_serviced_at_index` (`device_id`,`serviced_at`),
+  CONSTRAINT `device_service_histories_device_id_foreign` FOREIGN KEY (`device_id`) REFERENCES `devices` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `device_service_histories_created_by_foreign` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `device_service_histories_service_request_id_foreign` FOREIGN KEY (`service_request_id`) REFERENCES `service_requests` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `maintenance_reminder_policies` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `category_id` bigint unsigned NOT NULL,
+  `reminder_type` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `interval_months` smallint unsigned DEFAULT NULL,
+  `lead_days` smallint unsigned NOT NULL DEFAULT '0',
+  `is_enabled` tinyint(1) NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `maintenance_reminder_policies_category_id_reminder_type_unique` (`category_id`,`reminder_type`),
+  KEY `maintenance_reminder_policies_is_enabled_reminder_type_index` (`is_enabled`,`reminder_type`),
+  CONSTRAINT `maintenance_reminder_policies_category_id_foreign` FOREIGN KEY (`category_id`) REFERENCES `categories` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `maintenance_reminders` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `maintenance_reminder_policy_id` bigint unsigned NOT NULL,
+  `device_id` bigint unsigned NOT NULL,
+  `due_date` date NOT NULL,
+  `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'processing',
+  `channels` json NOT NULL,
+  `claimed_at` timestamp NOT NULL,
+  `sent_at` timestamp NULL DEFAULT NULL,
+  `error_message` text COLLATE utf8mb4_unicode_ci,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `maintenance_reminders_policy_device_due_unique` (`maintenance_reminder_policy_id`,`device_id`,`due_date`),
+  KEY `maintenance_reminders_status_claimed_at_index` (`status`,`claimed_at`),
+  CONSTRAINT `maintenance_reminders_maintenance_reminder_policy_id_foreign` FOREIGN KEY (`maintenance_reminder_policy_id`) REFERENCES `maintenance_reminder_policies` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `maintenance_reminders_device_id_foreign` FOREIGN KEY (`device_id`) REFERENCES `devices` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `maintenance_notification_preferences` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` bigint unsigned NOT NULL,
+  `reminders_enabled` tinyint(1) NOT NULL DEFAULT '1',
+  `email_enabled` tinyint(1) NOT NULL DEFAULT '1',
+  `in_app_enabled` tinyint(1) NOT NULL DEFAULT '1',
+  `sms_enabled` tinyint(1) NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `maintenance_notification_preferences_user_id_unique` (`user_id`),
+  CONSTRAINT `maintenance_notification_preferences_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `warranty_policies` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `category_id` bigint unsigned DEFAULT NULL,
+  `product_id` bigint unsigned DEFAULT NULL,
+  `coverage_scope` text COLLATE utf8mb4_unicode_ci,
+  `exclusions` text COLLATE utf8mb4_unicode_ci,
+  `replacement_terms` text COLLATE utf8mb4_unicode_ci,
+  `process` text COLLATE utf8mb4_unicode_ci,
+  `estimated_processing_time` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `receiving_branches` text COLLATE utf8mb4_unicode_ci,
+  `extended_plans` json DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `warranty_policies_category_id_unique` (`category_id`),
+  UNIQUE KEY `warranty_policies_product_id_unique` (`product_id`),
+  CONSTRAINT `warranty_policies_category_id_foreign` FOREIGN KEY (`category_id`) REFERENCES `categories` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `warranty_policies_product_id_foreign` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =========================================================================
+-- PHẦN 4: HỆ THỐNG THU CŨ ĐỔI MỚI (TRADE-IN)
+-- =========================================================================
+
+DROP TABLE IF EXISTS `trade_in_request_histories`;
+DROP TABLE IF EXISTS `trade_in_requests`;
+DROP TABLE IF EXISTS `trade_in_devices`;
+
+CREATE TABLE `trade_in_devices` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `category_id` bigint unsigned DEFAULT NULL,
+  `brand_id` bigint unsigned DEFAULT NULL,
+  `model_name` varchar(180) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `storage_variant` varchar(60) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `thumbnail_url` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `max_trade_in_price` decimal(15,2) NOT NULL,
+  `bonus_percent` tinyint unsigned NOT NULL DEFAULT '10',
+  `max_bonus_amount` decimal(15,2) NOT NULL DEFAULT '2000000.00',
+  `accept_non_working` tinyint(1) NOT NULL DEFAULT '0',
+  `is_active` tinyint(1) NOT NULL DEFAULT '1',
+  `sort_order` int unsigned NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `trade_in_devices_is_active_category_id_brand_id_index` (`is_active`,`category_id`,`brand_id`),
+  KEY `trade_in_devices_is_active_sort_order_index` (`is_active`,`sort_order`),
+  KEY `trade_in_devices_category_id_foreign` (`category_id`),
+  KEY `trade_in_devices_brand_id_foreign` (`brand_id`),
+  CONSTRAINT `trade_in_devices_category_id_foreign` FOREIGN KEY (`category_id`) REFERENCES `categories` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `trade_in_devices_brand_id_foreign` FOREIGN KEY (`brand_id`) REFERENCES `brands` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `trade_in_requests` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `request_code` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `user_id` bigint unsigned DEFAULT NULL,
+  `customer_device_id` bigint unsigned DEFAULT NULL,
+  `trade_in_device_id` bigint unsigned DEFAULT NULL,
+  `custom_device_name` varchar(180) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `device_serial_imei` varchar(80) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `condition_answers` json NOT NULL,
+  `condition_grade` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'grade_1',
+  `photos` json DEFAULT NULL,
+  `trade_mode` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'upgrade',
+  `target_product_id` bigint unsigned DEFAULT NULL,
+  `target_variant_id` bigint unsigned DEFAULT NULL,
+  `target_product_price` decimal(15,2) DEFAULT NULL,
+  `estimated_device_price` decimal(15,2) NOT NULL DEFAULT '0.00',
+  `estimated_bonus` decimal(15,2) NOT NULL DEFAULT '0.00',
+  `estimated_total` decimal(15,2) NOT NULL DEFAULT '0.00',
+  `final_device_price` decimal(15,2) DEFAULT NULL,
+  `final_bonus` decimal(15,2) DEFAULT NULL,
+  `final_total` decimal(15,2) DEFAULT NULL,
+  `settlement_method` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `customer_name` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `customer_phone` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `customer_email` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `branch_id` bigint unsigned DEFAULT NULL,
+  `appointment_date` date DEFAULT NULL,
+  `appointment_slot` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `customer_note` text COLLATE utf8mb4_unicode_ci,
+  `inspection_note` text COLLATE utf8mb4_unicode_ci,
+  `status` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pending',
+  `issued_coupon_id` bigint unsigned DEFAULT NULL,
+  `linked_order_id` bigint unsigned DEFAULT NULL,
+  `inspected_by` bigint unsigned DEFAULT NULL,
+  `inspected_at` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `trade_in_requests_request_code_unique` (`request_code`),
+  KEY `trade_in_requests_status_created_at_index` (`status`,`created_at`),
+  KEY `trade_in_requests_user_id_created_at_index` (`user_id`,`created_at`),
+  KEY `trade_in_requests_customer_phone_index` (`customer_phone`),
+  KEY `trade_in_requests_branch_id_appointment_date_index` (`branch_id`,`appointment_date`),
+  KEY `trade_in_requests_customer_device_id_index` (`customer_device_id`),
+  CONSTRAINT `trade_in_requests_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `trade_in_requests_customer_device_id_foreign` FOREIGN KEY (`customer_device_id`) REFERENCES `devices` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `trade_in_requests_trade_in_device_id_foreign` FOREIGN KEY (`trade_in_device_id`) REFERENCES `trade_in_devices` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `trade_in_requests_target_product_id_foreign` FOREIGN KEY (`target_product_id`) REFERENCES `products` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `trade_in_requests_target_variant_id_foreign` FOREIGN KEY (`target_variant_id`) REFERENCES `product_variants` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `trade_in_requests_branch_id_foreign` FOREIGN KEY (`branch_id`) REFERENCES `branches` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `trade_in_requests_issued_coupon_id_foreign` FOREIGN KEY (`issued_coupon_id`) REFERENCES `coupons` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `trade_in_requests_linked_order_id_foreign` FOREIGN KEY (`linked_order_id`) REFERENCES `orders` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `trade_in_requests_inspected_by_foreign` FOREIGN KEY (`inspected_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `trade_in_request_histories` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `trade_in_request_id` bigint unsigned NOT NULL,
+  `actor_id` bigint unsigned DEFAULT NULL,
+  `from_status` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `to_status` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `note` text COLLATE utf8mb4_unicode_ci,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `trade_in_request_histories_trade_in_request_id_created_at_index` (`trade_in_request_id`,`created_at`),
+  CONSTRAINT `trade_in_request_histories_trade_in_request_id_foreign` FOREIGN KEY (`trade_in_request_id`) REFERENCES `trade_in_requests` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `trade_in_request_histories_actor_id_foreign` FOREIGN KEY (`actor_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Bảng giá thu cũ mẫu (tự khớp category_id & brand_id theo slug hiện có)
+INSERT INTO `trade_in_devices` (`category_id`, `brand_id`, `model_name`, `storage_variant`, `max_trade_in_price`, `bonus_percent`, `max_bonus_amount`, `accept_non_working`, `is_active`, `sort_order`)
+SELECT c.id, b.id, v.model_name, v.storage_variant, v.max_trade_in_price, v.bonus_percent, v.max_bonus_amount, v.accept_non_working, 1, v.sort_order
+FROM (
+  SELECT 'dien-thoai' AS cat_slug, 'apple' AS brand_slug, 'iPhone 16 Pro Max' AS model_name, '256GB' AS storage_variant, 26500000.00 AS max_trade_in_price, 10 AS bonus_percent, 3000000.00 AS max_bonus_amount, 1 AS accept_non_working, 1 AS sort_order
+  UNION ALL SELECT 'dien-thoai', 'apple', 'iPhone 16 Pro', '256GB', 23000000.00, 10, 3000000.00, 1, 2
+  UNION ALL SELECT 'dien-thoai', 'apple', 'iPhone 15 Pro Max', '256GB', 21500000.00, 10, 3000000.00, 1, 3
+  UNION ALL SELECT 'dien-thoai', 'apple', 'iPhone 15 Pro', '128GB', 17500000.00, 10, 2500000.00, 1, 4
+  UNION ALL SELECT 'dien-thoai', 'apple', 'iPhone 15', '128GB', 13500000.00, 10, 2000000.00, 1, 5
+  UNION ALL SELECT 'dien-thoai', 'apple', 'iPhone 14 Pro Max', '256GB', 16500000.00, 10, 2500000.00, 1, 6
+  UNION ALL SELECT 'dien-thoai', 'apple', 'iPhone 14 Pro', '128GB', 13000000.00, 10, 2000000.00, 1, 7
+  UNION ALL SELECT 'dien-thoai', 'apple', 'iPhone 13 Pro Max', '128GB', 11500000.00, 10, 2000000.00, 0, 8
+  UNION ALL SELECT 'dien-thoai', 'apple', 'iPhone 13', '128GB', 8500000.00, 10, 1500000.00, 0, 9
+  UNION ALL SELECT 'dien-thoai', 'apple', 'iPhone 12 Pro Max', '128GB', 8000000.00, 10, 1500000.00, 0, 10
+  UNION ALL SELECT 'dien-thoai', 'samsung', 'Samsung Galaxy S24 Ultra', '256GB', 19500000.00, 12, 3000000.00, 1, 11
+  UNION ALL SELECT 'dien-thoai', 'samsung', 'Samsung Galaxy S24+', '256GB', 13500000.00, 10, 2500000.00, 0, 12
+  UNION ALL SELECT 'dien-thoai', 'samsung', 'Samsung Galaxy S23 Ultra', '256GB', 14000000.00, 10, 2500000.00, 0, 13
+  UNION ALL SELECT 'dien-thoai', 'samsung', 'Samsung Galaxy Z Fold5', '256GB', 16000000.00, 12, 3000000.00, 0, 14
+  UNION ALL SELECT 'dien-thoai', 'samsung', 'Samsung Galaxy Z Flip5', '256GB', 9500000.00, 10, 2000000.00, 0, 15
+  UNION ALL SELECT 'dien-thoai', 'xiaomi', 'Xiaomi 14 Ultra', '512GB', 17500000.00, 10, 2500000.00, 0, 16
+  UNION ALL SELECT 'dien-thoai', 'xiaomi', 'Xiaomi 14', '256GB', 11000000.00, 10, 2000000.00, 0, 17
+  UNION ALL SELECT 'dien-thoai', 'oppo', 'OPPO Find X7 Ultra', '256GB', 14500000.00, 10, 2000000.00, 0, 18
+  UNION ALL SELECT 'laptop', 'apple', 'MacBook Pro 14 M3 Pro', '18GB / 512GB', 32000000.00, 10, 3000000.00, 1, 19
+  UNION ALL SELECT 'laptop', 'apple', 'MacBook Air 13 M3', '16GB / 256GB', 21000000.00, 10, 3000000.00, 0, 20
+  UNION ALL SELECT 'laptop', 'apple', 'MacBook Air 13 M2', '8GB / 256GB', 15500000.00, 10, 2500000.00, 0, 21
+  UNION ALL SELECT 'laptop', 'apple', 'MacBook Air 13 M1', '8GB / 256GB', 11000000.00, 10, 2000000.00, 0, 22
+  UNION ALL SELECT 'laptop', 'dell', 'Dell XPS 13 9320', '16GB / 512GB', 19000000.00, 10, 2500000.00, 0, 23
+  UNION ALL SELECT 'laptop', 'asus', 'ASUS ROG Zephyrus G14', '16GB / 1TB', 20500000.00, 10, 2500000.00, 0, 24
+  UNION ALL SELECT 'laptop', 'lenovo', 'Lenovo ThinkPad X1 Carbon Gen 11', '16GB / 512GB', 21500000.00, 10, 2500000.00, 0, 25
+  UNION ALL SELECT 'may-tinh-bang', 'apple', 'iPad Pro 11 inch M2 Wi-Fi', '128GB', 13500000.00, 10, 2000000.00, 0, 26
+  UNION ALL SELECT 'may-tinh-bang', 'apple', 'iPad Air 5 M1 Wi-Fi', '64GB', 8500000.00, 10, 1500000.00, 0, 27
+) AS v
+LEFT JOIN `categories` c ON c.slug = v.cat_slug
+LEFT JOIN `brands` b ON b.slug = v.brand_slug;
+
 

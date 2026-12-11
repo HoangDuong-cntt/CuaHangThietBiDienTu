@@ -97,9 +97,9 @@
                                         <!-- Delete Custom Role Button -->
                                         @if($role->name !== 'admin')
                                             <div class="mt-1 pt-1 border-t border-slate-200 w-full text-center">
-                                                <button type="button" 
-                                                        onclick="if(confirm('Bạn có chắc chắn muốn xóa vai trò [{{ $role->display_name }}]? Các nhân viên mang vai trò này sẽ bị gỡ liên kết.')) { document.getElementById('delete-role-{{ $role->id }}').submit(); }"
-                                                        class="text-[10px] text-rose-600 hover:text-rose-700 font-medium transition-colors">
+                                                <button type="button"
+                                                        onclick="window.adminConfirm({ title: 'Xóa vai trò?', message: @js('Vai trò [' . $role->display_name . '] sẽ bị xóa, nhân viên mang vai trò này sẽ bị gỡ liên kết.'), confirmText: 'Xóa', variant: 'danger' }).then(ok => { if (ok) document.getElementById('delete-role-{{ $role->id }}').submit(); })"
+                                                        class="text-[10px] text-rose-600 hover:text-rose-700 font-medium transition-colors cursor-pointer">
                                                     &times; Xóa vai trò
                                                 </button>
                                             </div>

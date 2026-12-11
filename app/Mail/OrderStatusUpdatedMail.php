@@ -25,6 +25,8 @@ class OrderStatusUpdatedMail extends Mailable implements ShouldQueue
 
     public function content(): Content
     {
+        $this->order->loadMissing(['items.devices']);
+
         return new Content(
             view: 'mail.orders.status-update',
             with: ['statusLabel' => $this->statusLabel()],
@@ -36,6 +38,7 @@ class OrderStatusUpdatedMail extends Mailable implements ShouldQueue
         return match ($this->order->status) {
             'confirmed' => 'Đã xác nhận',
             'cancelled' => 'Đã hủy',
+            'delivered' => 'Đã giao hàng',
             default => 'Đã cập nhật',
         };
     }

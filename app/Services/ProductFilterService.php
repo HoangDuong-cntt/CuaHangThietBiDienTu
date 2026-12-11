@@ -108,6 +108,8 @@ class ProductFilterService
         // 8. Sắp xếp (Sorting)
         $sort = $filters['sort'] ?? 'newest';
         match ($sort) {
+            'sale' => $query->orderByRaw('CASE WHEN sale_price IS NOT NULL AND sale_price > 0 AND base_price > 0 AND sale_price < base_price THEN ((base_price - sale_price) * 1.0 / base_price) ELSE -1 END DESC')
+                ->orderByDesc('total_sold'),
             'price_asc' => $query->orderByRaw('CASE WHEN sale_price IS NOT NULL AND sale_price > 0 THEN sale_price ELSE base_price END ASC'),
             'price_desc' => $query->orderByRaw('CASE WHEN sale_price IS NOT NULL AND sale_price > 0 THEN sale_price ELSE base_price END DESC'),
             'bestseller' => $query->orderByDesc('total_sold'),

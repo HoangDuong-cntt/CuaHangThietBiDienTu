@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class OrderItem extends Model
@@ -18,6 +19,7 @@ class OrderItem extends Model
         'quantity',
         'unit_price',
         'total_price',
+        'warranty_months_snapshot',
         'warranty_expires_at',
     ];
 
@@ -28,6 +30,7 @@ class OrderItem extends Model
             'unit_price' => 'decimal:2',
             'total_price' => 'decimal:2',
             'warranty_expires_at' => 'date',
+            'warranty_months_snapshot' => 'integer',
         ];
     }
 
@@ -44,5 +47,10 @@ class OrderItem extends Model
     public function review(): HasOne
     {
         return $this->hasOne(Review::class);
+    }
+
+    public function devices(): HasMany
+    {
+        return $this->hasMany(Device::class);
     }
 }

@@ -147,7 +147,7 @@ class CatalogController extends Controller
 
         // 4. RÀNG BUỘC TIÊU CHÍ SẮP XẾP (Whitelist)
         if ($request->filled('sort')) {
-            $allowedSorts = ['newest', 'price_asc', 'price_desc', 'bestseller', 'weight_asc', 'battery_desc'];
+            $allowedSorts = ['newest', 'sale', 'price_asc', 'price_desc', 'bestseller', 'weight_asc', 'battery_desc'];
             if (! in_array($request->query('sort'), $allowedSorts, true)) {
                 abort(400, 'Tiêu chí sắp xếp không hợp lệ.');
             }

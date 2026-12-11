@@ -57,4 +57,23 @@ return [
         'webhook_secret' => env('SEPAY_WEBHOOK_SECRET'),
     ],
 
+    'tech_news' => [
+        'cache_ttl_minutes' => (int) env('TECH_NEWS_CACHE_MINUTES', 15),
+        'feeds' => [
+            [
+                'name' => 'VnExpress Số Hóa',
+                'url' => env('TECH_NEWS_PRIMARY_FEED', 'https://vnexpress.net/rss/khoa-hoc-cong-nghe.rss'),
+            ],
+            [
+                'name' => 'Thanh Niên Công Nghệ',
+                'url' => env('TECH_NEWS_FALLBACK_FEED', 'https://thanhnien.vn/rss/cong-nghe.rss'),
+            ],
+        ],
+    ],
+
+    'youtube_shorts' => [
+        'default_channel_id' => env('YOUTUBE_SHORTS_CHANNEL_ID'),
+        'cache_ttl_minutes' => (int) env('YOUTUBE_SHORTS_CACHE_MINUTES', 15),
+    ],
+
 ];

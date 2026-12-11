@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Product extends Model
 {
@@ -26,6 +27,7 @@ class Product extends Model
         'base_price',
         'sale_price',
         'warranty_months',
+        'tracks_devices',
         'weight_grams',
         'battery_mah',
         'battery_wh',
@@ -45,6 +47,7 @@ class Product extends Model
             'base_price' => 'decimal:2',
             'sale_price' => 'decimal:2',
             'warranty_months' => 'integer',
+            'tracks_devices' => 'boolean',
             'weight_grams' => 'integer',
             'battery_mah' => 'integer',
             'battery_wh' => 'decimal:2',
@@ -102,6 +105,14 @@ class Product extends Model
             ->with('variant')
             ->orderBy('variant_id')
             ->orderBy('sort_order');
+    }
+
+    /**
+     * @return HasOne<WarrantyPolicy, $this>
+     */
+    public function warrantyPolicy(): HasOne
+    {
+        return $this->hasOne(WarrantyPolicy::class);
     }
 
     /**

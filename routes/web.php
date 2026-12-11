@@ -1,20 +1,32 @@
 <?php
 
+use App\Http\Controllers\Admin\BannerController;
 use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\BrandController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\DeviceManagementController;
+use App\Http\Controllers\Admin\HomepageMarketingController;
 use App\Http\Controllers\Admin\LoyaltyManagementController;
+use App\Http\Controllers\Admin\MaintenanceReminderPolicyController;
+use App\Http\Controllers\Admin\MarketingCampaignController;
+use App\Http\Controllers\Admin\MarketingVideoController;
 use App\Http\Controllers\Admin\OrderManagementController;
+use App\Http\Controllers\Admin\ProductDataHealthController;
 use App\Http\Controllers\Admin\ProductImportController;
 use App\Http\Controllers\Admin\ProductManagementController;
 use App\Http\Controllers\Admin\ProductQuickLookupController;
 use App\Http\Controllers\Admin\ReviewController as AdminReviewController;
 use App\Http\Controllers\Admin\RolePermissionController;
+use App\Http\Controllers\Admin\ServiceRequestController as AdminServiceRequestController;
+use App\Http\Controllers\Admin\ServiceSlotController;
 use App\Http\Controllers\Admin\SpecificationController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Admin\StoreSettingController;
+use App\Http\Controllers\Admin\TradeInDeviceController as AdminTradeInDeviceController;
+use App\Http\Controllers\Admin\TradeInRequestController as AdminTradeInRequestController;
+use App\Http\Controllers\Admin\WarrantyPolicyController as AdminWarrantyPolicyController;
 use App\Http\Controllers\AiAssistantController;
 use App\Http\Controllers\Api\CouponApiController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
@@ -22,18 +34,26 @@ use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\ResetPasswordController;
+use App\Http\Controllers\BannerTrackingController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\Customer\AddressController;
+use App\Http\Controllers\Customer\DeviceController;
 use App\Http\Controllers\Customer\LoyaltyController;
+use App\Http\Controllers\Customer\MaintenanceNotificationPreferenceController;
+use App\Http\Controllers\Customer\NotificationController;
 use App\Http\Controllers\Customer\ProfileController;
+use App\Http\Controllers\Customer\ServiceRequestController;
+use App\Http\Controllers\MarketingVideoTrackingController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProductComparisonController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\TechCornerController;
+use App\Http\Controllers\TradeInController;
+use App\Http\Controllers\WarrantyPolicyController;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -54,6 +74,14 @@ Route::get('/products/{slug}', [ProductController::class, 'show'])->name('produc
 Route::get('/compare', [ProductComparisonController::class, 'index'])->name('compare.index');
 Route::get('/tech-corner', [TechCornerController::class, 'index'])->name('tech-corner.index');
 Route::get('/tech-corner/{slug}', [TechCornerController::class, 'show'])->name('tech-corner.show');
+Route::get('/banners/{banner}/go', [BannerTrackingController::class, 'redirect'])
+    ->whereNumber('banner')
+    ->middleware('throttle:catalog-search')
+    ->name('banners.go');
+Route::post('/marketing/videos/{video}/view', [MarketingVideoTrackingController::class, 'recordView'])
+    ->whereNumber('video')
+    ->middleware('throttle:catalog-search')
+    ->name('marketing.videos.view');
 
 // =========================================================================
 // ENDPOINTS JSON / AJAX NỘI BỘ (AI, TÌM KIẾM, SO SÁNH, WISHLIST, COUPON)
@@ -88,6 +116,11 @@ Route::prefix('api')->group(function () {
     Route::post('/coupons/apply', [CouponApiController::class, 'apply'])
         ->middleware('throttle:coupon-check')
         ->name('api.coupons.apply');
+
+    // Tracking hiển thị Banner thực tế trên màn hình
+    Route::post('/banners/impressions', [BannerTrackingController::class, 'trackImpressions'])
+        ->middleware('throttle:cart-actions')
+        ->name('api.banners.impressions');
 });
 
 // =========================================================================
@@ -109,10 +142,32 @@ Route::get('/orders/track', [OrderController::class, 'trackingForm'])->name('ord
 Route::post('/orders/track', [OrderController::class, 'track'])
     ->middleware(['antispam', 'throttle:order-lookup'])
     ->name('orders.track');
-Route::get('/warranty', [OrderController::class, 'warrantyForm'])->name('warranty.form');
+Route::get('/warranty', [WarrantyPolicyController::class, 'index'])->name('warranty.form');
+Route::get('/warranty/products/suggestions', [WarrantyPolicyController::class, 'suggestions'])
+    ->middleware('throttle:catalog-search')
+    ->name('warranty.products.suggestions');
 Route::post('/warranty', [OrderController::class, 'warrantyLookup'])
-    ->middleware(['antispam', 'throttle:order-lookup'])
+    ->middleware(['antispam', 'throttle:warranty-lookup'])
     ->name('warranty.lookup');
+Route::get('/service-requests/track', [ServiceRequestController::class, 'trackingForm'])
+    ->name('service-requests.track.form');
+Route::post('/service-requests/track', [ServiceRequestController::class, 'track'])
+    ->middleware(['antispam', 'throttle:service-request-lookup'])
+    ->name('service-requests.track');
+
+// Thu cũ đổi mới (Công khai — hỗ trợ cả khách vãng lai & khách đã đăng nhập)
+Route::prefix('thu-cu-doi-moi')->name('trade-in.')->group(function () {
+    Route::get('/', [TradeInController::class, 'index'])->name('index');
+    Route::post('/estimate', [TradeInController::class, 'estimate'])
+        ->middleware('throttle:catalog-search')
+        ->name('estimate');
+    Route::get('/products/search', [TradeInController::class, 'searchTargetProducts'])
+        ->middleware('throttle:catalog-search')
+        ->name('products.search');
+    Route::post('/', [TradeInController::class, 'store'])
+        ->middleware(['throttle:10,1'])
+        ->name('store');
+});
 Route::get('/payments/vnpay/return', [PaymentController::class, 'returned'])->name('payments.vnpay.return');
 Route::get('/payments/vnpay/ipn', [PaymentController::class, 'ipn'])->name('payments.vnpay.ipn');
 
@@ -181,6 +236,7 @@ Route::middleware('auth')->group(function () {
         ->middleware(['antispam', 'throttle:checkout-submit'])
         ->name('checkout.store');
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
+    Route::get('/my-devices', [DeviceController::class, 'index'])->name('devices.index');
     Route::get('/orders/{orderCode}', [OrderController::class, 'show'])->name('orders.show');
     Route::post('/orders/{orderCode}/cancel', [OrderController::class, 'cancel'])
         ->middleware('throttle:checkout-submit')
@@ -188,7 +244,31 @@ Route::middleware('auth')->group(function () {
     Route::post('/orders/{orderCode}/payment/retry', [PaymentController::class, 'retry'])
         ->middleware('throttle:checkout-submit')
         ->name('orders.payment.retry');
+    Route::get('/service-requests', [ServiceRequestController::class, 'index'])->name('service-requests.index');
+    Route::get('/service-requests/create', [ServiceRequestController::class, 'create'])->name('service-requests.create');
+    Route::post('/service-requests', [ServiceRequestController::class, 'store'])
+        ->middleware(['antispam', 'throttle:checkout-submit'])
+        ->name('service-requests.store');
+    Route::get('/service-requests/{ticketCode}', [ServiceRequestController::class, 'show'])->name('service-requests.show');
+    Route::post('/service-requests/{ticketCode}/quote-response', [ServiceRequestController::class, 'respondToQuote'])
+        ->middleware('throttle:checkout-submit')
+        ->name('service-requests.quote-response');
+    Route::get('/service-request-attachments/{attachment}', [ServiceRequestController::class, 'downloadAttachment'])
+        ->whereNumber('attachment')
+        ->name('service-request-attachments.show');
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::patch('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
+    Route::patch('/notifications/{notificationId}/read', [NotificationController::class, 'markRead'])
+        ->name('notifications.read');
+    Route::get('/maintenance-notification-preferences', [MaintenanceNotificationPreferenceController::class, 'edit'])
+        ->name('maintenance-notification-preferences.edit');
+    Route::put('/maintenance-notification-preferences', [MaintenanceNotificationPreferenceController::class, 'update'])
+        ->name('maintenance-notification-preferences.update');
     Route::get('/loyalty', [LoyaltyController::class, 'show'])->name('loyalty.show');
+    Route::get('/tai-khoan/thu-cu-doi-moi', [TradeInController::class, 'customerIndex'])->name('customer.trade-in.index');
+    Route::post('/tai-khoan/thu-cu-doi-moi/{tradeInRequest}/respond', [TradeInController::class, 'customerRespond'])
+        ->whereNumber('tradeInRequest')
+        ->name('customer.trade-in.respond');
 
     // Đánh giá sản phẩm (Thành viên 1 - Verified Purchase)
     Route::post('/reviews', [ReviewController::class, 'store'])
@@ -238,6 +318,24 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
     // Quản lý Đơn hàng & Kho hàng (Thành viên 4)
     Route::middleware('permission:manage_orders')->group(function () {
+        Route::get('/devices', [DeviceManagementController::class, 'index'])->name('devices.index');
+        Route::post('/devices', [DeviceManagementController::class, 'store'])->name('devices.store');
+        Route::patch('/devices/{device}/identifiers', [DeviceManagementController::class, 'updateIdentifiers'])->name('devices.identifiers.update');
+        Route::patch('/devices/{device}/return', [DeviceManagementController::class, 'markReturned'])->name('devices.return');
+        Route::post('/devices/{device}/replacement', [DeviceManagementController::class, 'replace'])->name('devices.replace');
+        Route::post('/devices/{device}/service-histories', [DeviceManagementController::class, 'storeServiceHistory'])->name('devices.histories.store');
+        Route::get('/service-requests', [AdminServiceRequestController::class, 'index'])->name('service-requests.index');
+        Route::get('/service-requests/{serviceRequest}', [AdminServiceRequestController::class, 'show'])->name('service-requests.show');
+        Route::patch('/service-requests/{serviceRequest}/status', [AdminServiceRequestController::class, 'updateStatus'])->name('service-requests.status.update');
+        Route::post('/service-requests/{serviceRequest}/quote', [AdminServiceRequestController::class, 'sendQuote'])->name('service-requests.quote');
+        Route::patch('/service-requests/{serviceRequest}/assignment', [AdminServiceRequestController::class, 'assignTechnician'])->name('service-requests.assignment');
+        Route::get('/service-slots', [ServiceSlotController::class, 'index'])->name('service-slots.index');
+        Route::post('/service-slots', [ServiceSlotController::class, 'store'])->name('service-slots.store');
+        Route::put('/service-slots/{serviceSlot}', [ServiceSlotController::class, 'update'])->name('service-slots.update');
+        Route::get('/maintenance-reminders', [MaintenanceReminderPolicyController::class, 'index'])
+            ->name('maintenance-reminders.index');
+        Route::put('/maintenance-reminders/{category}', [MaintenanceReminderPolicyController::class, 'update'])
+            ->name('maintenance-reminders.update');
         Route::get('/orders', [OrderManagementController::class, 'index'])->name('orders.index');
         Route::get('/orders/{orderCode}/invoice', [OrderManagementController::class, 'invoice'])->name('orders.invoice');
         Route::get('/orders/{orderCode}/edit', [OrderManagementController::class, 'edit'])->name('orders.edit');
@@ -263,7 +361,11 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
     // Quản lý sản phẩm, biến thể và thông số kỹ thuật.
     Route::middleware('permission:manage_products')->group(function () {
+        Route::get('/warranty-policies', [AdminWarrantyPolicyController::class, 'index'])->name('warranty-policies.index');
+        Route::put('/warranty-policies/categories/{category}', [AdminWarrantyPolicyController::class, 'updateCategory'])->name('warranty-policies.categories.update');
+        Route::put('/warranty-policies/products/{product}', [AdminWarrantyPolicyController::class, 'updateProduct'])->name('warranty-policies.products.update');
         Route::get('/products', [ProductManagementController::class, 'index'])->name('products.index');
+        Route::get('/products/data-health', [ProductDataHealthController::class, 'index'])->name('products.data-health');
         Route::post('/products/brand/bulk', [ProductManagementController::class, 'bulkAssignBrand'])->name('products.brand.bulk');
         Route::get('/products/import/template', [ProductImportController::class, 'template'])->name('products.import.template');
         Route::get('/products/import', [ProductImportController::class, 'create'])->name('products.import.create');
@@ -275,6 +377,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::post('/products', [ProductManagementController::class, 'store'])->name('products.store');
         Route::get('/products/{product}/edit', [ProductManagementController::class, 'edit'])->name('products.edit');
         Route::put('/products/{product}', [ProductManagementController::class, 'update'])->name('products.update');
+        Route::delete('/products/{product}/images/{image}', [ProductManagementController::class, 'destroyImage'])->name('products.images.destroy');
         Route::delete('/products/{product}', [ProductManagementController::class, 'destroy'])->name('products.destroy');
 
         Route::get('/specifications', [SpecificationController::class, 'index'])->name('specifications.index');
@@ -315,6 +418,73 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::patch('/reviews/{review}/status', [AdminReviewController::class, 'updateStatus'])->name('reviews.update-status');
         Route::post('/reviews/{review}/reply', [AdminReviewController::class, 'reply'])->name('reviews.reply');
         Route::delete('/reviews/{review}', [AdminReviewController::class, 'destroy'])->name('reviews.destroy');
+    });
+
+    // Quản lý Banner & Tiếp thị trang chủ (Thành viên 1)
+    Route::middleware('permission:manage_banners')->group(function () {
+        Route::get('/banners', [BannerController::class, 'index'])->name('banners.index');
+        Route::post('/banners', [BannerController::class, 'store'])->name('banners.store');
+        Route::post('/banners/reorder', [BannerController::class, 'reorder'])->name('banners.reorder');
+        Route::post('/banners/bulk-action', [BannerController::class, 'bulkAction'])->name('banners.bulk-action');
+        Route::put('/banners/{banner}', [BannerController::class, 'update'])->name('banners.update');
+        Route::post('/banners/{banner}/toggle-status', [BannerController::class, 'toggleStatus'])->name('banners.toggle-status');
+        Route::post('/banners/{banner}/duplicate', [BannerController::class, 'duplicate'])->name('banners.duplicate');
+        Route::post('/banners/{banner}/reset-metrics', [BannerController::class, 'resetMetrics'])->name('banners.reset-metrics');
+        Route::delete('/banners/{banner}', [BannerController::class, 'destroy'])->name('banners.destroy');
+
+        // Chiến dịch Hot Sale / Flash Sale trang chủ
+        Route::prefix('marketing/campaigns')->name('marketing.campaigns.')->group(function () {
+            Route::get('/', [MarketingCampaignController::class, 'index'])->name('index');
+            Route::post('/', [MarketingCampaignController::class, 'store'])->name('store');
+            Route::get('/products/search', [MarketingCampaignController::class, 'searchProducts'])->name('products.search');
+            Route::put('/{campaign}', [MarketingCampaignController::class, 'update'])->name('update');
+            Route::post('/{campaign}/toggle-status', [MarketingCampaignController::class, 'toggleStatus'])->name('toggle-status');
+            Route::put('/{campaign}/products', [MarketingCampaignController::class, 'syncProducts'])->name('products.sync');
+            Route::delete('/{campaign}', [MarketingCampaignController::class, 'destroy'])->name('destroy');
+        });
+
+        // Bố cục khối trang chủ & Lối tắt khuyến mãi
+        Route::prefix('marketing/homepage')->name('marketing.homepage.')->group(function () {
+            Route::get('/', [HomepageMarketingController::class, 'index'])->name('index');
+            Route::put('/sections/{section}', [HomepageMarketingController::class, 'updateSection'])->name('sections.update');
+            Route::post('/sections/reorder', [HomepageMarketingController::class, 'reorderSections'])->name('sections.reorder');
+            Route::post('/shortcuts', [HomepageMarketingController::class, 'storeShortcut'])->name('shortcuts.store');
+            Route::put('/shortcuts/{shortcut}', [HomepageMarketingController::class, 'updateShortcut'])->name('shortcuts.update');
+            Route::post('/shortcuts/{shortcut}/toggle', [HomepageMarketingController::class, 'toggleShortcut'])->name('shortcuts.toggle');
+            Route::post('/shortcuts/reorder', [HomepageMarketingController::class, 'reorderShortcuts'])->name('shortcuts.reorder');
+            Route::delete('/shortcuts/{shortcut}', [HomepageMarketingController::class, 'destroyShortcut'])->name('shortcuts.destroy');
+        });
+
+        // Video Review & YouTube Shorts trang chủ
+        Route::prefix('marketing/videos')->name('marketing.videos.')->group(function () {
+            Route::get('/', [MarketingVideoController::class, 'index'])->name('index');
+            Route::post('/', [MarketingVideoController::class, 'store'])->name('store');
+            Route::post('/inspect', [MarketingVideoController::class, 'inspect'])->name('inspect');
+            Route::post('/sync-rss', [MarketingVideoController::class, 'syncRss'])->name('sync-rss');
+            Route::post('/reorder', [MarketingVideoController::class, 'reorder'])->name('reorder');
+            Route::put('/{video}', [MarketingVideoController::class, 'update'])->name('update');
+            Route::post('/{video}/toggle-status', [MarketingVideoController::class, 'toggleStatus'])->name('toggle-status');
+            Route::delete('/{video}', [MarketingVideoController::class, 'destroy'])->name('destroy');
+        });
+    });
+
+    // Quản lý Thu cũ đổi mới (Bảng giá & Duyệt phiếu thẩm định)
+    Route::middleware('permission:manage_trade_in')->prefix('trade-in')->name('trade-in.')->group(function () {
+        Route::get('/devices', [AdminTradeInDeviceController::class, 'index'])->name('devices.index');
+        Route::post('/devices', [AdminTradeInDeviceController::class, 'store'])->name('devices.store');
+        Route::post('/devices/sync-from-catalog', [AdminTradeInDeviceController::class, 'syncFromCatalog'])->name('devices.sync-catalog');
+        Route::put('/devices/{device}', [AdminTradeInDeviceController::class, 'update'])->name('devices.update');
+        Route::patch('/devices/{device}/quick-price', [AdminTradeInDeviceController::class, 'quickPrice'])->name('devices.quick-price');
+        Route::post('/devices/{device}/toggle-status', [AdminTradeInDeviceController::class, 'toggleStatus'])->name('devices.toggle');
+        Route::delete('/devices/{device}', [AdminTradeInDeviceController::class, 'destroy'])->name('devices.destroy');
+
+        Route::get('/requests', [AdminTradeInRequestController::class, 'index'])->name('requests.index');
+        Route::get('/requests/{tradeInRequest}', [AdminTradeInRequestController::class, 'show'])
+            ->whereNumber('tradeInRequest')
+            ->name('requests.show');
+        Route::put('/requests/{tradeInRequest}', [AdminTradeInRequestController::class, 'update'])
+            ->whereNumber('tradeInRequest')
+            ->name('requests.update');
     });
 
     // Ma trận Phân quyền & Vai trò (RBAC)

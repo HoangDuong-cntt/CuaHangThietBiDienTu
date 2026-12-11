@@ -2,12 +2,20 @@
 
 namespace App\Providers;
 
+use App\Models\Banner;
+use App\Models\Category;
+use App\Services\BannerService;
 use App\Services\CartService;
 use App\Services\CustomerCollectionService;
+use App\Services\HomepageMarketingService;
+use App\Services\LogSmsGateway;
+use App\Services\MarketingVideoService;
+use App\Services\SmsGateway;
 use App\Support\PasswordPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
@@ -19,7 +27,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(SmsGateway::class, LogSmsGateway::class);
     }
 
     /**
@@ -47,10 +55,106 @@ class AppServiceProvider extends ServiceProvider
                 $cartCount = (int) $request->attributes->get('resolved_cart_count', 0);
             }
 
+            if (! $request->attributes->has('resolved_header_notifications')) {
+                $unreadCount = 0;
+                $recentNotifications = collect();
+                $authUser = $request->user();
+
+                if ($authUser !== null && Schema::hasTable('notifications')) {
+                    $unreadCount = $authUser->unreadNotifications()->count();
+                    $recentNotifications = $authUser->notifications()->latest()->limit(8)->get();
+                }
+
+                $request->attributes->set('resolved_header_notifications', [
+                    'unread' => $unreadCount,
+                    'recent' => $recentNotifications,
+                ]);
+            }
+            $headerNotifs = (array) $request->attributes->get('resolved_header_notifications', [
+                'unread' => 0,
+                'recent' => collect(),
+            ]);
+
             $view->with([
                 'cartCount' => $cartCount,
                 'wishlistProductIds' => $wishlistProductIds,
                 'wishlistCount' => count($wishlistProductIds),
+                'headerUnreadNotificationsCount' => (int) ($headerNotifs['unread'] ?? 0),
+                'headerRecentNotifications' => $headerNotifs['recent'] ?? collect(),
+            ]);
+        });
+
+        view()->composer(['layouts.client', 'client.home', 'client.shop.index'], function (View $view): void {
+            $request = request();
+
+            if (! $request->attributes->has('resolved_active_banners')) {
+                $bannerService = app(BannerService::class);
+                $activeBanners = $bannerService->getActiveBanners();
+                $bannerGroups = $bannerService->getGroupedActiveBanners();
+                $bannerCouponsMap = $bannerService->getAttachedCouponsMap($activeBanners);
+                $bannerCategorySlugsMap = $bannerService->getCategorySlugsMap($activeBanners);
+
+                $request->attributes->set('resolved_active_banners', $activeBanners);
+                $request->attributes->set('resolved_banner_groups', $bannerGroups);
+                $request->attributes->set('resolved_banner_coupons', $bannerCouponsMap);
+                $request->attributes->set('resolved_banner_category_slugs', $bannerCategorySlugsMap);
+            }
+
+            $activeBanners = $request->attributes->get('resolved_active_banners');
+            $bannerGroups = $request->attributes->get('resolved_banner_groups');
+            $bannerCouponsMap = $request->attributes->get('resolved_banner_coupons');
+            $bannerCategorySlugsMap = $request->attributes->get('resolved_banner_category_slugs');
+
+            $view->with([
+                'activeBanners' => $activeBanners,
+                'bannerGroups' => $bannerGroups,
+                'bannerCouponsMap' => $bannerCouponsMap,
+                'bannerCategorySlugsMap' => $bannerCategorySlugsMap,
+                'topBarBanners' => $bannerGroups[Banner::PLACEMENT_TOP_BAR] ?? collect(),
+                'popupBanner' => ($bannerGroups[Banner::PLACEMENT_POPUP] ?? collect())->first(),
+                'floatingBanner' => ($bannerGroups[Banner::PLACEMENT_FLOATING_CORNER] ?? collect())->first(),
+            ]);
+        });
+
+        view()->composer('client.home', function (View $view): void {
+            $marketingService = app(HomepageMarketingService::class);
+            $liveCampaigns = $marketingService->getLiveCampaignsWithProducts();
+
+            $formattedCampaigns = $liveCampaigns->map(static function ($campaign) use ($marketingService): array {
+                return [
+                    'campaign' => $campaign,
+                    'products' => $campaign->campaignProducts
+                        ->map(static fn ($item): array => $marketingService->formatCampaignProduct($item))
+                        ->values()
+                        ->all(),
+                ];
+            })->all();
+
+            $view->with([
+                'homepageSections' => $marketingService->getSectionsMap(),
+                'orderedHomepageSections' => $marketingService->getOrderedVisibleSections(),
+                'marketingShortcuts' => $marketingService->getActiveShortcuts(),
+                'liveCampaigns' => $liveCampaigns,
+                'formattedCampaigns' => $formattedCampaigns,
+                'marketingVideos' => app(MarketingVideoService::class)->getActiveVideos(),
+            ]);
+        });
+
+        view()->composer('client.shop.index', function (View $view): void {
+            $request = request();
+            $categoryBanners = collect();
+
+            if ($request->filled('category')) {
+                $catSlug = (string) $request->query('category');
+                $category = Category::query()->where('slug', $catSlug)->first(['id']);
+                if ($category !== null) {
+                    $categoryBanners = app(BannerService::class)
+                        ->getActiveBannersForPlacement(Banner::PLACEMENT_CATEGORY_BANNER, (int) $category->id);
+                }
+            }
+
+            $view->with([
+                'categoryShopBanners' => $categoryBanners,
             ]);
         });
     }
@@ -70,7 +174,17 @@ class AppServiceProvider extends ServiceProvider
                     ], 429, $headers);
                 }
 
-                return response($message, 429, $headers);
+                $previousUrl = url()->previous();
+                $backUrl = ($previousUrl !== '' && $previousUrl !== $request->fullUrl())
+                    ? $previousUrl
+                    : route('home');
+
+                return response()->view('errors.429', [
+                    'message' => $message,
+                    'actionLabel' => $actionLabel,
+                    'retryAfter' => $retryAfter,
+                    'backUrl' => $backUrl,
+                ], 429, $headers);
             };
         };
 
@@ -136,6 +250,42 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(12)
                 ->by((string) $request->ip())
                 ->response($limitResponse('tra cứu thông tin đơn hàng'));
+        });
+
+        RateLimiter::for('warranty-lookup', static function (Request $request) use ($limitResponse): array {
+            $identifier = mb_strtoupper(trim((string) $request->input('identifier', '')));
+            if ($identifier === '' && $request->filled('order_code')) {
+                $identifier = mb_strtoupper(trim((string) $request->input('order_code', '')));
+            }
+            $normalizedIdentifier = preg_replace('/[\s-]+/', '', $identifier) ?? '';
+            if (preg_match('/^[0-9+().-]+$/', $identifier) === 1) {
+                $normalizedIdentifier = preg_replace('/\D+/', '', $identifier) ?? '';
+            }
+            $identifierHash = hash('sha256', $normalizedIdentifier === '' ? (string) $request->ip() : $normalizedIdentifier);
+
+            return [
+                Limit::perMinute(12)
+                    ->by('warranty-ip:'.$request->ip())
+                    ->response($limitResponse('tra cứu bảo hành')),
+                Limit::perMinute(6)
+                    ->by('warranty-identifier:'.$identifierHash)
+                    ->response($limitResponse('tra cứu bảo hành')),
+            ];
+        });
+
+        RateLimiter::for('service-request-lookup', static function (Request $request) use ($limitResponse): array {
+            $ticketCode = mb_strtoupper(trim((string) $request->input('ticket_code', '')));
+            $phone = preg_replace('/\D+/', '', (string) $request->input('customer_phone', '')) ?? '';
+            $lookupHash = hash('sha256', $ticketCode.'|'.$phone);
+
+            return [
+                Limit::perMinute(12)
+                    ->by('service-request-lookup-ip:'.$request->ip())
+                    ->response($limitResponse('tra cứu phiếu dịch vụ')),
+                Limit::perMinute(6)
+                    ->by('service-request-lookup:'.$lookupHash)
+                    ->response($limitResponse('tra cứu phiếu dịch vụ')),
+            ];
         });
 
         RateLimiter::for('reviews-submit', static function (Request $request) use ($limitResponse): Limit {

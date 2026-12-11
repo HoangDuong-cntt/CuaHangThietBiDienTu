@@ -134,7 +134,11 @@
                 });
             });
 
-            form.addEventListener('submit', (event) => {
+            form.addEventListener('submit', async (event) => {
+                if (form.dataset.confirmed === '1') {
+                    return;
+                }
+
                 if (!checkboxes.some((checkbox) => checkbox.checked)) {
                     event.preventDefault();
                     window.alert('Vui lòng chọn ít nhất một đơn hàng có thể xác nhận.');
@@ -142,8 +146,17 @@
                     return;
                 }
 
-                if (!window.confirm('Xác nhận các đơn hàng đã chọn?')) {
-                    event.preventDefault();
+                event.preventDefault();
+                const accepted = await window.adminConfirm({
+                    title: 'Xác nhận đơn hàng?',
+                    message: 'Xác nhận các đơn hàng đã chọn?',
+                    confirmText: 'Xác nhận',
+                    variant: 'primary',
+                });
+
+                if (accepted) {
+                    form.dataset.confirmed = '1';
+                    form.submit();
                 }
             });
         });

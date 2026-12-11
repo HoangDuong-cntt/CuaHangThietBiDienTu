@@ -91,7 +91,9 @@ class AntiSpamProtectionTest extends TestCase
                 'password' => 'StrongPass#2026!',
                 'password_confirmation' => 'StrongPass#2026!',
             ])
-            ->assertStatus(429);
+            ->assertStatus(429)
+            ->assertSee('Chậm lại một nhịp nhé!')
+            ->assertSee('rate-limit-retry-btn', false);
 
         for ($i = 0; $i < 3; $i++) {
             $this->withServerVariables(['REMOTE_ADDR' => '10.10.10.4'])
@@ -162,7 +164,8 @@ class AntiSpamProtectionTest extends TestCase
                 'session_id' => 'spam-sess-1',
             ])
             ->assertStatus(429)
-            ->assertJsonPath('success', false);
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('retry_after', 3);
 
         // Vượt ngưỡng 15 request/phút cho trợ lý AI
         for ($i = 1; $i <= 15; $i++) {

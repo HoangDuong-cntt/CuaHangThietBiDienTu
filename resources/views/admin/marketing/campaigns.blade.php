@@ -1,0 +1,538 @@
+@extends('layouts.admin')
+
+@section('title', 'Chiến dịch Hot Sale & Flash Sale')
+
+@section('content')
+<div class="space-y-6" x-data="campaignManager({
+    storeUrl: '{{ route('admin.marketing.campaigns.store') }}',
+    searchUrl: '{{ route('admin.marketing.campaigns.products.search') }}'
+})" @keydown.escape.window="modalOpen = false; productsModalOpen = false">
+
+    <!-- Page Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-slate-200">
+        <div>
+            <h1 class="text-xl font-bold tracking-tight text-slate-900 flex items-center gap-2.5">
+                <span>Chiến dịch Hot Sale &amp; Flash Sale Trang chủ</span>
+                <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                    COUNTDOWN DEALS
+                </span>
+            </h1>
+            <p class="text-xs text-slate-500 mt-1">
+                Tạo chiến dịch săn sale giới hạn thời gian với đồng hồ đếm ngược, gắn sản phẩm từ danh mục và đặt hạn mức suất bán.
+            </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+            <a href="{{ route('admin.banners.index') }}"
+               class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold">
+                <i class="fa-regular fa-images text-blue-500"></i>
+                <span>Quản lý Banner</span>
+            </a>
+
+            <a href="{{ route('admin.marketing.homepage.index') }}"
+               class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold">
+                <i class="fa-solid fa-sliders text-violet-500"></i>
+                <span>Bố cục &amp; Lối tắt</span>
+            </a>
+
+            <a href="{{ route('admin.marketing.videos.index') }}"
+               class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold">
+                <i class="fa-solid fa-play text-blue-600"></i>
+                <span>Video Shorts</span>
+            </a>
+
+            <button type="button" @click="openCreate()"
+                    class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-xs cursor-pointer">
+                <i class="fa-solid fa-bolt"></i>
+                <span>Tạo Chiến dịch Hot Sale</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Campaigns List -->
+    <div class="space-y-4">
+        @forelse($campaigns as $campaign)
+            @php
+                $state = $campaign->scheduleState();
+                $campaignPayload = [
+                    'id' => $campaign->id,
+                    'name' => $campaign->name,
+                    'badge_text' => $campaign->badge_text,
+                    'subtitle' => $campaign->subtitle,
+                    'theme_color' => $campaign->theme_color ?: 'rose',
+                    'banner_image_url' => $campaign->banner_image_url,
+                    'link_url' => $campaign->link_url,
+                    'starts_at_local' => $campaign->starts_at?->timezone(config('app.timezone'))->format('Y-m-d\TH:i') ?? '',
+                    'expires_at_local' => $campaign->expires_at?->timezone(config('app.timezone'))->format('Y-m-d\TH:i') ?? '',
+                    'is_active' => (bool) $campaign->is_active,
+                    'sort_order' => $campaign->sort_order,
+                ];
+                $productItemsPayload = $campaign->campaignProducts->map(static fn ($item): array => [
+                    'product_id' => $item->product_id,
+                    'name' => $item->product?->name ?? 'Sản phẩm #'.$item->product_id,
+                    'sku' => $item->product?->sku_master ?? '',
+                    'image_url' => $item->product?->images->first()?->image_url ?? '/images/placeholder.svg',
+                    'price_formatted' => $item->product ? number_format((float) $item->product->current_price, 0, ',', '.').' đ' : '',
+                    'is_on_sale' => $item->product ? (bool) $item->product->is_on_sale : false,
+                    'promo_badge' => $item->promo_badge ?? '',
+                    'stock_limit' => $item->stock_limit ?? '',
+                    'sold_count' => $item->sold_count ?? 0,
+                ])->values()->all();
+            @endphp
+            <div class="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
+                <div class="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 bg-slate-50/60">
+                    <div class="space-y-1.5">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-rose-100 text-rose-700 border border-rose-200">
+                                {{ $campaign->badge_text ?: 'HOT SALE' }}
+                            </span>
+                            <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                                Theme: {{ $themeColors[$campaign->theme_color] ?? $campaign->theme_color }}
+                            </span>
+                            @if($state === 'live')
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Đang phát sóng</span>
+                            @elseif($state === 'scheduled')
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">Chờ tới lịch</span>
+                            @elseif($state === 'expired')
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">Đã kết thúc</span>
+                            @else
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">Đang tạm ẩn</span>
+                            @endif
+                        </div>
+
+                        <h2 class="text-base font-bold text-slate-900">{{ $campaign->name }}</h2>
+
+                        @if($campaign->subtitle)
+                            <p class="text-xs text-slate-500">{{ $campaign->subtitle }}</p>
+                        @endif
+
+                        <div class="flex flex-wrap items-center gap-4 text-[11px] text-slate-500 font-mono pt-1">
+                            <span>
+                                <i class="fa-regular fa-clock mr-1"></i>
+                                {{ $campaign->starts_at?->timezone(config('app.timezone'))->format('d/m/Y H:i') ?? 'Ngay lập tức' }}
+                                &rarr;
+                                {{ $campaign->expires_at?->timezone(config('app.timezone'))->format('d/m/Y H:i') ?? 'Không giới hạn' }}
+                            </span>
+                            <span>
+                                <i class="fa-solid fa-box-open mr-1"></i>
+                                {{ $campaign->campaignProducts->count() }} sản phẩm tham gia
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button"
+                                @click='openProducts(@json($campaignPayload), @json($productItemsPayload))'
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer">
+                            <i class="fa-solid fa-boxes-stacked"></i>
+                            <span>Chọn sản phẩm ({{ $campaign->campaignProducts->count() }})</span>
+                        </button>
+
+                        <form action="{{ route('admin.marketing.campaigns.toggle-status', $campaign) }}" method="POST" class="inline">
+                            @csrf
+                            <button type="submit"
+                                    class="px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer {{ $campaign->is_active ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-white text-slate-600' }}">
+                                {{ $campaign->is_active ? 'Đang bật' : 'Đang ẩn' }}
+                            </button>
+                        </form>
+
+                        <button type="button"
+                                @click='openEdit(@json($campaignPayload))'
+                                class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer">
+                            Sửa
+                        </button>
+
+                        <form action="{{ route('admin.marketing.campaigns.destroy', $campaign) }}"
+                              method="POST"
+                              data-confirm="Chiến dịch [{{ $campaign->name }}] sẽ bị xóa."
+                              data-confirm-title="Xóa chiến dịch?"
+                              data-confirm-button="Xóa">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit"
+                                    class="px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold cursor-pointer">
+                                Xóa
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                @if($campaign->campaignProducts->isNotEmpty())
+                    <div class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        @foreach($campaign->campaignProducts as $item)
+                            @if($item->product)
+                                <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/50 flex items-center gap-3">
+                                    <img src="{{ $item->product->images->first()?->image_url ?? '/images/placeholder.svg' }}"
+                                         alt="{{ $item->product->name }}"
+                                         class="w-12 h-12 rounded-lg object-cover bg-white border border-slate-200 shrink-0"
+                                         onerror="this.src='/images/placeholder.svg'">
+                                    <div class="min-w-0 flex-1">
+                                        <div class="text-xs font-bold text-slate-800 truncate">{{ $item->product->name }}</div>
+                                        <div class="text-[11px] font-mono text-rose-600 font-bold">
+                                            {{ number_format((float) $item->product->current_price, 0, ',', '.') }} đ
+                                        </div>
+                                        <div class="text-[10px] text-slate-500">
+                                            @if($item->promo_badge)
+                                                <span class="font-semibold text-amber-700">{{ $item->promo_badge }}</span> &bull;
+                                            @endif
+                                            @if($item->stock_limit)
+                                                <span>Đã bán {{ $item->sold_count }}/{{ $item->stock_limit }} suất</span>
+                                            @else
+                                                <span>Không giới hạn suất</span>
+                                            @endif
+                                        </div>
+                                    </div>
+                                </div>
+                            @endif
+                        @endforeach
+                    </div>
+                @else
+                    <div class="p-6 text-center text-xs text-slate-400">
+                        Chưa gắn sản phẩm nào cho chiến dịch này. Bấm nút <strong>Chọn sản phẩm</strong> để thêm thiết bị vào khối Hot Sale.
+                    </div>
+                @endif
+            </div>
+        @empty
+            <div class="rounded-2xl bg-white border border-slate-200 p-12 text-center space-y-2">
+                <i class="fa-solid fa-bolt text-3xl text-rose-300"></i>
+                <p class="text-sm font-bold text-slate-700">Chưa có chiến dịch Hot Sale / Flash Sale nào</p>
+                <p class="text-xs text-slate-400">Tạo chiến dịch đầu tiên để hiển thị khối đếm ngược săn deal trên trang chủ.</p>
+            </div>
+        @endforelse
+    </div>
+
+    <!-- Modal Create / Edit Campaign -->
+    <div x-show="modalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs">
+        <div @click.away="modalOpen = false" class="w-full max-w-xl rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <h2 class="text-base font-bold text-slate-900" x-text="isEdit ? 'Cập nhật Chiến dịch Hot Sale' : 'Tạo Chiến dịch Hot Sale mới'"></h2>
+                <button type="button" @click="modalOpen = false" class="text-slate-400 hover:text-slate-700 cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form :action="formAction" method="POST" enctype="multipart/form-data" class="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+                @csrf
+                <template x-if="isEdit">
+                    <input type="hidden" name="_method" value="PUT">
+                </template>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Tên chiến dịch <span class="text-rose-500">*</span></label>
+                    <input type="text" name="name" x-model="formData.name" required maxlength="180"
+                           placeholder="Ví dụ: HOT SALE CUỐI TUẦN"
+                           class="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-xs text-slate-800">
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Nhãn Badge</label>
+                        <input type="text" name="badge_text" x-model="formData.badge_text" maxlength="60"
+                               placeholder="Ví dụ: GIỜ VÀNG GIÁ SỐC"
+                               class="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-xs text-slate-800">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Màu chủ đề</label>
+                        <select name="theme_color" x-model="formData.theme_color"
+                                class="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-xs text-slate-800">
+                            @foreach($themeColors as $key => $label)
+                                <option value="{{ $key }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Mô tả ngắn (Subtitle)</label>
+                    <input type="text" name="subtitle" x-model="formData.subtitle" maxlength="255"
+                           placeholder="Số lượng có hạn • Áp dụng giá giảm trực tiếp trên website"
+                           class="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-xs text-slate-800">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Liên kết nút "Xem tất cả" (tùy chọn)</label>
+                    <input type="text" name="link_url" x-model="formData.link_url" maxlength="2048"
+                           placeholder="/shop?sort=sale"
+                           class="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-mono text-slate-800">
+                    <div class="flex flex-wrap gap-1.5 mt-1.5">
+                        <button type="button" @click="formData.link_url = '/shop?sort=sale'" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-mono text-slate-600 cursor-pointer">/shop?sort=sale</button>
+                        <button type="button" @click="formData.link_url = '/shop?sort=bestseller'" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-mono text-slate-600 cursor-pointer">/shop?sort=bestseller</button>
+                        <button type="button" @click="formData.link_url = '/shop?category=laptop'" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-mono text-slate-600 cursor-pointer">/shop?category=laptop</button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Ảnh Header Chiến dịch (tùy chọn)</label>
+                        <input type="file" name="banner_image" accept="image/jpeg,image/png,image/webp,image/gif"
+                               class="block w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-rose-50 file:text-rose-700 cursor-pointer">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Hoặc URL ảnh Header</label>
+                        <div class="flex items-center gap-2">
+                            <input type="text" name="banner_image_url" x-model="formData.banner_image_url" maxlength="2048"
+                                   placeholder="/images/banners/popup-weekend-sale.jpg"
+                                   class="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono">
+                            <button type="button" x-show="formData.banner_image_url" @click="formData.banner_image_url = ''; removeBannerImage = true"
+                                    class="px-2 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-semibold cursor-pointer">
+                                Gỡ
+                            </button>
+                        </div>
+                        <input type="hidden" name="remove_banner_image" :value="removeBannerImage ? '1' : '0'">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Bắt đầu (UTC+7)</label>
+                        <input type="datetime-local" name="starts_at" x-model="formData.starts_at"
+                               class="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-mono text-slate-800">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Kết thúc / Đếm ngược tới (UTC+7)</label>
+                        <input type="datetime-local" name="expires_at" x-model="formData.expires_at"
+                               class="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-mono text-slate-800">
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between pt-1">
+                    <label class="inline-flex items-center gap-2 cursor-pointer">
+                        <input type="hidden" name="is_active" value="0">
+                        <input type="checkbox" name="is_active" value="1" x-model="formData.is_active" class="rounded border-slate-300 text-rose-600">
+                        <span class="text-xs font-semibold text-slate-700">Kích hoạt chiến dịch</span>
+                    </label>
+
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-semibold text-slate-600">Thứ tự:</span>
+                        <input type="number" name="sort_order" x-model="formData.sort_order" min="0"
+                               class="w-20 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-mono">
+                    </div>
+                </div>
+
+                <div class="pt-4 border-t border-slate-100 flex justify-end gap-2">
+                    <button type="button" @click="modalOpen = false" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer">Hủy</button>
+                    <button type="submit" class="px-5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">
+                        <span x-text="isEdit ? 'Lưu thay đổi' : 'Tạo Chiến dịch'"></span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Sync Products for Campaign -->
+    <div x-show="productsModalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs">
+        <div @click.away="productsModalOpen = false" class="w-full max-w-4xl rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900">Chọn sản phẩm tham gia: <span class="text-rose-600" x-text="activeCampaignName"></span></h2>
+                    <p class="text-[11px] text-slate-500">Giá hiển thị lấy trực tiếp từ giá bán / giá khuyến mãi của sản phẩm để đồng bộ với Giỏ hàng &amp; Thanh toán.</p>
+                </div>
+                <button type="button" @click="productsModalOpen = false" class="text-slate-400 hover:text-slate-700 cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form :action="syncProductsAction" method="POST" class="flex-1 flex flex-col overflow-hidden">
+                @csrf
+                @method('PUT')
+
+                <div class="p-4 border-b border-slate-100 bg-white space-y-2.5">
+                    <div class="flex gap-2">
+                        <input type="text" x-model="searchQuery" @input.debounce.300ms="searchCatalog()"
+                               placeholder="Tìm nhanh sản phẩm theo tên hoặc mã SKU để thêm vào chiến dịch..."
+                               class="flex-1 px-3.5 py-2 rounded-lg border border-slate-300 text-xs text-slate-800">
+                    </div>
+
+                    <div x-show="searchResults.length > 0" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-44 overflow-y-auto pt-1">
+                        <template x-for="prod in searchResults" :key="prod.id">
+                            <button type="button" @click="addProduct(prod)"
+                                    class="p-2 rounded-lg border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 flex items-center gap-2.5 text-left transition-colors cursor-pointer">
+                                <img :src="prod.image_url" class="w-9 h-9 rounded object-cover bg-slate-100 shrink-0" onerror="this.src='/images/placeholder.svg'">
+                                <div class="min-w-0 flex-1">
+                                    <div class="text-[11px] font-bold text-slate-800 truncate" x-text="prod.name"></div>
+                                    <div class="text-[10px] font-mono text-rose-600 font-semibold" x-text="prod.price_formatted"></div>
+                                </div>
+                                <span class="text-blue-600 text-xs font-bold">+</span>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+
+                <div class="flex-1 overflow-y-auto p-4 space-y-2.5 bg-slate-50/50">
+                    <template x-if="selectedProducts.length === 0">
+                        <div class="text-center py-8 text-xs text-slate-400">
+                            Chưa có sản phẩm nào được chọn. Tìm ở ô trên để thêm vào chiến dịch.
+                        </div>
+                    </template>
+
+                    <template x-for="(item, idx) in selectedProducts" :key="item.product_id">
+                        <div class="p-3 rounded-xl bg-white border border-slate-200 flex flex-col sm:flex-row sm:items-center gap-3">
+                            <input type="hidden" :name="`items[${idx}][product_id]`" :value="item.product_id">
+                            <div class="flex items-center gap-3 flex-1 min-w-0">
+                                <img :src="item.image_url" class="w-11 h-11 rounded-lg object-cover border border-slate-200 shrink-0" onerror="this.src='/images/placeholder.svg'">
+                                <div class="min-w-0">
+                                    <div class="text-xs font-bold text-slate-900 truncate" x-text="item.name"></div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-[11px] font-mono text-rose-600 font-semibold" x-text="item.price_formatted"></span>
+                                        <span x-show="item.is_on_sale === false" class="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-[9px] font-semibold text-amber-700">Chưa đặt giá sale</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-3 gap-2 sm:w-96 shrink-0">
+                                <div>
+                                    <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Nhãn deal</label>
+                                    <input type="text" :name="`items[${idx}][promo_badge]`" x-model="item.promo_badge" placeholder="GIÁ SỐC"
+                                           class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-[11px]">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Tổng suất</label>
+                                    <input type="number" :name="`items[${idx}][stock_limit]`" x-model="item.stock_limit" min="1" placeholder="20"
+                                           class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-[11px] font-mono">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Đã bán</label>
+                                    <input type="number" :name="`items[${idx}][sold_count]`" x-model="item.sold_count" min="0" placeholder="0"
+                                           class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-[11px] font-mono">
+                                </div>
+                            </div>
+
+                            <button type="button" @click="removeProduct(item.product_id)"
+                                    class="p-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs cursor-pointer self-end sm:self-center">
+                                <i class="fa-regular fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </template>
+                </div>
+
+                <div class="px-6 py-3.5 border-t border-slate-200 bg-white flex items-center justify-between">
+                    <span class="text-xs text-slate-500">Đang chọn <strong class="font-mono text-slate-900" x-text="selectedProducts.length"></strong> sản phẩm</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" @click="productsModalOpen = false" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer">Đóng</button>
+                        <button type="submit" class="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">Lưu danh sách sản phẩm</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@php
+    $candidateProductsPayload = $candidateProducts->map(static fn ($p): array => [
+        'id' => $p->id,
+        'name' => $p->name,
+        'sku' => $p->sku_master,
+        'price_formatted' => number_format((float) $p->current_price, 0, ',', '.').' đ',
+        'is_on_sale' => (bool) $p->is_on_sale,
+        'image_url' => $p->images->first()?->image_url ?? '/images/placeholder.svg',
+    ])->values()->all();
+@endphp
+
+<script>
+function campaignManager(config) {
+    return {
+        modalOpen: false,
+        productsModalOpen: false,
+        isEdit: false,
+        formAction: config.storeUrl,
+        syncProductsAction: '',
+        activeCampaignName: '',
+        removeBannerImage: false,
+        searchQuery: '',
+        searchResults: @json($candidateProductsPayload),
+        selectedProducts: [],
+        formData: {
+            name: '',
+            badge_text: 'HOT SALE',
+            subtitle: '',
+            theme_color: 'rose',
+            banner_image_url: '',
+            link_url: '/shop?sort=sale',
+            starts_at: '',
+            expires_at: '',
+            is_active: true,
+            sort_order: 1,
+        },
+
+        openCreate() {
+            this.isEdit = false;
+            this.removeBannerImage = false;
+            this.formAction = config.storeUrl;
+            this.formData = {
+                name: '',
+                badge_text: 'HOT SALE',
+                subtitle: 'Số lượng có hạn • Săn deal chính hãng mỗi ngày',
+                theme_color: 'rose',
+                banner_image_url: '',
+                link_url: '/shop?sort=sale',
+                starts_at: '',
+                expires_at: '',
+                is_active: true,
+                sort_order: 1,
+            };
+            this.modalOpen = true;
+        },
+
+        openEdit(campaign) {
+            this.isEdit = true;
+            this.removeBannerImage = false;
+            this.formAction = '/admin/marketing/campaigns/' + campaign.id;
+            this.formData = {
+                name: campaign.name || '',
+                badge_text: campaign.badge_text || '',
+                subtitle: campaign.subtitle || '',
+                theme_color: campaign.theme_color || 'rose',
+                banner_image_url: campaign.banner_image_url || '',
+                link_url: campaign.link_url || '',
+                starts_at: campaign.starts_at_local || '',
+                expires_at: campaign.expires_at_local || '',
+                is_active: Boolean(campaign.is_active),
+                sort_order: campaign.sort_order ?? 1,
+            };
+            this.modalOpen = true;
+        },
+
+        openProducts(campaign, items) {
+            this.activeCampaignName = campaign.name;
+            this.syncProductsAction = '/admin/marketing/campaigns/' + campaign.id + '/products';
+            this.selectedProducts = Array.isArray(items) ? items : [];
+            this.productsModalOpen = true;
+        },
+
+        async searchCatalog() {
+            try {
+                const res = await fetch(config.searchUrl + '?q=' + encodeURIComponent(this.searchQuery));
+                const data = await res.json();
+                if (data.success) {
+                    this.searchResults = data.products;
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        },
+
+        addProduct(prod) {
+            if (this.selectedProducts.some((item) => item.product_id === prod.id)) {
+                return;
+            }
+            this.selectedProducts.push({
+                product_id: prod.id,
+                name: prod.name,
+                sku: prod.sku || '',
+                image_url: prod.image_url,
+                price_formatted: prod.price_formatted,
+                is_on_sale: Boolean(prod.is_on_sale),
+                promo_badge: 'HOT DEAL',
+                stock_limit: 20,
+                sold_count: 5,
+            });
+        },
+
+        removeProduct(productId) {
+            this.selectedProducts = this.selectedProducts.filter((item) => item.product_id !== productId);
+        }
+    };
+}
+</script>
+@endsection
