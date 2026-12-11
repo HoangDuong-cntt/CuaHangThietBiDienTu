@@ -1262,6 +1262,55 @@
                 .catch(() => {});
         }
 
+        // Real-time đồng bộ Chuông thông báo Khách hàng mỗi 10 giây (khi đã đăng nhập & tab đang mở)
+        @auth
+        (function initCustomerNotifRealtime() {
+            const listEl = document.getElementById('header-notif-list');
+            if (!listEl) return;
+            let fetching = false;
+
+            function escHtml(v) {
+                return String(v ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m]));
+            }
+
+            async function syncCustomerNotifs() {
+                if (fetching || document.visibilityState === 'hidden') return;
+                fetching = true;
+                try {
+                    const res = await fetch('/notifications/live', { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    updateHeaderNotifBadge(Number(data.unread_count || 0));
+
+                    if (Array.isArray(data.items) && data.items.length > 0) {
+                        listEl.innerHTML = data.items.map(item => `
+                            <a href="${escHtml(item.url)}"
+                               onclick="return handleHeaderNotifClick(event, '${escHtml(item.id)}', '${escHtml(item.url)}', ${item.is_unread ? 'true' : 'false'})"
+                               data-notif-unread="${item.is_unread ? '1' : '0'}"
+                               class="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 transition-colors ${item.is_unread ? 'bg-blue-50/50' : ''}">
+                                <span data-notif-dot class="mt-1.5 w-2 h-2 rounded-full bg-blue-600 shrink-0 ${item.is_unread ? '' : 'hidden'}"></span>
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-xs font-bold text-slate-900 truncate">${escHtml(item.title)}</p>
+                                    <p class="text-[11px] text-slate-600 mt-0.5 line-clamp-2">${escHtml(item.message)}</p>
+                                    <span class="block text-[10px] text-slate-400 mt-1">${escHtml(item.time_ago)}</span>
+                                </div>
+                            </a>
+                        `).join('');
+                    }
+                } catch (_) {
+                    // Bỏ qua lỗi mạng tạm thời
+                } finally {
+                    fetching = false;
+                }
+            }
+
+            setInterval(syncCustomerNotifs, 10000);
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') syncCustomerNotifs();
+            });
+        })();
+        @endauth
+
         // Close user & notification dropdowns when clicking outside or pressing Escape
         document.addEventListener('click', function(e) {
             const wrapper = document.getElementById('user-menu-wrapper');

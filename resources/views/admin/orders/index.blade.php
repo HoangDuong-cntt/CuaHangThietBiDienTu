@@ -87,7 +87,7 @@
                             <td>{{ $order->user->name }}<small>{{ $order->receiver_phone }}</small></td>
                             <td>{{ $order->created_at->format('d/m/Y H:i') }}</td>
                             <td>{{ $order->paymentMethodLabel() }} / {{ $order->paymentStatusLabel() }}</td>
-                            <td><span class="status-pill status-{{ $order->status }}">{{ str($order->status)->replace('_', ' ')->title() }}</span></td>
+                            <td><span class="status-pill status-{{ $order->status }}">{{ $order->statusLabel() }}</span></td>
                             <td>{{ number_format($order->total_amount, 0, ',', '.') }} ₫</td>
                             <td class="space-x-2">
                                 <a class="text-link" href="{{ route('admin.orders.show', $order->order_code) }}">Chi tiết</a>

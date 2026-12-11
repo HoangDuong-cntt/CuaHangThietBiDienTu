@@ -45,7 +45,7 @@
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="status-pill status-{{ $order->status }}">
-                                {{ str($order->status)->replace('_', ' ')->title() }}
+                                {{ $order->statusLabel() }}
                             </span>
                             <strong class="text-slate-900">{{ number_format($order->total_amount, 0, ',', '.') }} ₫</strong>
                         </div>
