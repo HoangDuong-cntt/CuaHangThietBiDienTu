@@ -24,6 +24,7 @@ use App\Http\Controllers\Admin\ServiceSlotController;
 use App\Http\Controllers\Admin\SpecificationController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Admin\StoreSettingController;
+use App\Http\Controllers\Admin\StudentVerificationController as AdminStudentVerificationController;
 use App\Http\Controllers\Admin\TradeInDeviceController as AdminTradeInDeviceController;
 use App\Http\Controllers\Admin\TradeInRequestController as AdminTradeInRequestController;
 use App\Http\Controllers\Admin\WarrantyPolicyController as AdminWarrantyPolicyController;
@@ -45,12 +46,14 @@ use App\Http\Controllers\Customer\MaintenanceNotificationPreferenceController;
 use App\Http\Controllers\Customer\NotificationController;
 use App\Http\Controllers\Customer\ProfileController;
 use App\Http\Controllers\Customer\ServiceRequestController;
+use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\MarketingVideoTrackingController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProductComparisonController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ReviewController;
+use App\Http\Controllers\StudentDealsController;
 use App\Http\Controllers\TechCornerController;
 use App\Http\Controllers\TradeInController;
 use App\Http\Controllers\WarrantyPolicyController;
@@ -68,10 +71,15 @@ use Illuminate\Support\Facades\Route;
 // PHÂN HỆ CỬA HÀNG, TÌM KIẾM & SO SÁNH (THÀNH VIÊN 3 & THÀNH VIÊN 2)
 // =========================================================================
 Route::get('/', [CatalogController::class, 'home'])->name('home');
+Route::post('/locale', [LocaleController::class, 'switch'])->name('locale.switch');
+Route::get('/locale/{locale}', [LocaleController::class, 'switch'])
+    ->whereIn('locale', ['vi', 'en'])
+    ->name('locale.set');
 Route::get('/shop', [CatalogController::class, 'index'])->name('shop.index');
 Route::get('/products', [ProductController::class, 'index'])->name('products.index');
 Route::get('/products/{slug}', [ProductController::class, 'show'])->name('products.show');
 Route::get('/compare', [ProductComparisonController::class, 'index'])->name('compare.index');
+Route::get('/uu-dai-hssv', [StudentDealsController::class, 'index'])->name('student-deals.index');
 Route::get('/tech-corner', [TechCornerController::class, 'index'])->name('tech-corner.index');
 Route::get('/tech-corner/{slug}', [TechCornerController::class, 'show'])->name('tech-corner.show');
 Route::get('/banners/{banner}/go', [BannerTrackingController::class, 'redirect'])
@@ -121,6 +129,11 @@ Route::prefix('api')->group(function () {
     Route::post('/banners/impressions', [BannerTrackingController::class, 'trackImpressions'])
         ->middleware('throttle:cart-actions')
         ->name('api.banners.impressions');
+
+    // Dịch giao diện tự động (VI -> EN) có cache server
+    Route::post('/ui/translate', [LocaleController::class, 'translate'])
+        ->middleware('throttle:60,1')
+        ->name('api.ui.translate');
 });
 
 // =========================================================================
@@ -270,6 +283,19 @@ Route::middleware('auth')->group(function () {
         ->whereNumber('tradeInRequest')
         ->name('customer.trade-in.respond');
 
+    // Xác minh Học sinh - Sinh viên (D&D Student) để mở khóa Voucher HSSV
+    Route::prefix('uu-dai-hssv/verify')->name('student-deals.verify.')->group(function () {
+        Route::post('/edu-email/send-otp', [StudentDealsController::class, 'sendEduEmailOtp'])
+            ->middleware('throttle:6,1')
+            ->name('edu-email.send');
+        Route::post('/edu-email/confirm', [StudentDealsController::class, 'confirmEduEmailOtp'])
+            ->middleware('throttle:10,1')
+            ->name('edu-email.confirm');
+        Route::post('/id-card', [StudentDealsController::class, 'submitIdCard'])
+            ->middleware('throttle:6,1')
+            ->name('id-card');
+    });
+
     // Đánh giá sản phẩm (Thành viên 1 - Verified Purchase)
     Route::post('/reviews', [ReviewController::class, 'store'])
         ->middleware(['antispam', 'throttle:reviews-submit'])
@@ -409,6 +435,20 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::put('/coupons/{id}', [CouponController::class, 'update'])->name('coupons.update');
         Route::delete('/coupons/{id}', [CouponController::class, 'destroy'])->name('coupons.destroy');
         Route::post('/coupons/{id}/toggle-status', [CouponController::class, 'toggleStatus'])->name('coupons.toggle-status');
+
+        // Duyệt hồ sơ xác minh Học sinh - Sinh viên (D&D Student)
+        Route::prefix('student-verifications')->name('student-verifications.')->group(function () {
+            Route::get('/', [AdminStudentVerificationController::class, 'index'])->name('index');
+            Route::patch('/{verification}/approve', [AdminStudentVerificationController::class, 'approve'])
+                ->whereNumber('verification')
+                ->name('approve');
+            Route::patch('/{verification}/reject', [AdminStudentVerificationController::class, 'reject'])
+                ->whereNumber('verification')
+                ->name('reject');
+            Route::delete('/{verification}', [AdminStudentVerificationController::class, 'destroy'])
+                ->whereNumber('verification')
+                ->name('destroy');
+        });
     });
 
     // Quản lý Đánh giá sản phẩm & Phản hồi (Thành viên 1)

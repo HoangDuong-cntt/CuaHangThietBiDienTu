@@ -56,6 +56,7 @@ class StoreCouponRequest extends FormRequest
             'starts_at' => ['nullable', 'date'],
             'expires_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
             'is_active' => ['nullable', 'boolean'],
+            'is_student_only' => ['nullable', 'boolean'],
         ];
     }
 

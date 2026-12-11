@@ -1,0 +1,114 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Middleware\SetLocaleMiddleware;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class LocaleSwitchTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_user_can_switch_locale_between_vietnamese_and_english_across_all_pages(): void
+    {
+        // Mặc định là Tiếng Việt
+        $this->get(route('student-deals.index'))
+            ->assertOk()
+            ->assertSee('<html lang="vi"', false)
+            ->assertSee('VI · Tiếng Việt')
+            ->assertSee('EN · English');
+
+        // Chuyển sang Tiếng Anh
+        $switchToEn = $this->from(route('student-deals.index'))
+            ->post(route('locale.switch'), ['locale' => 'en']);
+
+        $switchToEn->assertRedirect(route('student-deals.index'));
+        $switchToEn->assertCookie(SetLocaleMiddleware::COOKIE_NAME, 'en');
+        $switchToEn->assertSessionHas('app_locale', 'en');
+
+        // Các trang khác đều tự động mang lang="en"
+        $this->withSession(['app_locale' => 'en'])
+            ->get(route('home'))
+            ->assertOk()
+            ->assertSee('<html lang="en"', false);
+
+        $this->withSession(['app_locale' => 'en'])
+            ->get(route('student-deals.index'))
+            ->assertOk()
+            ->assertSee('<html lang="en"', false);
+
+        // Chuyển lại về Tiếng Việt
+        $this->post(route('locale.switch'), ['locale' => 'vi'])
+            ->assertCookie(SetLocaleMiddleware::COOKIE_NAME, 'vi')
+            ->assertSessionHas('app_locale', 'vi');
+
+        $this->withSession(['app_locale' => 'vi'])
+            ->get(route('student-deals.index'))
+            ->assertOk()
+            ->assertSee('<html lang="vi"', false);
+    }
+
+    public function test_invalid_locale_falls_back_safely_to_vietnamese(): void
+    {
+        $this->post(route('locale.switch'), ['locale' => 'fr'])
+            ->assertSessionHas('app_locale', 'vi')
+            ->assertCookie(SetLocaleMiddleware::COOKIE_NAME, 'vi');
+    }
+
+    public function test_ui_translate_api_translates_and_caches_results(): void
+    {
+        Cache::flush();
+        Config::set('services.gemini.api_key', 'test-fake-key');
+        Config::set('services.gemini.model', 'gemini-3.5-flash-lite');
+
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [
+                    [
+                        'content' => [
+                            'parts' => [
+                                [
+                                    'text' => json_encode([
+                                        '0' => 'Weekend Super Tech Sale',
+                                        '1' => 'Free shipping nationwide',
+                                    ]),
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        // Lần 1: gọi Gemini và lưu cache
+        $this->postJson(route('api.ui.translate'), [
+            'target' => 'en',
+            'texts' => [
+                'Siêu hội công nghệ cuối tuần',
+                'Miễn phí vận chuyển toàn quốc',
+            ],
+        ])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('translations.Siêu hội công nghệ cuối tuần', 'Weekend Super Tech Sale')
+            ->assertJsonPath('translations.Miễn phí vận chuyển toàn quốc', 'Free shipping nationwide');
+
+        Http::assertSentCount(1);
+
+        // Lần 2: đọc thẳng từ Cache, không gọi lại Gemini
+        $this->postJson(route('api.ui.translate'), [
+            'target' => 'en',
+            'texts' => [
+                'Siêu hội công nghệ cuối tuần',
+            ],
+        ])
+            ->assertOk()
+            ->assertJsonPath('translations.Siêu hội công nghệ cuối tuần', 'Weekend Super Tech Sale');
+
+        Http::assertSentCount(1);
+    }
+}

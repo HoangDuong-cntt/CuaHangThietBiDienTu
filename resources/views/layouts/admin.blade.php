@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" class="h-full bg-slate-50">
+<html lang="{{ app()->getLocale() }}" class="h-full bg-slate-50">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -212,6 +212,15 @@
                                     <span>Voucher &amp; Giảm giá</span>
                                 </div>
                             </a>
+                            <a href="{{ route('admin.student-verifications.index') }}"
+                               class="admin-nav-link {{ request()->routeIs('admin.student-verifications.*') ? 'active' : '' }} justify-between">
+                                <div class="flex items-center gap-2.5">
+                                    <svg class="w-4 h-4 {{ request()->routeIs('admin.student-verifications.*') ? 'text-white' : 'text-emerald-500' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"/>
+                                    </svg>
+                                    <span>Duyệt xác minh HSSV</span>
+                                </div>
+                            </a>
                         @endif
 
                         @if(auth()->user()->hasPermission('manage_loyalty'))
@@ -358,6 +367,8 @@
 
             <!-- Header Action Controls -->
             <div class="flex items-center gap-3">
+                <x-language-switcher variant="admin" />
+
                 <a href="{{ route('admin.quick-lookup.index') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-200 bg-blue-50/80 hover:bg-blue-100 text-xs font-semibold text-blue-700 transition-colors shadow-2xs">
                     <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
