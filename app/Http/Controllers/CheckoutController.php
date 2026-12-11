@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\PaymentGatewayException;
 use App\Mail\OrderConfirmationMail;
 use App\Models\Branch;
 use App\Models\UserAddress;
@@ -11,6 +12,7 @@ use App\Services\CouponService;
 use App\Services\LoyaltyLedgerService;
 use App\Services\LoyaltyPointCalculator;
 use App\Services\LoyaltySettings;
+use App\Services\MomoPaymentService;
 use App\Services\OrderService;
 use App\Services\SepayPaymentService;
 use App\Services\ShippingService;
@@ -35,6 +37,7 @@ class CheckoutController extends Controller
         private readonly ShippingService $shippingService,
         private readonly BranchInventoryService $branchInventoryService,
         private readonly VnpayService $vnpayService,
+        private readonly MomoPaymentService $momoPaymentService,
         private readonly LoyaltyLedgerService $loyaltyLedgerService,
         private readonly LoyaltyPointCalculator $loyaltyPointCalculator,
         private readonly LoyaltySettings $loyaltySettings,
@@ -144,7 +147,9 @@ class CheckoutController extends Controller
             'shippingFee' => $shippingQuotes[$selectedShippingMethod]['fee'],
             'addresses' => $addresses,
             'vnpayEnabled' => $this->vnpayService->isConfigured(),
+            'vnpayMode' => config('services.vnpay.mode'),
             'bankTransferEnabled' => $this->sepayPaymentService->isConfigured(),
+            'momoEnabled' => $this->momoPaymentService->isConfigured(),
             'availablePoints' => $membership->available_points,
             'maximumRedeemablePoints' => $maximumRedeemablePoints,
             'pointsToUse' => $pointsToUse,
@@ -251,7 +256,7 @@ class CheckoutController extends Controller
             'street_address' => ['required_without:address_id', 'nullable', 'string', 'max:255'],
             'note' => ['nullable', 'string', 'max:2000'],
             'shipping_method' => ['required', 'string', Rule::in(array_keys(config('store.shipping_methods', [])))],
-            'payment_method' => ['required', 'in:cod,vnpay,bank_transfer'],
+            'payment_method' => ['required', Rule::in(['cod', 'vnpay', 'bank_transfer', 'momo'])],
             'points_to_use' => ['nullable', 'integer', 'min:0'],
         ], [
             'address_id.integer' => 'Địa chỉ nhận hàng đã chọn không hợp lệ.',
@@ -285,7 +290,7 @@ class CheckoutController extends Controller
 
         if ($validated['payment_method'] === 'vnpay' && ! $this->vnpayService->isConfigured()) {
             return back()->withErrors([
-                'payment_method' => 'Cổng VNPay chưa được cấu hình thông tin Sandbox.',
+                'payment_method' => 'Cổng VNPay chưa được cấu hình đầy đủ cho môi trường đã chọn.',
             ])->withInput();
         }
 
@@ -295,14 +300,31 @@ class CheckoutController extends Controller
             ])->withInput();
         }
 
+        if ($validated['payment_method'] === 'momo' && ! $this->momoPaymentService->isConfigured()) {
+            return back()->withErrors([
+                'payment_method' => 'MoMo Sandbox chưa được cấu hình đầy đủ.',
+            ])->withInput();
+        }
+
         $order = $this->orderService->placeOrder($request->user(), $validated);
         $request->session()->forget(self::COUPON_SESSION_KEY);
         Mail::to($request->user()->email)->queue(new OrderConfirmationMail($order));
 
-        if ($order->payment_method === 'vnpay') {
+        if (in_array($order->payment_method, ['vnpay', 'momo'], true)) {
             $transaction = $order->paymentTransactions->last();
 
-            return redirect()->away($this->vnpayService->paymentUrl($order, $transaction, (string) $request->ip()));
+            try {
+                $paymentUrl = match ($order->payment_method) {
+                    'vnpay' => $this->vnpayService->paymentUrl($order, $transaction, (string) $request->ip()),
+                    'momo' => $this->momoPaymentService->createPaymentUrl($order, $transaction),
+                };
+            } catch (PaymentGatewayException $exception) {
+                return redirect()
+                    ->route('orders.show', ['orderCode' => $order->order_code])
+                    ->withErrors(['payment' => $exception->getMessage()]);
+            }
+
+            return redirect()->away($paymentUrl);
         }
 
         if ($order->payment_method === 'bank_transfer') {

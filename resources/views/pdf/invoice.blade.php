@@ -74,15 +74,7 @@
         <tr><td><strong>Số điện thoại</strong></td><td>{{ $order->receiver_phone }}</td></tr>
         <tr><td><strong>Địa chỉ nhận</strong></td><td>{{ $order->shipping_address }}</td></tr>
         <tr><td><strong>Đơn vị vận chuyển</strong></td><td>{{ $order->shipping_method }}</td></tr>
-        @php
-            $paymentMethodLabel = match ($order->payment_method) {
-                'cod' => 'Thanh toán khi nhận hàng (COD)',
-                'vnpay' => 'Thanh toán trực tuyến VNPay',
-                'sepay', 'bank_transfer' => 'Chuyển khoản ngân hàng',
-                default => strtoupper((string) $order->payment_method),
-            };
-        @endphp
-        <tr><td><strong>Phương thức</strong></td><td>{{ $paymentMethodLabel }}</td></tr>
+        <tr><td><strong>Phương thức</strong></td><td>{{ $order->paymentMethodLabel() }}</td></tr>
     </table>
 
     <table class="items">

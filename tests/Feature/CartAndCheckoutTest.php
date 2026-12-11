@@ -249,6 +249,18 @@ class CartAndCheckoutTest extends TestCase
         ]);
         $this->assertDatabaseHas('orders', [
             'id' => $order->id,
+            'inventory_reservation_status' => 'reserved',
+        ]);
+        $reservedOrder = $order->fresh();
+        $this->assertGreaterThan(now()->addHours(23)->timestamp, $reservedOrder->inventory_reservation_expires_at->timestamp);
+        $this->assertLessThan(now()->addHours(25)->timestamp, $reservedOrder->inventory_reservation_expires_at->timestamp);
+        $this->actingAs($user)
+            ->get(route('orders.show', ['orderCode' => $order->order_code]))
+            ->assertOk()
+            ->assertSee('Hàng được giữ đến')
+            ->assertSee($reservedOrder->inventory_reservation_expires_at->format('d/m/Y H:i'));
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
             'shipping_method' => 'Nhanh',
             'shipping_fee' => 15000,
             'total_amount' => 24015000,
@@ -639,6 +651,7 @@ class CartAndCheckoutTest extends TestCase
             'product_variant_id' => $variant->id,
             'stock_quantity' => $stock,
             'low_stock_threshold' => 1,
+
         ]);
 
         return $variant;

@@ -1,0 +1,206 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Branch;
+use App\Models\Order;
+use App\Models\OrderStatusHistory;
+use App\Models\ProductVariant;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class OrderInventoryReservationService
+{
+    public function __construct(
+        private readonly BranchInventoryService $branchInventoryService,
+    ) {}
+
+    public function reserve(Order $order): void
+    {
+        DB::transaction(function () use ($order): void {
+            $lockedOrder = Order::query()->lockForUpdate()->findOrFail($order->id);
+
+            if ($lockedOrder->inventory_reservation_status !== null) {
+                throw new \LogicException('Inventory has already been reserved for this order.');
+            }
+
+            $items = $lockedOrder->items()->orderBy('product_variant_id')->get();
+
+            if ($lockedOrder->branch_id !== null) {
+                $branch = Branch::query()->lockForUpdate()->findOrFail($lockedOrder->branch_id);
+                $this->branchInventoryService->deductStock($branch, $items);
+            } else {
+                foreach ($items as $item) {
+                    $variant = ProductVariant::query()
+                        ->with('product')
+                        ->lockForUpdate()
+                        ->findOrFail($item->product_variant_id);
+
+                    if ($variant->stock_quantity < $item->quantity) {
+                        throw ValidationException::withMessages([
+                            'cart' => "{$variant->product->name} chỉ còn {$variant->stock_quantity} sản phẩm.",
+                        ]);
+                    }
+
+                    $variant->decrement('stock_quantity', $item->quantity);
+                    $variant->forceFill(['last_sold_at' => now()])->save();
+                }
+            }
+
+            $lockedOrder->forceFill([
+                'inventory_reservation_status' => 'reserved',
+                'inventory_reservation_expires_at' => $this->expiryForPaymentMethod(
+                    $lockedOrder->payment_method,
+                ),
+            ])->save();
+
+            $order->setRawAttributes($lockedOrder->getAttributes(), true);
+        }, attempts: 3);
+    }
+
+    public function recordReservation(Order $order): void
+    {
+        $order->forceFill([
+            'inventory_reservation_status' => 'reserved',
+            'inventory_reservation_expires_at' => $this->expiryForPaymentMethod(
+                $order->payment_method,
+            ),
+        ])->save();
+    }
+
+    public function commit(Order $order): bool
+    {
+        return DB::transaction(function () use ($order): bool {
+            $lockedOrder = Order::query()->lockForUpdate()->findOrFail($order->id);
+
+            if ($lockedOrder->inventory_reservation_status === 'released') {
+                return false;
+            }
+
+            if ($lockedOrder->inventory_reservation_status === 'committed') {
+                return true;
+            }
+
+            $lockedOrder->forceFill([
+                'inventory_reservation_status' => 'committed',
+                'inventory_reservation_expires_at' => null,
+            ])->save();
+
+            $order->setRawAttributes($lockedOrder->getAttributes(), true);
+
+            return true;
+        }, attempts: 3);
+    }
+
+    public function release(Order $order): bool
+    {
+        return DB::transaction(function () use ($order): bool {
+            $lockedOrder = Order::query()->lockForUpdate()->findOrFail($order->id);
+
+            return $this->releaseLockedOrder($lockedOrder, $order);
+        }, attempts: 3);
+    }
+
+    public function expiresAt(Order $order): ?Carbon
+    {
+        if ($order->inventory_reservation_expires_at !== null) {
+            return $order->inventory_reservation_expires_at;
+        }
+
+        if ($order->created_at === null) {
+            return null;
+        }
+
+        return $order->created_at->copy()->addMinutes(
+            $this->reservationMinutes($order->payment_method),
+        );
+    }
+
+    public function isExpired(Order $order, ?Carbon $at = null): bool
+    {
+        $expiresAt = $this->expiresAt($order);
+
+        return $expiresAt !== null && $expiresAt->lte($at ?? now());
+    }
+
+    public function expireIfOverdue(Order $candidate): bool
+    {
+        return DB::transaction(function () use ($candidate): bool {
+            $order = Order::query()->lockForUpdate()->find($candidate->id);
+
+            if (
+                $order === null
+                || $order->status !== 'pending'
+                || ! in_array($order->payment_status, ['unpaid', 'failed', 'installment_approved'], true)
+                || ! $this->isExpired($order)
+            ) {
+                return false;
+            }
+
+            $this->releaseLockedOrder($order);
+            $reason = 'Hết thời gian giữ hàng; đơn hàng được tự động hủy.';
+
+            $order->update([
+                'status' => 'cancelled',
+                'payment_status' => 'unpaid',
+                'cancel_reason' => $reason,
+            ]);
+            $order->paymentTransactions()
+                ->where('status', 'pending')
+                ->update(['status' => 'expired']);
+            OrderStatusHistory::query()->create([
+                'order_id' => $order->id,
+                'status' => 'cancelled',
+                'description' => $reason,
+            ]);
+
+            return true;
+        }, attempts: 3);
+    }
+
+    private function releaseLockedOrder(Order $order, ?Order $originalOrder = null): bool
+    {
+        if ($order->inventory_reservation_status === 'released') {
+            return false;
+        }
+
+        if ($order->branch_id !== null) {
+            $this->branchInventoryService->restoreStock($order);
+        } else {
+            foreach ($order->items()->orderBy('product_variant_id')->get() as $item) {
+                ProductVariant::query()
+                    ->whereKey($item->product_variant_id)
+                    ->lockForUpdate()
+                    ->firstOrFail()
+                    ->increment('stock_quantity', $item->quantity);
+            }
+        }
+
+        $order->forceFill([
+            'inventory_reservation_status' => 'released',
+            'inventory_reservation_expires_at' => null,
+        ])->save();
+
+        if ($originalOrder !== null) {
+            $originalOrder->setRawAttributes($order->getAttributes(), true);
+        }
+
+        return true;
+    }
+
+    private function expiryForPaymentMethod(string $paymentMethod): Carbon
+    {
+        return now()->addMinutes($this->reservationMinutes($paymentMethod));
+    }
+
+    private function reservationMinutes(string $paymentMethod): int
+    {
+        $key = match ($paymentMethod) {
+            'cod' => 'cod',
+            default => 'online',
+        };
+
+        return (int) config("store.inventory_reservation.minutes.{$key}");
+    }
+}

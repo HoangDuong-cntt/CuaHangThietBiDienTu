@@ -3,6 +3,7 @@
 use App\Http\Controllers\AiAssistantController;
 use App\Http\Controllers\Api\CampaignStatsController;
 use App\Http\Controllers\Api\CouponApiController;
+use App\Http\Controllers\Api\PaymentWebhookController;
 use App\Http\Controllers\Api\SepayWebhookController;
 use App\Http\Controllers\Api\TechNewsApiController;
 use App\Http\Controllers\CatalogController;
@@ -17,7 +18,9 @@ Route::get('/user', function (Request $request) {
 Route::post('/payments/sepay/webhook', [SepayWebhookController::class, 'receive'])
     ->middleware('throttle:120,1')
     ->name('payments.sepay.webhook');
-
+Route::post('/payments/momo/ipn', [PaymentWebhookController::class, 'momo'])
+    ->middleware('throttle:120,1')
+    ->name('payments.momo.ipn');
 // Trợ lý AI (Gemini)
 Route::prefix('ai')->group(function () {
     Route::get('/product-context/{productId}', [AiAssistantController::class, 'productContext'])
