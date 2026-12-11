@@ -37,6 +37,77 @@ Nếu chưa có file `.env`, hãy copy từ `.env.example`:
 > `STORE_SHIPPING_EXPRESS_FEE` (50.000₫) và `STORE_SHIPPING_SAME_DAY_FEE` (80.000₫).
 > Ứng dụng tính phí ở phía máy chủ; không cần thông tin API hãng vận chuyển.
 
+### Cấu hình VNPay Sandbox và môi trường thật
+
+VNPay mặc định chạy ở Sandbox (`VNPAY_MODE=sandbox`). Để bật giao dịch thật, cần được VNPay cấp `VNPAY_TMN_CODE` và `VNPAY_HASH_SECRET` cho môi trường production, sau đó cấu hình trong `.env`:
+
+```dotenv
+VNPAY_MODE=production
+VNPAY_TMN_CODE=<ma-merchant-production>
+VNPAY_HASH_SECRET=<secret-production>
+APP_URL=https://ten-mien-cua-hang-cua-ban
+VNPAY_RETURN_URL=https://ten-mien-cua-hang-cua-ban/payments/vnpay/return
+```
+
+Sau đó cần đăng ký URL IPN `https://ten-mien-cua-hang-cua-ban/payments/vnpay/ipn` với VNPay. IPN dùng GET và phải truy cập công khai qua HTTPS; `localhost` không dùng được cho callback production. Ứng dụng sẽ tự chọn endpoint theo `VNPAY_MODE` và chỉ bật checkout production khi return URL dùng HTTPS, không phải localhost. Endpoint được chọn theo `VNPAY_MODE`; nếu `.env` cũ còn `VNPAY_PAYMENT_URL` thì biến đó không còn được sử dụng. Không dùng credentials Sandbox ở môi trường production.
+
+Tham khảo [tài liệu tích hợp PAY/IPN chính thức của VNPay](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html).
+
+Sau khi cập nhật `.env`, làm mới cấu hình Laravel:
+
+```powershell
+docker compose exec laravel.test php artisan optimize:clear
+```
+
+Chỉ nên thực hiện giao dịch thật sau khi VNPay xác nhận merchant production đã được kích hoạt và đã kiểm tra IPN/đối soát đơn hàng.
+
+### Cấu hình các cổng thanh toán Sandbox
+
+Các phương thức PayPal và MoMo mặc định dùng Sandbox. Chúng chỉ bật ở checkout khi đã điền credentials tương ứng trong `.env`:
+
+- PayPal: `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_VND_PER_USD`.
+- MoMo: `MOMO_PARTNER_CODE`, `MOMO_ACCESS_KEY`, `MOMO_SECRET_KEY`.
+
+`PAYPAL_VND_PER_USD` là tỷ giá VND cho 1 USD do merchant cấu hình; cần cập nhật tỷ giá phù hợp trước khi thử thanh toán. PayPal Sandbox dùng USD, còn MoMo thanh toán bằng VND.
+Callback MoMo phải truy cập được từ nhà cung cấp; khi thử nghiệm từ máy local, cần dùng URL công khai qua môi trường/tunnel thử nghiệm và đặt `APP_URL` theo URL đó.
+
+### Bật giao dịch thật
+
+Giao dịch production sẽ thu tiền thật. Chỉ bật sau khi đã đăng ký merchant production, nhận credentials live từ nhà cung cấp và kiểm tra callback trên domain HTTPS ổn định. Mặc định các cổng vẫn ở Sandbox; không dùng credentials Sandbox cho production.
+
+Đặt các mode sau trong `.env` cho những cổng bạn đã được cấp tài khoản production:
+
+```dotenv
+VNPAY_MODE=production
+PAYPAL_MODE=production
+MOMO_MODE=production
+```
+
+Sau đó thay credentials bằng thông tin production tương ứng. Endpoint live được chọn tự động theo mode:
+
+- VNPay: `https://pay.vnpay.vn/vpcpay.html`; đăng ký IPN URL với VNPay.
+- PayPal: `https://api-m.paypal.com`; dùng Live Client ID/Secret và tỷ giá `PAYPAL_VND_PER_USD`.
+- MoMo: `https://payment.momo.vn/v2/gateway/api/create`; dùng Partner Code, Access Key và Secret Key production.
+
+Trong production, các URL endpoint sandbox tùy chỉnh trong `.env` không được dùng. Đặt `APP_URL` và `VNPAY_RETURN_URL` theo domain HTTPS đã đăng ký với nhà cung cấp, cấu hình các callback/IPN trong bảng bên dưới, rồi chạy `docker compose exec laravel.test php artisan optimize:clear`. Tunnel Ngrok hiện tại hữu ích cho thử nghiệm; nhà cung cấp có thể yêu cầu domain production ổn định đã xác minh trước khi cho phép giao dịch thật.
+
+Docker Compose hiện dùng tunnel `https://mushy-undermost-chop.ngrok-free.dev`. Đặt URL tunnel này làm `APP_URL` trong `.env` để các URL return/callback do Laravel tạo ra dùng đúng domain public. Nếu tunnel đổi domain, cập nhật cả `--url` trong service `ngrok` của `docker-compose.yml` và `APP_URL`. Với VNPay, đặt thêm `VNPAY_RETURN_URL` theo `APP_URL`, sau đó chạy `docker compose exec laravel.test php artisan optimize:clear`.
+
+Các URL return/callback ứng dụng sử dụng:
+
+| Cổng | URL return/callback |
+| :--- | :--- |
+| VNPay return | `{APP_URL}/payments/vnpay/return` |
+| VNPay IPN (GET) | `{APP_URL}/payments/vnpay/ipn` |
+| PayPal return | `{APP_URL}/payments/paypal/return` |
+| MoMo return | `{APP_URL}/payments/momo/return` |
+| MoMo IPN (POST) | `{APP_URL}/api/payments/momo/ipn` |
+| SePay webhook (POST) | `{APP_URL}/api/payments/sepay/webhook` |
+
+Với cổng yêu cầu khai báo webhook/IPN trong dashboard, cấu hình đúng URL tương ứng trong bảng. Các URL return/callback còn lại được gửi trong request khởi tạo giao dịch.
+
+MoMo được hiển thị như ví điện tử; khách có thể chọn nguồn tiền trả sau trong ứng dụng nếu sản phẩm đó khả dụng cho tài khoản và merchant. ShopeePay hiện chưa được bật.
+
 ### Bước 2: Khởi động các Docker Containers
 - **Windows:**
   ```powershell
@@ -50,7 +121,7 @@ Nếu chưa có file `.env`, hãy copy từ `.env.example`:
   # Hoặc dùng lệnh Sail gốc của Laravel:
   ./vendor/bin/sail up -d
   ```
-> Compose cũng khởi chạy worker `queue` để xử lý email nền. Dùng `docker compose logs -f queue` để theo dõi; email thử nghiệm xem trong Mailpit.
+> Compose cũng khởi chạy worker `queue` để xử lý email nền và `scheduler` để tự hủy đơn chưa thanh toán khi hết thời gian giữ hàng: thanh toán online/QR 15 phút, COD 24 giờ. Dùng `docker compose logs -f queue` hoặc `docker compose logs -f scheduler` để theo dõi; email thử nghiệm xem trong Mailpit.
 
 ### Bước 3: Cài đặt thư viện PHP & Sinh Application Key
 *(Chỉ cần chạy nếu thư mục `vendor/` chưa có hoặc khi mới clone project về máy mới)*

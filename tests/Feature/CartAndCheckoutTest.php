@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Mail\OrderConfirmationMail;
+use App\Models\Branch;
+use App\Models\BranchInventory;
 use App\Models\Brand;
 use App\Models\Cart;
 use App\Models\Category;
@@ -155,6 +157,18 @@ class CartAndCheckoutTest extends TestCase
             'quantity' => 2,
             'total_price' => 24000000,
         ]);
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'inventory_reservation_status' => 'reserved',
+        ]);
+        $reservedOrder = $order->fresh();
+        $this->assertGreaterThan(now()->addHours(23)->timestamp, $reservedOrder->inventory_reservation_expires_at->timestamp);
+        $this->assertLessThan(now()->addHours(25)->timestamp, $reservedOrder->inventory_reservation_expires_at->timestamp);
+        $this->actingAs($user)
+            ->get(route('orders.show', ['orderCode' => $order->order_code]))
+            ->assertOk()
+            ->assertSee('Hàng được giữ đến')
+            ->assertSee($reservedOrder->inventory_reservation_expires_at->format('d/m/Y H:i'));
         $this->assertDatabaseHas('orders', [
             'id' => $order->id,
             'shipping_method' => 'Nhanh',
@@ -402,11 +416,19 @@ class CartAndCheckoutTest extends TestCase
             'name' => 'SmartTech Phone',
         ]);
 
-        return ProductVariant::factory()->create([
+        $variant = ProductVariant::factory()->create([
             'product_id' => $product->id,
             'price' => 12000000,
             'stock_quantity' => $stock,
         ]);
+        $branch = Branch::query()->where('is_default', true)->firstOrFail();
+        BranchInventory::query()->create([
+            'branch_id' => $branch->id,
+            'product_variant_id' => $variant->id,
+            'stock_quantity' => $stock,
+        ]);
+
+        return $variant;
     }
 
     public function test_checkout_returns_vietnamese_validation_messages_when_address_fields_are_missing(): void

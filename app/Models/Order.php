@@ -28,6 +28,8 @@ class Order extends Model
         'status',
         'payment_method',
         'payment_status',
+        'inventory_reservation_status',
+        'inventory_reservation_expires_at',
         'cancel_reason',
         'delivered_at',
     ];
@@ -39,6 +41,7 @@ class Order extends Model
             'discount_amount' => 'decimal:2',
             'shipping_fee' => 'decimal:2',
             'total_amount' => 'decimal:2',
+            'inventory_reservation_expires_at' => 'datetime',
             'delivered_at' => 'datetime',
         ];
     }
@@ -66,5 +69,41 @@ class Order extends Model
     public function paymentTransactions(): HasMany
     {
         return $this->hasMany(PaymentTransaction::class);
+    }
+
+    public function paymentMethodLabel(): string
+    {
+        return match ($this->payment_method) {
+            'cod' => 'Thanh toán khi nhận hàng (COD)',
+            'vnpay' => 'VNPay',
+            'bank_transfer' => 'Chuyển khoản QR',
+            'paypal' => 'PayPal',
+            'momo' => 'MoMo',
+            'installment' => 'Phương thức thanh toán cũ (đã ngừng hỗ trợ)',
+            'zalopay' => 'Phương thức thanh toán cũ (đã ngừng hỗ trợ)',
+            default => strtoupper($this->payment_method),
+        };
+    }
+
+    public function paymentStatusLabel(): string
+    {
+        return match ($this->payment_status) {
+            'paid' => 'Đã thanh toán',
+            'failed' => 'Thanh toán thất bại',
+            'refund_pending' => 'Chờ hoàn tiền',
+            'refunded' => 'Đã hoàn tiền',
+            'installment_approved' => 'Đã duyệt trả góp (đơn lịch sử)',
+            default => 'Chưa thanh toán',
+        };
+    }
+
+    public function isEligibleForConfirmation(): bool
+    {
+        if ($this->payment_method === 'installment') {
+            return $this->payment_status === 'installment_approved';
+        }
+
+        return ! in_array($this->payment_method, ['vnpay', 'bank_transfer', 'paypal', 'momo', 'zalopay'], true)
+            || $this->payment_status === 'paid';
     }
 }

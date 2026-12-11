@@ -39,6 +39,31 @@ class OrderLookupTest extends TestCase
             ->assertRedirect(route('orders.index'));
     }
 
+    public function test_customer_can_only_check_payment_status_for_their_own_order(): void
+    {
+        $customer = User::factory()->create();
+        $otherCustomer = User::factory()->create();
+        $order = Order::factory()->create([
+            'user_id' => $customer->id,
+            'status' => 'pending',
+            'payment_method' => 'bank_transfer',
+            'payment_status' => 'unpaid',
+        ]);
+
+        $this->actingAs($customer)
+            ->getJson(route('orders.payment-status', $order->order_code))
+            ->assertOk()
+            ->assertExactJson([
+                'status' => 'pending',
+                'payment_status' => 'unpaid',
+            ])
+            ->assertHeader('Cache-Control', 'no-store, private');
+
+        $this->actingAs($otherCustomer)
+            ->getJson(route('orders.payment-status', $order->order_code))
+            ->assertNotFound();
+    }
+
     public function test_guest_can_track_an_order_using_its_code_and_receiver_phone(): void
     {
         $order = $this->createOrder();

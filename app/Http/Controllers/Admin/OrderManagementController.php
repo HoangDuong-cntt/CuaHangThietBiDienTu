@@ -8,7 +8,7 @@ use App\Models\Branch;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\ProductVariant;
-use App\Services\BranchInventoryService;
+use App\Services\OrderInventoryReservationService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -117,34 +117,30 @@ class OrderManagementController extends Controller
             }
 
             if (
-                in_array($order->payment_method, ['vnpay', 'bank_transfer'], true)
-                && $order->payment_status !== 'paid'
+                ! $order->isEligibleForConfirmation()
                 && in_array($nextStatus, ['confirmed', 'shipping', 'delivered', 'completed'], true)
             ) {
                 throw ValidationException::withMessages([
-                    'status' => 'Chỉ xử lý giao đơn thanh toán trước sau khi giao dịch được xác nhận.',
+                    'status' => 'Chỉ xử lý đơn khi đã xác nhận thanh toán.',
                 ]);
             }
 
             if ($nextStatus === 'cancelled') {
-                if ($order->branch_id) {
-                    app(BranchInventoryService::class)->restoreStock($order);
-                } else {
-                    $items = $order->items()->orderBy('product_variant_id')->get();
-
-                    foreach ($items as $item) {
-                        ProductVariant::query()
-                            ->whereKey($item->product_variant_id)
-                            ->lockForUpdate()
-                            ->firstOrFail()
-                            ->increment('stock_quantity', $item->quantity);
-                    }
-                }
+                app(OrderInventoryReservationService::class)->release($order);
 
                 $order->paymentTransactions()
                     ->where('status', 'pending')
                     ->update(['status' => 'expired']);
                 $order->cancel_reason = $validated['cancel_reason'];
+            }
+
+            if (
+                $nextStatus === 'confirmed'
+                && ! app(OrderInventoryReservationService::class)->commit($order)
+            ) {
+                throw ValidationException::withMessages([
+                    'status' => 'Không thể xác nhận đơn hàng sau khi giữ hàng đã được giải phóng.',
+                ]);
             }
 
             $order->status = $nextStatus;
@@ -214,11 +210,12 @@ class OrderManagementController extends Controller
             foreach ($orders as $order) {
                 if (
                     $order->status !== 'pending'
-                    || (
-                        in_array($order->payment_method, ['vnpay', 'bank_transfer'], true)
-                        && $order->payment_status !== 'paid'
-                    )
+                    || ! $order->isEligibleForConfirmation()
                 ) {
+                    continue;
+                }
+
+                if (! app(OrderInventoryReservationService::class)->commit($order)) {
                     continue;
                 }
 
@@ -276,11 +273,11 @@ class OrderManagementController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if ($order->payment_method !== 'vnpay'
+            if (! in_array($order->payment_method, ['vnpay', 'paypal', 'momo', 'bank_transfer'], true)
                 || $order->status !== 'cancelled'
                 || ! in_array($order->payment_status, ['paid', 'refund_pending'], true)) {
                 throw ValidationException::withMessages([
-                    'refund_reason' => 'Đơn hàng không đủ điều kiện hoàn tiền VNPay.',
+                    'refund_reason' => 'Đơn hàng không đủ điều kiện ghi nhận hoàn tiền.',
                 ]);
             }
 
@@ -292,7 +289,7 @@ class OrderManagementController extends Controller
 
             if ($transaction === null) {
                 throw ValidationException::withMessages([
-                    'refund_reason' => 'Không tìm thấy giao dịch VNPay thành công để hoàn tiền.',
+                    'refund_reason' => 'Không tìm thấy giao dịch thành công để ghi nhận hoàn tiền.',
                 ]);
             }
 
@@ -322,21 +319,34 @@ class OrderManagementController extends Controller
 
         return redirect()
             ->route('admin.orders.show', $orderCode)
-            ->with('status', 'Đã ghi nhận hoàn tiền VNPay thành công.');
+            ->with('status', 'Đã ghi nhận hoàn tiền thành công.');
     }
 
     public function lowStock(Request $request): View
     {
         $this->authorizeStaff($request);
 
-        $variants = ProductVariant::query()
-            ->with('product')
-            ->where('is_active', true)
-            ->whereColumn('stock_quantity', '<=', 'low_stock_threshold')
-            ->orderBy('stock_quantity')
-            ->paginate(20);
+        $underTen = $request->boolean('under_ten');
 
-        return view('admin.inventory.low-stock', ['variants' => $variants]);
+        $variantsQuery = ProductVariant::query()
+            ->with('product')
+            ->where('is_active', true);
+
+        if ($underTen) {
+            $variantsQuery->where('stock_quantity', '<', 10);
+        } else {
+            $variantsQuery->whereColumn('stock_quantity', '<=', 'low_stock_threshold');
+        }
+
+        $variants = $variantsQuery
+            ->orderBy('stock_quantity')
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('admin.inventory.low-stock', [
+            'variants' => $variants,
+            'underTen' => $underTen,
+        ]);
     }
 
     private function authorizeStaff(Request $request): void

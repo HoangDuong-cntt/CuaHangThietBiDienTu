@@ -70,10 +70,7 @@
                     @forelse ($orders as $order)
                         @php
                             $canBulkConfirm = $order->status === 'pending'
-                                && (
-                                    ! in_array($order->payment_method, ['vnpay', 'bank_transfer'], true)
-                                    || $order->payment_status === 'paid'
-                                );
+                                && $order->isEligibleForConfirmation();
                         @endphp
                         <tr>
                             <td>
@@ -89,7 +86,7 @@
                             <td><strong>{{ $order->order_code }}</strong></td>
                             <td>{{ $order->user->name }}<small>{{ $order->receiver_phone }}</small></td>
                             <td>{{ $order->created_at->format('d/m/Y H:i') }}</td>
-                            <td>{{ strtoupper($order->payment_method) }} / {{ $order->payment_status }}</td>
+                            <td>{{ $order->paymentMethodLabel() }} / {{ $order->paymentStatusLabel() }}</td>
                             <td><span class="status-pill status-{{ $order->status }}">{{ str($order->status)->replace('_', ' ')->title() }}</span></td>
                             <td>{{ number_format($order->total_amount, 0, ',', '.') }} ₫</td>
                             <td><a class="text-link" href="{{ route('admin.orders.show', $order->order_code) }}">Chi tiết</a></td>

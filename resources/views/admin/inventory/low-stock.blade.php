@@ -12,13 +12,16 @@
     <div class="page-heading">
         <div>
             <p class="eyebrow">VẬN HÀNH KHO</p>
-            <h1>Sắp hết hàng</h1>
+            <h1>{{ $underTen ? 'Mặt hàng còn dưới 10 sản phẩm' : 'Sắp hết hàng' }}</h1>
+            @if($underTen)
+                <p class="text-sm text-slate-500">Danh sách này gồm các biến thể đang có tổng tồn kho dưới 10 sản phẩm.</p>
+            @endif
         </div>
     </div>
     <div class="table-wrap card">
         <table class="data-table">
             <thead>
-                <tr><th>Sản phẩm</th><th>SKU</th><th>Tồn kho</th><th>Ngưỡng cảnh báo</th></tr>
+                <tr><th>Sản phẩm</th><th>SKU</th><th>Tồn kho</th><th>Ngưỡng cảnh báo cấu hình</th></tr>
             </thead>
             <tbody>
                 @forelse ($variants as $variant)

@@ -20,6 +20,7 @@ class OrderService
         private readonly CouponService $couponService,
         private readonly ShippingService $shippingService,
         private readonly BranchInventoryService $branchInventoryService,
+        private readonly OrderInventoryReservationService $inventoryReservationService,
     ) {}
 
     /**
@@ -33,7 +34,8 @@ class OrderService
      *     street_address?: string,
      *     note?: string|null,
      *     shipping_method: string,
-     *     coupon_code?: string|null
+     *     coupon_code?: string|null,
+     *     payment_method?: string
      * } $checkoutData
      */
     public function placeOrder(User $user, array $checkoutData): Order
@@ -160,25 +162,16 @@ class OrderService
                 );
             }
 
-            if ($order->payment_method === 'vnpay') {
+            if (in_array($order->payment_method, ['vnpay', 'momo'], true)) {
                 $order->paymentTransactions()->create([
                     'transaction_ref' => 'PAY'.Str::upper(Str::random(17)),
-                    'gateway' => 'vnpay',
+                    'gateway' => $order->payment_method,
                     'amount' => $order->total_amount,
                     'status' => 'pending',
                 ]);
             }
 
-            if ($branch !== null) {
-                $this->branchInventoryService->deductStock($branch, $itemsForBranch);
-            }
-
             foreach ($lockedItems as [$cartItem, $variant, $unitPrice]) {
-                if ($branch === null) {
-                    $variant->decrement('stock_quantity', $cartItem->quantity);
-                    $variant->forceFill(['last_sold_at' => now()])->save();
-                }
-
                 OrderItem::query()->create([
                     'order_id' => $order->id,
                     'product_variant_id' => $variant->id,
@@ -190,6 +183,8 @@ class OrderService
                     'warranty_expires_at' => null,
                 ]);
             }
+
+            $this->inventoryReservationService->reserve($order);
 
             OrderStatusHistory::query()->create([
                 'order_id' => $order->id,

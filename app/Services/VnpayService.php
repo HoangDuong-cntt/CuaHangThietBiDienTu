@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\PaymentGatewayException;
 use App\Mail\OrderStatusUpdatedMail;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
@@ -12,18 +13,45 @@ use Illuminate\Support\Str;
 
 class VnpayService
 {
+    public function __construct(
+        private readonly OrderInventoryReservationService $inventoryReservationService,
+    ) {}
+
     public function isConfigured(): bool
     {
-        return filled(config('services.vnpay.tmn_code'))
+        $mode = config('services.vnpay.mode');
+        $paymentUrl = match ($mode) {
+            'sandbox' => 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html',
+            'production' => 'https://pay.vnpay.vn/vpcpay.html',
+            default => null,
+        };
+        $returnUrl = (string) config('services.vnpay.return_url');
+        $isSecureProductionReturnUrl = $mode !== 'production'
+            || (
+                parse_url($returnUrl, PHP_URL_SCHEME) === 'https'
+                && is_string(parse_url($returnUrl, PHP_URL_HOST))
+                && ! in_array(
+                    strtolower((string) parse_url($returnUrl, PHP_URL_HOST)),
+                    ['localhost', '127.0.0.1', '::1'],
+                    true,
+                )
+            );
+
+        return $paymentUrl !== null
+            && config('services.vnpay.payment_url') === $paymentUrl
+            && $isSecureProductionReturnUrl
+            && filled(config('services.vnpay.tmn_code'))
             && filled(config('services.vnpay.hash_secret'))
-            && filled(config('services.vnpay.payment_url'))
-            && filled(config('services.vnpay.return_url'));
+            && filled($returnUrl);
     }
 
     public function paymentUrl(Order $order, PaymentTransaction $transaction, string $ipAddress): string
     {
         if (! $this->isConfigured()) {
-            throw new \RuntimeException('VNPay Sandbox credentials are not configured.');
+            throw new PaymentGatewayException(
+                'vnpay',
+                'Cổng VNPay chưa được cấu hình đầy đủ cho môi trường đã chọn.',
+            );
         }
 
         $now = now('Asia/Ho_Chi_Minh');
@@ -60,6 +88,17 @@ class VnpayService
             return [
                 'response_code' => '97',
                 'message' => 'Invalid signature',
+                'order' => null,
+            ];
+        }
+
+        if (! hash_equals(
+            (string) config('services.vnpay.tmn_code'),
+            (string) ($parameters['vnp_TmnCode'] ?? ''),
+        )) {
+            return [
+                'response_code' => '97',
+                'message' => 'Invalid merchant code',
                 'order' => null,
             ];
         }
@@ -108,9 +147,8 @@ class VnpayService
                 ->findOrFail($transaction->id);
 
             if (
-                $lockedTransaction->status !== 'pending'
+                ! in_array($lockedTransaction->status, ['pending', 'expired'], true)
                 || $order->payment_status === 'paid'
-                || $order->status === 'cancelled'
             ) {
                 return [
                     'response_code' => '02',
@@ -122,15 +160,53 @@ class VnpayService
 
             $isPaid = ($parameters['vnp_ResponseCode'] ?? null) === '00'
                 && ($parameters['vnp_TransactionStatus'] ?? null) === '00';
-            $shouldConfirmOrder = $isPaid && $order->status === 'pending';
+            $reservationExpired = $isPaid
+                && $order->status === 'pending'
+                && $order->payment_status === 'unpaid'
+                && $this->inventoryReservationService->isExpired($order);
+            $shouldExpireOrder = $reservationExpired;
+            $shouldConfirmOrder = $isPaid
+                && $order->status === 'pending'
+                && ! $reservationExpired;
+            $reservationCommitted = ! $shouldConfirmOrder
+                || $this->inventoryReservationService->commit($order);
+            $shouldConfirmOrder = $shouldConfirmOrder && $reservationCommitted;
+            $shouldExpireOrder = $shouldExpireOrder
+                || ($isPaid && $order->status === 'pending' && ! $reservationCommitted);
+            $shouldRequestRefund = $isPaid
+                && ($order->status === 'cancelled' || $shouldExpireOrder);
 
             $lockedTransaction->update([
                 'status' => $isPaid ? 'success' : 'failed',
                 'gateway_response' => $this->safeResponse($parameters),
             ]);
 
+            if ($shouldExpireOrder) {
+                if ($reservationExpired) {
+                    $this->inventoryReservationService->release($order);
+                }
+
+                $reason = 'Thanh toán được xác nhận sau khi thời gian giữ hàng đã hết.';
+                $order->update([
+                    'status' => 'cancelled',
+                    'cancel_reason' => $reason,
+                ]);
+                $order->paymentTransactions()
+                    ->where('status', 'pending')
+                    ->update(['status' => 'expired']);
+                OrderStatusHistory::query()->create([
+                    'order_id' => $order->id,
+                    'status' => 'cancelled',
+                    'description' => $reason,
+                ]);
+            }
+
             $order->update([
-                'payment_status' => $isPaid ? 'paid' : 'failed',
+                'payment_status' => match (true) {
+                    ! $isPaid => 'failed',
+                    $shouldRequestRefund => 'refund_pending',
+                    default => 'paid',
+                },
             ]);
 
             if ($shouldConfirmOrder) {
@@ -149,7 +225,7 @@ class VnpayService
                 'response_code' => '00',
                 'message' => 'Confirm Success',
                 'order' => $order,
-                'notify_customer' => $shouldConfirmOrder,
+                'notify_customer' => $shouldConfirmOrder || $shouldRequestRefund,
             ];
         }, attempts: 3);
 
@@ -196,6 +272,7 @@ class VnpayService
             ! is_string($receivedSignature)
             || $receivedSignature === ''
             || ! filled(config('services.vnpay.hash_secret'))
+            || ! filled(config('services.vnpay.tmn_code'))
             || collect($parameters)->contains(fn (mixed $value): bool => ! is_scalar($value) && $value !== null)
         ) {
             return false;

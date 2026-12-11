@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\BrandController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\OrderManagementController;
 use App\Http\Controllers\Admin\ProductImportController;
 use App\Http\Controllers\Admin\ProductManagementController;
@@ -97,6 +98,9 @@ Route::get('/warranty', [OrderController::class, 'warrantyForm'])->name('warrant
 Route::post('/warranty', [OrderController::class, 'warrantyLookup'])->name('warranty.lookup');
 Route::get('/payments/vnpay/return', [PaymentController::class, 'returned'])->name('payments.vnpay.return');
 Route::get('/payments/vnpay/ipn', [PaymentController::class, 'ipn'])->name('payments.vnpay.ipn');
+Route::get('/payments/paypal/return', [PaymentController::class, 'paypalReturn'])->name('payments.paypal.return');
+Route::get('/payments/paypal/cancel/{orderCode}', [PaymentController::class, 'paypalCancel'])->name('payments.paypal.cancel');
+Route::get('/payments/momo/return', [PaymentController::class, 'momoReturn'])->name('payments.momo.return');
 
 // =========================================================================
 // PHÂN HỆ XÁC THỰC (GUEST ONLY)
@@ -151,6 +155,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/checkout/coupon', [CheckoutController::class, 'applyCoupon'])->name('checkout.coupon.apply');
     Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store');
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
+    Route::get('/orders/{orderCode}/payment-status', [OrderController::class, 'paymentStatus'])->name('orders.payment-status');
     Route::get('/orders/{orderCode}', [OrderController::class, 'show'])->name('orders.show');
     Route::post('/orders/{orderCode}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
     Route::post('/orders/{orderCode}/payment/retry', [PaymentController::class, 'retry'])->name('orders.payment.retry');
@@ -189,6 +194,13 @@ Route::middleware('auth')->group(function () {
 // PHÂN HỆ QUẢN TRỊ ADMIN (YÊU CẦU ĐĂNG NHẬP & VAI TRÒ ADMIN/STAFF)
 // =========================================================================
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::patch('/notifications/{notification}/read', [NotificationController::class, 'markRead'])
+        ->whereUuid('notification')
+        ->name('notifications.read');
+    Route::patch('/notifications/read-all', [NotificationController::class, 'markAllRead'])
+        ->name('notifications.read-all');
+
     // Dashboard tổng quan
     Route::get('/dashboard', [DashboardController::class, 'index'])
         ->middleware('permission:view_dashboard')

@@ -53,7 +53,7 @@
                 <p>Chi nhánh xuất hàng: <strong>{{ $order->branch->name }}</strong> ({{ $order->branch->province }})</p>
             @endif
             <p>{{ $order->shipping_method }} · {{ number_format($order->shipping_fee, 0, ',', '.') }} ₫</p>
-            <p>{{ strtoupper($order->payment_method) }} · {{ $order->payment_status }}</p>
+            <p>{{ $order->paymentMethodLabel() }} · {{ $order->paymentStatusLabel() }}</p>
             @if ($order->note)
                 <p>Ghi chú: {{ $order->note }}</p>
             @endif
@@ -80,20 +80,23 @@
                 <button class="button button-primary" type="submit">Cập nhật trạng thái</button>
             </form>
         @endif
-        @if ($order->payment_method === 'vnpay'
+        @if (in_array($order->payment_method, ['vnpay', 'paypal', 'momo', 'zalopay', 'bank_transfer'], true)
             && $order->status === 'cancelled'
             && in_array($order->payment_status, ['paid', 'refund_pending'], true))
             <form action="{{ route('admin.orders.refund', $order->order_code) }}" method="POST" class="status-form mt-4">
                 @csrf
-                <h3>Xác nhận hoàn tiền VNPay</h3>
+                <h3>Ghi nhận hoàn tiền</h3>
+                @if ($order->payment_method === 'bank_transfer')
+                    <p class="mt-2 text-sm text-amber-800">SePay không tự hoàn tiền. Hãy thực hiện hoàn tiền qua ngân hàng trước khi ghi nhận tại đây.</p>
+                @endif
                 <label class="field-label" for="refund_reason">Lý do hoàn tiền</label>
                 <input id="refund_reason" name="refund_reason" maxlength="255" required>
-                <button class="button button-primary" type="submit" onclick="return confirm('Xác nhận đã hoàn tiền VNPay cho đơn hàng này?')">
+                <button class="button button-primary" type="submit" onclick="return confirm('Xác nhận đã thực hiện hoàn tiền cho đơn hàng này?')">
                     Xác nhận hoàn tiền
                 </button>
             </form>
         @elseif ($order->payment_status === 'refunded')
-            <p class="mt-4 text-xs font-semibold text-emerald-700">Đã ghi nhận hoàn tiền VNPay.</p>
+            <p class="mt-4 text-xs font-semibold text-emerald-700">Đã ghi nhận hoàn tiền.</p>
         @endif
         <ol class="timeline">
             @foreach ($order->statusHistories as $history)

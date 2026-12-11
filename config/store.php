@@ -1,6 +1,13 @@
 <?php
 
 return [
+    'inventory_reservation' => [
+        'minutes' => [
+            'online' => 15,
+            'cod' => 1440,
+        ],
+    ],
+
     'origin' => [
         'name' => env('STORE_ORIGIN_NAME', 'SmartTech D&D'),
         'phone' => env('STORE_ORIGIN_PHONE', '0901234567'),

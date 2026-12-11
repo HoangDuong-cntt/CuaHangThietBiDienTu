@@ -15,6 +15,9 @@
     @if (session('status'))
         <p class="flash-message" role="status">{{ session('status') }}</p>
     @endif
+    @if ($errors->has('payment'))
+        <p class="flash-message form-errors" role="alert">{{ $errors->first('payment') }}</p>
+    @endif
 
     @if ($orders->isEmpty())
         <section class="empty-state card">
@@ -60,16 +63,7 @@
 
                     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-slate-100 pt-4">
                         <p class="text-xs text-slate-500">
-                            Thanh toán: {{ strtoupper($order->payment_method) }}
-                            @if ($order->payment_status === 'refund_pending')
-                                · Đang chờ hoàn tiền
-                            @elseif ($order->payment_status === 'refunded')
-                                · Đã hoàn tiền
-                            @elseif ($order->payment_status === 'paid')
-                                · Đã thanh toán
-                            @else
-                                · Chưa thanh toán
-                            @endif
+                            Thanh toán: {{ $order->paymentMethodLabel() }} · {{ $order->paymentStatusLabel() }}
                         </p>
                         <a href="{{ route('orders.show', $order->order_code) }}" class="button button-secondary text-center">
                             Xem chi tiết
@@ -83,3 +77,9 @@
     @endif
 </div>
 @endsection
+
+@push('scripts')
+<script>
+sessionStorage.removeItem('checkout-payment-return-to-orders');
+</script>
+@endpush

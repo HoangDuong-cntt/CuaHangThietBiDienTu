@@ -184,15 +184,6 @@
                         </div>
                     </div>
 
-                    <!-- Installment Box -->
-                    <div class="text-right">
-                        <span class="text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
-                            <i class="fa-solid fa-bolt mr-1"></i> Trả góp 0%
-                        </span>
-                        <div id="installmentEstimate" class="text-xs text-slate-500 mt-1">
-                            Chỉ từ <strong>{{ number_format(round($displaySalePrice / 12), 0, ',', '.') }}₫</strong>/tháng
-                        </div>
-                    </div>
                 </div>
 
                 <!-- Variant Selector: Colors (Ma Trận Biến Thể) -->
@@ -633,10 +624,6 @@
             basePriceEl.classList.add('hidden');
             discountBadgeEl.classList.add('hidden');
         }
-
-        // Update Installment estimate
-        const installmentMonthly = Math.round(effectiveSalePrice / 12);
-        document.getElementById('installmentEstimate').innerHTML = `Chỉ từ <strong>${formatVND(installmentMonthly)}</strong>/tháng`;
 
         // Update Stock status
         const stockText = document.getElementById('stockText');
