@@ -12,8 +12,21 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('products', function (Blueprint $table): void {
-            $table->dropForeign(['brand_id']);
+        $columns = collect(Schema::getColumns('products'))->keyBy('name');
+        if (($columns['brand_id']['nullable'] ?? false) === true) {
+            return;
+        }
+
+        $foreignKeyNames = collect(Schema::getForeignKeys('products'))
+            ->filter(static fn (array $fk): bool => in_array('brand_id', $fk['columns'] ?? [], true) && ! empty($fk['name']))
+            ->pluck('name')
+            ->all();
+
+        Schema::table('products', function (Blueprint $table) use ($foreignKeyNames): void {
+            foreach ($foreignKeyNames as $fkName) {
+                $table->dropForeign($fkName);
+            }
+
             $table->unsignedBigInteger('brand_id')->nullable()->change();
             $table->foreign('brand_id')->references('id')->on('brands')->restrictOnDelete();
         });
@@ -28,8 +41,16 @@ return new class extends Migration
             throw new RuntimeException('Không thể rollback khi còn sản phẩm chưa có thương hiệu.');
         }
 
-        Schema::table('products', function (Blueprint $table): void {
-            $table->dropForeign(['brand_id']);
+        $foreignKeyNames = collect(Schema::getForeignKeys('products'))
+            ->filter(static fn (array $fk): bool => in_array('brand_id', $fk['columns'] ?? [], true) && ! empty($fk['name']))
+            ->pluck('name')
+            ->all();
+
+        Schema::table('products', function (Blueprint $table) use ($foreignKeyNames): void {
+            foreach ($foreignKeyNames as $fkName) {
+                $table->dropForeign($fkName);
+            }
+
             $table->unsignedBigInteger('brand_id')->nullable(false)->change();
             $table->foreign('brand_id')->references('id')->on('brands')->restrictOnDelete();
         });

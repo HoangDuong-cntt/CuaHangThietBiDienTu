@@ -52,14 +52,16 @@
             <!-- Divider -->
             <div class="relative flex items-center justify-center mb-4">
                 <div class="w-full border-t border-slate-200"></div>
-                <span class="absolute bg-white px-2.5 text-[10px] font-medium uppercase tracking-wider text-slate-400">
+                <span class="absolute bg-white px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                     Hoặc dùng Email
                 </span>
             </div>
 
             <!-- Form -->
+            <x-antispam-alert />
             <form action="{{ route('login.post') }}" method="POST" class="space-y-3.5">
                 @csrf
+                <x-honeypot suffix="login" />
 
                 <!-- Email Field -->
                 <div>
@@ -134,6 +136,7 @@
                         Đăng ký ngay
                     </a>
                 </p>
+                <x-antispam-badge />
             </div>
 
         </div>

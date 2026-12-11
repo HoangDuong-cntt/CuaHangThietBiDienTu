@@ -10,7 +10,10 @@
             <h1>Đơn hàng {{ $order->order_code }}</h1>
         </div>
         @auth
-            <a class="text-link" href="{{ route('orders.index') }}">Đơn hàng của tôi</a>
+            <div class="flex flex-wrap gap-4">
+                <a class="text-link" href="{{ route('orders.index') }}">Đơn hàng của tôi</a>
+                <a class="text-link" href="{{ route('devices.index') }}">Thiết bị của tôi</a>
+            </div>
         @else
             <a class="text-link" href="{{ route('orders.track.form') }}">Tra cứu đơn hàng</a>
         @endauth
@@ -51,6 +54,17 @@
             <div class="summary-product flex items-center justify-between py-2 border-b border-slate-100 last:border-b-0">
                 <div>
                     <div>{{ $item->product_name }} {{ $item->variant_info ? ' - '.$item->variant_info : '' }} × {{ $item->quantity }}</div>
+                    @if (in_array($order->status, ['delivered', 'completed'], true) && $item->devices->isNotEmpty())
+                        <div class="mt-2 space-y-1">
+                            @foreach ($item->devices as $device)
+                                @if ($device->warranty_code)
+                                    <p class="text-xs text-slate-600">
+                                        Mã bảo hành: <a class="font-semibold text-blue-700" href="{{ route('warranty.form', ['identifier' => $device->warranty_code]) }}">{{ $device->warranty_code }}</a>
+                                    </p>
+                                @endif
+                            @endforeach
+                        </div>
+                    @endif
                     @if (in_array($order->status, ['completed', 'delivered'], true))
                         <div class="mt-1">
                             @if ($item->review)
@@ -77,6 +91,39 @@
                 Hàng được giữ đến {{ $reservationExpiresAt->format('d/m/Y H:i') }}. Nếu chưa thanh toán hoặc xác nhận đơn trước thời điểm này, đơn hàng sẽ tự động bị hủy và hàng được trả về kho.
             </p>
         @endif
+        @if ((float) $order->loyalty_discount_amount > 0)
+            <div class="summary-line text-emerald-700">
+                <span>Đổi điểm hội viên{{ $redeemedPoints > 0 ? ' ('.number_format($redeemedPoints, 0, ',', '.').' điểm)' : '' }}</span>
+                <strong>-{{ number_format($order->loyalty_discount_amount, 0, ',', '.') }} ₫</strong>
+            </div>
+        @endif
+        @auth
+            <div class="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-wider text-amber-700">Điểm hội viên</p>
+                    @if ($earnedPoints > 0)
+                        <p class="text-sm font-semibold text-slate-900 mt-1">
+                            Đã ghi nhận <span class="text-emerald-700">+{{ number_format($earnedPoints, 0, ',', '.') }} điểm</span> từ đơn hàng này.
+                        </p>
+                        @if ($earnedTransaction?->available_at?->isFuture())
+                            <p class="text-xs text-slate-600 mt-0.5">Điểm đang chờ xác nhận, sẽ khả dụng vào {{ $earnedTransaction->available_at->format('d/m/Y') }}.</p>
+                        @endif
+                    @elseif ($estimatedPoints > 0)
+                        <p class="text-sm font-semibold text-slate-900 mt-1">
+                            Dự kiến nhận <span class="text-amber-700">+{{ number_format($estimatedPoints, 0, ',', '.') }} điểm</span> khi đơn hàng hoàn thành.
+                        </p>
+                        <p class="text-xs text-slate-600 mt-0.5">Điểm sẽ ở trạng thái chờ {{ $loyaltyPendingDays }} ngày trước khi khả dụng để đổi giảm giá.</p>
+                    @elseif ($order->status === 'cancelled')
+                        <p class="text-sm text-slate-600 mt-1">Đơn hàng đã hủy nên không phát sinh điểm tích lũy.</p>
+                    @else
+                        <p class="text-sm text-slate-600 mt-1">Theo dõi hạng thành viên và lịch sử tích điểm của bạn.</p>
+                    @endif
+                </div>
+                <a href="{{ route('loyalty.show') }}" class="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 px-4 py-2 text-xs font-bold text-white transition">
+                    Xem điểm hội viên &rarr;
+                </a>
+            </div>
+        @endauth
         @if (in_array($order->payment_method, ['vnpay', 'paypal', 'momo'], true) && $order->payment_status !== 'paid' && $order->status === 'pending')
             <form action="{{ route('orders.payment.retry', $order->order_code) }}" method="POST">
                 @csrf

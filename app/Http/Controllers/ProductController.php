@@ -6,13 +6,21 @@ use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
 use App\Services\CustomerCollectionService;
+use App\Services\LoyaltyPointCalculator;
+use App\Services\LoyaltySettings;
+use App\Services\OrderLoyaltyService;
+use App\Services\ProductFilterService;
+use App\Services\WarrantyPolicyResolver;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class ProductController extends Controller
 {
     public function __construct(
-        protected CustomerCollectionService $collectionService
+        protected CustomerCollectionService $collectionService,
+        private readonly LoyaltyPointCalculator $loyaltyPointCalculator,
+        private readonly OrderLoyaltyService $orderLoyaltyService,
+        private readonly LoyaltySettings $loyaltySettings,
     ) {}
 
     /**
@@ -28,8 +36,7 @@ class ProductController extends Controller
         if ($categorySlug = $request->query('category')) {
             $category = Category::where('slug', $categorySlug)->first();
             if ($category) {
-                // If it's a parent category, include children IDs as well
-                $categoryIds = $category->children()->pluck('id')->push($category->id);
+                $categoryIds = app(ProductFilterService::class)->categoryAndDescendantIds((int) $category->id);
                 $query->whereIn('category_id', $categoryIds);
             }
         }
@@ -86,7 +93,7 @@ class ProductController extends Controller
     /**
      * Display the specified product detail page.
      */
-    public function show(Request $request, string $slug): View
+    public function show(Request $request, string $slug, WarrantyPolicyResolver $policyResolver): View
     {
         $product = Product::query()
             ->where('slug', $slug)
@@ -103,6 +110,7 @@ class ProductController extends Controller
                 'specifications.specification.group',
             ])
             ->firstOrFail();
+        $warrantyPolicy = $policyResolver->forProduct($product);
 
         $this->collectionService->recordRecentlyViewed($request, $product->id);
 
@@ -121,6 +129,38 @@ class ProductController extends Controller
             ->limit(4)
             ->get();
 
-        return view('products.show', compact('product', 'specificationsByGroup', 'relatedProducts'));
+        $variantIdsWithImages = $product->images
+            ->pluck('variant_id')
+            ->filter()
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->all();
+
+        $initialVariant = $product->variants->first(
+            fn ($v): bool => filled($v->color_name) && in_array((int) $v->id, $variantIdsWithImages, true)
+        )
+            ?? $product->variants->first(fn ($v): bool => in_array((int) $v->id, $variantIdsWithImages, true))
+            ?? $product->variants->first(fn ($v): bool => filled($v->color_name) || filled($v->ram) || filled($v->storage))
+            ?? $product->variants->first();
+
+        $initialPriceVnd = (int) round((float) ($initialVariant?->currentPrice() ?? $product->sale_price ?? $product->base_price));
+        $loyaltyMultiplierBasisPoints = $this->orderLoyaltyService->multiplierFor($request->user());
+        $loyaltyRules = $this->loyaltySettings->all();
+        $estimatedLoyaltyPoints = $this->loyaltyPointCalculator->earnedPoints(
+            $initialPriceVnd,
+            $loyaltyMultiplierBasisPoints,
+            $loyaltyRules['vnd_per_point'],
+        );
+
+        return view('products.show', compact(
+            'product',
+            'warrantyPolicy',
+            'initialVariant',
+            'specificationsByGroup',
+            'relatedProducts',
+            'estimatedLoyaltyPoints',
+            'loyaltyMultiplierBasisPoints',
+            'loyaltyRules',
+        ));
     }
 }

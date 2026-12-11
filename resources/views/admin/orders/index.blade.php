@@ -89,7 +89,10 @@
                             <td>{{ $order->paymentMethodLabel() }} / {{ $order->paymentStatusLabel() }}</td>
                             <td><span class="status-pill status-{{ $order->status }}">{{ str($order->status)->replace('_', ' ')->title() }}</span></td>
                             <td>{{ number_format($order->total_amount, 0, ',', '.') }} ₫</td>
-                            <td><a class="text-link" href="{{ route('admin.orders.show', $order->order_code) }}">Chi tiết</a></td>
+                            <td class="space-x-2">
+                                <a class="text-link" href="{{ route('admin.orders.show', $order->order_code) }}">Chi tiết</a>
+                                <a class="text-link" href="{{ route('admin.orders.edit', $order->order_code) }}">Sửa</a>
+                            </td>
                         </tr>
                     @empty
                         <tr><td colspan="8" class="table-empty">Chưa có đơn hàng.</td></tr>
@@ -128,7 +131,11 @@
                 });
             });
 
-            form.addEventListener('submit', (event) => {
+            form.addEventListener('submit', async (event) => {
+                if (form.dataset.confirmed === '1') {
+                    return;
+                }
+
                 if (!checkboxes.some((checkbox) => checkbox.checked)) {
                     event.preventDefault();
                     window.alert('Vui lòng chọn ít nhất một đơn hàng có thể xác nhận.');
@@ -136,8 +143,17 @@
                     return;
                 }
 
-                if (!window.confirm('Xác nhận các đơn hàng đã chọn?')) {
-                    event.preventDefault();
+                event.preventDefault();
+                const accepted = await window.adminConfirm({
+                    title: 'Xác nhận đơn hàng?',
+                    message: 'Xác nhận các đơn hàng đã chọn?',
+                    confirmText: 'Xác nhận',
+                    variant: 'primary',
+                });
+
+                if (accepted) {
+                    form.dataset.confirmed = '1';
+                    form.submit();
                 }
             });
         });

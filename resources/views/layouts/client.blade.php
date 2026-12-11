@@ -23,31 +23,101 @@
 </head>
 <body class="flex flex-col min-h-screen bg-white text-slate-800 antialiased selection:bg-blue-600 selection:text-white">
 
-    <!-- TOP ANNOUNCEMENT BAR (MATCHING MOCKUP: #0F172A) -->
-    <div class="bg-[#0F172A] text-slate-300 text-xs font-medium py-2 px-4 border-b border-slate-900">
-        <div class="max-w-7xl mx-auto flex items-center justify-between text-xs">
-            <div class="flex items-center gap-2">
-                <span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                <span>Giao hàng miễn phí cho đơn từ 2 triệu &bull; Đổi mới trong 30 ngày</span>
-            </div>
-            <a href="{{ route('shop.index') }}" class="text-white hover:text-blue-300 font-semibold transition-colors flex items-center gap-1">
-                <span>Khám phá ngay</span>
-                <span class="text-xs">&rarr;</span>
-            </a>
+    <!-- TOP ANNOUNCEMENT BAR (DYNAMIC FROM ADMIN OR FALLBACK) -->
+    @php
+        $resolveTopBarTheme = static function ($tb): array {
+            if (! empty($tb->bg_color) || ! empty($tb->text_color)) {
+                return [
+                    'class' => 'border-black/10',
+                    'bg' => $tb->bg_color ?: '#0F172A',
+                    'text' => $tb->text_color ?: '#F8FAFC',
+                ];
+            }
+
+            return match ($tb->theme_preset) {
+                'crimson' => ['class' => 'bg-gradient-to-r from-rose-700 via-red-600 to-rose-700 text-white border-rose-800', 'bg' => '', 'text' => ''],
+                'ocean' => ['class' => 'bg-gradient-to-r from-blue-700 via-indigo-700 to-blue-800 text-white border-blue-900', 'bg' => '', 'text' => ''],
+                'amber' => ['class' => 'bg-amber-400 text-slate-950 border-amber-500', 'bg' => '', 'text' => ''],
+                'violet' => ['class' => 'bg-gradient-to-r from-violet-700 via-purple-700 to-indigo-700 text-white border-violet-900', 'bg' => '', 'text' => ''],
+                'dark' => ['class' => 'bg-slate-950 text-slate-100 border-slate-800', 'bg' => '', 'text' => ''],
+                default => ['class' => 'bg-[#0F172A] text-slate-300 border-slate-900', 'bg' => '', 'text' => ''],
+            };
+        };
+
+        $topBarList = ($topBarBanners ?? collect())->values();
+        $firstTopBar = $topBarList->first();
+        $firstTopTheme = $firstTopBar ? $resolveTopBarTheme($firstTopBar) : ['class' => 'bg-[#0F172A] text-slate-300 border-slate-900', 'bg' => '', 'text' => ''];
+        $topBarStyle = ($firstTopTheme['bg'] !== '' || $firstTopTheme['text'] !== '')
+            ? 'background-color: '.e($firstTopTheme['bg']).'; color: '.e($firstTopTheme['text']).';'
+            : '';
+        $topBarClass = $firstTopTheme['class'];
+    @endphp
+    <div id="top-promo-bar"
+         class="{{ $topBarClass }} text-xs sm:text-[13px] font-medium py-2 px-4 border-b transition-all duration-300"
+         @if($topBarStyle !== '') style="{{ $topBarStyle }}" @endif>
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+            @if($topBarList->isNotEmpty())
+                <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                    @foreach($topBarList as $idx => $tb)
+                        @php $tbTheme = $resolveTopBarTheme($tb); @endphp
+                        <div class="top-bar-item {{ $idx === 0 ? 'flex' : 'hidden' }} items-center gap-2 min-w-0 w-full justify-between"
+                             data-top-bar-idx="{{ $idx }}"
+                             data-bar-class="{{ $tbTheme['class'] }}"
+                             data-bar-bg="{{ $tbTheme['bg'] }}"
+                             data-bar-text="{{ $tbTheme['text'] }}"
+                             data-banner-impression="{{ $tb->id }}">
+                            <div class="flex items-center gap-2 min-w-0">
+                                @if(! empty($tb->badge_text))
+                                    <span class="px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-extrabold uppercase tracking-wider shrink-0">
+                                        {{ $tb->badge_text }}
+                                    </span>
+                                @else
+                                    <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+                                @endif
+                                <span class="truncate">{{ $tb->title }}</span>
+                            </div>
+
+                            @if(! empty($tb->link_url))
+                                <a href="{{ route('banners.go', $tb) }}"
+                                   @if($tb->open_in_new_tab) target="_blank" rel="noopener noreferrer" @endif
+                                   class="font-bold hover:underline flex items-center gap-1 shrink-0 whitespace-nowrap">
+                                    <span>{{ $tb->cta_text ?: 'Xem ngay' }}</span>
+                                    <span class="text-sm">&rarr;</span>
+                                </a>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+                <button type="button"
+                        onclick="document.getElementById('top-promo-bar').classList.add('hidden'); sessionStorage.setItem('dnd_topbar_closed', '1');"
+                        class="text-current/70 hover:text-current p-1 shrink-0 cursor-pointer"
+                        aria-label="Đóng thanh thông báo">
+                    <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+            @else
+                <div class="flex items-center gap-2.5">
+                    <span class="inline-block w-2 h-2 rounded-full bg-emerald-400"></span>
+                    <span>Giao hàng miễn phí cho đơn từ 2 triệu &bull; Đổi mới trong 30 ngày</span>
+                </div>
+                <a href="{{ route('shop.index') }}" class="text-white hover:text-blue-300 font-semibold transition-colors flex items-center gap-1.5">
+                    <span>Khám phá ngay</span>
+                    <span class="text-sm">&rarr;</span>
+                </a>
+            @endif
         </div>
     </div>
 
     <!-- MAIN NAVBAR -->
     <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-16 gap-4">
+            <div class="flex items-center justify-between h-20 gap-4 sm:gap-6">
 
                 <!-- Logo D&D. -->
                 <a href="{{ route('home') }}" class="flex items-center gap-1 shrink-0 group">
-                    <span class="text-2xl font-black tracking-tight text-slate-900 group-hover:text-blue-600 transition-colors">D&D<span class="text-blue-600 font-extrabold text-3xl leading-none">.</span></span>
+                    <span class="text-3xl sm:text-[34px] font-black tracking-tight text-slate-900 group-hover:text-blue-600 transition-colors leading-none">D&D<span class="text-blue-600 font-extrabold text-4xl leading-none">.</span></span>
                 </a>
 
-                <div class="flex-1 max-w-xl relative" id="autocomplete-wrapper">
+                <div class="flex-1 max-w-2xl relative" id="autocomplete-wrapper">
                     <form action="{{ route('shop.index') }}" method="GET" class="relative">
                         <div class="relative flex items-center">
                                 <input
@@ -57,21 +127,21 @@
                                     value="{{ request('q') }}"
                                     placeholder="Bạn đang tìm thiết bị nào?"
                                     autocomplete="off"
-                                    class="w-full pl-4 pr-16 py-2 text-sm bg-slate-100 hover:bg-slate-100/90 focus:bg-white text-slate-900
+                                    class="w-full pl-5 pr-20 py-3 text-sm sm:text-[15px] bg-slate-100 hover:bg-slate-100/90 focus:bg-white text-slate-900
                                     rounded-full border border-transparent focus:border-slate-300 focus:outline-hidden focus:ring-2
                                     focus:ring-blue-500/10 transition-all placeholder:text-slate-400"
                                 >
 
                                 <!-- Nút xoá chữ -->
-                                <button type="button" id="clear-search-btn" class="hidden absolute right-10 text-slate-400
-                                hover:text-slate-600 text-xs">
+                                <button type="button" id="clear-search-btn" class="hidden absolute right-12 text-slate-400
+                                hover:text-slate-600 text-sm p-1">
                                     <i class="fa-solid fa-circle-xmark"></i>
                                 </button>
 
                                 <!-- Nút kính lúp có thể click để tìm kiếm -->
-                                <button type="submit" class="absolute right-3 text-slate-400 hover:text-blue-600 transition-colors p-1 flex
+                                <button type="submit" class="absolute right-3.5 text-slate-400 hover:text-blue-600 transition-colors p-1.5 flex
                                 items-center justify-center cursor-pointer">
-                                    <i class="fa-solid fa-magnifying-glass text-sm"></i>
+                                    <i class="fa-solid fa-magnifying-glass text-base"></i>
                                 </button>
                             </div>
                     </form>
@@ -92,17 +162,120 @@
                 </div>
 
                 <!-- Navigation Links & Actions matching screenshot: Tư vấn | Tài khoản | Giỏ hàng -->
-                <nav class="flex items-center gap-1.5 sm:gap-3 shrink-0">
+                <nav class="flex items-center gap-2 sm:gap-3.5 shrink-0">
                     <!-- Tư vấn Button -->
                     <button 
                         type="button" 
                         onclick="window.SmartTechAI && window.SmartTechAI.openChat()" 
-                        class="px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-blue-600 rounded-full hover:bg-slate-100 transition-colors flex items-center gap-1.5 cursor-pointer"
+                        class="px-3.5 py-2 text-sm font-semibold text-slate-700 hover:text-blue-600 rounded-full hover:bg-slate-100 transition-colors flex items-center gap-2 cursor-pointer"
                         title="Tư vấn AI & CSKH"
                     >
-                        <i class="fa-solid fa-headset text-slate-500"></i>
+                        <i class="fa-solid fa-headset text-slate-500 text-base"></i>
                         <span class="hidden sm:inline">Tư vấn</span>
                     </button>
+
+                    @auth
+                        <!-- Notification Bell Popover -->
+                        @php
+                            $unreadNotifCount = (int) ($headerUnreadNotificationsCount ?? 0);
+                            $recentNotifs = $headerRecentNotifications ?? collect();
+                        @endphp
+                        <div class="relative" id="notif-menu-wrapper">
+                            <button
+                                type="button"
+                                id="notif-menu-btn"
+                                onclick="toggleNotifDropdown()"
+                                class="relative w-10 h-10 rounded-full hover:bg-slate-100 text-slate-600 hover:text-blue-600 transition-colors flex items-center justify-center cursor-pointer"
+                                title="Thông báo"
+                                aria-label="Thông báo"
+                            >
+                                <i class="{{ $unreadNotifCount > 0 ? 'fa-solid fa-bell text-slate-800' : 'fa-regular fa-bell' }} text-lg"></i>
+                                <span id="header-notif-badge"
+                                      class="{{ $unreadNotifCount > 0 ? '' : 'hidden' }} absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-extrabold leading-none flex items-center justify-center ring-2 ring-white tabular-nums">
+                                    {{ $unreadNotifCount > 99 ? '99+' : $unreadNotifCount }}
+                                </span>
+                            </button>
+
+                            <div id="notif-dropdown"
+                                 class="hidden absolute right-0 top-full mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200/80 z-50 overflow-hidden">
+                                <div class="px-4 py-3 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-sm font-extrabold text-slate-900">Thông báo</span>
+                                        <span id="header-notif-subtitle"
+                                              class="{{ $unreadNotifCount > 0 ? '' : 'hidden' }} px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">
+                                            {{ $unreadNotifCount }} chưa đọc
+                                        </span>
+                                    </div>
+                                    <button type="button"
+                                            id="header-notif-read-all-btn"
+                                            onclick="markAllHeaderNotifsRead()"
+                                            class="{{ $unreadNotifCount > 0 ? '' : 'hidden' }} text-[11px] font-semibold text-blue-600 hover:text-blue-800 hover:underline cursor-pointer">
+                                        Đọc tất cả
+                                    </button>
+                                </div>
+
+                                <div id="header-notif-list" class="max-h-96 overflow-y-auto divide-y divide-slate-100">
+                                    @forelse($recentNotifs as $notif)
+                                        @php
+                                            $data = is_array($notif->data) ? $notif->data : [];
+                                            $isUnread = $notif->read_at === null;
+                                            $notifType = (string) ($data['type'] ?? '');
+                                            $targetUrl = (string) ($data['url'] ?? (isset($data['reminder_type']) ? route('service-requests.create') : route('notifications.index')));
+                                            $iconBg = $notifType === 'trade_in'
+                                                ? 'bg-blue-100 text-blue-600'
+                                                : (isset($data['reminder_type']) ? 'bg-amber-100 text-amber-600' : 'bg-slate-100 text-slate-600');
+                                            $iconClass = $notifType === 'trade_in'
+                                                ? 'fa-solid fa-arrows-rotate'
+                                                : (isset($data['reminder_type']) ? 'fa-solid fa-screwdriver-wrench' : 'fa-regular fa-bell');
+                                        @endphp
+                                        <a href="{{ $targetUrl }}"
+                                           data-notif-id="{{ $notif->id }}"
+                                           data-notif-unread="{{ $isUnread ? '1' : '0' }}"
+                                           onclick="return handleHeaderNotifClick(event, this)"
+                                           class="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 transition-colors {{ $isUnread ? 'bg-blue-50/50' : '' }}">
+                                            <span class="w-9 h-9 rounded-full {{ $iconBg }} flex items-center justify-center shrink-0 mt-0.5">
+                                                <i class="{{ $iconClass }} text-xs"></i>
+                                            </span>
+                                            <div class="flex-1 min-w-0">
+                                                <p class="text-xs {{ $isUnread ? 'font-bold text-slate-900' : 'font-semibold text-slate-700' }} leading-snug">
+                                                    {{ $data['title'] ?? 'Thông báo mới' }}
+                                                </p>
+                                                @if(!empty($data['message']))
+                                                    <p class="text-[11px] text-slate-600 mt-0.5 line-clamp-2 leading-relaxed">
+                                                        {{ $data['message'] }}
+                                                    </p>
+                                                @endif
+                                                <p class="text-[10px] {{ $isUnread ? 'text-blue-600 font-semibold' : 'text-slate-400' }} mt-1">
+                                                    {{ $notif->created_at?->diffForHumans() }}
+                                                </p>
+                                            </div>
+                                            <span data-notif-dot
+                                                  class="{{ $isUnread ? '' : 'hidden' }} w-2.5 h-2.5 rounded-full bg-blue-600 shrink-0 mt-2"></span>
+                                        </a>
+                                    @empty
+                                        <div class="px-4 py-10 text-center space-y-2">
+                                            <span class="w-11 h-11 rounded-full bg-slate-100 text-slate-400 inline-flex items-center justify-center">
+                                                <i class="fa-regular fa-bell-slash text-base"></i>
+                                            </span>
+                                            <p class="text-xs font-semibold text-slate-600">Bạn chưa có thông báo nào</p>
+                                            <p class="text-[11px] text-slate-400">Thông báo đơn hàng, thu cũ đổi mới và nhắc lịch bảo trì sẽ hiện tại đây.</p>
+                                        </div>
+                                    @endforelse
+                                </div>
+
+                                <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs">
+                                    <a href="{{ route('maintenance-notification-preferences.edit') }}"
+                                       class="text-[11px] text-slate-500 hover:text-slate-800 font-medium">
+                                        <i class="fa-solid fa-sliders mr-1"></i>Cài đặt
+                                    </a>
+                                    <a href="{{ route('notifications.index') }}"
+                                       class="text-xs font-bold text-blue-600 hover:text-blue-800">
+                                        Xem tất cả thông báo →
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    @endauth
 
                     <!-- Tài khoản Dropdown Menu -->
                     <div class="relative" id="user-menu-wrapper">
@@ -111,10 +284,10 @@
                                 type="button"
                                 id="user-menu-btn"
                                 onclick="toggleUserDropdown()" 
-                                class="px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-blue-600 rounded-full hover:bg-slate-100 transition-colors flex items-center gap-1.5 cursor-pointer"
+                                class="px-3.5 py-2 text-sm font-semibold text-slate-700 hover:text-blue-600 rounded-full hover:bg-slate-100 transition-colors flex items-center gap-2 cursor-pointer"
                                 title="Tài khoản"
                             >
-                                <i class="fa-regular fa-user text-slate-500"></i>
+                                <i class="fa-regular fa-user text-slate-500 text-base"></i>
                                 <span class="hidden sm:inline">Tài khoản</span>
                             </button>
 
@@ -136,23 +309,31 @@
                                     <i class="fa-solid fa-shield-halved text-slate-400 w-4"></i>
                                     <span>Tra cứu bảo hành</span>
                                 </a>
+                                <a href="{{ route('service-requests.track.form') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-colors">
+                                    <i class="fa-solid fa-screwdriver-wrench text-slate-400 w-4"></i>
+                                    <span>Tra cứu phiếu dịch vụ</span>
+                                </a>
+                                <a href="{{ route('service-requests.create') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-colors">
+                                    <i class="fa-solid fa-calendar-plus text-slate-400 w-4"></i>
+                                    <span>Đặt lịch dịch vụ</span>
+                                </a>
                             </div>
                         @else
                             <button
                                 type="button"
                                 id="user-menu-btn"
                                 onclick="toggleUserDropdown()"
-                                class="px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-blue-600 rounded-lg hover:bg-slate-100 transition-colors flex items-center gap-1.5 cursor-pointer"
+                                class="px-3.5 py-2 text-sm font-semibold text-slate-700 hover:text-blue-600 rounded-lg hover:bg-slate-100 transition-colors flex items-center gap-2 cursor-pointer"
                             >
                                 @if(Auth::user()->avatar)
-                                    <img src="{{ str_starts_with(Auth::user()->avatar, 'http') ? Auth::user()->avatar : asset('storage/' . Auth::user()->avatar) }}" alt="{{ Auth::user()->name }}" class="w-5 h-5 rounded-full object-cover">
+                                    <img src="{{ str_starts_with(Auth::user()->avatar, 'http') ? Auth::user()->avatar : asset('storage/' . Auth::user()->avatar) }}" alt="{{ Auth::user()->name }}" class="w-6 h-6 rounded-full object-cover">
                                 @else
-                                    <div class="w-5 h-5 rounded-full bg-blue-600 text-white text-[10px] font-bold flex items-center justify-center uppercase">
+                                    <div class="w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center uppercase">
                                         {{ mb_substr(Auth::user()->name, 0, 1) }}
                                     </div>
                                 @endif
-                                <span class="max-w-[100px] truncate">{{ Auth::user()->name }}</span>
-                                <i class="fa-solid fa-chevron-down text-[9px] text-slate-400"></i>
+                                <span class="max-w-[120px] truncate">{{ Auth::user()->name }}</span>
+                                <i class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i>
                             </button>
 
                             <div id="user-dropdown" class="hidden absolute right-0 top-full mt-2 w-56 bg-white rounded-2xl shadow-xl border border-slate-100 p-2 z-50 text-xs">
@@ -173,13 +354,33 @@
                                     <i class="fa-solid fa-id-card text-blue-600 w-4"></i>
                                     <span>Hồ sơ & Địa chỉ</span>
                                 </a>
+                                <a href="{{ route('maintenance-notification-preferences.edit') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
+                                    <i class="fa-solid fa-sliders text-slate-500 w-4"></i>
+                                    <span>Cài đặt nhắc lịch</span>
+                                </a>
                                 <a href="{{ route('orders.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
                                     <i class="fa-solid fa-truck-fast text-emerald-600 w-4"></i>
                                     <span>Đơn hàng của tôi</span>
                                 </a>
+                                <a href="{{ route('loyalty.show') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
+                                    <i class="fa-solid fa-star text-amber-500 w-4"></i>
+                                    <span>Hội viên tích điểm</span>
+                                </a>
+                                <a href="{{ route('customer.trade-in.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
+                                    <i class="fa-solid fa-arrows-rotate text-blue-600 w-4"></i>
+                                    <span>Phiếu Thu cũ đổi mới</span>
+                                </a>
                                 <a href="{{ route('warranty.form') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
                                     <i class="fa-solid fa-shield-halved text-amber-500 w-4"></i>
                                     <span>Tra cứu bảo hành</span>
+                                </a>
+                                <a href="{{ route('service-requests.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
+                                    <i class="fa-solid fa-screwdriver-wrench text-blue-600 w-4"></i>
+                                    <span>Phiếu bảo trì &amp; sửa chữa</span>
+                                </a>
+                                <a href="{{ route('service-requests.create') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
+                                    <i class="fa-solid fa-calendar-plus text-emerald-600 w-4"></i>
+                                    <span>Đặt lịch dịch vụ</span>
                                 </a>
                                 @if(Auth::user()->isAdmin() || Auth::user()->isStaff())
                                     <div class="my-1 border-t border-slate-100"></div>
@@ -201,10 +402,10 @@
                     </div>
 
                     <!-- Giỏ hàng Button with live badge -->
-                    <a href="{{ route('cart.index') }}" class="px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-blue-600 rounded-full hover:bg-slate-100 transition-colors flex items-center gap-1.5 relative" title="Giỏ hàng">
-                        <i class="fa-solid fa-cart-shopping text-slate-500"></i>
+                    <a href="{{ route('cart.index') }}" class="px-3.5 py-2 text-sm font-semibold text-slate-700 hover:text-blue-600 rounded-full hover:bg-slate-100 transition-colors flex items-center gap-2 relative" title="Giỏ hàng">
+                        <i class="fa-solid fa-cart-shopping text-slate-500 text-base"></i>
                         <span class="hidden sm:inline">Giỏ hàng</span>
-                        <span class="min-w-[18px] h-[18px] px-1 bg-blue-600 text-[10px] font-bold text-white rounded-full flex items-center justify-center ml-0.5" data-cart-count>{{ $cartCount ?? 0 }}</span>
+                        <span class="min-w-[20px] h-[20px] px-1.5 bg-blue-600 text-[11px] font-bold text-white rounded-full flex items-center justify-center ml-0.5 tabular-nums" data-cart-count>{{ $cartCount ?? 0 }}</span>
                     </a>
                 </nav>
             </div>
@@ -212,9 +413,9 @@
 
         <!-- SECONDARY CATEGORY BAR (QUICK FILTERS) matching screenshot:
              Máy tính xách tay | Điện thoại | Máy tính bảng | Màn hình | Phụ kiện || Ưu đãi hôm nay | Góc công nghệ ↗ -->
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-slate-100 py-2.5">
-            <div class="flex items-center justify-between overflow-x-auto scrollbar-none text-xs font-medium text-slate-600 gap-6 whitespace-nowrap">
-                <div class="flex items-center gap-6">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-slate-100 py-3">
+            <div class="flex items-center justify-between overflow-x-auto scrollbar-none text-[13px] xl:text-sm font-medium text-slate-600 gap-4 xl:gap-7 whitespace-nowrap">
+                <div class="flex items-center gap-4 lg:gap-5 xl:gap-7">
                     <a href="{{ route('shop.index', ['category' => 'laptop']) }}" class="hover:text-blue-600 transition-colors flex items-center gap-1.5 {{ request('category') === 'laptop' ? 'text-blue-600 font-bold' : '' }}">
                         <span>Máy tính xách tay</span>
                     </a>
@@ -232,21 +433,24 @@
                     </a>
                 </div>
 
-                <div class="flex items-center gap-5 text-slate-500 pl-4 border-l border-slate-200">
+                <div class="flex items-center gap-3.5 lg:gap-4 xl:gap-6 text-slate-600 pl-3.5 xl:pl-5 border-l border-slate-200">
                     <a href="{{ route('shop.index', ['sort' => 'sale']) }}" class="hover:text-blue-600 font-semibold transition-colors flex items-center gap-1">
                         <span>Ưu đãi hôm nay</span>
                     </a>
-                    <a href="{{ route('tech-corner.index') }}" class="hover:text-blue-600 font-semibold transition-colors flex items-center gap-0.5 {{ request()->routeIs('tech-corner.*') ? 'text-blue-600 font-bold' : 'text-slate-500' }}">
-                        <span>Góc công nghệ</span>
-                        <span class="text-[10px]">↗</span>
+                    <a href="{{ route('trade-in.index') }}" class="hover:text-blue-600 font-semibold transition-colors flex items-center gap-1 {{ request()->routeIs('trade-in.*') ? 'text-blue-600 font-bold' : 'text-slate-600' }}">
+                        <span>Thu cũ đổi mới</span>
                     </a>
-                    <a href="{{ route('compare.index') }}" class="hover:text-blue-600 transition-colors flex items-center gap-1 text-[11px] text-slate-400">
-                        <i class="fa-solid fa-scale-balanced text-[10px]"></i>
+                    <a href="{{ route('tech-corner.index') }}" class="hover:text-blue-600 font-semibold transition-colors flex items-center gap-1 {{ request()->routeIs('tech-corner.*') ? 'text-blue-600 font-bold' : 'text-slate-600' }}">
+                        <span>Góc công nghệ</span>
+                        <span class="text-xs">&nearr;</span>
+                    </a>
+                    <a href="{{ route('compare.index') }}" class="hover:text-blue-600 transition-colors flex items-center gap-1.5 text-xs xl:text-[13px] text-slate-600">
+                        <i class="fa-solid fa-scale-balanced text-xs text-slate-500"></i>
                         <span>So sánh</span>
                     </a>
-                    <button type="button" onclick="window.openWishlistDrawer && window.openWishlistDrawer()" class="hover:text-red-500 transition-colors flex items-center gap-1 text-[11px] {{ ($wishlistCount ?? 0) > 0 ? 'text-red-500 font-semibold' : 'text-slate-400' }} cursor-pointer" title="Bộ sưu tập yêu thích & đã xem">
-                        <i id="wishlist-header-icon" class="{{ ($wishlistCount ?? 0) > 0 ? 'fa-solid fa-heart text-red-500' : 'fa-regular fa-heart' }} text-[10px]"></i>
-                        <span id="wishlist-badge" class="{{ ($wishlistCount ?? 0) > 0 ? '' : 'hidden' }} px-1 bg-red-500 text-[8px] font-bold text-white rounded-full">{{ ($wishlistCount ?? 0) > 0 ? $wishlistCount : '' }}</span>
+                    <button type="button" onclick="window.openWishlistDrawer && window.openWishlistDrawer()" class="px-2.5 py-1.5 rounded-full hover:bg-rose-50 hover:text-red-500 transition-colors flex items-center gap-1.5 text-xs xl:text-[13px] {{ ($wishlistCount ?? 0) > 0 ? 'text-red-500 font-semibold' : 'text-slate-600' }} cursor-pointer" title="Bộ sưu tập yêu thích & đã xem">
+                        <i id="wishlist-header-icon" class="{{ ($wishlistCount ?? 0) > 0 ? 'fa-solid fa-heart text-red-500' : 'fa-regular fa-heart' }} text-xl leading-none"></i>
+                        <span id="wishlist-badge" class="{{ ($wishlistCount ?? 0) > 0 ? '' : 'hidden' }} px-1.5 py-0.5 bg-red-500 text-[11px] leading-none font-bold text-white rounded-full tabular-nums">{{ ($wishlistCount ?? 0) > 0 ? $wishlistCount : '' }}</span>
                     </button>
                 </div>
             </div>
@@ -267,46 +471,51 @@
                     <div class="flex items-center gap-1">
                         <span class="text-2xl font-black tracking-tight text-slate-900">D&D<span class="text-blue-600 font-extrabold text-3xl leading-none">.</span></span>
                     </div>
-                    <p class="text-xs text-slate-500 leading-relaxed font-medium">
+                    <p class="text-xs text-slate-600 leading-relaxed font-medium">
                         Tinh chọn công nghệ.<br>Trọn vẹn trải nghiệm.
                     </p>
-                    <p class="text-xs text-slate-400">
-                        Cùng bạn chọn đúng điều mình cần.
+                    <p class="text-xs text-slate-500">
+                        Cùng bạn chọn đúng thiết bị mình cần.
                     </p>
                 </div>
 
                 <!-- Column: Khám phá D&D -->
                 <div>
-                    <h4 class="text-slate-900 text-xs font-bold tracking-wider mb-4">Khám phá D&D</h4>
-                    <ul class="space-y-2.5 text-xs text-slate-500">
-                        <li><a href="{{ route('shop.index') }}" class="hover:text-blue-600 transition-colors">Về chúng tôi</a></li>
+                    <h4 class="text-slate-900 text-xs font-bold uppercase tracking-wider mb-4">Khám phá D&D</h4>
+                    <ul class="space-y-2.5 text-xs text-slate-600">
+                        <li><a href="{{ route('shop.index') }}" class="hover:text-blue-600 transition-colors">Cửa hàng thiết bị</a></li>
+                        <li><a href="{{ route('shop.index', ['sort' => 'sale']) }}" class="hover:text-blue-600 transition-colors">Ưu đãi hôm nay</a></li>
                         <li><a href="{{ route('tech-corner.index') }}" class="hover:text-blue-600 transition-colors">Góc công nghệ</a></li>
-                        <li><a href="{{ route('shop.index') }}" class="hover:text-blue-600 transition-colors">Hệ thống cửa hàng</a></li>
-                        <li><a href="{{ route('shop.index') }}" class="hover:text-blue-600 transition-colors">Cơ hội nghề nghiệp</a></li>
+                        <li><a href="{{ route('compare.index') }}" class="hover:text-blue-600 transition-colors">So sánh đối chiếu</a></li>
                     </ul>
                 </div>
 
                 <!-- Column: Hỗ trợ khách hàng -->
                 <div>
-                    <h4 class="text-slate-900 text-xs font-bold tracking-wider mb-4">Hỗ trợ khách hàng</h4>
-                    <ul class="space-y-2.5 text-xs text-slate-500">
-                        <li><a href="{{ route('orders.track.form') }}" class="hover:text-blue-600 transition-colors">Hướng dẫn mua hàng</a></li>
-                        <li><a href="{{ route('orders.track.form') }}" class="hover:text-blue-600 transition-colors">Giao hàng &amp; thanh toán</a></li>
+                    <h4 class="text-slate-900 text-xs font-bold uppercase tracking-wider mb-4">Hỗ trợ khách hàng</h4>
+                    <ul class="space-y-2.5 text-xs text-slate-600">
+                        <li><a href="{{ route('orders.track.form') }}" class="hover:text-blue-600 transition-colors">Tra cứu đơn hàng</a></li>
                         <li><a href="{{ route('warranty.form') }}" class="hover:text-blue-600 transition-colors">Đổi trả &amp; bảo hành</a></li>
-                        <li><a href="{{ route('warranty.form') }}" class="hover:text-blue-600 transition-colors">Chính sách bảo mật</a></li>
+                        <li><a href="{{ auth()->check() ? route('loyalty.show') : route('login') }}" class="hover:text-blue-600 transition-colors">Hội viên tích điểm</a></li>
+                        <li><a href="{{ route('trade-in.index') }}" class="hover:text-blue-600 transition-colors">Thu cũ đổi mới</a></li>
+                        <li>
+                            <button type="button" onclick="window.SmartTechAI && window.SmartTechAI.openChat()" class="hover:text-blue-600 transition-colors cursor-pointer text-left">
+                                Trợ lý tư vấn cấu hình
+                            </button>
+                        </li>
                     </ul>
                 </div>
 
                 <!-- Column: Luôn ở đây vì bạn -->
                 <div>
-                    <h4 class="text-slate-900 text-xs font-bold tracking-wider mb-4">Luôn ở đây vì bạn</h4>
-                    <ul class="space-y-2 text-xs text-slate-500">
-                        <li>Tư vấn: <span class="font-bold text-slate-800">1800 0000</span></li>
-                        <li>Hỗ trợ: <span class="font-bold text-slate-800">1800 0001</span></li>
-                        <li class="text-slate-400">8:00 - 21:00, mỗi ngày</li>
+                    <h4 class="text-slate-900 text-xs font-bold uppercase tracking-wider mb-4">Luôn ở đây vì bạn</h4>
+                    <ul class="space-y-2 text-xs text-slate-600">
+                        <li>Tư vấn: <span class="font-bold text-slate-900 tabular-nums">1800 0000</span></li>
+                        <li>Hỗ trợ: <span class="font-bold text-slate-900 tabular-nums">1800 0001</span></li>
+                        <li class="text-slate-500">08:00 - 21:00, mỗi ngày</li>
                         <li class="pt-1">
                             <button type="button" onclick="window.SmartTechAI && window.SmartTechAI.openChat()" class="text-xs text-blue-600 hover:text-blue-700 font-semibold flex items-center gap-1 cursor-pointer">
-                                <span>Kết nối với D&D</span>
+                                <span>Kết nối với D&amp;D</span>
                                 <span>&nearr;</span>
                             </button>
                         </li>
@@ -315,10 +524,10 @@
             </div>
 
             <!-- Bottom Bar with Copyright & Payment Methods -->
-            <div class="border-t border-slate-100 mt-12 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-4">
-                <div>&copy; 2026 D&D Studio. Công nghệ cho cuộc sống hiện đại.</div>
-                <div class="flex items-center gap-6 text-[11px] text-slate-400">
-                    <span class="flex items-center gap-1"><i class="fa-solid fa-lock text-slate-300"></i> Thanh toán an toàn</span>
+            <div class="border-t border-slate-200/80 mt-12 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
+                <div>&copy; 2026 D&amp;D Studio. Công nghệ cho cuộc sống hiện đại.</div>
+                <div class="flex items-center gap-6 text-[11px] text-slate-500">
+                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-lock text-slate-400"></i> Thanh toán an toàn</span>
                     <span>Thẻ ngân hàng</span>
                     <span>Chuyển khoản</span>
                 </div>
@@ -526,6 +735,7 @@
                 return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m];
             });
         }
+        window.escapeHtml = escapeDrawerHtml;
 
         function updateWishlistCountUI(count) {
             const safeCount = Math.max(0, parseInt(count, 10) || 0);
@@ -542,8 +752,8 @@
             }
             if (headerIcon) {
                 headerIcon.className = safeCount > 0
-                    ? 'fa-solid fa-heart text-red-500 text-[10px]'
-                    : 'fa-regular fa-heart text-[10px]';
+                    ? 'fa-solid fa-heart text-red-500 text-xl leading-none'
+                    : 'fa-regular fa-heart text-xl leading-none';
             }
         }
 
@@ -947,17 +1157,130 @@
         // Toggle User Account Dropdown
         function toggleUserDropdown() {
             const dropdown = document.getElementById('user-dropdown');
+            const notifDropdown = document.getElementById('notif-dropdown');
+            if (notifDropdown) {
+                notifDropdown.classList.add('hidden');
+            }
             if (dropdown) {
                 dropdown.classList.toggle('hidden');
             }
         }
 
-        // Close user dropdown when clicking outside
+        function toggleNotifDropdown() {
+            const notifDropdown = document.getElementById('notif-dropdown');
+            const userDropdown = document.getElementById('user-dropdown');
+            if (userDropdown) {
+                userDropdown.classList.add('hidden');
+            }
+            if (notifDropdown) {
+                notifDropdown.classList.toggle('hidden');
+            }
+        }
+
+        function updateHeaderNotifBadge(count) {
+            const badge = document.getElementById('header-notif-badge');
+            const subtitle = document.getElementById('header-notif-subtitle');
+            const readAllBtn = document.getElementById('header-notif-read-all-btn');
+            const num = Math.max(0, Number(count || 0));
+
+            if (badge) {
+                if (num > 0) {
+                    badge.textContent = num > 99 ? '99+' : String(num);
+                    badge.classList.remove('hidden');
+                } else {
+                    badge.classList.add('hidden');
+                }
+            }
+            if (subtitle) {
+                if (num > 0) {
+                    subtitle.textContent = `${num} chưa đọc`;
+                    subtitle.classList.remove('hidden');
+                } else {
+                    subtitle.classList.add('hidden');
+                }
+            }
+            if (readAllBtn) {
+                readAllBtn.classList.toggle('hidden', num <= 0);
+            }
+        }
+
+        function handleHeaderNotifClick(event, anchor) {
+            const isUnread = anchor.getAttribute('data-notif-unread') === '1';
+            const notifId = anchor.getAttribute('data-notif-id');
+            const href = anchor.getAttribute('href');
+
+            if (!isUnread || !notifId) {
+                return true;
+            }
+
+            event.preventDefault();
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            fetch(`/notifications/${encodeURIComponent(notifId)}/read`, {
+                method: 'PATCH',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                },
+            })
+                .then(res => res.ok ? res.json() : null)
+                .then(data => {
+                    anchor.setAttribute('data-notif-unread', '0');
+                    anchor.classList.remove('bg-blue-50/50');
+                    anchor.querySelector('[data-notif-dot]')?.classList.add('hidden');
+                    if (data && typeof data.unread_count !== 'undefined') {
+                        updateHeaderNotifBadge(data.unread_count);
+                    }
+                })
+                .catch(() => {})
+                .finally(() => {
+                    if (href) {
+                        window.location.href = href;
+                    }
+                });
+
+            return false;
+        }
+
+        function markAllHeaderNotifsRead() {
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            fetch('/notifications/read-all', {
+                method: 'PATCH',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                },
+            })
+                .then(res => res.ok ? res.json() : null)
+                .then(() => {
+                    updateHeaderNotifBadge(0);
+                    document.querySelectorAll('#header-notif-list [data-notif-unread="1"]').forEach(el => {
+                        el.setAttribute('data-notif-unread', '0');
+                        el.classList.remove('bg-blue-50/50');
+                        el.querySelector('[data-notif-dot]')?.classList.add('hidden');
+                    });
+                })
+                .catch(() => {});
+        }
+
+        // Close user & notification dropdowns when clicking outside or pressing Escape
         document.addEventListener('click', function(e) {
             const wrapper = document.getElementById('user-menu-wrapper');
             const dropdown = document.getElementById('user-dropdown');
             if (wrapper && dropdown && !wrapper.contains(e.target)) {
                 dropdown.classList.add('hidden');
+            }
+
+            const notifWrapper = document.getElementById('notif-menu-wrapper');
+            const notifDropdown = document.getElementById('notif-dropdown');
+            if (notifWrapper && notifDropdown && !notifWrapper.contains(e.target)) {
+                notifDropdown.classList.add('hidden');
+            }
+        });
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                document.getElementById('user-dropdown')?.classList.add('hidden');
+                document.getElementById('notif-dropdown')?.classList.add('hidden');
             }
         });
 
@@ -1008,7 +1331,7 @@
             toast.className = `flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-xl text-xs font-semibold text-white transition-all transform duration-300 translate-y-2 opacity-0 ${isSuccess ? 'bg-zinc-900 border border-zinc-700' : 'bg-rose-600 border border-rose-500'}`;
             toast.innerHTML = `
                 <i class="fa-solid ${isSuccess ? 'fa-circle-check text-emerald-400' : 'fa-circle-exclamation text-white'} text-sm"></i>
-                <span>${message}</span>
+                <span>${escapeDrawerHtml(message)}</span>
             `;
 
             container.appendChild(toast);
@@ -1072,6 +1395,283 @@
 
     <!-- Global Toast Container -->
     <div id="toast-container" class="fixed bottom-6 right-6 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+    <!-- Floating Corner Promo Banner (Bottom-Left) -->
+    @if(! empty($floatingBanner))
+        @php
+            $floatingBg = ! empty($floatingBanner->bg_color) ? e($floatingBanner->bg_color) : '';
+            $floatingText = ! empty($floatingBanner->text_color) ? e($floatingBanner->text_color) : '';
+        @endphp
+        <div id="floating-promo-widget"
+             data-banner-id="{{ $floatingBanner->id }}"
+             data-banner-impression="{{ $floatingBanner->id }}"
+             class="hidden fixed bottom-5 left-5 z-30 w-52 sm:w-60 rounded-2xl overflow-hidden shadow-2xl border border-slate-200/90 bg-white group"
+             @if($floatingBg !== '' || $floatingText !== '') style="background-color: {{ $floatingBg ?: '#ffffff' }}; color: {{ $floatingText ?: '#0f172a' }};" @endif>
+            <button type="button"
+                    onclick="window.dismissFloatingPromo && window.dismissFloatingPromo({{ $floatingBanner->id }})"
+                    class="absolute top-2 right-2 z-20 w-6 h-6 rounded-full bg-slate-900/75 hover:bg-slate-900 text-white flex items-center justify-center text-[11px] cursor-pointer"
+                    aria-label="Đóng quảng cáo góc">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+
+            <a href="{{ route('banners.go', $floatingBanner) }}"
+               @if($floatingBanner->open_in_new_tab) target="_blank" rel="noopener noreferrer" @endif
+               class="block">
+                <div class="aspect-[16/10] bg-slate-900 overflow-hidden relative">
+                    <img src="{{ $floatingBanner->image_url }}"
+                         alt="{{ $floatingBanner->alt_text ?: $floatingBanner->title }}"
+                         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                         onerror="this.src='/images/placeholder.svg'">
+                    @if(! empty($floatingBanner->badge_text))
+                        <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full {{ $floatingBanner->themeBadgeClass() }} text-[9px] font-black uppercase tracking-wider">
+                            {{ $floatingBanner->badge_text }}
+                        </span>
+                    @endif
+                </div>
+                <div class="p-2.5 space-y-0.5">
+                    <div class="text-xs font-extrabold leading-snug line-clamp-2">{{ $floatingBanner->title }}</div>
+                    @if(! empty($floatingBanner->cta_text))
+                        <div class="text-[10px] font-bold opacity-85 flex items-center gap-1">
+                            <span>{{ $floatingBanner->cta_text }}</span>
+                            <span>&rarr;</span>
+                        </div>
+                    @endif
+                </div>
+            </a>
+        </div>
+    @endif
+
+    <!-- Welcome / Promo Popup Modal -->
+    @if(! empty($popupBanner) && (($popupBanner->popup_scope ?: 'home') === 'all' || request()->routeIs('home')))
+        @php
+            $popupCoupon = $popupBanner->coupon_id ? ($bannerCouponsMap[$popupBanner->coupon_id] ?? null) : null;
+        @endphp
+        <div id="marketing-popup-modal"
+             data-popup-id="{{ $popupBanner->id }}"
+             data-popup-delay="{{ (int) ($popupBanner->display_delay_seconds ?? 2) }}"
+             data-popup-frequency="{{ $popupBanner->popup_frequency ?: 'once_per_day' }}"
+             role="dialog"
+             aria-modal="true"
+             aria-label="{{ $popupBanner->title }}"
+             class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-xs">
+            <div class="relative w-full max-w-lg rounded-3xl overflow-hidden bg-white shadow-2xl border border-slate-200">
+                <button type="button"
+                        onclick="window.closeMarketingPopup && window.closeMarketingPopup()"
+                        class="absolute top-3 right-3 z-20 w-8 h-8 rounded-full bg-slate-900/75 hover:bg-slate-900 text-white flex items-center justify-center cursor-pointer transition-colors"
+                        aria-label="Đóng popup quảng cáo">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+
+                <a href="{{ route('banners.go', $popupBanner) }}"
+                   @if($popupBanner->open_in_new_tab) target="_blank" rel="noopener noreferrer" @endif
+                   class="block relative aspect-[4/3] bg-slate-900 overflow-hidden">
+                    <picture>
+                        @if(! empty($popupBanner->mobile_image_url))
+                            <source media="(max-width: 639px)" srcset="{{ $popupBanner->mobile_image_url }}">
+                        @endif
+                        <img src="{{ $popupBanner->image_url }}"
+                             alt="{{ $popupBanner->alt_text ?: $popupBanner->title }}"
+                             class="w-full h-full object-cover"
+                             onerror="this.src='/images/placeholder.svg'">
+                    </picture>
+
+                    @if($popupBanner->show_overlay)
+                        <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/35 to-transparent p-6 flex flex-col justify-end text-white space-y-1.5">
+                            @if(! empty($popupBanner->badge_text))
+                                <span class="px-2.5 py-0.5 rounded-full {{ $popupBanner->themeBadgeClass() }} text-[10px] font-black uppercase tracking-wider w-fit">
+                                    {{ $popupBanner->badge_text }}
+                                </span>
+                            @endif
+                            <h3 class="text-lg sm:text-xl font-black leading-snug">{{ $popupBanner->title }}</h3>
+                            @if(! empty($popupBanner->subtitle))
+                                <p class="text-xs text-slate-200 line-clamp-2">{{ $popupBanner->subtitle }}</p>
+                            @endif
+                        </div>
+                    @endif
+                </a>
+
+                <div class="p-4 bg-white flex flex-wrap items-center justify-between gap-3">
+                    @if($popupCoupon)
+                        <button type="button"
+                                onclick="window.copyPromoCode && window.copyPromoCode('{{ $popupCoupon->code }}')"
+                                class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold cursor-pointer">
+                            <i class="fa-solid fa-ticket"></i>
+                            <span>Lưu mã: <strong class="font-mono">{{ $popupCoupon->code }}</strong></span>
+                            <i class="fa-regular fa-copy text-[11px]"></i>
+                        </button>
+                    @else
+                        <span class="text-xs font-medium text-slate-500">Ưu đãi chính hãng độc quyền tại D&amp;D.</span>
+                    @endif
+
+                    <a href="{{ route('banners.go', $popupBanner) }}"
+                       @if($popupBanner->open_in_new_tab) target="_blank" rel="noopener noreferrer" @endif
+                       class="px-5 py-2.5 rounded-full {{ $popupBanner->themeCtaClass() }} text-xs font-bold shadow-xs transition-colors">
+                        {{ $popupBanner->cta_text ?: 'Khám phá ngay' }} &rarr;
+                    </a>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    <script>
+        // Copy promo code helper
+        window.copyPromoCode = function(code) {
+            if (!code) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(code).then(() => {
+                    window.showToast && window.showToast(`Đã sao chép mã giảm giá [${code}]!`, 'success');
+                }).catch(() => {
+                    window.showToast && window.showToast(`Mã giảm giá của bạn: ${code}`, 'success');
+                });
+            } else {
+                window.showToast && window.showToast(`Mã giảm giá của bạn: ${code}`, 'success');
+            }
+        };
+
+        // Top Bar rotation + session dismiss
+        (function initTopPromoBar() {
+            const bar = document.getElementById('top-promo-bar');
+            if (!bar) return;
+            if (sessionStorage.getItem('dnd_topbar_closed') === '1') {
+                bar.classList.add('hidden');
+                return;
+            }
+            const items = bar.querySelectorAll('.top-bar-item');
+            if (items.length <= 1) return;
+            const baseClass = 'text-xs sm:text-[13px] font-medium py-2 px-4 border-b transition-all duration-300';
+            let idx = 0;
+            setInterval(() => {
+                items[idx].classList.add('hidden');
+                items[idx].classList.remove('flex');
+                idx = (idx + 1) % items.length;
+                const next = items[idx];
+                next.classList.remove('hidden');
+                next.classList.add('flex');
+                const cls = next.getAttribute('data-bar-class') || '';
+                const bg = next.getAttribute('data-bar-bg') || '';
+                const txt = next.getAttribute('data-bar-text') || '';
+                bar.className = `${cls} ${baseClass}`;
+                bar.style.backgroundColor = bg;
+                bar.style.color = txt;
+            }, 5000);
+        })();
+
+        // Floating Corner Widget
+        (function initFloatingPromo() {
+            const widget = document.getElementById('floating-promo-widget');
+            if (!widget) return;
+            const id = widget.getAttribute('data-banner-id');
+            if (sessionStorage.getItem('dnd_floating_closed_' + id) === '1') {
+                return;
+            }
+            widget.classList.remove('hidden');
+            window.dismissFloatingPromo = function(bannerId) {
+                widget.classList.add('hidden');
+                sessionStorage.setItem('dnd_floating_closed_' + bannerId, '1');
+            };
+        })();
+
+        // Popup Marketing Modal with frequency capping
+        (function initMarketingPopup() {
+            const modal = document.getElementById('marketing-popup-modal');
+            if (!modal) return;
+
+            const id = modal.getAttribute('data-popup-id');
+            const delay = Math.max(0, parseInt(modal.getAttribute('data-popup-delay') || '2', 10)) * 1000;
+            const freq = modal.getAttribute('data-popup-frequency') || 'once_per_day';
+            const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+            const storageKey = 'dnd_popup_seen_' + id;
+
+            let shouldShow = true;
+            if (freq === 'once_per_session') {
+                shouldShow = sessionStorage.getItem(storageKey) !== '1';
+            } else if (freq === 'once_per_day') {
+                shouldShow = localStorage.getItem(storageKey) !== today;
+            }
+
+            if (!shouldShow) return;
+
+            function markSeen() {
+                if (freq === 'once_per_session') {
+                    sessionStorage.setItem(storageKey, '1');
+                } else if (freq === 'once_per_day') {
+                    localStorage.setItem(storageKey, today);
+                }
+            }
+
+            window.closeMarketingPopup = function() {
+                modal.classList.add('hidden');
+                markSeen();
+            };
+
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    window.closeMarketingPopup();
+                }
+            });
+
+            setTimeout(() => {
+                modal.classList.remove('hidden');
+                markSeen();
+                window.trackBannerImpressions && window.trackBannerImpressions([parseInt(id, 10)]);
+            }, delay);
+        })();
+
+        // Viewport Impression Tracker (IntersectionObserver)
+        (function initBannerImpressionTracker() {
+            const trackedIds = new Set();
+            let pendingIds = [];
+            let flushTimer = null;
+
+            function sendBatch(ids) {
+                if (!ids || ids.length === 0) return;
+                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                fetch('/api/banners/impressions', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken
+                    },
+                    body: JSON.stringify({ banner_ids: ids })
+                }).catch(() => {});
+            }
+
+            window.trackBannerImpressions = function(ids) {
+                const fresh = (ids || []).filter((id) => Number.isInteger(id) && id > 0 && !trackedIds.has(id));
+                if (fresh.length === 0) return;
+                fresh.forEach((id) => trackedIds.add(id));
+                sendBatch(fresh);
+            };
+
+            function scheduleFlush() {
+                if (flushTimer) return;
+                flushTimer = setTimeout(() => {
+                    const batch = pendingIds.splice(0, 20);
+                    flushTimer = null;
+                    sendBatch(batch);
+                }, 400);
+            }
+
+            const elements = document.querySelectorAll('[data-banner-impression]');
+            if (elements.length === 0 || !('IntersectionObserver' in window)) return;
+
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach((entry) => {
+                    if (!entry.isIntersecting) return;
+                    const id = parseInt(entry.target.getAttribute('data-banner-impression') || '0', 10);
+                    if (id > 0 && !trackedIds.has(id)) {
+                        trackedIds.add(id);
+                        pendingIds.push(id);
+                        scheduleFlush();
+                    }
+                    observer.unobserve(entry.target);
+                });
+            }, { threshold: 0.35 });
+
+            elements.forEach((el) => observer.observe(el));
+        })();
+    </script>
 
     @stack('scripts')
 </body>

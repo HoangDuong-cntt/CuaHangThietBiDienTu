@@ -39,11 +39,12 @@ class GoogleController extends Controller
                 ->first();
 
             if ($user) {
-                // Cập nhật google_id và avatar nếu chưa có
-                $user->update([
+                // Cập nhật google_id, avatar và đánh dấu đã xác thực email nếu chưa có
+                $user->forceFill([
                     'google_id' => $googleUser->getId(),
                     'avatar' => $user->avatar ?? $googleUser->getAvatar(),
-                ]);
+                    'email_verified_at' => $user->email_verified_at ?? now(),
+                ])->save();
             } else {
                 // Tạo mới tài khoản khách hàng từ thông tin Google
                 $user = User::create([
@@ -54,8 +55,8 @@ class GoogleController extends Controller
                     'password' => Hash::make(Str::random(24)), // Mật khẩu ngẫu nhiên an toàn
                     'role' => 'customer',
                     'is_active' => true,
-                    'email_verified_at' => now(), // Đã xác thực qua Google
                 ]);
+                $user->forceFill(['email_verified_at' => now()])->save();
             }
 
             if (! $user->is_active) {

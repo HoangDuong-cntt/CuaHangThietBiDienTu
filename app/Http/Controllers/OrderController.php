@@ -3,10 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Mail\OrderStatusUpdatedMail;
+use App\Models\Device;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\StoreSetting;
+use App\Services\AtomicStockService;
+use App\Services\DeviceRegistrationService;
+use App\Services\LoyaltyLedgerService;
+use App\Services\LoyaltySettings;
 use App\Services\OrderInventoryReservationService;
+use App\Services\OrderLoyaltyService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,10 +35,14 @@ class OrderController extends Controller
         return view('store.orders.index', ['orders' => $orders]);
     }
 
-    public function show(Request $request, string $orderCode): View
-    {
+    public function show(
+        Request $request,
+        string $orderCode,
+        OrderLoyaltyService $orderLoyaltyService,
+        LoyaltySettings $loyaltySettings,
+    ): View {
         $order = Order::query()
-            ->with(['items.variant.product', 'items.review', 'statusHistories'])
+            ->with(['items.variant.product', 'items.review', 'items.devices', 'statusHistories', 'loyaltyPointTransactions', 'user'])
             ->where('order_code', $orderCode)
             ->where('user_id', $request->user()->getKey())
             ->firstOrFail();
@@ -41,6 +51,12 @@ class OrderController extends Controller
             ? StoreSetting::bankTransferDetails()
             : null;
         $reservationExpiresAt = app(OrderInventoryReservationService::class)->expiresAt($order);
+        $redeemedPoints = abs((int) $order->loyaltyPointTransactions->where('type', 'redeem')->sum('points'));
+        $earnedTransaction = $order->loyaltyPointTransactions->firstWhere('type', 'earn_pending');
+        $earnedPoints = $earnedTransaction ? (int) $earnedTransaction->points : 0;
+        $estimatedPoints = ($earnedTransaction === null && $order->status !== 'cancelled')
+            ? $orderLoyaltyService->estimatePointsForOrder($order)
+            : 0;
 
         return view('store.orders.show', [
             'order' => $order,
@@ -51,6 +67,11 @@ class OrderController extends Controller
                 && Storage::disk('public')->exists($bankTransferDetails['qr_image_path'])
                     ? asset('storage/'.$bankTransferDetails['qr_image_path'])
                     : null,
+            'redeemedPoints' => $redeemedPoints,
+            'earnedTransaction' => $earnedTransaction,
+            'earnedPoints' => $earnedPoints,
+            'estimatedPoints' => $estimatedPoints,
+            'loyaltyPendingDays' => $loyaltySettings->all()['pending_days'],
         ]);
     }
 
@@ -103,11 +124,13 @@ class OrderController extends Controller
             $isPaidVnpay = $order->payment_method === 'vnpay'
                 && $order->payment_status === 'paid';
 
-            $order->update([
+            $order->forceFill([
                 'status' => 'cancelled',
                 'cancel_reason' => $validated['cancel_reason'],
                 'payment_status' => $isPaidVnpay ? 'refund_pending' : $order->payment_status,
-            ]);
+                'version' => ((int) $order->version) + 1,
+            ])->save();
+            app(LoyaltyLedgerService::class)->refundOrderRedemptions($order);
 
             if (
                 in_array($order->payment_method, ['vnpay', 'paypal', 'momo', 'zalopay'], true)
@@ -127,6 +150,8 @@ class OrderController extends Controller
 
             return $order;
         }, attempts: 3);
+
+        app(AtomicStockService::class)->restoreOrderStock($order, includeBranchKeys: false);
 
         Mail::to($order->user->email)->queue(new OrderStatusUpdatedMail($order));
 
@@ -184,27 +209,144 @@ class OrderController extends Controller
     public function warrantyLookup(Request $request): View|RedirectResponse
     {
         $validated = $request->validate([
-            'order_code' => ['required', 'string', 'max:50'],
-            'receiver_phone' => ['required', 'string', 'max:20'],
+            'identifier' => ['required_without_all:order_code,receiver_phone', 'nullable', 'string', 'max:100'],
+            'order_code' => ['required_with:receiver_phone', 'nullable', 'string', 'max:50'],
+            'receiver_phone' => ['required_with:order_code', 'nullable', 'string', 'max:20'],
         ], [
-            'order_code.required' => 'Vui lòng nhập mã đơn hàng.',
-            'order_code.max' => 'Mã đơn hàng không được vượt quá 50 ký tự.',
-            'receiver_phone.required' => 'Vui lòng nhập số điện thoại nhận hàng.',
-            'receiver_phone.max' => 'Số điện thoại không được vượt quá 20 ký tự.',
+            'identifier.required_without_all' => 'Vui lòng nhập mã bảo hành, mã đơn, serial, IMEI hoặc số điện thoại.',
         ]);
+        $identifier = trim((string) ($validated['identifier'] ?? ''));
+        $legacyOrderCode = trim((string) ($validated['order_code'] ?? ''));
+        $legacyPhone = DeviceRegistrationService::normalizePhone($validated['receiver_phone'] ?? null);
 
-        $order = Order::query()
-            ->with('items')
-            ->where('order_code', strtoupper($validated['order_code']))
-            ->where('receiver_phone', $validated['receiver_phone'])
-            ->first();
-
-        if ($order === null) {
-            return back()->withErrors([
-                'warranty' => 'Không tìm thấy đơn hàng với thông tin đã nhập.',
-            ])->withInput($request->only('order_code'));
+        if ($legacyOrderCode !== '') {
+            $identifier = mb_strtoupper($legacyOrderCode);
         }
 
-        return view('store.warranty.result', ['order' => $order]);
+        $warrantyCode = DeviceRegistrationService::normalizeWarrantyCode($identifier);
+        if ($warrantyCode !== null) {
+            $device = Device::query()
+                ->with('variant.product')
+                ->where('warranty_code', $warrantyCode)
+                ->first();
+
+            if ($device !== null) {
+                return $this->showWarrantyDevice($request, $device);
+            }
+        }
+
+        $serial = DeviceRegistrationService::normalizeSerial($identifier);
+        $imei = DeviceRegistrationService::normalizeImei($identifier);
+        $device = Device::query()
+            ->with('variant.product')
+            ->where(function ($query) use ($serial, $imei): void {
+                $query->where('serial_number', $serial)
+                    ->orWhere('imei', $imei);
+            })
+            ->first();
+
+        if ($device !== null) {
+            return $this->showWarrantyDevice($request, $device);
+        }
+
+        $order = Order::query()
+            ->with(['items.devices.variant.product', 'items.devices.serviceHistories', 'items.devices.order'])
+            ->where('order_code', mb_strtoupper($identifier))
+            ->first();
+        $looksLikeOrderCode = preg_match('/^(?:ST|ORD)[A-Z0-9-]{6,}$/i', $identifier) === 1;
+
+        if ($request->user() === null && ($order !== null || $looksLikeOrderCode)) {
+            return redirect()->guest(route('login'))
+                ->withErrors(['lookup' => 'Vui lòng đăng nhập để tra cứu bằng mã đơn hàng.']);
+        }
+
+        if ($order !== null) {
+            $user = $request->user();
+            if ($user === null) {
+                return redirect()->guest(route('login'))
+                    ->withErrors(['lookup' => 'Vui lòng đăng nhập để tra cứu bằng mã đơn hàng.']);
+            }
+
+            if ($legacyPhone !== ''
+                && DeviceRegistrationService::normalizePhone($order->receiver_phone) !== $legacyPhone) {
+                return back()->withErrors([
+                    'lookup' => 'Không tìm thấy thiết bị với thông tin đã nhập.',
+                ])->withInput($request->only('identifier'));
+            }
+
+            if ((int) $order->user_id !== (int) $user->getKey()) {
+                return back()->withErrors([
+                    'lookup' => 'Không tìm thấy thiết bị với thông tin đã nhập.',
+                ])->withInput($request->only('identifier'));
+            }
+
+            $devices = $order->items->flatMap->devices;
+            if ($devices->isEmpty()) {
+                return back()->withErrors([
+                    'lookup' => 'Đơn hàng chưa có thiết bị được cấp mã bảo hành.',
+                ])->withInput($request->only('identifier'));
+            }
+
+            return view('store.warranty.device-result', [
+                'devices' => $devices,
+                'showPrivateDetails' => true,
+            ]);
+        }
+
+        $phone = DeviceRegistrationService::normalizePhone($identifier);
+        if (strlen($phone) >= 8 && strlen($phone) <= 15) {
+            $user = $request->user();
+            if ($user === null) {
+                return redirect()->guest(route('login'))
+                    ->withErrors(['lookup' => 'Vui lòng đăng nhập để tra cứu bằng số điện thoại.']);
+            }
+
+            $accountPhones = $user->orders()
+                ->pluck('receiver_phone')
+                ->push($user->phone)
+                ->map(static fn (?string $value): string => DeviceRegistrationService::normalizePhone($value))
+                ->filter()
+                ->unique()
+                ->values();
+
+            if (! $accountPhones->contains($phone)) {
+                return back()->withErrors([
+                    'lookup' => 'Số điện thoại không thuộc tài khoản đang đăng nhập.',
+                ])->withInput($request->only('identifier'));
+            }
+
+            $devices = Device::query()
+                ->with(['serviceHistories', 'variant.product', 'order'])
+                ->where('user_id', $user->getKey())
+                ->where('customer_phone', $phone)
+                ->latest('id')
+                ->get();
+
+            if ($devices->isNotEmpty()) {
+                return view('store.warranty.device-result', [
+                    'devices' => $devices,
+                    'showPrivateDetails' => true,
+                ]);
+            }
+        }
+
+        return back()->withErrors([
+            'lookup' => 'Không tìm thấy thiết bị với thông tin đã nhập.',
+        ])->withInput($request->only('identifier'));
+    }
+
+    private function showWarrantyDevice(Request $request, Device $device): View
+    {
+        $showPrivateDetails = $request->user() !== null
+            && (int) $request->user()->getKey() === (int) $device->user_id;
+
+        if ($showPrivateDetails) {
+            $device->load(['serviceHistories', 'order']);
+        }
+
+        return view('store.warranty.device-result', [
+            'devices' => collect([$device]),
+            'showPrivateDetails' => $showPrivateDetails,
+        ]);
     }
 }

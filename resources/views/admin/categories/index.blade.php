@@ -73,8 +73,9 @@
                         </div>
                     </form>
                     <div class="flex items-center justify-between gap-3 border-t border-slate-100 pt-3 lg:border-0 lg:pt-0">
-                        <span class="text-xs text-slate-500">{{ $category->products_count }} SP · {{ $category->children->count() }} mục con</span>
-                        <form method="POST" action="{{ route('admin.categories.destroy', $category) }}" onsubmit="return confirm('Xóa danh mục [{{ $category->name }}]?')">
+                        @php($totalCategoryProducts = $category->products_count + $category->children->sum('products_count'))
+                        <span class="text-xs text-slate-500">{{ $totalCategoryProducts }} SP · {{ $category->children->count() }} mục con</span>
+                        <form method="POST" action="{{ route('admin.categories.destroy', $category) }}" data-confirm="Danh mục [{{ $category->name }}] sẽ bị xóa." data-confirm-title="Xóa danh mục?" data-confirm-button="Xóa">
                             @csrf
                             @method('DELETE')
                             <button class="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50">Xóa</button>
@@ -115,7 +116,7 @@
                                 </form>
                                 <div class="flex items-center justify-between gap-3 border-t border-slate-200 pt-2 lg:border-0 lg:pt-0">
                                     <span class="text-xs text-slate-500">{{ $child->products_count }} sản phẩm</span>
-                                    <form method="POST" action="{{ route('admin.categories.destroy', $child) }}" onsubmit="return confirm('Xóa danh mục [{{ $child->name }}]?')">
+                                    <form method="POST" action="{{ route('admin.categories.destroy', $child) }}" data-confirm="Danh mục [{{ $child->name }}] sẽ bị xóa." data-confirm-title="Xóa danh mục?" data-confirm-button="Xóa">
                                         @csrf
                                         @method('DELETE')
                                         <button class="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50">Xóa</button>

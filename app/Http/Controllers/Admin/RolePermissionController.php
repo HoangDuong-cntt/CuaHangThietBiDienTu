@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -32,7 +33,13 @@ class RolePermissionController extends Controller
      */
     public function updateMatrix(Request $request): RedirectResponse
     {
-        $matrix = $request->input('matrix', []);
+        $validated = $request->validate([
+            'matrix' => ['nullable', 'array'],
+            'matrix.*' => ['nullable', 'array'],
+            'matrix.*.*' => ['integer', 'exists:permissions,id'],
+        ]);
+
+        $matrix = $validated['matrix'] ?? [];
         $roles = Role::all();
 
         foreach ($roles as $role) {
@@ -86,7 +93,10 @@ class RolePermissionController extends Controller
             return back()->with('error', 'Không thể xóa vai trò Quản trị viên tối cao (Admin).');
         }
 
-        // Hủy liên kết role của các nhân viên đang mang vai trò này
+        if (User::where('role_id', $role->id)->exists()) {
+            return back()->with('error', 'Không thể xóa vai trò đang được gán cho nhân sự. Vui lòng chuyển vai trò của nhân sự trước.');
+        }
+
         $role->permissions()->detach();
         $role->delete();
 

@@ -36,9 +36,11 @@ class RolePermissionSeeder extends Seeder
             // Khuyến mãi & Tiếp thị
             ['name' => 'manage_coupons', 'group_name' => 'Tiếp thị', 'description' => 'Tạo, sửa và quản lý mã giảm giá voucher'],
             ['name' => 'manage_banners', 'group_name' => 'Tiếp thị', 'description' => 'Quản lý slider và banner quảng cáo trên trang chủ'],
+            ['name' => 'manage_trade_in', 'group_name' => 'Tiếp thị', 'description' => 'Quản lý bảng giá và duyệt phiếu thu cũ đổi mới'],
 
             // Khách hàng & Đánh giá
             ['name' => 'manage_reviews', 'group_name' => 'Đánh giá', 'description' => 'Kiểm duyệt, ẩn/hiện và trả lời đánh giá của khách'],
+            ['name' => 'manage_loyalty', 'group_name' => 'Hội viên', 'description' => 'Xem hội viên, cấu hình chương trình và báo cáo điểm'],
         ];
 
         foreach ($permissions as $p) {
@@ -73,6 +75,7 @@ class RolePermissionSeeder extends Seeder
             'manage_coupons',
             'manage_reviews',
             'manage_banners',
+            'manage_trade_in',
         ])->pluck('id');
         $salesRole->permissions()->sync($salesPermissions);
 

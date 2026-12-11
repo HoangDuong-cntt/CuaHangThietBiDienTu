@@ -3,13 +3,21 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\UpdateOrderRequest;
 use App\Mail\OrderStatusUpdatedMail;
 use App\Models\Branch;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\OrderStatusHistory;
 use App\Models\ProductVariant;
+use App\Services\AtomicStockService;
+use App\Services\DeviceRegistrationService;
+use App\Services\LoyaltyLedgerService;
 use App\Services\OrderInventoryReservationService;
+use App\Services\OrderLoyaltyService;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -57,7 +65,7 @@ class OrderManagementController extends Controller
         $this->authorizeStaff($request);
 
         $order = Order::query()
-            ->with(['user', 'branch', 'items.variant.product', 'statusHistories.changedBy', 'paymentTransactions'])
+            ->with(['user', 'branch', 'items.variant.product', 'items.devices', 'statusHistories.changedBy', 'paymentTransactions'])
             ->where('order_code', $orderCode)
             ->firstOrFail();
 
@@ -67,12 +75,175 @@ class OrderManagementController extends Controller
         ]);
     }
 
+    public function edit(Request $request, string $orderCode): View
+    {
+        $this->authorizeStaff($request);
+
+        $order = Order::query()
+            ->with(['user', 'branch', 'items.variant.product', 'items.devices'])
+            ->where('order_code', $orderCode)
+            ->firstOrFail();
+
+        return view('admin.orders.edit', [
+            'order' => $order,
+        ]);
+    }
+
+    public function update(UpdateOrderRequest $request, string $orderCode): RedirectResponse|JsonResponse
+    {
+        $this->authorizeStaff($request);
+
+        $validated = $request->validated();
+        $clientVersion = (int) $validated['version'];
+        $conflictMessage = 'Đơn hàng vừa được người khác cập nhật trước bạn. Dữ liệu mới nhất đã được tải lại, vui lòng kiểm tra trước khi lưu.';
+
+        $orderRecord = Order::query()
+            ->where('order_code', $orderCode)
+            ->first(['id', 'discount_amount', 'shipping_fee']);
+
+        if ($orderRecord === null) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Đơn hàng không tồn tại.'], 404);
+            }
+
+            abort(404);
+        }
+
+        $result = DB::transaction(function () use ($orderRecord, $validated, $clientVersion): array {
+            $orderId = (int) $orderRecord->id;
+            $existingItems = OrderItem::query()
+                ->where('order_id', $orderId)
+                ->get()
+                ->keyBy('id');
+
+            $itemUpdates = [];
+
+            foreach ($validated['items'] as $submittedItem) {
+                $itemId = (int) $submittedItem['id'];
+
+                if (! $existingItems->has($itemId)) {
+                    throw ValidationException::withMessages([
+                        'items' => 'Một hoặc nhiều sản phẩm không thuộc đơn hàng này.',
+                    ]);
+                }
+
+                $quantity = (int) $submittedItem['quantity'];
+                $unitPriceMinor = $this->toMinorUnits((string) $submittedItem['unit_price']);
+                $lineTotalMinor = $unitPriceMinor * $quantity;
+
+                $itemUpdates[$itemId] = [
+                    'quantity' => $quantity,
+                    'unit_price' => $this->fromMinorUnits($unitPriceMinor),
+                    'total_price' => $this->fromMinorUnits($lineTotalMinor),
+                    'total_minor' => $lineTotalMinor,
+                ];
+            }
+
+            $subtotalMinor = 0;
+
+            foreach ($existingItems as $existingItem) {
+                $itemId = (int) $existingItem->id;
+                $subtotalMinor += isset($itemUpdates[$itemId])
+                    ? $itemUpdates[$itemId]['total_minor']
+                    : $this->toMinorUnits((string) $existingItem->total_price);
+            }
+
+            $discountAmount = array_key_exists('discount_amount', $validated) && $validated['discount_amount'] !== null
+                ? (string) $validated['discount_amount']
+                : (string) $orderRecord->discount_amount;
+            $shippingFee = array_key_exists('shipping_fee', $validated) && $validated['shipping_fee'] !== null
+                ? (string) $validated['shipping_fee']
+                : (string) $orderRecord->shipping_fee;
+
+            $discountMinor = $this->toMinorUnits($discountAmount);
+            $shippingMinor = $this->toMinorUnits($shippingFee);
+            $totalAmountMinor = max(0, $subtotalMinor - $discountMinor + $shippingMinor);
+
+            $affected = Order::query()
+                ->where('id', $orderId)
+                ->where('version', $clientVersion)
+                ->update([
+                    'receiver_name' => $validated['receiver_name'],
+                    'receiver_phone' => $validated['receiver_phone'],
+                    'shipping_address' => $validated['shipping_address'],
+                    'note' => $validated['note'] ?? null,
+                    'subtotal' => $this->fromMinorUnits($subtotalMinor),
+                    'discount_amount' => $this->fromMinorUnits($discountMinor),
+                    'shipping_fee' => $this->fromMinorUnits($shippingMinor),
+                    'total_amount' => $this->fromMinorUnits($totalAmountMinor),
+                    'version' => DB::raw('version + 1'),
+                    'updated_at' => now(),
+                ]);
+
+            if ($affected === 0) {
+                if (! Order::query()->whereKey($orderId)->exists()) {
+                    return ['outcome' => 'not_found', 'order' => null];
+                }
+
+                $latestOrder = Order::query()
+                    ->with(['user', 'branch', 'items.variant.product'])
+                    ->find($orderId);
+
+                return ['outcome' => 'conflict', 'order' => $latestOrder];
+            }
+
+            foreach ($itemUpdates as $itemId => $itemData) {
+                OrderItem::query()
+                    ->where('order_id', $orderId)
+                    ->whereKey($itemId)
+                    ->update([
+                        'quantity' => $itemData['quantity'],
+                        'unit_price' => $itemData['unit_price'],
+                        'total_price' => $itemData['total_price'],
+                    ]);
+            }
+
+            $updatedOrder = Order::query()
+                ->with(['user', 'branch', 'items.variant.product'])
+                ->findOrFail($orderId);
+
+            return ['outcome' => 'updated', 'order' => $updatedOrder];
+        }, attempts: 3);
+
+        if ($result['outcome'] === 'not_found') {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Đơn hàng không tồn tại.'], 404);
+            }
+
+            abort(404);
+        }
+
+        if ($result['outcome'] === 'conflict') {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => $conflictMessage,
+                    'order' => $result['order'],
+                ], 409);
+            }
+
+            return redirect()
+                ->route('admin.orders.edit', $orderCode)
+                ->with('conflict_error', $conflictMessage);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Đã cập nhật thông tin đơn hàng.',
+                'order' => $result['order'],
+            ], 200);
+        }
+
+        return redirect()
+            ->route('admin.orders.edit', $orderCode)
+            ->with('status', 'Đã cập nhật thông tin đơn hàng.');
+    }
+
     public function invoice(Request $request, string $orderCode): Response
     {
         $this->authorizeStaff($request);
 
         $order = Order::query()
-            ->with(['user', 'items', 'statusHistories'])
+            ->with(['user', 'items.devices', 'statusHistories'])
             ->where('order_code', $orderCode)
             ->firstOrFail();
 
@@ -81,8 +252,11 @@ class OrderManagementController extends Controller
             ->download('invoice-'.$order->order_code.'.pdf');
     }
 
-    public function updateStatus(Request $request, string $orderCode): RedirectResponse
-    {
+    public function updateStatus(
+        Request $request,
+        string $orderCode,
+        DeviceRegistrationService $deviceRegistrationService,
+    ): RedirectResponse {
         $this->authorizeStaff($request);
 
         $validated = $request->validate([
@@ -90,7 +264,12 @@ class OrderManagementController extends Controller
             'cancel_reason' => ['required_if:status,cancelled', 'nullable', 'string', 'max:255'],
         ]);
 
-        $order = DB::transaction(function () use ($request, $orderCode, $validated): Order {
+        $order = DB::transaction(function () use (
+            $request,
+            $orderCode,
+            $validated,
+            $deviceRegistrationService,
+        ): Order {
             $order = Order::query()
                 ->where('order_code', $orderCode)
                 ->lockForUpdate()
@@ -144,25 +323,32 @@ class OrderManagementController extends Controller
             }
 
             $order->status = $nextStatus;
-            if ($nextStatus === 'delivered') {
-                $deliveredAt = now();
-                $order->delivered_at = $deliveredAt;
+            if ($nextStatus === 'completed') {
+                $order->completed_at = now();
+            }
 
-                foreach ($order->items()->with('variant.product')->get() as $item) {
-                    $item->update([
-                        'warranty_expires_at' => $deliveredAt
-                            ->copy()
-                            ->addMonths($item->variant->product->warranty_months)
-                            ->toDateString(),
-                    ]);
+            if (in_array($nextStatus, ['delivered', 'completed'], true)) {
+                $deliveredAt = $order->delivered_at ?? now();
+                if ($nextStatus === 'delivered') {
+                    $order->delivered_at = $deliveredAt;
                 }
+                $deviceRegistrationService->registerDeliveredOrderDevices(
+                    $order,
+                    $request->user(),
+                    CarbonImmutable::instance($deliveredAt),
+                );
 
-                if ($order->payment_method === 'cod') {
+                if ($nextStatus === 'delivered' && $order->payment_method === 'cod') {
                     $order->payment_status = 'paid';
                 }
             }
 
+            $order->version = ((int) $order->version) + 1;
             $order->save();
+
+            if ($nextStatus === 'completed') {
+                app(OrderLoyaltyService::class)->awardCompletedOrder($order);
+            }
 
             OrderStatusHistory::query()->create([
                 'order_id' => $order->id,
@@ -176,7 +362,14 @@ class OrderManagementController extends Controller
             return $order;
         }, attempts: 3);
 
-        if (in_array($order->status, ['confirmed', 'cancelled'], true)) {
+        if ($order->status === 'cancelled') {
+            app(AtomicStockService::class)->restoreOrderStock($order);
+        }
+
+        if (
+            in_array($order->status, ['confirmed', 'cancelled', 'delivered'], true)
+            && $order->user?->email !== null
+        ) {
             Mail::to($order->user->email)->queue(new OrderStatusUpdatedMail($order));
         }
 
@@ -220,6 +413,7 @@ class OrderManagementController extends Controller
                 }
 
                 $order->status = 'confirmed';
+                $order->version = ((int) $order->version) + 1;
                 $order->save();
 
                 OrderStatusHistory::query()->create([
@@ -309,9 +503,11 @@ class OrderManagementController extends Controller
                 'gateway_response' => $gatewayResponse,
             ]);
 
-            $order->update([
+            $order->forceFill([
                 'payment_status' => 'refunded',
-            ]);
+                'version' => ((int) $order->version) + 1,
+            ])->save();
+            app(LoyaltyLedgerService::class)->refundOrderRedemptions($order);
         }, attempts: 3);
 
         $order = Order::query()->where('order_code', $orderCode)->firstOrFail();
@@ -355,5 +551,18 @@ class OrderManagementController extends Controller
             in_array($request->user()->role, ['admin', 'staff'], true),
             403,
         );
+    }
+
+    private function toMinorUnits(string $amount): int
+    {
+        $normalized = number_format((float) trim($amount), 2, '.', '');
+        [$whole, $fraction] = explode('.', $normalized, 2);
+
+        return ((int) $whole * 100) + (int) $fraction;
+    }
+
+    private function fromMinorUnits(int $amount): string
+    {
+        return intdiv($amount, 100).'.'.str_pad((string) ($amount % 100), 2, '0', STR_PAD_LEFT);
     }
 }

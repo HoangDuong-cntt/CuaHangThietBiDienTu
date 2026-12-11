@@ -60,23 +60,19 @@
         <!-- Điểm trung bình -->
         <div class="md:col-span-4 text-center md:text-left flex flex-col items-center md:items-start justify-center border-b md:border-b-0 md:border-r border-slate-200 pb-6 md:pb-0 md:pr-8">
             <div class="flex items-baseline gap-2">
-                <span class="text-5xl font-black text-slate-900 tracking-tight">{{ number_format($ratingDist['average'], 1) }}</span>
+                <span class="text-5xl font-black tracking-tight {{ $ratingDist['total'] > 0 ? 'text-slate-900' : 'text-slate-400' }}">{{ number_format($ratingDist['average'], 1) }}</span>
                 <span class="text-slate-400 font-bold text-lg">/ 5.0</span>
             </div>
-            
-            <div class="flex items-center gap-1 my-2">
-                @for($i = 1; $i <= 5; $i++)
-                    @if($i <= floor($ratingDist['average']))
-                        <i class="fa-solid fa-star text-amber-400 text-lg"></i>
-                    @elseif($i - $ratingDist['average'] < 1 && $i - $ratingDist['average'] > 0)
-                        <i class="fa-solid fa-star-half-stroke text-amber-400 text-lg"></i>
-                    @else
-                        <i class="fa-solid fa-star text-slate-300 text-lg"></i>
-                    @endif
-                @endfor
+
+            <div class="my-2">
+                <x-star-rating :rating="$ratingDist['total'] > 0 ? $ratingDist['average'] : 0" size-class="text-lg gap-1" />
             </div>
             <p class="text-xs font-medium text-slate-500">
-                Dựa trên {{ $ratingDist['total'] }} lượt đánh giá đã xác thực
+                @if($ratingDist['total'] > 0)
+                    Dựa trên {{ $ratingDist['total'] }} lượt đánh giá đã xác thực
+                @else
+                    Chưa có đánh giá nào cho sản phẩm này
+                @endif
             </p>
         </div>
 
@@ -134,6 +130,7 @@
 
             <form action="{{ route('reviews.store') }}" method="POST" enctype="multipart/form-data" class="space-y-5" id="reviewForm">
                 @csrf
+                <x-honeypot suffix="review" />
                 <input type="hidden" name="product_id" value="{{ $product->id }}">
                 <input type="hidden" name="order_item_id" value="{{ $eligibleOrderItem->id }}">
                 <input type="hidden" name="rating" id="selectedRating" value="5">

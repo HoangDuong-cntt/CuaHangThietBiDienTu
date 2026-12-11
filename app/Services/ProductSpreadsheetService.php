@@ -14,7 +14,6 @@ class ProductSpreadsheetService
         'Giá niêm yết (đ)', 'Giá khuyến mãi (đ)', 'Thời hạn bảo hành, tháng',
         'Khối lượng (gram)', 'Dung lượng pin (mAh)', 'Dung lượng pin (Wh)',
         'Kích thước màn hình (inch)', 'Tổng đã bán', 'Đang hiển thị / kinh doanh',
-        'Mô tả', 'Tóm tắt AI (JSON)',
     ];
 
     /** @param list<string> $categories @param list<string> $brands */
@@ -24,7 +23,7 @@ class ProductSpreadsheetService
             'Sản phẩm' => [self::HEADERS],
             'Danh mục' => [['Danh mục'], ...array_map(fn (string $value): array => [$value], $categories)],
             'Thương hiệu' => [['Thương hiệu'], ...array_map(fn (string $value): array => [$value], $brands)],
-            'Hướng dẫn' => [['Nội dung'], ['SKU sản phẩm được lưu dạng văn bản.'], ['Ô kỹ thuật để trống sẽ lưu NULL.'], ['Để trống bảo hành = 12 tháng; nhập 0 = không bảo hành.'], ['Brand trống = chưa có thương hiệu.'], ['Tóm tắt AI ví dụ: {"pros":[],"cons":[],"target_users":""}'], ['Sản phẩm mới được tạo với một biến thể mặc định, tồn kho 0.']],
+            'Hướng dẫn' => [['Nội dung'], ['SKU sản phẩm được lưu dạng văn bản.'], ['Ô kỹ thuật để trống sẽ lưu NULL.'], ['Để trống bảo hành = 12 tháng; nhập 0 = không bảo hành.'], ['Brand trống = chưa có thương hiệu.'], ['Sản phẩm mới được tạo với một biến thể mặc định, tồn kho 0.']],
         ], true);
     }
 

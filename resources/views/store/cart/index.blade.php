@@ -22,7 +22,9 @@
 
     @if ($items->isEmpty())
         <section class="empty-state card">
-            <span class="empty-icon" aria-hidden="true">🛒</span>
+            <div class="w-16 h-16 rounded-2xl bg-slate-100 text-slate-600 border border-slate-200 flex items-center justify-center text-2xl mx-auto mb-4" aria-hidden="true">
+                <i class="fa-solid fa-bag-shopping"></i>
+            </div>
             <h2>Giỏ hàng đang trống</h2>
             <p>Thêm sản phẩm bạn yêu thích để tiếp tục đặt hàng.</p>
             <a class="button button-primary" href="{{ route('shop.index') }}">Khám phá sản phẩm</a>

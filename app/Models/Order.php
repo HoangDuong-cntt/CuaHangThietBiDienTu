@@ -11,6 +11,10 @@ class Order extends Model
 {
     use HasFactory;
 
+    protected $attributes = [
+        'version' => 1,
+    ];
+
     protected $fillable = [
         'order_code',
         'user_id',
@@ -23,6 +27,7 @@ class Order extends Model
         'note',
         'subtotal',
         'discount_amount',
+        'loyalty_discount_amount',
         'shipping_fee',
         'total_amount',
         'status',
@@ -32,6 +37,7 @@ class Order extends Model
         'inventory_reservation_expires_at',
         'cancel_reason',
         'delivered_at',
+        'completed_at',
     ];
 
     protected function casts(): array
@@ -39,10 +45,12 @@ class Order extends Model
         return [
             'subtotal' => 'decimal:2',
             'discount_amount' => 'decimal:2',
+            'loyalty_discount_amount' => 'decimal:2',
             'shipping_fee' => 'decimal:2',
             'total_amount' => 'decimal:2',
             'inventory_reservation_expires_at' => 'datetime',
             'delivered_at' => 'datetime',
+            'completed_at' => 'datetime',
         ];
     }
 
@@ -59,6 +67,11 @@ class Order extends Model
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    public function devices(): HasMany
+    {
+        return $this->hasMany(Device::class);
     }
 
     public function statusHistories(): HasMany
@@ -105,5 +118,10 @@ class Order extends Model
 
         return ! in_array($this->payment_method, ['vnpay', 'bank_transfer', 'paypal', 'momo', 'zalopay'], true)
             || $this->payment_status === 'paid';
+    }
+
+    public function loyaltyPointTransactions(): HasMany
+    {
+        return $this->hasMany(LoyaltyPointTransaction::class);
     }
 }

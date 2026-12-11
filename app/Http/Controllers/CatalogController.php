@@ -3,8 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
-use App\Models\Product;
-use App\Models\RecentlyViewed;
 use App\Models\Wishlist;
 use App\Services\CustomerCollectionService;
 use App\Services\ProductFilterService;
@@ -26,43 +24,51 @@ class CatalogController extends Controller
     {
         $featuredProducts = $this->filterService->getFeaturedTabsProducts('featured', 4);
         $facets = $this->filterService->getFilterFacets();
+        $cardCounts = $this->filterService->countActiveProductsBySlugs([
+            'laptop',
+            'dien-thoai',
+            'may-tinh-bang',
+            'laptop-do-hoa',
+            'am-thanh',
+            'phu-kien',
+        ]);
 
         $categoryCards = [
             [
                 'name' => 'Máy tính xách tay',
                 'slug' => 'laptop',
                 'icon' => 'fa-solid fa-laptop',
-                'count' => 125,
+                'count' => $cardCounts['laptop'] ?? 0,
             ],
             [
                 'name' => 'Điện thoại',
                 'slug' => 'dien-thoai',
                 'icon' => 'fa-solid fa-mobile-screen-button',
-                'count' => 36,
+                'count' => $cardCounts['dien-thoai'] ?? 0,
             ],
             [
                 'name' => 'Máy tính bảng',
                 'slug' => 'may-tinh-bang',
                 'icon' => 'fa-solid fa-tablet-screen-button',
-                'count' => 17,
+                'count' => $cardCounts['may-tinh-bang'] ?? 0,
             ],
             [
                 'name' => 'Màn hình & Trạm',
                 'slug' => 'laptop-do-hoa',
                 'icon' => 'fa-solid fa-desktop',
-                'count' => 28,
+                'count' => $cardCounts['laptop-do-hoa'] ?? 0,
             ],
             [
                 'name' => 'Âm thanh',
                 'slug' => 'am-thanh',
                 'icon' => 'fa-solid fa-headphones',
-                'count' => 37,
+                'count' => $cardCounts['am-thanh'] ?? 0,
             ],
             [
                 'name' => 'Phụ kiện',
                 'slug' => 'phu-kien',
                 'icon' => 'fa-solid fa-keyboard',
-                'count' => 35,
+                'count' => $cardCounts['phu-kien'] ?? 0,
             ],
         ];
 
@@ -141,7 +147,7 @@ class CatalogController extends Controller
 
         // 4. RÀNG BUỘC TIÊU CHÍ SẮP XẾP (Whitelist)
         if ($request->filled('sort')) {
-            $allowedSorts = ['newest', 'price_asc', 'price_desc', 'bestseller', 'weight_asc', 'battery_desc'];
+            $allowedSorts = ['newest', 'sale', 'price_asc', 'price_desc', 'bestseller', 'weight_asc', 'battery_desc'];
             if (! in_array($request->query('sort'), $allowedSorts, true)) {
                 abort(400, 'Tiêu chí sắp xếp không hợp lệ.');
             }
@@ -175,6 +181,7 @@ class CatalogController extends Controller
         return view('client.shop.index', [
             'products' => $products,
             'categories' => $facets['categories'],
+            'totalProductsCount' => $facets['total_products'],
             'brands' => $facets['brands'],
             'priceBounds' => $facets['price_bounds'],
             'currentFilters' => $filters,

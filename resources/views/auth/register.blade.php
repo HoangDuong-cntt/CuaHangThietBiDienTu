@@ -51,8 +51,10 @@
             </div>
 
             <!-- Form -->
+            <x-antispam-alert />
             <form action="{{ route('register.post') }}" method="POST" class="space-y-3">
                 @csrf
+                <x-honeypot suffix="register" />
 
                 <!-- Họ và tên -->
                 <div>
@@ -183,6 +185,7 @@
                         Đăng nhập ngay
                     </a>
                 </p>
+                <x-antispam-badge />
             </div>
 
         </div>

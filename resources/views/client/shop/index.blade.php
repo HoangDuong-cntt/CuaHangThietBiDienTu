@@ -7,29 +7,67 @@
 
     <!-- BREADCRUMB & HEADER BANNER (CHUẨN DESIGN SYSTEM D&D.) -->
     <div class="mb-8">
-        <nav class="flex items-center gap-2 text-xs text-slate-400 mb-4">
+        <nav class="flex items-center gap-2 text-xs text-slate-500 mb-4">
             <a href="{{ route('home') }}" class="hover:text-blue-600 transition-colors">Trang chủ</a>
-            <i class="fa-solid fa-chevron-right text-[10px]"></i>
+            <i class="fa-solid fa-chevron-right text-[10px] text-slate-400"></i>
             <span class="text-slate-800 font-medium">Cửa hàng</span>
             @if(request('category'))
-                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                <i class="fa-solid fa-chevron-right text-[10px] text-slate-400"></i>
                 <span class="text-blue-600 font-semibold">{{ request('category') }}</span>
             @endif
         </nav>
 
-        <div class="bg-[#F5F7FA] rounded-3xl p-8 sm:p-10 border border-slate-200/60 relative overflow-hidden shadow-2xs">
-            <div class="relative z-10 max-w-2xl space-y-2">
-                <span class="text-blue-600 font-bold text-[11px] uppercase tracking-wider block">
-                    CÔNG NGHỆ TINH GỌN &bull; TRẢI NGHIỆM TRỌN VẸN
-                </span>
-                <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-                    Hệ Thống Thiết Bị Thông Minh D&D.
-                </h1>
-                <p class="text-xs sm:text-sm text-slate-500 leading-relaxed font-normal">
-                    Khám phá thiết bị công nghệ chính hãng từ Apple, Asus, Dell, MSI, Lenovo, Samsung, Xiaomi. Sử dụng bộ lọc thông số sâu và trợ lý AI để chọn máy ưng ý nhất!
-                </p>
+        @if(isset($categoryShopBanners) && $categoryShopBanners->isNotEmpty())
+            <div class="grid grid-cols-1 {{ $categoryShopBanners->count() > 1 ? 'md:grid-cols-2' : '' }} gap-4 mb-2">
+                @foreach($categoryShopBanners as $catBanner)
+                    @php
+                        $catShopHref = ! empty($catBanner->link_url) ? route('banners.go', $catBanner) : null;
+                        $catShopTag = $catShopHref ? 'a' : 'div';
+                    @endphp
+                    <{{ $catShopTag }} @if($catShopHref) href="{{ $catShopHref }}" @if($catBanner->open_in_new_tab) target="_blank" rel="noopener noreferrer" @endif @endif
+                       data-banner-impression="{{ $catBanner->id }}"
+                       class="group relative rounded-2xl overflow-hidden border border-slate-200/80 bg-slate-900 shadow-sm aspect-[21/7] block">
+                        <picture class="block w-full h-full">
+                            @if(! empty($catBanner->mobile_image_url))
+                                <source media="(max-width: 639px)" srcset="{{ $catBanner->mobile_image_url }}">
+                            @endif
+                            <img src="{{ $catBanner->image_url }}"
+                                 alt="{{ $catBanner->alt_text ?: $catBanner->title }}"
+                                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                                 onerror="this.src='/images/placeholder.svg'">
+                        </picture>
+                        @if($catBanner->show_overlay)
+                            <div class="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-900/55 to-transparent"></div>
+                            <div class="absolute inset-0 p-6 sm:p-8 flex flex-col justify-center max-w-xl space-y-2">
+                                @if(! empty($catBanner->badge_text))
+                                    <span class="px-2.5 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-bold uppercase tracking-wider w-fit">
+                                        {{ $catBanner->badge_text }}
+                                    </span>
+                                @endif
+                                <h1 class="text-xl sm:text-2xl font-black text-white leading-snug">{{ $catBanner->title }}</h1>
+                                @if(! empty($catBanner->subtitle))
+                                    <p class="text-xs sm:text-sm text-slate-200 line-clamp-2">{{ $catBanner->subtitle }}</p>
+                                @endif
+                            </div>
+                        @endif
+                    </{{ $catShopTag }}>
+                @endforeach
             </div>
-        </div>
+        @else
+            <div class="bg-[#F5F7FA] rounded-2xl p-8 sm:p-10 border border-slate-200/60 relative overflow-hidden shadow-2xs">
+                <div class="relative z-10 max-w-2xl space-y-2">
+                    <span class="text-blue-600 font-bold text-[11px] uppercase tracking-wider block">
+                        CÔNG NGHỆ TINH GỌN &bull; TRẢI NGHIỆM TRỌN VẸN
+                    </span>
+                    <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                        Hệ Thống Thiết Bị Thông Minh D&D.
+                    </h1>
+                    <p class="text-xs sm:text-sm text-slate-500 leading-relaxed font-normal">
+                        Khám phá thiết bị công nghệ chính hãng từ Apple, Asus, Dell, MSI, Lenovo, Samsung, Xiaomi. Sử dụng bộ lọc thông số sâu và trợ lý AI để chọn máy ưng ý nhất!
+                    </p>
+                </div>
+            </div>
+        @endif
     </div>
 
     <!-- MAIN SHOP LAYOUT: SIDEBAR + PRODUCT GRID -->
@@ -48,33 +86,55 @@
                     <input type="hidden" name="sort" id="form-sort-input" value="{{ request('sort') }}">
                 @endif
 
-                <div class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-6">
+                <div class="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-xs space-y-6">
                     <!-- Filter Header -->
                     <div class="flex items-center justify-between pb-4 border-b border-slate-100">
                         <div class="flex items-center gap-2">
                             <i class="fa-solid fa-sliders text-blue-600 text-sm"></i>
                             <h3 class="font-bold text-sm text-slate-900">Bộ Lọc Nâng Cao</h3>
                         </div>
-                        <a href="{{ route('shop.index') }}" class="text-xs font-semibold text-slate-400 hover:text-red-500 transition-colors">
+                        <a href="{{ route('shop.index') }}" class="text-xs font-semibold text-slate-500 hover:text-red-600 transition-colors">
                             Xóa tất cả
                         </a>
                     </div>
 
                     <!-- 1. Danh Mục Sản Phẩm -->
                     <div>
-                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Danh Mục</h4>
-                        <div class="space-y-1.5 max-h-48 overflow-y-auto pr-1 text-xs">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-3">Danh Mục</h4>
+                        <div class="space-y-1.5 max-h-72 overflow-y-auto pr-1 text-xs">
                             <a href="{{ route('shop.index', array_merge(request()->except('category', 'page'))) }}"
                                class="flex items-center justify-between py-1.5 px-2.5 rounded-xl transition-colors {{ !request('category') ? 'bg-blue-50 text-blue-700 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
                                 <span>Tất cả danh mục</span>
-                                <span class="text-[10px] text-slate-400">{{ \App\Models\Product::where('is_active', true)->count() }}</span>
+                                <span class="text-[10px] tabular-nums text-slate-500">{{ $totalProductsCount ?? \App\Models\Product::where('is_active', true)->count() }}</span>
                             </a>
                             @foreach($categories as $cat)
-                            <a href="{{ route('shop.index', array_merge(request()->except('page'), ['category' => $cat->slug])) }}"
-                               class="flex items-center justify-between py-1.5 px-2.5 rounded-xl transition-colors {{ request('category') === $cat->slug ? 'bg-blue-50 text-blue-700 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
-                                <span>{{ $cat->name }}</span>
-                                <span class="text-[10px] text-slate-400">{{ $cat->products_count }}</span>
-                            </a>
+                            @php
+                                $activeCategorySlug = (string) request('category', '');
+                                $isParentSelected = $activeCategorySlug === $cat->slug;
+                                $isChildSelected = $cat->children->contains('slug', $activeCategorySlug);
+                                $isCategoryExpanded = $isParentSelected || $isChildSelected;
+                            @endphp
+                            <div class="space-y-1">
+                                <a href="{{ route('shop.index', array_merge(request()->except('page'), ['category' => $cat->slug])) }}"
+                                   class="flex items-center justify-between py-1.5 px-2.5 rounded-xl transition-colors {{ $isCategoryExpanded ? 'bg-blue-50 text-blue-700 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
+                                    <span>{{ $cat->name }}</span>
+                                    <span class="text-[10px] {{ $isCategoryExpanded ? 'text-blue-600 font-bold' : 'text-slate-400' }}">{{ $cat->products_count }}</span>
+                                </a>
+                                @if ($isCategoryExpanded && $cat->children->isNotEmpty())
+                                    <div class="ml-3 pl-2.5 border-l border-blue-100 space-y-1">
+                                        @foreach ($cat->children as $child)
+                                            @php
+                                                $isCurrentChild = $activeCategorySlug === $child->slug;
+                                            @endphp
+                                            <a href="{{ route('shop.index', array_merge(request()->except('page'), ['category' => $child->slug])) }}"
+                                               class="flex items-center justify-between py-1 px-2 rounded-lg transition-colors {{ $isCurrentChild ? 'bg-blue-600 text-white font-semibold' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800' }}">
+                                                <span>{{ $child->name }}</span>
+                                                <span class="text-[10px] {{ $isCurrentChild ? 'text-blue-100' : 'text-slate-400' }}">{{ $child->products_count }}</span>
+                                            </a>
+                                        @endforeach
+                                    </div>
+                                @endif
+                            </div>
                             @endforeach
                         </div>
                     </div>
@@ -301,7 +361,7 @@
 
                     <!-- 4. Lọc Theo Trọng Lượng (Weight Range) -->
                     <div class="pt-4 border-t border-slate-100">
-                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2.5">
                             <i class="fa-solid fa-feather-pointed text-amber-500 mr-1"></i>Trọng Lượng Thực Tế
                         </h4>
                         <div class="flex flex-col gap-1.5 text-xs">
@@ -311,22 +371,22 @@
                             </label>
                             <label class="flex items-center gap-2 cursor-pointer">
                                 <input type="radio" name="weight" value="ultralight" {{ request('weight') === 'ultralight' ? 'checked' : '' }} onchange="document.getElementById('filter-form').submit()" class="text-blue-600">
-                                <span>🪶 Siêu nhẹ (&lt; 1.3 kg)</span>
+                                <span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-feather text-slate-500 w-3.5 text-center"></i> Siêu nhẹ (&lt; 1.3 kg)</span>
                             </label>
                             <label class="flex items-center gap-2 cursor-pointer">
                                 <input type="radio" name="weight" value="standard" {{ request('weight') === 'standard' ? 'checked' : '' }} onchange="document.getElementById('filter-form').submit()" class="text-blue-600">
-                                <span>💼 Tiêu chuẩn (1.3 - 1.8 kg)</span>
+                                <span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-briefcase text-slate-500 w-3.5 text-center"></i> Tiêu chuẩn (1.3 - 1.8 kg)</span>
                             </label>
                             <label class="flex items-center gap-2 cursor-pointer">
                                 <input type="radio" name="weight" value="heavy" {{ request('weight') === 'heavy' ? 'checked' : '' }} onchange="document.getElementById('filter-form').submit()" class="text-blue-600">
-                                <span>🏋️ Gaming / Trạm (&gt; 1.8 kg)</span>
+                                <span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-laptop-code text-slate-500 w-3.5 text-center"></i> Gaming / Trạm (&gt; 1.8 kg)</span>
                             </label>
                         </div>
                     </div>
 
                     <!-- 5. Lọc Theo Dung Lượng Pin (Battery) -->
                     <div class="pt-4 border-t border-slate-100">
-                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2.5">
                             <i class="fa-solid fa-battery-half text-emerald-500 mr-1"></i>Dung Lượng Pin
                         </h4>
                         <div class="flex flex-col gap-1.5 text-xs">
@@ -336,11 +396,11 @@
                             </label>
                             <label class="flex items-center gap-2 cursor-pointer">
                                 <input type="radio" name="battery" value="high" {{ request('battery') === 'high' ? 'checked' : '' }} onchange="document.getElementById('filter-form').submit()" class="text-blue-600">
-                                <span>🔋 Pin khủng (&gt; 5.500 mAh / 70Wh)</span>
+                                <span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-battery-full text-emerald-600 w-3.5 text-center"></i> Pin khủng (&gt; 5.500 mAh / 70Wh)</span>
                             </label>
                             <label class="flex items-center gap-2 cursor-pointer">
                                 <input type="radio" name="battery" value="medium" {{ request('battery') === 'medium' ? 'checked' : '' }} onchange="document.getElementById('filter-form').submit()" class="text-blue-600">
-                                <span>⚡ Trung bình (4.000 - 5.500 mAh)</span>
+                                <span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-bolt text-amber-500 w-3.5 text-center"></i> Trung bình (4.000 - 5.500 mAh)</span>
                             </label>
                             <label class="flex items-center gap-2 cursor-pointer">
                                 <input type="radio" name="battery" value="low" {{ request('battery') === 'low' ? 'checked' : '' }} onchange="document.getElementById('filter-form').submit()" class="text-blue-600">
@@ -351,7 +411,7 @@
 
                     <!-- 6. Lọc Theo Màn Hình (Screen) -->
                     <div class="pt-4 border-t border-slate-100">
-                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2.5">
                             <i class="fa-solid fa-display text-blue-500 mr-1"></i>Kích Thước Màn Hình
                         </h4>
                         <div class="flex flex-col gap-1.5 text-xs">
@@ -398,6 +458,7 @@
                         class="px-3 py-1.5 bg-slate-50 hover:bg-slate-100 rounded-xl border border-slate-200 text-slate-700 text-xs font-semibold focus:outline-hidden focus:border-blue-500 cursor-pointer shadow-2xs"
                     >
                         <option value="newest" {{ request('sort', 'newest') === 'newest' ? 'selected' : '' }}>Mới nhất</option>
+                        <option value="sale" {{ request('sort') === 'sale' ? 'selected' : '' }}>Ưu đãi / Giảm sâu nhất</option>
                         <option value="price_asc" {{ request('sort') === 'price_asc' ? 'selected' : '' }}>Giá: Thấp đến Cao</option>
                         <option value="price_desc" {{ request('sort') === 'price_desc' ? 'selected' : '' }}>Giá: Cao đến Thấp</option>
                         <option value="bestseller" {{ request('sort') === 'bestseller' ? 'selected' : '' }}>Bán chạy nhất</option>
@@ -422,7 +483,7 @@
             @else
                 <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
                     @foreach($products as $product)
-                    <div class="tilt-card bg-white rounded-3xl p-4 border border-slate-200/80 hover:border-slate-300 transition-all duration-300 flex flex-col justify-between group relative shadow-2xs" data-tilt>
+                    <div class="tilt-card bg-white rounded-2xl p-4 border border-slate-200/90 hover:border-slate-300 transition-all duration-300 flex flex-col justify-between group relative shadow-2xs" data-tilt>
 
                         <!-- Badge Giảm giá hoặc Bán chạy -->
                         <div class="absolute top-6 left-6 z-10 flex flex-col gap-1">
@@ -430,13 +491,14 @@
                                 @php
                                     $discountPercent = round((($product->base_price - $product->sale_price) / $product->base_price) * 100);
                                 @endphp
-                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50/95 text-rose-600 border border-rose-100 backdrop-blur-xs shadow-2xs">
+                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums bg-rose-50/95 text-rose-600 border border-rose-100 backdrop-blur-xs shadow-2xs">
                                     -{{ $discountPercent }}%
                                 </span>
                             @endif
                             @if($product->total_sold > 150)
-                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50/95 text-amber-700 border border-amber-100 backdrop-blur-xs shadow-2xs">
-                                    🔥 Bán chạy
+                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50/95 text-amber-800 border border-amber-200/80 backdrop-blur-xs shadow-2xs">
+                                    <i class="fa-solid fa-fire-flame-curved text-orange-600 text-[9px]"></i>
+                                    <span>Bán chạy</span>
                                 </span>
                             @endif
                         </div>
@@ -450,15 +512,15 @@
                             data-wishlist-btn="{{ $product->id }}"
                             aria-pressed="{{ $isWishlisted ? 'true' : 'false' }}"
                             onclick="toggleWishlist({{ $product->id }}, this)" 
-                            class="absolute top-6 right-6 z-10 w-8 h-8 rounded-full bg-white/85 backdrop-blur-xs text-slate-400 hover:text-rose-500 hover:bg-white flex items-center justify-center shadow-xs border border-slate-200/80 transition-colors cursor-pointer"
+                            class="absolute top-6 right-6 z-10 w-8 h-8 rounded-full bg-white/90 backdrop-blur-xs text-slate-500 hover:text-rose-500 hover:bg-white flex items-center justify-center shadow-xs border border-slate-200/80 transition-colors cursor-pointer"
                             title="{{ $isWishlisted ? 'Bỏ khỏi yêu thích' : 'Thêm vào yêu thích' }}"
                         >
-                            <i class="{{ $isWishlisted ? 'fa-solid text-red-500' : 'fa-regular text-slate-400' }} fa-heart text-xs"></i>
+                            <i class="{{ $isWishlisted ? 'fa-solid text-red-500' : 'fa-regular text-slate-500' }} fa-heart text-xs"></i>
                         </button>
 
                         <!-- Product Thumbnail -->
                         <div>
-                            <a href="{{ route('products.show', $product->slug) }}" class="w-full h-48 rounded-2xl bg-[#F1F5F9] overflow-hidden mb-3.5 block">
+                            <a href="{{ route('products.show', $product->slug) }}" class="w-full h-48 rounded-xl bg-[#F1F5F9] overflow-hidden mb-3.5 block">
                                 <img 
                                     src="{{ $product->images->first()?->image_url ?? '/images/placeholder.svg' }}" 
                                     alt="{{ $product->name }}" 
@@ -470,7 +532,7 @@
                             <!-- Brand & SKU -->
                             <div class="flex items-center justify-between text-[11px] mb-1">
                                 <span class="font-extrabold text-blue-600 uppercase tracking-wider">{{ $product->brand?->name }}</span>
-                                <span class="text-slate-400 font-mono text-[10px]">{{ $product->sku_master }}</span>
+                                <span class="text-slate-500 font-mono text-[10px]">{{ $product->sku_master }}</span>
                             </div>
 
                             <!-- Product Name (Linked to Detail Page) -->
@@ -481,36 +543,40 @@
                             </a>
 
                             <!-- Key Specs Pills (Cân nặng, Pin, Màn hình) -->
-                            <div class="flex flex-wrap gap-1.5 mb-3 text-[10px] font-medium text-slate-600">
+                            <div class="flex flex-wrap gap-1.5 mb-3 text-[10px] font-medium text-slate-600 tabular-nums">
                                 @if($product->weight_grams)
-                                    <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200/60" title="Trọng lượng thực tế">
-                                        🪶 {{ $product->weight_grams < 1000 ? $product->weight_grams . 'g' : number_format($product->weight_grams / 1000, 2) . 'kg' }}
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200/60" title="Trọng lượng thực tế">
+                                        <i class="fa-solid fa-feather text-slate-500 text-[9px]"></i>
+                                        <span>{{ $product->weight_grams < 1000 ? $product->weight_grams . 'g' : number_format($product->weight_grams / 1000, 2) . 'kg' }}</span>
                                     </span>
                                 @endif
                                 @if($product->battery_mah)
-                                    <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200/60" title="Dung lượng pin">
-                                        🔋 {{ number_format($product->battery_mah, 0, ',', '.') }}mAh
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200/60" title="Dung lượng pin">
+                                        <i class="fa-solid fa-battery-three-quarters text-emerald-600 text-[9px]"></i>
+                                        <span>{{ number_format($product->battery_mah, 0, ',', '.') }}mAh</span>
                                     </span>
                                 @endif
                                 @if($product->screen_size)
-                                    <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200/60" title="Màn hình">
-                                        💻 {{ $product->screen_size }}"
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200/60" title="Màn hình">
+                                        <i class="fa-solid fa-display text-slate-500 text-[9px]"></i>
+                                        <span>{{ $product->screen_size }}"</span>
                                     </span>
                                 @endif
-                                <span class="px-2 py-0.5 rounded-md bg-blue-50 border border-blue-100 text-blue-700" title="Thời hạn bảo hành">
-                                    🛡️ {{ $product->warranty_months > 0 ? $product->warranty_months . ' tháng bảo hành' : 'Không bảo hành' }}
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 border border-blue-100 text-blue-700" title="Thời hạn bảo hành">
+                                    <i class="fa-solid fa-shield-halved text-[9px]"></i>
+                                    <span>{{ $product->warranty_months > 0 ? $product->warranty_months . ' tháng bảo hành' : 'Không bảo hành' }}</span>
                                 </span>
                             </div>
                         </div>
 
                         <!-- Price & Action Buttons -->
                         <div class="pt-3 border-t border-slate-100">
-                            <div class="flex items-baseline gap-2 mb-3">
+                            <div class="flex items-baseline gap-2 mb-3 tabular-nums">
                                 <span class="text-base font-black text-slate-900">
                                     {{ number_format($product->current_price, 0, ',', '.') }} đ
                                 </span>
                                 @if($product->is_on_sale)
-                                    <span class="text-xs text-slate-400 line-through">
+                                    <span class="text-xs text-slate-500 line-through">
                                         {{ number_format($product->base_price, 0, ',', '.') }} đ
                                     </span>
                                 @endif
@@ -538,13 +604,29 @@
                                     <span>So sánh</span>
                                 </button>
 
-                                <button 
-                                    type="button" 
-                                    onclick="window.SmartTechAI && window.SmartTechAI.setProductContext({{ $product->id }}); window.SmartTechAI && window.SmartTechAI.openChat();" 
-                                    class="py-2 px-2 rounded-full bg-[#F5F3FF] hover:bg-[#7C3AED] text-[#7C3AED] hover:text-white text-xs font-semibold text-center border border-purple-100 transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                                @php
+                                    $aiProductPayload = [
+                                        'id' => $product->id,
+                                        'name' => $product->name,
+                                        'brand' => $product->brand?->name,
+                                        'price_formatted' => number_format($product->current_price, 0, ',', '.').'đ',
+                                        'image_url' => $product->images->first()?->image_url ?? '/images/placeholder.svg',
+                                        'url' => route('products.show', $product->slug),
+                                        'screen_size' => $product->screen_size !== null ? (float) $product->screen_size : null,
+                                        'weight_grams' => $product->weight_grams,
+                                        'battery_mah' => $product->battery_mah,
+                                        'battery_wh' => $product->battery_wh !== null ? (float) $product->battery_wh : null,
+                                        'warranty_months' => $product->warranty_months,
+                                    ];
+                                @endphp
+                                <button
+                                    type="button"
+                                    data-ai-product="{{ json_encode($aiProductPayload, JSON_UNESCAPED_UNICODE) }}"
+                                    onclick="window.SmartTechAI && window.SmartTechAI.openWithProduct(JSON.parse(this.dataset.aiProduct));"
+                                    class="py-2 px-2 rounded-full bg-slate-900 hover:bg-blue-600 text-white text-xs font-semibold text-center transition-colors flex items-center justify-center gap-1 cursor-pointer"
                                     title="Hỏi AI về máy này"
                                 >
-                                    <i class="fa-solid fa-sparkles text-[11px]"></i>
+                                    <i class="fa-solid fa-microchip text-[11px]"></i>
                                     <span>Hỏi AI</span>
                                 </button>
                             </div>

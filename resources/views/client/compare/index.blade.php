@@ -7,16 +7,16 @@
 
     <!-- BREADCRUMB & HEADER -->
     <div class="mb-8">
-        <nav class="flex items-center gap-2 text-xs text-slate-400 mb-3">
+        <nav class="flex items-center gap-2 text-xs text-slate-500 mb-3">
             <a href="{{ route('home') }}" class="hover:text-blue-600 transition-colors">Trang chủ</a>
-            <i class="fa-solid fa-chevron-right text-[10px]"></i>
+            <i class="fa-solid fa-chevron-right text-[10px] text-slate-400"></i>
             <span class="text-slate-700 font-semibold">So sánh thiết bị</span>
         </nav>
 
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs">
             <div>
                 <div class="flex items-center gap-2 mb-1">
-                    <span class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-sm shadow-xs border border-indigo-100">
+                    <span class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-sm shadow-xs border border-blue-100">
                         <i class="fa-solid fa-scale-balanced"></i>
                     </span>
                     <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">Bảng So Sánh Đối Chiếu Thông Số</h1>
@@ -49,7 +49,7 @@
     </div>
 
     @if(empty($products))
-        <div class="bg-white rounded-3xl p-12 text-center border border-slate-200 shadow-xs max-w-2xl mx-auto my-8">
+        <div class="bg-white rounded-2xl p-12 text-center border border-slate-200 shadow-xs max-w-2xl mx-auto my-8">
             <div class="w-20 h-20 rounded-3xl bg-blue-50 text-blue-600 flex items-center justify-center text-3xl mx-auto mb-5 shadow-xs border border-blue-100">
                 <i class="fa-solid fa-scale-unbalanced-flip"></i>
             </div>
@@ -138,12 +138,28 @@
                                     @endif
                                 </div>
 
-                                <button 
-                                    type="button" 
-                                    onclick="window.SmartTechAI && window.SmartTechAI.setProductContext({{ $product['id'] }}); window.SmartTechAI && window.SmartTechAI.openChat();"
-                                    class="w-full py-2 px-4 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-bold text-xs shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                                @php
+                                    $aiProductPayload = [
+                                        'id' => $product['id'],
+                                        'name' => $product['name'],
+                                        'brand' => $product['brand'],
+                                        'price_formatted' => number_format($product['current_price'], 0, ',', '.').'đ',
+                                        'image_url' => $product['image_url'],
+                                        'url' => route('products.show', $product['slug']),
+                                        'screen_size' => $product['screen_size'] ?? null,
+                                        'weight_grams' => $product['weight_grams'] ?? null,
+                                        'battery_mah' => $product['battery_mah'] ?? null,
+                                        'battery_wh' => $product['battery_wh'] ?? null,
+                                        'warranty_months' => $product['warranty_months'] ?? 12,
+                                    ];
+                                @endphp
+                                <button
+                                    type="button"
+                                    data-ai-product="{{ json_encode($aiProductPayload, JSON_UNESCAPED_UNICODE) }}"
+                                    onclick="window.SmartTechAI && window.SmartTechAI.openWithProduct(JSON.parse(this.dataset.aiProduct));"
+                                    class="w-full py-2 px-4 rounded-full bg-slate-900 hover:bg-blue-600 text-white font-bold text-xs shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                                 >
-                                    <i class="fa-solid fa-sparkles text-[11px]"></i>
+                                    <i class="fa-solid fa-microchip text-[11px]"></i>
                                     <span>Hỏi AI về máy này</span>
                                 </button>
                             </th>

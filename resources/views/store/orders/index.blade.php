@@ -9,7 +9,10 @@
             <p class="eyebrow">LỊCH SỬ MUA HÀNG</p>
             <h1>Đơn hàng của tôi</h1>
         </div>
-        <a class="text-link" href="{{ route('shop.index') }}">Tiếp tục mua sắm</a>
+        <div class="flex flex-wrap gap-4">
+            <a class="text-link" href="{{ route('devices.index') }}">Thiết bị của tôi</a>
+            <a class="text-link" href="{{ route('shop.index') }}">Tiếp tục mua sắm</a>
+        </div>
     </div>
 
     @if (session('status'))
@@ -21,7 +24,9 @@
 
     @if ($orders->isEmpty())
         <section class="empty-state card">
-            <span class="empty-icon" aria-hidden="true">📦</span>
+            <div class="w-16 h-16 rounded-2xl bg-slate-100 text-slate-600 border border-slate-200 flex items-center justify-center text-2xl mx-auto mb-4" aria-hidden="true">
+                <i class="fa-solid fa-box-open"></i>
+            </div>
             <h2>Bạn chưa có đơn hàng nào</h2>
             <p>Các đơn hàng bạn đặt sẽ được hiển thị tại đây.</p>
             <a class="button button-primary" href="{{ route('shop.index') }}">Khám phá sản phẩm</a>
