@@ -10,6 +10,8 @@ Hệ thống website thương mại điện tử chuyên kinh doanh thiết bị
 
 ### Tóm tắt khởi động nhanh (Quick Start):
 
+> Lần đầu clone và chưa có `vendor/`: hãy chuẩn bị `.env` và làm bước cài thư viện PHP trong [SETUP_GUIDE.md](SETUP_GUIDE.md) trước khi bật toàn bộ dịch vụ.
+
 1. **Bật toàn bộ dịch vụ Docker:**
    ```powershell
    docker compose up -d
@@ -21,11 +23,11 @@ Hệ thống website thương mại điện tử chuyên kinh doanh thiết bị
    - **phpMyAdmin:** [http://localhost:8080](http://localhost:8080) (User: `sail` | Password: `password`)
    - **Mailpit:** [http://localhost:8025](http://localhost:8025)
 
-3. **Chạy Migration & Build Frontend:**
+3. **Build Frontend:**
    ```powershell
-   docker compose exec laravel.test php artisan migrate
    docker compose exec laravel.test npm run build
    ```
+   Migration tự chạy khi Docker khởi động; không cần chạy migrate riêng.
 
 4. **Tắt ứng dụng:**
    ```powershell

@@ -14,17 +14,25 @@ services:
         environment:
             WWWUSER: '${WWWUSER}'
             LARAVEL_SAIL: 1
+            APP_STARTUP_ENV: '${APP_ENV:-local}'
+            APP_AUTO_MIGRATE: '${APP_AUTO_MIGRATE:-true}'
             XDEBUG_MODE: '${SAIL_XDEBUG_MODE:-off}'
             XDEBUG_CONFIG: '${SAIL_XDEBUG_CONFIG:-client_host=host.docker.internal}'
             IGNITION_LOCAL_SITES_PATH: '${PWD}'
+        entrypoint:
+            - /bin/bash
+            - /var/www/html/docker/8.5/start-container
         volumes:
             - '.:/var/www/html'
         networks:
             - sail
         depends_on:
-            - mysql
-            - redis
-            - mailpit
+            mysql:
+                condition: service_healthy
+            redis:
+                condition: service_started
+            mailpit:
+                condition: service_started
     queue:
         image: 'sail-8.5/app'
         command:

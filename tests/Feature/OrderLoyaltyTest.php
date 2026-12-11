@@ -13,7 +13,7 @@ class OrderLoyaltyTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_completed_order_earns_pending_points_from_net_item_payment_once(): void
+    public function test_completed_order_earns_available_points_from_net_item_payment_once(): void
     {
         $this->travelTo(now()->setDate(2026, 12, 4)->setTime(10, 0));
         $user = User::factory()->create();
@@ -34,15 +34,16 @@ class OrderLoyaltyTest extends TestCase
             ->assertRedirect(route('admin.orders.show', $order->order_code));
 
         $this->assertSame(800, app(OrderLoyaltyService::class)->awardCompletedOrder($order->fresh()));
-        $this->assertSame(800, $user->loyaltyMembership()->value('pending_points'));
-        $this->assertSame(0, $user->loyaltyMembership()->value('available_points'));
+        $this->assertSame(0, $user->loyaltyMembership()->value('pending_points'));
+        $this->assertSame(800, $user->loyaltyMembership()->value('available_points'));
         $this->assertDatabaseHas('loyalty_point_transactions', [
             'loyalty_membership_id' => $user->loyaltyMembership()->value('id'),
             'order_id' => $order->id,
-            'type' => 'earn_pending',
-            'bucket' => 'pending',
+            'type' => 'earn',
+            'bucket' => 'available',
             'points' => 800,
-            'available_at' => now()->addDays(7)->toDateTimeString(),
+            'available_at' => null,
+            'expires_at' => null,
         ]);
 
         $this->travelBack();
@@ -67,24 +68,37 @@ class OrderLoyaltyTest extends TestCase
         $ledger->refundOrderRedemptions($order);
 
         $this->assertSame(100, $user->loyaltyMembership()->value('available_points'));
+        $this->assertDatabaseHas('loyalty_point_transactions', [
+            'loyalty_membership_id' => $user->loyaltyMembership()->value('id'),
+            'order_id' => $order->id,
+            'type' => 'refund',
+            'points' => 70,
+            'expires_at' => null,
+        ]);
         $this->assertDatabaseCount('loyalty_point_transactions', 5);
     }
 
-    public function test_earned_points_expire_after_twelve_months(): void
+    public function test_earned_points_do_not_expire_and_remain_redeemable(): void
     {
         $this->travelTo(now()->setDate(2026, 12, 4)->setTime(10, 0));
         $user = User::factory()->create();
         $ledger = app(LoyaltyLedgerService::class);
         $ledger->awardPending($user, 45, 'order:expiry:earn', availableAt: now());
         $ledger->activateDuePoints();
-        $this->travel(12)->months();
 
-        $this->assertSame(45, $ledger->expireDuePoints());
+        $this->assertDatabaseHas('loyalty_point_transactions', [
+            'loyalty_membership_id' => $user->loyaltyMembership()->value('id'),
+            'type' => 'earn',
+            'bucket' => 'available',
+            'points' => 45,
+            'expires_at' => null,
+        ]);
+
+        $this->travel(13)->months();
+
+        $ledger->redeem($user, 45, 'order:after-one-year:redeem');
+
         $this->assertSame(0, $user->loyaltyMembership()->value('available_points'));
-        $this->assertSame(0, $ledger->expireDuePoints());
-        $this->assertSame(0, (int) $user->loyaltyMembership()->firstOrFail()->transactions()
-            ->where('bucket', 'available')
-            ->sum('points'));
 
         $this->travelBack();
     }

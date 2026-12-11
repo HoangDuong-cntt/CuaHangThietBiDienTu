@@ -13,8 +13,13 @@ class NotificationController extends Controller
 {
     public function index(Request $request): ViewResponse
     {
+        $notifications = $request->user()
+            ->notifications()
+            ->latest()
+            ->paginate(20);
+
         return View::make('customer.notifications.index', [
-            'notifications' => $request->user()->notifications()->latest()->paginate(20),
+            'notifications' => $notifications,
         ]);
     }
 

@@ -37,7 +37,21 @@ Nếu chưa có file `.env`, hãy copy từ `.env.example`:
 > `STORE_SHIPPING_EXPRESS_FEE` (50.000₫) và `STORE_SHIPPING_SAME_DAY_FEE` (80.000₫).
 > Ứng dụng tính phí ở phía máy chủ; không cần thông tin API hãng vận chuyển.
 
-### Bước 2: Khởi động các Docker Containers
+### Bước 2: Cài thư viện PHP và tạo Application Key
+Chạy các lệnh này trước lần khởi động ứng dụng đầu tiên, khi thư mục `vendor/` chưa có:
+- **Windows:**
+  ```powershell
+  docker compose run --rm --no-deps laravel.test composer install
+  docker compose run --rm --no-deps laravel.test php artisan key:generate
+  ```
+- **macOS / Linux:**
+  ```bash
+  docker compose run --rm --no-deps laravel.test composer install
+  docker compose run --rm --no-deps laravel.test php artisan key:generate
+  ```
+Nếu `vendor/` đã có và ứng dụng đã cài đặt trước đó, có thể bỏ qua bước này.
+
+### Bước 3: Khởi động các Docker Containers
 - **Windows:**
   ```powershell
   docker compose up -d
@@ -50,32 +64,18 @@ Nếu chưa có file `.env`, hãy copy từ `.env.example`:
   # Hoặc dùng lệnh Sail gốc của Laravel:
   ./vendor/bin/sail up -d
   ```
-> Compose cũng khởi chạy worker `queue` để xử lý email nền. Dùng `docker compose logs -f queue` để theo dõi; email thử nghiệm xem trong Mailpit.
+Compose cũng khởi chạy worker `queue` để xử lý email nền. Dùng `docker compose logs -f queue` để theo dõi; email thử nghiệm xem trong Mailpit.
 
-### Bước 3: Cài đặt thư viện PHP & Sinh Application Key
-*(Chỉ cần chạy nếu thư mục `vendor/` chưa có hoặc khi mới clone project về máy mới)*
-- **Windows:**
-  ```powershell
-  docker compose exec laravel.test composer install
-  docker compose exec laravel.test php artisan key:generate
-  ```
-- **macOS / Linux:**
-  ```bash
-  docker compose exec laravel.test composer install
-  docker compose exec laravel.test php artisan key:generate
-  # Hoặc: ./vendor/bin/sail composer install && ./vendor/bin/sail artisan key:generate
-  ```
+### Bước 4: Migration tự chạy khi bật Docker
+Khi `docker compose up` khởi động container `laravel.test`, ứng dụng sẽ đợi MySQL sẵn sàng rồi tự chạy các migration đang chờ trước khi mở website. Migration chính sách bảo hành cũng tự điền nội dung cho danh mục và sản phẩm đã có; không cần chạy migrate hoặc seeder riêng sau khi pull.
 
-### Bước 4: Chạy Migration khởi tạo Cơ sở dữ liệu
-- **Windows:**
-  ```powershell
-  docker compose exec laravel.test php artisan migrate
-  ```
-- **macOS / Linux:**
-  ```bash
-  docker compose exec laravel.test php artisan migrate
-  # Hoặc: ./vendor/bin/sail artisan migrate
-  ```
+Tính năng tự migrate mặc định bật trong môi trường phát triển. Đặt `APP_AUTO_MIGRATE=false` trong `.env` để tắt; môi trường `production` sẽ tự bỏ qua bước này. Nếu cần chạy thủ công:
+```bash
+docker compose exec laravel.test php artisan migrate
+```
+
+Nếu cơ sở dữ liệu chưa có danh mục/sản phẩm, cần nhập hoặc seed dữ liệu catalog trước khi có thể xem chính sách theo sản phẩm.
+Chính sách được liên kết với các chi nhánh đang hoạt động; khi thêm chi nhánh mới, hãy chọn chi nhánh áp dụng trong trang quản trị **Chính sách bảo hành**.
 
 ### Bước 5: Tạo liên kết đến ảnh sản phẩm và tệp tải lên
 Ảnh nằm trong `storage/app/public/products`. Sau khi clone hoặc pull cập nhật mới, chạy lệnh sau để website phục vụ ảnh qua đường dẫn `/storage`:

@@ -37,8 +37,6 @@ class LoyaltyManagementController extends Controller
             'vnd_per_point' => ['required', 'integer', 'min:1'],
             'point_value_vnd' => ['required', 'integer', 'min:1'],
             'maximum_redemption_percent' => ['required', 'integer', 'between:0,100'],
-            'pending_days' => ['required', 'integer', 'min:0', 'max:365'],
-            'expiration_months' => ['required', 'integer', 'min:1', 'max:120'],
             'tiers' => ['required', 'array', 'min:1', 'max:10'],
             'tiers.*.name' => ['required', 'string', 'max:50', 'distinct'],
             'tiers.*.threshold_vnd' => ['required', 'integer', 'min:0', 'distinct'],
@@ -66,8 +64,6 @@ class LoyaltyManagementController extends Controller
             'vnd_per_point' => (int) $validated['vnd_per_point'],
             'point_value_vnd' => (int) $validated['point_value_vnd'],
             'maximum_redemption_percent' => (int) $validated['maximum_redemption_percent'],
-            'pending_days' => (int) $validated['pending_days'],
-            'expiration_months' => (int) $validated['expiration_months'],
             'tiers' => $tiers,
         ];
 

@@ -100,7 +100,7 @@
                         <p class="text-sm font-semibold text-slate-900 mt-1">
                             Dự kiến nhận <span class="text-amber-700">+{{ number_format($estimatedPoints, 0, ',', '.') }} điểm</span> khi đơn hàng hoàn thành.
                         </p>
-                        <p class="text-xs text-slate-600 mt-0.5">Điểm sẽ ở trạng thái chờ {{ $loyaltyPendingDays }} ngày trước khi khả dụng để đổi giảm giá.</p>
+                        <p class="text-xs text-slate-600 mt-0.5">Điểm được cộng ngay khi đơn hàng hoàn tất.</p>
                     @elseif ($order->status === 'cancelled')
                         <p class="text-sm text-slate-600 mt-1">Đơn hàng đã hủy nên không phát sinh điểm tích lũy.</p>
                     @else

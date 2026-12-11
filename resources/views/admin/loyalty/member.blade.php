@@ -57,7 +57,7 @@
         <div class="overflow-x-auto">
             <table class="w-full min-w-[760px] text-left text-xs">
                 <thead class="bg-slate-50 text-slate-500">
-                    <tr><th class="px-5 py-3">Thời gian</th><th class="px-5 py-3">Loại</th><th class="px-5 py-3">Đơn hàng / lý do</th><th class="px-5 py-3">Người thực hiện</th><th class="px-5 py-3">Hết hạn</th><th class="px-5 py-3 text-right">Điểm</th></tr>
+                    <tr><th class="px-5 py-3">Thời gian</th><th class="px-5 py-3">Loại</th><th class="px-5 py-3">Đơn hàng / lý do</th><th class="px-5 py-3">Người thực hiện</th><th class="px-5 py-3 text-right">Điểm</th></tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     @forelse ($transactions as $transaction)
@@ -77,11 +77,10 @@
                             <td class="px-5 py-3 font-semibold text-slate-800">{{ $labels[$transaction->type] ?? $transaction->type }}</td>
                             <td class="px-5 py-3 text-slate-600">{{ $transaction->order?->order_code ?? $transaction->reason ?? '—' }}</td>
                             <td class="px-5 py-3 text-slate-600">{{ $transaction->createdBy?->name ?? 'Hệ thống' }}</td>
-                            <td class="px-5 py-3 text-slate-600">{{ $transaction->expires_at?->format('d/m/Y') ?? '—' }}</td>
                             <td class="px-5 py-3 text-right font-bold {{ $transaction->points >= 0 ? 'text-emerald-700' : 'text-rose-600' }}">{{ $transaction->points > 0 ? '+' : '' }}{{ number_format($transaction->points, 0, ',', '.') }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="px-5 py-10 text-center text-slate-500">Chưa có giao dịch điểm.</td></tr>
+                        <tr><td colspan="5" class="px-5 py-10 text-center text-slate-500">Chưa có giao dịch điểm.</td></tr>
                     @endforelse
                 </tbody>
             </table>

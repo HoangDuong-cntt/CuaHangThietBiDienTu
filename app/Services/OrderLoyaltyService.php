@@ -32,13 +32,12 @@ class OrderLoyaltyService
             return 0;
         }
 
-        $this->ledgerService->awardPending(
+        $this->ledgerService->awardAvailable(
             $order->user,
             $points,
             'order:'.$order->id.':earn',
             $order,
             'Tích điểm đơn '.$order->order_code.' · hạng '.$tier['name'],
-            $completedAt->copy()->addDays($rules['pending_days']),
         );
 
         return $points;

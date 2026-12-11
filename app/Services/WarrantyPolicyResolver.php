@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Branch;
 use App\Models\Product;
 
 class WarrantyPolicyResolver
@@ -11,13 +12,14 @@ class WarrantyPolicyResolver
      *     product: Product,
      *     sku: string,
      *     image_url: ?string,
-     *     warranty_months: int,
+     *     warranty_months: ?int,
      *     coverage_scope: ?string,
      *     exclusions: ?string,
      *     replacement_terms: ?string,
      *     process: ?string,
      *     estimated_processing_time: ?string,
      *     receiving_branches: ?string,
+     *     branches: array<int, array{name: string, address: string, phone: string}>,
      *     extended_plans: array<int, array<string, mixed>>
      * }
      */
@@ -25,7 +27,7 @@ class WarrantyPolicyResolver
     {
         $product->loadMissing([
             'category',
-            'warrantyPolicy',
+            'warrantyPolicy.branches',
             'images',
             'variants',
         ]);
@@ -34,7 +36,7 @@ class WarrantyPolicyResolver
         $categoryPolicies = [];
         $category = $product->category;
         while ($category !== null) {
-            $category->loadMissing(['parent', 'warrantyPolicy']);
+            $category->loadMissing(['parent', 'warrantyPolicy.branches']);
             if ($category->warrantyPolicy !== null) {
                 $categoryPolicies[] = $category->warrantyPolicy;
             }
@@ -70,21 +72,44 @@ class WarrantyPolicyResolver
         }
 
         $extendedPlans = $productPolicy?->extended_plans;
-        if ($extendedPlans === null) {
+        if ($extendedPlans === null || $extendedPlans === []) {
             foreach ($categoryPolicies as $categoryPolicy) {
-                if ($categoryPolicy->extended_plans !== null) {
+                if (is_array($categoryPolicy->extended_plans) && $categoryPolicy->extended_plans !== []) {
                     $extendedPlans = $categoryPolicy->extended_plans;
                     break;
                 }
             }
         }
 
+        $policyBranches = $productPolicy?->branches;
+        if ($policyBranches === null || $policyBranches->isEmpty()) {
+            foreach ($categoryPolicies as $categoryPolicy) {
+                if ($categoryPolicy->branches->isNotEmpty()) {
+                    $policyBranches = $categoryPolicy->branches;
+                    break;
+                }
+            }
+        }
+
+        $branches = ($policyBranches ?? collect())
+            ->where('is_active', true)
+            ->map(fn (Branch $branch): array => [
+                'name' => $branch->name,
+                'address' => $branch->full_address,
+                'phone' => $branch->phone,
+            ])
+            ->values()
+            ->all();
+
         return [
             'product' => $product,
             'sku' => $product->sku_master ?: ($product->variants->first()?->sku ?? ''),
             'image_url' => $product->images->first()?->image_url,
-            'warranty_months' => (int) $product->warranty_months,
+            'warranty_months' => $product->getRawOriginal('warranty_months') === null
+                ? null
+                : (int) $product->warranty_months,
             ...$resolvedFields,
+            'branches' => $branches,
             'extended_plans' => $extendedPlans ?? [],
         ];
     }

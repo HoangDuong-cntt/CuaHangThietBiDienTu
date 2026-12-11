@@ -38,8 +38,6 @@
                     'vnd_per_point' => ['label' => 'Chi tiêu để nhận 1 điểm (₫)', 'min' => 1],
                     'point_value_vnd' => ['label' => 'Giá trị 1 điểm (₫)', 'min' => 1],
                     'maximum_redemption_percent' => ['label' => 'Tỷ lệ đổi điểm tối đa (%)', 'min' => 0],
-                    'pending_days' => ['label' => 'Số ngày điểm ở trạng thái chờ', 'min' => 0],
-                    'expiration_months' => ['label' => 'Số tháng đến khi điểm hết hạn', 'min' => 1],
                 ] as $key => $field)
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1.5" for="{{ $key }}">{{ $field['label'] }}</label>
@@ -49,7 +47,7 @@
                     </div>
                 @endforeach
             </div>
-            <p class="text-xs text-slate-500">Tỷ lệ đổi điểm phải từ 0 đến 100%. Điểm cộng thủ công cũng theo thời hạn hết hạn đã cấu hình.</p>
+            <p class="text-xs text-slate-500">Tỷ lệ đổi điểm phải từ 0 đến 100%. Điểm tích lũy không hết hạn.</p>
         </section>
 
         <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">

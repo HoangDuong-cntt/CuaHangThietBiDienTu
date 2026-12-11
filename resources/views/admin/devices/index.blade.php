@@ -93,19 +93,6 @@
                                 <p class="text-sm text-amber-700">Lý do khóa: {{ $device->lock_reason }}</p>
                             @endif
                         </div>
-                        <form action="{{ route('admin.devices.histories.store', $device) }}" method="POST" class="grid gap-2 sm:grid-cols-2 lg:w-1/2">
-                            @csrf
-                            <select name="service_type" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
-                                <option value="repair">Sửa chữa</option>
-                                <option value="cleaning">Vệ sinh</option>
-                                <option value="maintenance">Bảo dưỡng</option>
-                                <option value="parts_replacement">Thay linh kiện</option>
-                            </select>
-                            <input type="date" name="serviced_at" max="{{ today()->toDateString() }}" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
-                            <textarea name="description" rows="2" maxlength="5000" placeholder="Nội dung dịch vụ" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm sm:col-span-2"></textarea>
-                            <input name="parts_replaced" maxlength="2000" placeholder="Linh kiện đã thay (nếu có)" class="rounded-lg border border-slate-300 px-3 py-2 text-sm sm:col-span-2">
-                            <button class="button button-secondary sm:col-span-2" type="submit">Thêm lịch sử dịch vụ</button>
-                        </form>
                     </div>
                     <div class="mt-4 grid gap-3 border-t border-slate-200 pt-4">
                         <form action="{{ route('admin.devices.identifiers.update', $device) }}" method="POST" class="grid gap-2 sm:grid-cols-3">
@@ -139,14 +126,6 @@
                             </div>
                         @endif
                     </div>
-                    @if ($device->serviceHistories->isNotEmpty())
-                        <div class="mt-4 border-t border-slate-200 pt-3">
-                            <p class="text-sm font-bold">Lịch sử đã ghi</p>
-                            @foreach ($device->serviceHistories as $history)
-                                <p class="mt-1 text-sm text-slate-600">{{ $history->serviced_at->format('d/m/Y') }} · {{ $history->service_type }} · {{ $history->description }}</p>
-                            @endforeach
-                        </div>
-                    @endif
                 </article>
             @empty
                 <p class="text-sm text-slate-600">Chưa có thiết bị nào được đăng ký.</p>

@@ -9,7 +9,6 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DeviceManagementController;
 use App\Http\Controllers\Admin\HomepageMarketingController;
 use App\Http\Controllers\Admin\LoyaltyManagementController;
-use App\Http\Controllers\Admin\MaintenanceReminderPolicyController;
 use App\Http\Controllers\Admin\MarketingCampaignController;
 use App\Http\Controllers\Admin\MarketingVideoController;
 use App\Http\Controllers\Admin\OrderManagementController;
@@ -19,8 +18,6 @@ use App\Http\Controllers\Admin\ProductManagementController;
 use App\Http\Controllers\Admin\ProductQuickLookupController;
 use App\Http\Controllers\Admin\ReviewController as AdminReviewController;
 use App\Http\Controllers\Admin\RolePermissionController;
-use App\Http\Controllers\Admin\ServiceRequestController as AdminServiceRequestController;
-use App\Http\Controllers\Admin\ServiceSlotController;
 use App\Http\Controllers\Admin\SpecificationController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Admin\StoreSettingController;
@@ -41,10 +38,8 @@ use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\Customer\AddressController;
 use App\Http\Controllers\Customer\DeviceController;
 use App\Http\Controllers\Customer\LoyaltyController;
-use App\Http\Controllers\Customer\MaintenanceNotificationPreferenceController;
 use App\Http\Controllers\Customer\NotificationController;
 use App\Http\Controllers\Customer\ProfileController;
-use App\Http\Controllers\Customer\ServiceRequestController;
 use App\Http\Controllers\MarketingVideoTrackingController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentController;
@@ -149,12 +144,6 @@ Route::get('/warranty/products/suggestions', [WarrantyPolicyController::class, '
 Route::post('/warranty', [OrderController::class, 'warrantyLookup'])
     ->middleware(['antispam', 'throttle:warranty-lookup'])
     ->name('warranty.lookup');
-Route::get('/service-requests/track', [ServiceRequestController::class, 'trackingForm'])
-    ->name('service-requests.track.form');
-Route::post('/service-requests/track', [ServiceRequestController::class, 'track'])
-    ->middleware(['antispam', 'throttle:service-request-lookup'])
-    ->name('service-requests.track');
-
 // Thu cũ đổi mới (Công khai — hỗ trợ cả khách vãng lai & khách đã đăng nhập)
 Route::prefix('thu-cu-doi-moi')->name('trade-in.')->group(function () {
     Route::get('/', [TradeInController::class, 'index'])->name('index');
@@ -244,26 +233,10 @@ Route::middleware('auth')->group(function () {
     Route::post('/orders/{orderCode}/payment/retry', [PaymentController::class, 'retry'])
         ->middleware('throttle:checkout-submit')
         ->name('orders.payment.retry');
-    Route::get('/service-requests', [ServiceRequestController::class, 'index'])->name('service-requests.index');
-    Route::get('/service-requests/create', [ServiceRequestController::class, 'create'])->name('service-requests.create');
-    Route::post('/service-requests', [ServiceRequestController::class, 'store'])
-        ->middleware(['antispam', 'throttle:checkout-submit'])
-        ->name('service-requests.store');
-    Route::get('/service-requests/{ticketCode}', [ServiceRequestController::class, 'show'])->name('service-requests.show');
-    Route::post('/service-requests/{ticketCode}/quote-response', [ServiceRequestController::class, 'respondToQuote'])
-        ->middleware('throttle:checkout-submit')
-        ->name('service-requests.quote-response');
-    Route::get('/service-request-attachments/{attachment}', [ServiceRequestController::class, 'downloadAttachment'])
-        ->whereNumber('attachment')
-        ->name('service-request-attachments.show');
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::patch('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
     Route::patch('/notifications/{notificationId}/read', [NotificationController::class, 'markRead'])
         ->name('notifications.read');
-    Route::get('/maintenance-notification-preferences', [MaintenanceNotificationPreferenceController::class, 'edit'])
-        ->name('maintenance-notification-preferences.edit');
-    Route::put('/maintenance-notification-preferences', [MaintenanceNotificationPreferenceController::class, 'update'])
-        ->name('maintenance-notification-preferences.update');
     Route::get('/loyalty', [LoyaltyController::class, 'show'])->name('loyalty.show');
     Route::get('/tai-khoan/thu-cu-doi-moi', [TradeInController::class, 'customerIndex'])->name('customer.trade-in.index');
     Route::post('/tai-khoan/thu-cu-doi-moi/{tradeInRequest}/respond', [TradeInController::class, 'customerRespond'])
@@ -323,19 +296,6 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::patch('/devices/{device}/identifiers', [DeviceManagementController::class, 'updateIdentifiers'])->name('devices.identifiers.update');
         Route::patch('/devices/{device}/return', [DeviceManagementController::class, 'markReturned'])->name('devices.return');
         Route::post('/devices/{device}/replacement', [DeviceManagementController::class, 'replace'])->name('devices.replace');
-        Route::post('/devices/{device}/service-histories', [DeviceManagementController::class, 'storeServiceHistory'])->name('devices.histories.store');
-        Route::get('/service-requests', [AdminServiceRequestController::class, 'index'])->name('service-requests.index');
-        Route::get('/service-requests/{serviceRequest}', [AdminServiceRequestController::class, 'show'])->name('service-requests.show');
-        Route::patch('/service-requests/{serviceRequest}/status', [AdminServiceRequestController::class, 'updateStatus'])->name('service-requests.status.update');
-        Route::post('/service-requests/{serviceRequest}/quote', [AdminServiceRequestController::class, 'sendQuote'])->name('service-requests.quote');
-        Route::patch('/service-requests/{serviceRequest}/assignment', [AdminServiceRequestController::class, 'assignTechnician'])->name('service-requests.assignment');
-        Route::get('/service-slots', [ServiceSlotController::class, 'index'])->name('service-slots.index');
-        Route::post('/service-slots', [ServiceSlotController::class, 'store'])->name('service-slots.store');
-        Route::put('/service-slots/{serviceSlot}', [ServiceSlotController::class, 'update'])->name('service-slots.update');
-        Route::get('/maintenance-reminders', [MaintenanceReminderPolicyController::class, 'index'])
-            ->name('maintenance-reminders.index');
-        Route::put('/maintenance-reminders/{category}', [MaintenanceReminderPolicyController::class, 'update'])
-            ->name('maintenance-reminders.update');
         Route::get('/orders', [OrderManagementController::class, 'index'])->name('orders.index');
         Route::get('/orders/{orderCode}/invoice', [OrderManagementController::class, 'invoice'])->name('orders.invoice');
         Route::get('/orders/{orderCode}/edit', [OrderManagementController::class, 'edit'])->name('orders.edit');

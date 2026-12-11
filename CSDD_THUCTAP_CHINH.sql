@@ -4192,9 +4192,7 @@ ALTER TABLE `products`
 ALTER TABLE `order_items`
   ADD COLUMN `warranty_months_snapshot` smallint unsigned DEFAULT NULL AFTER `warranty_expires_at`;
 
-DROP TABLE IF EXISTS `maintenance_notification_preferences`;
-DROP TABLE IF EXISTS `maintenance_reminders`;
-DROP TABLE IF EXISTS `maintenance_reminder_policies`;
+DROP TABLE IF EXISTS `branch_warranty_policy`;
 DROP TABLE IF EXISTS `warranty_policies`;
 DROP TABLE IF EXISTS `device_service_histories`;
 DROP TABLE IF EXISTS `service_request_attachments`;
@@ -4348,54 +4346,6 @@ CREATE TABLE `device_service_histories` (
   CONSTRAINT `device_service_histories_service_request_id_foreign` FOREIGN KEY (`service_request_id`) REFERENCES `service_requests` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE `maintenance_reminder_policies` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `category_id` bigint unsigned NOT NULL,
-  `reminder_type` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `interval_months` smallint unsigned DEFAULT NULL,
-  `lead_days` smallint unsigned NOT NULL DEFAULT '0',
-  `is_enabled` tinyint(1) NOT NULL DEFAULT '0',
-  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `maintenance_reminder_policies_category_id_reminder_type_unique` (`category_id`,`reminder_type`),
-  KEY `maintenance_reminder_policies_is_enabled_reminder_type_index` (`is_enabled`,`reminder_type`),
-  CONSTRAINT `maintenance_reminder_policies_category_id_foreign` FOREIGN KEY (`category_id`) REFERENCES `categories` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE `maintenance_reminders` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `maintenance_reminder_policy_id` bigint unsigned NOT NULL,
-  `device_id` bigint unsigned NOT NULL,
-  `due_date` date NOT NULL,
-  `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'processing',
-  `channels` json NOT NULL,
-  `claimed_at` timestamp NOT NULL,
-  `sent_at` timestamp NULL DEFAULT NULL,
-  `error_message` text COLLATE utf8mb4_unicode_ci,
-  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `maintenance_reminders_policy_device_due_unique` (`maintenance_reminder_policy_id`,`device_id`,`due_date`),
-  KEY `maintenance_reminders_status_claimed_at_index` (`status`,`claimed_at`),
-  CONSTRAINT `maintenance_reminders_maintenance_reminder_policy_id_foreign` FOREIGN KEY (`maintenance_reminder_policy_id`) REFERENCES `maintenance_reminder_policies` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `maintenance_reminders_device_id_foreign` FOREIGN KEY (`device_id`) REFERENCES `devices` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE `maintenance_notification_preferences` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `user_id` bigint unsigned NOT NULL,
-  `reminders_enabled` tinyint(1) NOT NULL DEFAULT '1',
-  `email_enabled` tinyint(1) NOT NULL DEFAULT '1',
-  `in_app_enabled` tinyint(1) NOT NULL DEFAULT '1',
-  `sms_enabled` tinyint(1) NOT NULL DEFAULT '0',
-  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `maintenance_notification_preferences_user_id_unique` (`user_id`),
-  CONSTRAINT `maintenance_notification_preferences_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 CREATE TABLE `warranty_policies` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `category_id` bigint unsigned DEFAULT NULL,
@@ -4415,6 +4365,84 @@ CREATE TABLE `warranty_policies` (
   CONSTRAINT `warranty_policies_category_id_foreign` FOREIGN KEY (`category_id`) REFERENCES `categories` (`id`) ON DELETE CASCADE,
   CONSTRAINT `warranty_policies_product_id_foreign` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `branch_warranty_policy` (
+  `branch_id` bigint unsigned NOT NULL,
+  `warranty_policy_id` bigint unsigned NOT NULL,
+  PRIMARY KEY (`branch_id`, `warranty_policy_id`),
+  KEY `branch_warranty_policy_warranty_policy_id_index` (`warranty_policy_id`),
+  CONSTRAINT `branch_warranty_policy_branch_id_foreign` FOREIGN KEY (`branch_id`) REFERENCES `branches` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `branch_warranty_policy_warranty_policy_id_foreign` FOREIGN KEY (`warranty_policy_id`) REFERENCES `warranty_policies` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SET @warranty_common_exclusions = 'Không áp dụng bảo hành miễn phí với hư hỏng do rơi vỡ, móp méo, vào nước hoặc oxy hóa; cháy nổ do nguồn điện không phù hợp; tự tháo sửa hoặc sửa tại nơi không được ủy quyền; hao mòn tự nhiên và trầy xước phát sinh sau khi nhận hàng.\nLỗi ngoại quan cần được báo ngay khi nhận hàng để được kiểm tra theo chính sách đổi mới.';
+SET @warranty_mobile_exclusions = CONCAT(@warranty_common_exclusions, '\nRoot, jailbreak, cài ROM hoặc phần mềm không được hãng hỗ trợ có thể bị từ chối nếu là nguyên nhân gây lỗi. Áp dụng ngoại lệ nếu hãng xác nhận lỗi vẫn thuộc phạm vi bảo hành.');
+SET @warranty_laptop_exclusions = CONCAT(@warranty_common_exclusions, '\nCan thiệp BIOS, firmware hoặc phần mềm không theo hướng dẫn của hãng có thể bị từ chối nếu là nguyên nhân gây lỗi.');
+SET @warranty_audio_exclusions = CONCAT(@warranty_common_exclusions, '\nĐệm tai, dây rời và phụ kiện tiêu hao không bảo hành do hao mòn; chỉ xem xét đổi nếu lỗi được ghi nhận và xác nhận ngay khi nhận hàng.');
+SET @warranty_gear_exclusions = CONCAT(@warranty_common_exclusions, '\nKeycap, feet chuột và vật tư hao mòn không bảo hành khi mòn do sử dụng; lỗi nhà sản xuất được xác nhận vẫn được xem xét theo điều kiện hãng.');
+SET @warranty_common_process = 'Khách cung cấp mã đơn hàng, serial hoặc IMEI. Shop kiểm tra thời hạn và điều kiện theo model, lập phiếu/văn bản tiếp nhận có ghi nhận tình trạng máy.\nShop cập nhật tiến độ; bố trí thiết bị tương tự cho khách mượn trong thời gian chờ hoặc thống nhất trước phương án khác nếu không có máy cho mượn.\nVới lỗi thuộc bảo hành, shop chịu chi phí sửa chữa và vận chuyển. Thời gian thiết bị được giữ để bảo hành không tính vào thời hạn bảo hành.\nNếu không sửa được lỗi hoặc lỗi vẫn tái diễn sau 3 lần bảo hành, shop xử lý đổi mới hoặc hoàn tiền theo quy định hiện hành và điều kiện áp dụng cho sản phẩm.\nKhách vui lòng sao lưu dữ liệu và đăng xuất iCloud/Google trước khi gửi máy. Shop sẽ hướng dẫn cách gửi từ xa khi khách liên hệ.';
+SET @warranty_common_processing_time = 'Dự kiến 7-15 ngày làm việc; có thể lâu hơn nếu chờ linh kiện hoặc hãng xử lý. Shop sẽ thông báo nếu thời gian thay đổi.';
+SET @warranty_common_branches = 'Khách ở xa vui lòng liên hệ chi nhánh qua số điện thoại hiển thị để nhận hướng dẫn đóng gói và gửi máy.';
+SET @warranty_common_scope = 'Sản phẩm được bảo hành theo thời hạn và điều kiện hiển thị trên trang sản phẩm, hóa đơn và kết quả tra cứu serial/IMEI. Linh kiện, pin và phụ kiện áp dụng điều kiện riêng do nhà sản xuất công bố.';
+SET @warranty_common_replacement = 'Trong 30 ngày kể từ ngày nhận hàng, sản phẩm được hỗ trợ đổi mới nếu cửa hàng xác nhận lỗi do nhà sản xuất và sản phẩm đáp ứng điều kiện đổi mới đã công bố.';
+
+INSERT INTO `warranty_policies`
+  (`category_id`, `product_id`, `coverage_scope`, `exclusions`, `replacement_terms`, `process`, `estimated_processing_time`, `receiving_branches`, `extended_plans`)
+SELECT `category`.`id`, NULL,
+  CASE
+    WHEN LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%laptop%' THEN 'Laptop được bảo hành chính hãng theo thời hạn hiển thị trên trang sản phẩm, hóa đơn và kết quả tra cứu serial. Pin, bộ sạc và phụ kiện áp dụng thời hạn, điều kiện riêng do nhà sản xuất công bố.'
+    WHEN LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%dien-thoai%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%iphone%' THEN 'Điện thoại được bảo hành chính hãng theo thời hạn hiển thị trên trang sản phẩm, hóa đơn và kết quả tra cứu serial/IMEI. Pin và phụ kiện đi kèm áp dụng thời hạn, điều kiện riêng do nhà sản xuất công bố.'
+    WHEN LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%may-tinh-bang%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%tablet%' THEN 'Máy tính bảng được bảo hành chính hãng theo thời hạn hiển thị trên trang sản phẩm, hóa đơn và kết quả tra cứu serial/IMEI. Pin và phụ kiện đi kèm áp dụng thời hạn, điều kiện riêng do nhà sản xuất công bố.'
+    WHEN LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%am-thanh%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%tai-nghe%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%loa%' THEN 'Tai nghe và loa được bảo hành chính hãng theo thời hạn hiển thị trên trang sản phẩm, hóa đơn và kết quả tra cứu serial. Đệm tai, dây rời và phụ kiện áp dụng điều kiện riêng do nhà sản xuất công bố.'
+    WHEN LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%phu-kien%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%chuot%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%ban-phim%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%gear%' THEN 'Chuột, bàn phím và thiết bị gear được bảo hành chính hãng theo thời hạn hiển thị trên trang sản phẩm, hóa đơn và kết quả tra cứu serial. Phụ kiện đi kèm áp dụng điều kiện riêng do nhà sản xuất công bố.'
+    ELSE @warranty_common_scope
+  END,
+  CASE
+    WHEN LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%laptop%' THEN @warranty_laptop_exclusions
+    WHEN LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%dien-thoai%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%iphone%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%may-tinh-bang%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%tablet%' THEN @warranty_mobile_exclusions
+    WHEN LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%am-thanh%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%tai-nghe%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%loa%' THEN @warranty_audio_exclusions
+    WHEN LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%phu-kien%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%chuot%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%ban-phim%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%gear%' THEN @warranty_gear_exclusions
+    ELSE @warranty_common_exclusions
+  END,
+  CASE
+    WHEN LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%am-thanh%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%tai-nghe%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%loa%'
+      THEN CONCAT(@warranty_common_replacement, ' Đệm tai và dây rời chỉ được xem xét đổi nếu lỗi được báo khi nhận hàng.')
+    ELSE @warranty_common_replacement
+  END,
+  @warranty_common_process,
+  @warranty_common_processing_time,
+  @warranty_common_branches,
+  NULL
+FROM `categories` AS `category`
+LEFT JOIN `categories` AS `parent_category` ON `parent_category`.`id` = `category`.`parent_id`;
+
+INSERT INTO `warranty_policies`
+  (`category_id`, `product_id`, `coverage_scope`, `exclusions`, `replacement_terms`, `process`, `estimated_processing_time`, `receiving_branches`, `extended_plans`)
+SELECT NULL, `product`.`id`, NULL, NULL, NULL, NULL, NULL, NULL, NULL
+FROM `products` AS `product`;
+
+INSERT INTO `branch_warranty_policy` (`branch_id`, `warranty_policy_id`)
+SELECT `branch`.`id`, `policy`.`id`
+FROM `branches` AS `branch`
+CROSS JOIN `warranty_policies` AS `policy`
+WHERE `branch`.`is_active` = 1;
 
 -- =========================================================================
 -- PHẦN 4: HỆ THỐNG THU CŨ ĐỔI MỚI (TRADE-IN)

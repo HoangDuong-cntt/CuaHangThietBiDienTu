@@ -64,19 +64,9 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(Device::class);
     }
 
-    public function maintenanceNotificationPreference(): HasOne
-    {
-        return $this->hasOne(MaintenanceNotificationPreference::class);
-    }
-
     public function serviceRequests(): HasMany
     {
         return $this->hasMany(ServiceRequest::class);
-    }
-
-    public function routeNotificationForSms(): ?string
-    {
-        return $this->phone;
     }
 
     public function loyaltyMembership(): HasOne

@@ -14,7 +14,7 @@
 
         @if ($errors->any())
             <div class="form-errors" role="alert">
-                @foreach ($otherErrors as $error)
+                @foreach ($errors->all() as $error)
                     <p>{{ $error }}</p>
                 @endforeach
             </div>
@@ -45,6 +45,8 @@
                  role="tabpanel"
                  aria-labelledby="tab-products"
                  data-warranty-panel="products"
+                 data-suggestions-url="{{ route('warranty.products.suggestions') }}"
+                 data-warranty-page-url="{{ route('warranty.form') }}"
                  class="mt-6 space-y-5 {{ $activeTab === 'products' ? '' : 'hidden' }}">
             <div>
                 <label class="field-label" for="policy-product-search">Tìm theo tên sản phẩm hoặc SKU</label>
@@ -65,7 +67,7 @@
             </div>
 
             @if ($selectedPolicy)
-                <div id="policy-result" class="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+                <div id="policy-result" class="scroll-mt-52 rounded-2xl border border-slate-200 bg-white p-4 sm:scroll-mt-40 sm:p-6">
                     @include('store.warranty._policy-details', ['policy' => $selectedPolicy])
                 </div>
             @endif
@@ -83,7 +85,7 @@
                 @csrf
                 <x-honeypot suffix="warranty" />
                 <label class="field-label" for="identifier">Mã bảo hành, mã đơn, serial, IMEI hoặc số điện thoại</label>
-                <input id="identifier" name="identifier" value="{{ old('identifier', request('identifier')) }}" autocomplete="off" placeholder="Ví dụ: BH-ABCD-EFGH" required>
+                <input id="identifier" name="identifier" value="{{ old('identifier', request('identifier')) }}" autocomplete="off" maxlength="100" placeholder="Ví dụ: BH-ABCD-EFGH" required>
                 @guest
                     <p class="text-sm text-slate-600">Mã đơn hàng và số điện thoại yêu cầu đăng nhập. Khách chưa đăng nhập chỉ xem tên máy, tình trạng và hạn bảo hành bằng mã bảo hành hoặc serial/IMEI.</p>
                 @endguest
@@ -119,8 +121,9 @@
     const policySearch = document.getElementById('policy-product-search');
     const policySuggestions = document.getElementById('policy-product-suggestions');
     const policySearchStatus = document.getElementById('policy-search-status');
-    const suggestionsUrl = @json(route('warranty.products.suggestions'));
-    const warrantyPageUrl = @json(route('warranty.form'));
+    const policyPanel = document.getElementById('panel-products');
+    const suggestionsUrl = policyPanel.dataset.suggestionsUrl;
+    const warrantyPageUrl = policyPanel.dataset.warrantyPageUrl;
     let searchTimer;
     let activeSearch;
 

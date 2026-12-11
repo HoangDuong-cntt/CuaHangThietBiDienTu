@@ -54,7 +54,7 @@
                     @method('PUT')
                     <h3 class="font-bold text-slate-900">{{ $category->name }}</h3>
                     <p class="mt-1 text-xs text-slate-500">Chính sách mặc định cho sản phẩm thuộc danh mục này.</p>
-                    @include('admin.warranty-policies._fields', ['policy' => $category->warrantyPolicy, 'idPrefix' => 'category-policy'])
+                    @include('admin.warranty-policies._fields', ['policy' => $category->warrantyPolicy, 'branches' => $branches, 'idPrefix' => 'category-policy'])
                     <button type="submit" class="mt-5 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-800">
                         Lưu chính sách danh mục
                     </button>
@@ -108,7 +108,7 @@
                     <p class="mt-1 text-xs text-slate-500">
                         SKU: {{ $product->sku_master }}. Trường bỏ trống sẽ dùng nội dung danh mục; nếu danh mục cũng chưa có, khách sẽ thấy “Đang cập nhật”.
                     </p>
-                    @include('admin.warranty-policies._fields', ['policy' => $product->warrantyPolicy, 'idPrefix' => 'product-policy'])
+                    @include('admin.warranty-policies._fields', ['policy' => $product->warrantyPolicy, 'branches' => $branches, 'idPrefix' => 'product-policy'])
                     <button type="submit" class="mt-5 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-800">
                         Lưu ghi đè sản phẩm
                     </button>

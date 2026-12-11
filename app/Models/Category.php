@@ -59,14 +59,6 @@ class Category extends Model
     }
 
     /**
-     * @return HasMany<MaintenanceReminderPolicy, $this>
-     */
-    public function maintenanceReminderPolicies(): HasMany
-    {
-        return $this->hasMany(MaintenanceReminderPolicy::class);
-    }
-
-    /**
      * @return HasOne<WarrantyPolicy, $this>
      */
     public function warrantyPolicy(): HasOne

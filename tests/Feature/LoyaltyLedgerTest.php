@@ -47,4 +47,27 @@ class LoyaltyLedgerTest extends TestCase
 
         $this->travelBack();
     }
+
+    public function test_legacy_expiration_dates_do_not_block_redemption(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 4)->setTime(10, 0));
+        $user = User::factory()->create();
+        $ledger = app(LoyaltyLedgerService::class);
+        $ledger->awardPending($user, 100, 'legacy:earn', availableAt: now());
+        $ledger->activateDuePoints();
+
+        $user->loyaltyMembership()
+            ->firstOrFail()
+            ->transactions()
+            ->where('type', 'earn')
+            ->firstOrFail()
+            ->update(['expires_at' => now()->subDay()]);
+
+        $this->travel(13)->months();
+        $ledger->redeem($user, 100, 'legacy:redeem');
+
+        $this->assertSame(0, $user->loyaltyMembership()->value('available_points'));
+
+        $this->travelBack();
+    }
 }

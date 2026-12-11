@@ -34,6 +34,8 @@ class LoyaltyPageTest extends TestCase
             ->assertSee('120')
             ->assertSee('Thành viên')
             ->assertSee('10.000.000')
+            ->assertSee('Điểm tích lũy không hết hạn')
+            ->assertDontSee('Điểm sắp hết hạn')
             ->assertSee('Giao dịch riêng của tôi')
             ->assertDontSee('Thông tin của người khác')
             ->assertDontSee('990');
@@ -63,6 +65,7 @@ class LoyaltyPageTest extends TestCase
             ->assertSee('500 điểm')
             ->assertSee('-500.000 ₫')
             ->assertSee('+200 điểm')
+            ->assertSee('Điểm được cộng ngay khi đơn hàng hoàn tất.')
             ->assertSee(route('loyalty.show'));
 
         $completedOrder = Order::factory()->create([
