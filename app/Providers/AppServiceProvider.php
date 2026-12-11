@@ -93,11 +93,12 @@ class AppServiceProvider extends ServiceProvider
                 $authUser = $request->user();
 
                 if ($authUser !== null && Schema::hasTable('notifications')) {
+                    $adminTypes = [LowStockAlertNotification::class, AdminOperationalNotification::class];
                     $unreadCount = $authUser->unreadNotifications()
-                        ->where('type', '!=', LowStockAlertNotification::class)
+                        ->whereNotIn('type', $adminTypes)
                         ->count();
                     $recentNotifications = $authUser->notifications()
-                        ->where('type', '!=', LowStockAlertNotification::class)
+                        ->whereNotIn('type', $adminTypes)
                         ->latest()
                         ->limit(8)
                         ->get();
@@ -198,108 +199,82 @@ class AppServiceProvider extends ServiceProvider
 
         view()->composer('layouts.admin', function (View $view): void {
             $user = request()->user();
-            $lowStockNotificationCount = 0;
-            $lowStockNotifications = collect();
             $expiringOrderCount = 0;
             $expiringOrders = collect();
-            $adminNotifications = collect();
-            $adminUnreadNotificationCount = 0;
-            $adminPersistentNonInventoryUnreadCount = 0;
+            $adminUnifiedNotifications = collect();
+            $adminUnreadNotificationsCount = 0;
+            $sidebarLowStockCount = 0;
+            $sidebarPendingOrdersCount = 0;
 
-            if ($user !== null) {
-                if ($user->hasPermission('view_inventory')) {
-                    $lowStockVariants = ProductVariant::query()
-                        ->where('is_active', true)
-                        ->where('stock_quantity', '<', self::LOW_STOCK_NOTIFICATION_THRESHOLD);
-
-                    $lowStockNotificationCount = (clone $lowStockVariants)->count();
-                    $lowStockNotifications = (clone $lowStockVariants)
-                        ->with('product')
-                        ->orderBy('stock_quantity')
-                        ->limit(self::LOW_STOCK_NOTIFICATION_LIMIT)
-                        ->get();
-                }
-
-                if ($user->hasPermission('manage_orders')) {
-                    $expiringOrdersQuery = Order::query()
-                        ->where('status', 'pending')
-                        ->whereIn('payment_status', ['unpaid', 'failed'])
-                        ->where('inventory_reservation_status', 'reserved')
-                        ->whereBetween('inventory_reservation_expires_at', [
-                            now(),
-                            now()->addMinutes(self::EXPIRING_ORDER_NOTIFICATION_WINDOW_MINUTES),
-                        ]);
-
-                    $expiringOrderCount = (clone $expiringOrdersQuery)->count();
-                    $expiringOrders = (clone $expiringOrdersQuery)
-                        ->orderBy('inventory_reservation_expires_at')
-                        ->limit(self::EXPIRING_ORDER_NOTIFICATION_LIMIT)
-                        ->get();
-                }
-
+            if ($user !== null && $user->isStaff()) {
                 $allowedCategories = [];
                 if ($user->hasPermission('manage_orders')) {
                     $allowedCategories = ['orders', 'payments'];
+
+                    if (Schema::hasTable('orders')) {
+                        $sidebarPendingOrdersCount = Order::query()->where('status', 'pending')->count();
+
+                        if (Schema::hasColumn('orders', 'inventory_reservation_status')) {
+                            $expiringOrdersQuery = Order::query()
+                                ->where('status', 'pending')
+                                ->whereIn('payment_status', ['unpaid', 'failed'])
+                                ->where('inventory_reservation_status', 'reserved')
+                                ->whereBetween('inventory_reservation_expires_at', [
+                                    now(),
+                                    now()->addMinutes(self::EXPIRING_ORDER_NOTIFICATION_WINDOW_MINUTES),
+                                ]);
+
+                            $expiringOrderCount = (clone $expiringOrdersQuery)->count();
+                            $expiringOrders = (clone $expiringOrdersQuery)
+                                ->orderBy('inventory_reservation_expires_at')
+                                ->limit(self::EXPIRING_ORDER_NOTIFICATION_LIMIT)
+                                ->get();
+                        }
+                    }
                 }
+
                 if ($user->hasPermission('manage_reviews')) {
                     $allowedCategories[] = 'reviews';
                 }
+
                 if ($user->hasPermission('view_inventory')) {
                     $allowedCategories[] = 'inventory';
+
+                    if (Schema::hasTable('product_variants')) {
+                        $sidebarLowStockCount = (int) (app(InventoryAlertService::class)->getCachedSummary()['total_actionable'] ?? 0);
+                    }
                 }
 
-                $unreadNotifications = $user->unreadNotifications()
-                    ->where('type', AdminOperationalNotification::class)
-                    ->whereIn('data->category', $allowedCategories);
+                if (Schema::hasTable('notifications') && ($allowedCategories !== [] || $user->hasPermission('view_inventory'))) {
+                    $notifQuery = $user->notifications()
+                        ->where(function ($query) use ($allowedCategories, $user): void {
+                            if ($allowedCategories !== []) {
+                                $query->where(function ($q) use ($allowedCategories): void {
+                                    $q->where('type', AdminOperationalNotification::class)
+                                        ->whereIn('data->category', $allowedCategories);
+                                });
+                            }
 
-                $adminUnreadNotificationCount = (clone $unreadNotifications)->count();
-                $adminPersistentNonInventoryUnreadCount = (clone $unreadNotifications)
-                    ->where('data->category', '!=', 'inventory')
-                    ->count();
-                $adminNotifications = (clone $unreadNotifications)
-                    ->latest()
-                    ->limit(5)
-                    ->get();
-            }
+                            if ($user->hasPermission('view_inventory')) {
+                                $query->orWhere('type', LowStockAlertNotification::class);
+                            }
+                        });
 
-            $view->with([
-                'lowStockNotificationCount' => $lowStockNotificationCount,
-                'lowStockNotifications' => $lowStockNotifications,
-                'expiringOrderCount' => $expiringOrderCount,
-                'expiringOrders' => $expiringOrders,
-                'adminNotifications' => $adminNotifications,
-                'adminUnreadNotificationCount' => $adminUnreadNotificationCount,
-                'adminNotificationCount' => $lowStockNotificationCount + $expiringOrderCount + $adminPersistentNonInventoryUnreadCount,
-            ]);
-        });
-        view()->composer('layouts.admin', function (View $view): void {
-            $request = request();
-            $authUser = $request->user();
-            $adminUnreadCount = 0;
-            $adminRecentNotifications = collect();
-            $sidebarLowStockCount = 0;
-
-            if ($authUser !== null && $authUser->isStaff()) {
-                if (Schema::hasTable('notifications') && $authUser->hasPermission('view_inventory')) {
-                    $adminUnreadCount = $authUser->unreadNotifications()
-                        ->where('type', LowStockAlertNotification::class)
-                        ->count();
-                    $adminRecentNotifications = $authUser->notifications()
-                        ->where('type', LowStockAlertNotification::class)
+                    $adminUnreadNotificationsCount = (clone $notifQuery)->whereNull('read_at')->count();
+                    $adminUnifiedNotifications = (clone $notifQuery)
                         ->latest()
                         ->limit(10)
                         ->get();
                 }
-
-                if ($authUser->hasPermission('view_inventory') && Schema::hasTable('product_variants')) {
-                    $sidebarLowStockCount = (int) (app(InventoryAlertService::class)->getCachedSummary()['total_actionable'] ?? 0);
-                }
             }
 
             $view->with([
-                'adminUnreadNotificationsCount' => $adminUnreadCount,
-                'adminRecentNotifications' => $adminRecentNotifications,
+                'expiringOrderCount' => $expiringOrderCount,
+                'expiringOrders' => $expiringOrders,
+                'adminUnifiedNotifications' => $adminUnifiedNotifications,
+                'adminUnreadNotificationsCount' => $adminUnreadNotificationsCount,
                 'sidebarLowStockCount' => $sidebarLowStockCount,
+                'sidebarPendingOrdersCount' => $sidebarPendingOrdersCount,
             ]);
         });
     }

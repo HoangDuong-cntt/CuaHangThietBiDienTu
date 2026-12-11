@@ -84,6 +84,24 @@ class Order extends Model
         return $this->hasMany(PaymentTransaction::class);
     }
 
+    public function statusLabel(): string
+    {
+        return self::statusLabelFor($this->status);
+    }
+
+    public static function statusLabelFor(?string $status): string
+    {
+        return match ($status) {
+            'pending' => 'Chờ xác nhận',
+            'confirmed' => 'Đã xác nhận',
+            'shipping' => 'Đang giao hàng',
+            'delivered' => 'Đã giao hàng',
+            'completed' => 'Hoàn thành',
+            'cancelled' => 'Đã hủy',
+            default => (string) $status,
+        };
+    }
+
     public function paymentMethodLabel(): string
     {
         return match ($this->payment_method) {

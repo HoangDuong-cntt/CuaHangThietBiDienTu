@@ -29,7 +29,7 @@
     <section class="card order-status-card">
         <div class="status-heading">
             <div>
-                <span class="status-pill status-{{ $order->status }}">{{ str($order->status)->replace('_', ' ')->title() }}</span>
+                <span class="status-pill status-{{ $order->status }}">{{ $order->statusLabel() }}</span>
                 <p>Đặt lúc {{ $order->created_at->format('d/m/Y H:i') }}</p>
             </div>
             <strong>{{ number_format($order->total_amount, 0, ',', '.') }} ₫</strong>
@@ -39,7 +39,7 @@
                 <li class="timeline-item">
                     <span class="timeline-dot"></span>
                     <div>
-                        <strong>{{ str($history->status)->replace('_', ' ')->title() }}</strong>
+                        <strong>{{ \App\Models\Order::statusLabelFor($history->status) }}</strong>
                         <p>{{ $history->description }}</p>
                         <time>{{ $history->created_at->format('d/m/Y H:i') }}</time>
                     </div>

@@ -266,6 +266,7 @@ Route::middleware('auth')->group(function () {
         ->whereNumber('attachment')
         ->name('service-request-attachments.show');
     Route::get('/notifications', [CustomerNotificationController::class, 'index'])->name('notifications.index');
+    Route::get('/notifications/live', [CustomerNotificationController::class, 'live'])->name('notifications.live');
     Route::patch('/notifications/read-all', [CustomerNotificationController::class, 'markAllRead'])->name('notifications.read-all');
     Route::patch('/notifications/{notificationId}/read', [CustomerNotificationController::class, 'markRead'])
         ->name('notifications.read');
@@ -315,12 +316,16 @@ Route::middleware('auth')->group(function () {
 // PHÂN HỆ QUẢN TRỊ ADMIN (YÊU CẦU ĐĂNG NHẬP & VAI TRÒ ADMIN/STAFF)
 // =========================================================================
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
-    Route::get('/notifications', [AdminNotificationController::class, 'index'])->name('notifications.index');
-    Route::patch('/notifications/{notification}/read', [AdminNotificationController::class, 'markRead'])
-        ->whereUuid('notification')
-        ->name('notifications.read');
-    Route::patch('/notifications/read-all', [AdminNotificationController::class, 'markAllRead'])
-        ->name('notifications.read-all');
+    // Trung tâm thông báo vận hành Quản trị (khóa theo quyền thực tế)
+    Route::middleware('permission:manage_orders|manage_reviews|view_inventory')->group(function () {
+        Route::get('/notifications', [AdminNotificationController::class, 'index'])->name('notifications.index');
+        Route::get('/notifications/live', [AdminNotificationController::class, 'live'])->name('notifications.live');
+        Route::patch('/notifications/{notification}/read', [AdminNotificationController::class, 'markRead'])
+            ->whereUuid('notification')
+            ->name('notifications.read');
+        Route::patch('/notifications/read-all', [AdminNotificationController::class, 'markAllRead'])
+            ->name('notifications.read-all');
+    });
     // Cổng vào thông minh: chuyển hướng tới trang quản trị đầu tiên mà nhân viên có quyền
     Route::get('/', function (Request $request) {
         $targetRoute = $request->user()?->firstAccessibleAdminRoute();
@@ -393,11 +398,13 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::put('/warranty-policies/products/{product}', [AdminWarrantyPolicyController::class, 'updateProduct'])->name('warranty-policies.products.update');
     });
 
-    // Thông báo nội bộ dành riêng cho Admin / Nhân sự quản trị
-    Route::post('/notifications/{id}/read', [LowStockNotificationController::class, 'markAsRead'])
-        ->name('notifications.low-stock.read');
-    Route::post('/notifications/read-all', [LowStockNotificationController::class, 'markAllAsRead'])
-        ->name('notifications.low-stock.read-all');
+    // Thông báo tồn kho dành riêng cho Admin / Nhân sự kho
+    Route::middleware('permission:view_inventory')->group(function () {
+        Route::post('/notifications/{id}/read', [LowStockNotificationController::class, 'markAsRead'])
+            ->name('notifications.low-stock.read');
+        Route::post('/notifications/read-all', [LowStockNotificationController::class, 'markAllAsRead'])
+            ->name('notifications.low-stock.read-all');
+    });
 
     // Cảnh báo tồn kho & Nhập hàng nhanh đa chi nhánh
     Route::middleware('permission:view_inventory')->group(function () {

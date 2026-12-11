@@ -264,7 +264,7 @@
                     <input type="radio" name="payment_method" value="vnpay" @checked(old('payment_method') === 'vnpay') @disabled(! $vnpayEnabled)>
                     <span>
                         <strong>Thanh toán trực tuyến VNPay</strong>
-                        <small>{{ $vnpayEnabled ? ($vnpayMode === 'production' ? 'Thanh toán qua VNPay môi trường thật.' : 'Thanh toán qua VNPay Sandbox.') : 'Phương thức thanh toán trực tuyến hiện chưa khả dụng.' }}</small>
+                        <small>{{ $vnpayEnabled ? ($vnpayMode === 'production' ? 'Thanh toán trực tuyến qua cổng VNPay.' : 'Thanh toán trực tuyến qua cổng VNPay (môi trường thử nghiệm).') : 'Phương thức thanh toán trực tuyến hiện chưa khả dụng.' }}</small>
                     </span>
                 </label>
                 <label class="payment-option">
@@ -278,7 +278,7 @@
                     <input type="radio" name="payment_method" value="momo" @checked(old('payment_method') === 'momo') @disabled(! $momoEnabled)>
                     <span>
                         <strong>Ví MoMo</strong>
-                        <small>{{ $momoEnabled ? 'Thanh toán qua ứng dụng MoMo. PayLater có thể xuất hiện nếu tài khoản và merchant đủ điều kiện.' : 'MoMo Sandbox chưa được cấu hình.' }}</small>
+                        <small>{{ $momoEnabled ? 'Thanh toán nhanh qua ứng dụng ví MoMo (hỗ trợ ví trả sau nếu tài khoản đủ điều kiện).' : 'Cổng thanh toán MoMo hiện chưa được cấu hình.' }}</small>
                     </span>
                 </label>
             </section>
