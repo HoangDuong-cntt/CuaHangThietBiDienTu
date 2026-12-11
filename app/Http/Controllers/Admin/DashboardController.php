@@ -8,6 +8,8 @@ use App\Models\Permission;
 use App\Models\Review;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\InventoryAlertService;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -15,7 +17,7 @@ class DashboardController extends Controller
     /**
      * Hiển thị bảng điều khiển tổng quan dành cho Quản trị viên & Nhân viên.
      */
-    public function index(): View
+    public function index(Request $request, InventoryAlertService $inventoryAlertService): View
     {
         $stats = [
             'total_customers' => User::where('role', 'customer')->count(),
@@ -32,10 +34,16 @@ class DashboardController extends Controller
             ->take(5)
             ->get();
 
+        $canViewInventory = $request->user()?->hasPermission('view_inventory') ?? false;
+        $inventorySummary = $canViewInventory ? $inventoryAlertService->getCachedSummary() : null;
+        $urgentInventoryItems = $canViewInventory ? $inventoryAlertService->getUrgentItems(5) : collect();
+
         return view('admin.dashboard', [
             'title' => 'Bảng điều khiển Quản trị',
             'stats' => $stats,
             'recentStaff' => $recentStaff,
+            'inventorySummary' => $inventorySummary,
+            'urgentInventoryItems' => $urgentInventoryItems,
         ]);
     }
 }

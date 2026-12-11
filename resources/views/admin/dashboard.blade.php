@@ -148,6 +148,64 @@
     </div>
 
     <!-- Main Workspace Split: System Telemetry & Role Grid -->
+    @if(auth()->user()->hasPermission('view_inventory') && ! empty($inventorySummary))
+        <div class="rounded-xl border border-slate-200/80 bg-white overflow-hidden shadow-xs">
+            <div class="px-5 py-3.5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-rose-50/40">
+                <div class="flex items-center gap-2.5 flex-wrap">
+                    <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-900">Cảnh báo tồn kho cần xử lý</h2>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200 tabular-nums">
+                        Hết hàng: {{ $inventorySummary['out_of_stock'] }}
+                    </span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-700 border border-orange-200 tabular-nums">
+                        Nguy cấp: {{ $inventorySummary['critical'] }}
+                    </span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 border border-amber-200 tabular-nums">
+                        Sắp hết: {{ $inventorySummary['low'] }}
+                    </span>
+                </div>
+                <a href="{{ route('admin.inventory.low-stock') }}" class="text-xs font-semibold text-blue-600 hover:text-blue-700 whitespace-nowrap">
+                    Xử lý &amp; Nhập hàng nhanh &rarr;
+                </a>
+            </div>
+
+            @if(($urgentInventoryItems ?? collect())->isNotEmpty())
+                <div class="divide-y divide-slate-100">
+                    @foreach($urgentInventoryItems as $invItem)
+                        <div class="px-5 py-2.5 flex items-center justify-between gap-4 hover:bg-slate-50/70 text-xs">
+                            <div class="min-w-0">
+                                <div class="font-semibold text-slate-900 truncate">
+                                    {{ $invItem['product_name'] }}
+                                    @if($invItem['variant_label'] !== '')
+                                        <span class="text-slate-500 font-normal">&middot; {{ $invItem['variant_label'] }}</span>
+                                    @endif
+                                </div>
+                                <div class="text-[11px] text-slate-500">
+                                    <code class="font-mono text-slate-600">{{ $invItem['sku'] }}</code>
+                                    &middot; {{ $invItem['branch_name'] }}
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-3 shrink-0 tabular-nums">
+                                <span class="font-bold {{ $invItem['stock_quantity'] === 0 ? 'text-rose-600' : 'text-amber-600' }}">
+                                    Còn {{ $invItem['stock_quantity'] }}/{{ $invItem['threshold'] }}
+                                </span>
+                                @if($invItem['suggested_reorder_qty'] > 0)
+                                    <span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold text-[11px]">
+                                        Đề xuất +{{ $invItem['suggested_reorder_qty'] }}
+                                    </span>
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            @else
+                <div class="px-5 py-4 text-xs text-emerald-700 bg-emerald-50/40 font-medium">
+                    Toàn bộ tồn kho các chi nhánh đang ở mức an toàn.
+                </div>
+            @endif
+        </div>
+    @endif
+
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
         @if(auth()->user()->hasPermission('manage_users'))

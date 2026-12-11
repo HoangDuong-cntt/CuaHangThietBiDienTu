@@ -601,6 +601,9 @@
                                 <div class="flex transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] -mx-2 will-change-transform" id="hot-sale-grid-{{ $camp->id }}">
                                     @foreach($campProducts as $prod)
                                         <div data-hs-category="{{ $prod['category_slug'] ?? 'other' }}"
+                                             data-hot-sale-card
+                                             data-campaign-id="{{ $camp->id }}"
+                                             data-product-id="{{ $prod['id'] }}"
                                              class="hs-card-{{ $camp->id }} hs-slide-{{ $camp->id }} w-full sm:w-1/2 lg:w-1/4 shrink-0 px-2">
                                             <div class="h-full rounded-2xl bg-white text-slate-900 p-4 shadow-md flex flex-col justify-between group">
                                                 <div>
@@ -635,9 +638,12 @@
                                                     @if($prod['stock_limit'])
                                                         <div class="space-y-1">
                                                             <div class="w-full h-4 rounded-full bg-rose-100 overflow-hidden relative flex items-center justify-center">
-                                                                <div class="absolute inset-y-0 left-0 bg-gradient-to-r from-rose-500 to-orange-500 rounded-full"
+                                                                <div data-hs-progress-bar
+                                                                     class="absolute inset-y-0 left-0 bg-gradient-to-r from-rose-500 to-orange-500 rounded-full transition-all duration-500"
                                                                      style="width: {{ $prod['sold_percentage'] }}%;"></div>
-                                                                <span class="relative z-10 text-[10px] font-extrabold text-rose-950 tabular-nums inline-flex items-center gap-1">
+                                                                <span data-hs-sold-text
+                                                                      data-sold-count="{{ $prod['sold_count'] }}"
+                                                                      class="relative z-10 text-[10px] font-extrabold text-rose-950 tabular-nums inline-flex items-center gap-1">
                                                                     @if(($prod['remaining_slots'] ?? 1) === 0)
                                                                         Cháy suất ưu đãi ({{ $prod['sold_count'] }}/{{ $prod['stock_limit'] }})
                                                                     @else
@@ -649,10 +655,15 @@
                                                         </div>
                                                     @endif
 
+                                                    @php
+                                                $isHotSaleSoldOut = $prod['stock_limit'] && ($prod['remaining_slots'] ?? 1) === 0;
+                                            @endphp
                                                     <button type="button"
+                                                            data-hs-buy-btn
                                                             onclick="addToCart({{ $prod['default_variant_id'] ?? $prod['id'] }}, 1)"
-                                                            class="w-full py-2 px-4 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors cursor-pointer">
-                                                        Săn deal ngay +
+                                                            @disabled($isHotSaleSoldOut)
+                                                            class="w-full py-2 px-4 rounded-full text-xs font-bold transition-colors {{ $isHotSaleSoldOut ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-rose-600 hover:bg-rose-700 text-white cursor-pointer' }}">
+                                                        {{ $isHotSaleSoldOut ? 'Đã hết suất ưu đãi' : 'Săn deal ngay +' }}
                                                     </button>
                                                 </div>
                                             </div>
@@ -664,6 +675,9 @@
                             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="hot-sale-grid-{{ $camp->id }}">
                                 @foreach($campProducts as $prod)
                                     <div data-hs-category="{{ $prod['category_slug'] ?? 'other' }}"
+                                         data-hot-sale-card
+                                         data-campaign-id="{{ $camp->id }}"
+                                         data-product-id="{{ $prod['id'] }}"
                                          class="hs-card-{{ $camp->id }} rounded-2xl bg-white text-slate-900 p-4 shadow-md flex flex-col justify-between group">
                                         <div>
                                             <div class="relative mb-3">
@@ -697,9 +711,12 @@
                                             @if($prod['stock_limit'])
                                                 <div class="space-y-1">
                                                     <div class="w-full h-4 rounded-full bg-rose-100 overflow-hidden relative flex items-center justify-center">
-                                                        <div class="absolute inset-y-0 left-0 bg-gradient-to-r from-rose-500 to-orange-500 rounded-full"
+                                                        <div data-hs-progress-bar
+                                                             class="absolute inset-y-0 left-0 bg-gradient-to-r from-rose-500 to-orange-500 rounded-full transition-all duration-500"
                                                              style="width: {{ $prod['sold_percentage'] }}%;"></div>
-                                                        <span class="relative z-10 text-[10px] font-extrabold text-rose-950 tabular-nums inline-flex items-center gap-1">
+                                                        <span data-hs-sold-text
+                                                              data-sold-count="{{ $prod['sold_count'] }}"
+                                                              class="relative z-10 text-[10px] font-extrabold text-rose-950 tabular-nums inline-flex items-center gap-1">
                                                             @if(($prod['remaining_slots'] ?? 1) === 0)
                                                                 Cháy suất ưu đãi ({{ $prod['sold_count'] }}/{{ $prod['stock_limit'] }})
                                                             @else
@@ -711,10 +728,15 @@
                                                 </div>
                                             @endif
 
+                                            @php
+                                                $isHotSaleSoldOut = $prod['stock_limit'] && ($prod['remaining_slots'] ?? 1) === 0;
+                                            @endphp
                                             <button type="button"
+                                                    data-hs-buy-btn
                                                     onclick="addToCart({{ $prod['default_variant_id'] ?? $prod['id'] }}, 1)"
-                                                    class="w-full py-2 px-4 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors cursor-pointer">
-                                                Săn deal ngay +
+                                                    @disabled($isHotSaleSoldOut)
+                                                    class="w-full py-2 px-4 rounded-full text-xs font-bold transition-colors {{ $isHotSaleSoldOut ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-rose-600 hover:bg-rose-700 text-white cursor-pointer' }}">
+                                                {{ $isHotSaleSoldOut ? 'Đã hết suất ưu đãi' : 'Săn deal ngay +' }}
                                             </button>
                                         </div>
                                     </div>
@@ -1787,6 +1809,83 @@
 
         updateAll();
         setInterval(updateAll, 1000);
+    })();
+
+    // ==================== HOT SALE REALTIME SOLD COUNT SYNC ====================
+    (function initHotSaleRealtimeSync() {
+        const cards = document.querySelectorAll('[data-hot-sale-card]');
+        if (cards.length === 0) return;
+
+        let isFetching = false;
+
+        async function refreshHotSaleStats() {
+            if (isFetching || document.visibilityState === 'hidden') return;
+            isFetching = true;
+            try {
+                const response = await fetch('/api/campaigns/live-stats', {
+                    headers: { 'Accept': 'application/json' },
+                    cache: 'no-store',
+                });
+                if (!response.ok) return;
+                const payload = await response.json();
+                const campaigns = payload.campaigns || {};
+
+                cards.forEach((card) => {
+                    const campId = card.getAttribute('data-campaign-id');
+                    const prodId = card.getAttribute('data-product-id');
+                    const stat = campaigns[campId] && campaigns[campId][prodId];
+                    if (!stat) return;
+
+                    const bar = card.querySelector('[data-hs-progress-bar]');
+                    const soldEl = card.querySelector('[data-hs-sold-text]');
+                    const buyBtn = card.querySelector('[data-hs-buy-btn]');
+
+                    if (bar) {
+                        bar.style.width = `${stat.sold_percentage}%`;
+                    }
+
+                    if (soldEl && stat.stock_limit !== null) {
+                        const prevSold = Number(soldEl.getAttribute('data-sold-count') || 0);
+                        soldEl.setAttribute('data-sold-count', String(stat.sold_count));
+
+                        if (stat.is_sold_out) {
+                            soldEl.innerHTML = `Cháy suất ưu đãi (${stat.sold_count}/${stat.stock_limit})`;
+                        } else {
+                            soldEl.innerHTML = `<i class="fa-solid fa-fire-flame-curved text-orange-600 text-[9px]"></i><span>Đã bán ${stat.sold_count}/${stat.stock_limit} suất</span>`;
+                        }
+
+                        if (prevSold !== stat.sold_count) {
+                            soldEl.classList.add('scale-105', 'transition-transform');
+                            setTimeout(() => soldEl.classList.remove('scale-105'), 600);
+                        }
+                    }
+
+                    if (buyBtn) {
+                        if (stat.is_sold_out) {
+                            buyBtn.disabled = true;
+                            buyBtn.textContent = 'Đã hết suất ưu đãi';
+                            buyBtn.className = 'w-full py-2 px-4 rounded-full text-xs font-bold transition-colors bg-slate-200 text-slate-500 cursor-not-allowed';
+                        } else {
+                            buyBtn.disabled = false;
+                            buyBtn.textContent = 'Săn deal ngay +';
+                            buyBtn.className = 'w-full py-2 px-4 rounded-full text-xs font-bold transition-colors bg-rose-600 hover:bg-rose-700 text-white cursor-pointer';
+                        }
+                    }
+                });
+            } catch (_) {
+                // Bỏ qua lỗi mạng tạm thời, sẽ tự thử lại ở chu kỳ sau
+            } finally {
+                isFetching = false;
+            }
+        }
+
+        setInterval(refreshHotSaleStats, 5000);
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                refreshHotSaleStats();
+            }
+        });
+        window.addEventListener('pageshow', refreshHotSaleStats);
     })();
 
     // ==================== RETAIL HERO SLIDER (TAB BAR SYNCED) ====================

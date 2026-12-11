@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\RbacMatrix;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -19,12 +20,16 @@ class RolePermissionController extends Controller
     public function index(): View
     {
         $roles = Role::with('permissions')->get();
-        $permissionsByGroup = Permission::all()->groupBy('group_name');
+        $groupOrder = array_flip(RbacMatrix::groupOrder());
+        $permissionsByGroup = Permission::all()
+            ->groupBy('group_name')
+            ->sortBy(static fn ($items, string $groupName): int => $groupOrder[$groupName] ?? 999);
 
         return view('admin.roles.index', [
             'title' => 'Ma trận Phân quyền & Vai trò (RBAC)',
             'roles' => $roles,
             'permissionsByGroup' => $permissionsByGroup,
+            'totalPermissionsCount' => Permission::query()->count(),
         ]);
     }
 

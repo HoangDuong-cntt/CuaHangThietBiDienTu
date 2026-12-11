@@ -9,6 +9,7 @@ use App\Models\OrderStatusHistory;
 use App\Models\ProductVariant;
 use App\Models\StoreSetting;
 use App\Services\AtomicStockService;
+use App\Services\CampaignStockService;
 use App\Services\DeviceRegistrationService;
 use App\Services\LoyaltyLedgerService;
 use App\Services\LoyaltySettings;
@@ -117,6 +118,7 @@ class OrderController extends Controller
                 'payment_status' => $isPaidVnpay ? 'refund_pending' : $order->payment_status,
                 'version' => ((int) $order->version) + 1,
             ])->save();
+            app(CampaignStockService::class)->restoreForOrder($order);
             app(LoyaltyLedgerService::class)->refundOrderRedemptions($order);
 
             if ($order->payment_method === 'vnpay' && $order->payment_status !== 'refund_pending') {

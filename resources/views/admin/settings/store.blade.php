@@ -7,7 +7,7 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
             <nav class="flex items-center gap-2 text-xs font-medium text-slate-500 mb-1">
-                <a href="{{ route('admin.dashboard') }}" class="hover:text-blue-600 transition">Dashboard</a>
+                <a href="{{ route('admin.entry') }}" class="hover:text-blue-600 transition">Quản trị</a>
                 <span>&bull;</span>
                 <span class="text-slate-800">Địa chỉ cửa hàng &amp; Vận chuyển</span>
             </nav>
