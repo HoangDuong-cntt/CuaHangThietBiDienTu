@@ -3,17 +3,80 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Order;
 use App\Models\User;
 use App\Notifications\AdminOperationalNotification;
+use App\Notifications\LowStockAlertNotification;
 use App\Services\AdminNotificationService;
+use App\Services\InventoryAlertService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class NotificationController extends Controller
 {
     private const CATEGORIES = ['orders', 'payments', 'reviews', 'inventory'];
+
+    public function live(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $allowedCategories = $this->allowedCategories($user);
+        $notificationsQuery = $user->notifications()
+            ->where(function ($query) use ($allowedCategories, $user): void {
+                $query->where(function ($query) use ($allowedCategories): void {
+                    $query->where('type', AdminOperationalNotification::class)
+                        ->whereIn('data->category', $allowedCategories);
+                });
+
+                if ($user->hasPermission('view_inventory')) {
+                    $query->orWhere('type', LowStockAlertNotification::class);
+                }
+            });
+
+        $unreadCount = (clone $notificationsQuery)->whereNull('read_at')->count();
+        $items = (clone $notificationsQuery)
+            ->latest()
+            ->limit(8)
+            ->get()
+            ->map(static function (DatabaseNotification $notification): array {
+                $data = is_array($notification->data) ? $notification->data : [];
+
+                return [
+                    'id' => (string) $notification->id,
+                    'title' => (string) ($data['title'] ?? 'Thông báo quản trị'),
+                    'message' => (string) ($data['message'] ?? ''),
+                    'url' => (string) ($data['url'] ?? route('admin.notifications.index')),
+                    'severity' => (string) ($data['severity'] ?? 'info'),
+                    'is_unread' => $notification->read_at === null,
+                    'time_ago' => $notification->created_at?->diffForHumans() ?? 'Vừa xong',
+                ];
+            })
+            ->values()
+            ->all();
+
+        $lowStockCount = 0;
+        if ($user->hasPermission('view_inventory') && Schema::hasTable('product_variants')) {
+            $lowStockCount = (int) (app(InventoryAlertService::class)->getCachedSummary()['total_actionable'] ?? 0);
+        }
+
+        $pendingOrdersCount = $user->hasPermission('manage_orders')
+            ? Order::query()->where('status', 'pending')->count()
+            : 0;
+
+        return response()->json([
+            'unread_count' => $unreadCount,
+            'items' => $items,
+            'badges' => [
+                'low_stock_count' => $lowStockCount,
+                'pending_orders_count' => $pendingOrdersCount,
+            ],
+            'updated_at' => now()->toIso8601String(),
+        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate');
+    }
 
     public function index(Request $request): View
     {

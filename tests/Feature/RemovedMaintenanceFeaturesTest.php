@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Notifications\AdminOperationalNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Schema;
@@ -64,5 +65,40 @@ class RemovedMaintenanceFeaturesTest extends TestCase
             ->assertOk()
             ->assertSee('TEST cập nhật đơn hàng')
             ->assertSee('TEST thông báo đơn hàng vẫn hoạt động');
+    }
+
+    public function test_customer_live_feed_excludes_admin_operational_notifications(): void
+    {
+        $user = User::factory()->create();
+        $user->notify(new class extends Notification
+        {
+            public function via(object $notifiable): array
+            {
+                return ['database'];
+            }
+
+            public function toArray(object $notifiable): array
+            {
+                return [
+                    'title' => 'TEST cập nhật đơn hàng',
+                    'message' => 'TEST thông báo khách hàng',
+                ];
+            }
+        });
+        $user->notify(new AdminOperationalNotification(
+            category: 'orders',
+            event: 'new_cod_order',
+            title: 'TEST thông báo quản trị',
+            message: 'Không hiển thị trong feed khách hàng',
+            severity: 'info',
+            url: route('admin.orders.index'),
+        ));
+
+        $this->actingAs($user)
+            ->getJson(route('notifications.live'))
+            ->assertOk()
+            ->assertJsonPath('unread_count', 1)
+            ->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.title', 'TEST cập nhật đơn hàng');
     }
 }

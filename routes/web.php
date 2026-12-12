@@ -243,6 +243,7 @@ Route::middleware('auth')->group(function () {
         ->middleware('throttle:checkout-submit')
         ->name('orders.payment.retry');
     Route::get('/notifications', [CustomerNotificationController::class, 'index'])->name('notifications.index');
+    Route::get('/notifications/live', [CustomerNotificationController::class, 'live'])->name('notifications.live');
     Route::patch('/notifications/read-all', [CustomerNotificationController::class, 'markAllRead'])->name('notifications.read-all');
     Route::patch('/notifications/{notificationId}/read', [CustomerNotificationController::class, 'markRead'])
         ->name('notifications.read');
@@ -289,6 +290,9 @@ Route::middleware('auth')->group(function () {
 // =========================================================================
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/notifications', [AdminNotificationController::class, 'index'])->name('notifications.index');
+    Route::get('/notifications/live', [AdminNotificationController::class, 'live'])
+        ->middleware('permission:manage_orders|manage_reviews|view_inventory')
+        ->name('notifications.live');
     Route::patch('/notifications/{notification}/read', [AdminNotificationController::class, 'markRead'])
         ->whereUuid('notification')
         ->name('notifications.read');
