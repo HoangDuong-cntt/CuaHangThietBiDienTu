@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" class="h-full bg-white">
+<html lang="{{ app()->getLocale() }}" class="h-full bg-white">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -407,6 +407,9 @@
                         <span class="hidden sm:inline">Giỏ hàng</span>
                         <span class="min-w-[20px] h-[20px] px-1.5 bg-blue-600 text-[11px] font-bold text-white rounded-full flex items-center justify-center ml-0.5 tabular-nums" data-cart-count>{{ $cartCount ?? 0 }}</span>
                     </a>
+
+                    <!-- Bộ chọn ngôn ngữ VI / EN -->
+                    <x-language-switcher variant="store" />
                 </nav>
             </div>
         </div>

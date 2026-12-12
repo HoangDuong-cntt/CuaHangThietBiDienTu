@@ -893,4 +893,21 @@ window.DndAI = (function() {
     };
 })();
 window.SmartTechAI = window.DndAI;
+
+// Cho phép bất kỳ liên kết nào có href="#ai-chat" hoặc href="/#ai-chat" mở trực tiếp hộp thoại Chat AI
+document.addEventListener('click', function(event) {
+    const trigger = event.target.closest('a[href="#ai-chat"], a[href="/#ai-chat"], [data-open-ai-chat]');
+    if (!trigger) return;
+    event.preventDefault();
+    if (window.DndAI && typeof window.DndAI.openChat === 'function') {
+        window.DndAI.openChat();
+    }
+});
+
+// Tự động mở hộp thoại Chat AI nếu trang được tải với hash #ai-chat
+document.addEventListener('DOMContentLoaded', function() {
+    if (window.location.hash === '#ai-chat' && window.DndAI && typeof window.DndAI.openChat === 'function') {
+        window.DndAI.openChat();
+    }
+});
 </script>

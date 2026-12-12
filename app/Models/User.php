@@ -109,6 +109,30 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Danh sách hồ sơ xác minh Học sinh - Sinh viên (D&D Student).
+     */
+    public function studentVerifications(): HasMany
+    {
+        return $this->hasMany(StudentVerification::class);
+    }
+
+    /**
+     * Hồ sơ xác minh HSSV gần nhất của tài khoản.
+     */
+    public function latestStudentVerification(): HasOne
+    {
+        return $this->hasOne(StudentVerification::class)->latestOfMany();
+    }
+
+    /**
+     * Kiểm tra tài khoản đã được xác minh Học sinh - Sinh viên và còn hiệu lực hay chưa.
+     */
+    public function isVerifiedStudent(): bool
+    {
+        return $this->studentVerifications()->currentlyActive()->exists();
+    }
+
+    /**
      * Kiểm tra người dùng có phải là Quản trị viên (Admin) không.
      */
     public function isAdmin(): bool

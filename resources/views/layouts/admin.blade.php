@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" class="h-full bg-slate-50">
+<html lang="{{ app()->getLocale() }}" class="h-full bg-slate-50">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -229,6 +229,13 @@
                             'active' => request()->routeIs('admin.coupons.*'),
                             'permission' => 'manage_coupons',
                             'icon' => 'M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z',
+                        ],
+                        [
+                            'label' => 'Duyệt xác minh HSSV',
+                            'route' => 'admin.student-verifications.index',
+                            'active' => request()->routeIs('admin.student-verifications.*'),
+                            'permission' => 'manage_coupons',
+                            'icon' => 'M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z',
                         ],
                         [
                             'label' => 'Banner & Quảng cáo',
@@ -502,6 +509,8 @@
 
             <!-- Header Action Controls -->
             <div class="flex items-center gap-2.5 sm:gap-3">
+                <x-language-switcher variant="admin" />
+
                 @if(auth()->user()->hasAnyPermission(['view_inventory', 'manage_orders', 'manage_reviews']))
                     <!-- Chuông thông báo Quản trị hợp nhất + Real-time 8 giây -->
                     <div class="relative" x-data="{ notifOpen: false }">

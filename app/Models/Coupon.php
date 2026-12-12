@@ -25,6 +25,7 @@ class Coupon extends Model
         'starts_at',
         'expires_at',
         'is_active',
+        'is_student_only',
     ];
 
     protected function casts(): array
@@ -39,6 +40,7 @@ class Coupon extends Model
             'starts_at' => 'datetime',
             'expires_at' => 'datetime',
             'is_active' => 'boolean',
+            'is_student_only' => 'boolean',
         ];
     }
 
@@ -56,6 +58,14 @@ class Coupon extends Model
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);
+    }
+
+    /**
+     * Scope lọc những voucher chỉ dành cho tài khoản HSSV đã xác minh.
+     */
+    public function scopeStudentOnly(Builder $query): Builder
+    {
+        return $query->where('is_student_only', true);
     }
 
     /**

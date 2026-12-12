@@ -90,6 +90,7 @@ class CouponController extends Controller
     {
         $validated = $request->validated();
         $validated['is_active'] = $request->boolean('is_active', true);
+        $validated['is_student_only'] = $request->boolean('is_student_only', false);
 
         $coupon = Coupon::create($validated);
 
@@ -105,6 +106,7 @@ class CouponController extends Controller
         $coupon = Coupon::findOrFail($id);
         $validated = $request->validated();
         $validated['is_active'] = $request->boolean('is_active', true);
+        $validated['is_student_only'] = $request->boolean('is_student_only', false);
 
         $coupon->update($validated);
 
