@@ -12,7 +12,6 @@ use App\Services\InventoryAlertService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -20,63 +19,6 @@ use Illuminate\View\View;
 class NotificationController extends Controller
 {
     private const CATEGORIES = ['orders', 'payments', 'reviews', 'inventory'];
-
-    public function live(Request $request): JsonResponse
-    {
-        $user = $request->user();
-        $allowedCategories = $this->allowedCategories($user);
-        $notificationsQuery = $user->notifications()
-            ->where(function ($query) use ($allowedCategories, $user): void {
-                $query->where(function ($query) use ($allowedCategories): void {
-                    $query->where('type', AdminOperationalNotification::class)
-                        ->whereIn('data->category', $allowedCategories);
-                });
-
-                if ($user->hasPermission('view_inventory')) {
-                    $query->orWhere('type', LowStockAlertNotification::class);
-                }
-            });
-
-        $unreadCount = (clone $notificationsQuery)->whereNull('read_at')->count();
-        $items = (clone $notificationsQuery)
-            ->latest()
-            ->limit(8)
-            ->get()
-            ->map(static function (DatabaseNotification $notification): array {
-                $data = is_array($notification->data) ? $notification->data : [];
-
-                return [
-                    'id' => (string) $notification->id,
-                    'title' => (string) ($data['title'] ?? 'Thông báo quản trị'),
-                    'message' => (string) ($data['message'] ?? ''),
-                    'url' => (string) ($data['url'] ?? route('admin.notifications.index')),
-                    'severity' => (string) ($data['severity'] ?? 'info'),
-                    'is_unread' => $notification->read_at === null,
-                    'time_ago' => $notification->created_at?->diffForHumans() ?? 'Vừa xong',
-                ];
-            })
-            ->values()
-            ->all();
-
-        $lowStockCount = 0;
-        if ($user->hasPermission('view_inventory') && Schema::hasTable('product_variants')) {
-            $lowStockCount = (int) (app(InventoryAlertService::class)->getCachedSummary()['total_actionable'] ?? 0);
-        }
-
-        $pendingOrdersCount = $user->hasPermission('manage_orders')
-            ? Order::query()->where('status', 'pending')->count()
-            : 0;
-
-        return response()->json([
-            'unread_count' => $unreadCount,
-            'items' => $items,
-            'badges' => [
-                'low_stock_count' => $lowStockCount,
-                'pending_orders_count' => $pendingOrdersCount,
-            ],
-            'updated_at' => now()->toIso8601String(),
-        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate');
-    }
 
     public function index(Request $request): View
     {
@@ -133,27 +75,115 @@ class NotificationController extends Controller
         ]);
     }
 
+    /**
+     * API Real-time cho Chuông thông báo Quản trị & Badge Sidebar (polling nhẹ mỗi 8 giây).
+     */
+    public function live(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $allowedCategories = $this->allowedCategories($user);
+
+        $baseQuery = $user->notifications()
+            ->where(function ($query) use ($allowedCategories, $user): void {
+                if ($allowedCategories !== []) {
+                    $query->where(function ($q) use ($allowedCategories): void {
+                        $q->where('type', AdminOperationalNotification::class)
+                            ->whereIn('data->category', $allowedCategories);
+                    });
+                }
+
+                if ($user->hasPermission('view_inventory')) {
+                    $query->orWhere('type', LowStockAlertNotification::class);
+                }
+            });
+
+        $unreadCount = (clone $baseQuery)->whereNull('read_at')->count();
+        $items = (clone $baseQuery)
+            ->latest()
+            ->limit(10)
+            ->get()
+            ->map(static function ($notification): array {
+                $data = is_array($notification->data) ? $notification->data : [];
+
+                return [
+                    'id' => (string) $notification->id,
+                    'type' => $notification->type === LowStockAlertNotification::class ? 'low_stock' : 'operational',
+                    'title' => (string) ($data['title'] ?? 'Thông báo quản trị'),
+                    'message' => (string) ($data['message'] ?? ''),
+                    'severity' => (string) ($data['severity'] ?? 'info'),
+                    'url' => (string) ($data['url'] ?? route('admin.notifications.index')),
+                    'is_unread' => $notification->read_at === null,
+                    'time_ago' => $notification->created_at?->diffForHumans() ?? 'Vừa xong',
+                ];
+            })
+            ->values()
+            ->all();
+
+        $lowStockCount = $user->hasPermission('view_inventory') && Schema::hasTable('product_variants')
+            ? (int) (app(InventoryAlertService::class)->getCachedSummary()['total_actionable'] ?? 0)
+            : 0;
+
+        $pendingOrdersCount = $user->hasPermission('manage_orders') && Schema::hasTable('orders')
+            ? Order::query()->where('status', 'pending')->count()
+            : 0;
+
+        return response()->json([
+            'unread_count' => $unreadCount,
+            'items' => $items,
+            'badges' => [
+                'low_stock_count' => $lowStockCount,
+                'pending_orders_count' => $pendingOrdersCount,
+            ],
+            'updated_at' => now()->toIso8601String(),
+        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate');
+    }
+
     public function markRead(Request $request, string $notification): RedirectResponse
     {
-        $allowedCategories = $this->allowedCategories($request->user());
-        $record = $request->user()->notifications()
+        $user = $request->user();
+        $allowedCategories = $this->allowedCategories($user);
+
+        $record = $user->notifications()
             ->whereKey($notification)
-            ->where('type', AdminOperationalNotification::class)
-            ->whereIn('data->category', $allowedCategories)
+            ->where(function ($query) use ($allowedCategories, $user): void {
+                if ($allowedCategories !== []) {
+                    $query->where(function ($q) use ($allowedCategories): void {
+                        $q->where('type', AdminOperationalNotification::class)
+                            ->whereIn('data->category', $allowedCategories);
+                    });
+                }
+
+                if ($user->hasPermission('view_inventory')) {
+                    $query->orWhere('type', LowStockAlertNotification::class);
+                }
+            })
             ->firstOrFail();
 
         $record->markAsRead();
 
         return redirect()
             ->route('admin.notifications.index')
-            ->with('status', 'ÄÃ£ Ä‘Ã¡nh dáº¥u thÃ´ng bÃ¡o lÃ  Ä‘Ã£ Ä‘á»c.');
+            ->with('status', 'Đã đánh dấu thông báo là đã đọc.');
     }
 
     public function markAllRead(Request $request): RedirectResponse
     {
-        $request->user()->unreadNotifications()
-            ->where('type', AdminOperationalNotification::class)
-            ->whereIn('data->category', $this->allowedCategories($request->user()))
+        $user = $request->user();
+        $allowedCategories = $this->allowedCategories($user);
+
+        $user->unreadNotifications()
+            ->where(function ($query) use ($allowedCategories, $user): void {
+                if ($allowedCategories !== []) {
+                    $query->where(function ($q) use ($allowedCategories): void {
+                        $q->where('type', AdminOperationalNotification::class)
+                            ->whereIn('data->category', $allowedCategories);
+                    });
+                }
+
+                if ($user->hasPermission('view_inventory')) {
+                    $query->orWhere('type', LowStockAlertNotification::class);
+                }
+            })
             ->update([
                 'read_at' => now(),
                 'updated_at' => now(),
@@ -161,7 +191,7 @@ class NotificationController extends Controller
 
         return redirect()
             ->route('admin.notifications.index')
-            ->with('status', 'ÄÃ£ Ä‘Ã¡nh dáº¥u táº¥t cáº£ thÃ´ng bÃ¡o lÃ  Ä‘Ã£ Ä‘á»c.');
+            ->with('status', 'Đã đánh dấu tất cả thông báo là đã đọc.');
     }
 
     /**
