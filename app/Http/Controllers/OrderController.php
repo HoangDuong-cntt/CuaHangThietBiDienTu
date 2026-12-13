@@ -11,9 +11,9 @@ use App\Services\AtomicStockService;
 use App\Services\CampaignStockService;
 use App\Services\DeviceRegistrationService;
 use App\Services\LoyaltyLedgerService;
-use App\Services\LoyaltySettings;
 use App\Services\OrderInventoryReservationService;
 use App\Services\OrderLoyaltyService;
+use App\Services\OrderPaymentMethodService;
 use App\Support\OrderStatusFlow;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -41,6 +41,7 @@ class OrderController extends Controller
         Request $request,
         string $orderCode,
         OrderLoyaltyService $orderLoyaltyService,
+        OrderPaymentMethodService $orderPaymentMethodService,
     ): View {
         $order = Order::query()
             ->with(['branch', 'pickupBranch', 'items.variant.product', 'items.review', 'items.devices', 'statusHistories', 'loyaltyPointTransactions', 'user'])
@@ -60,6 +61,11 @@ class OrderController extends Controller
             ? $orderLoyaltyService->estimatePointsForOrder($order)
             : 0;
 
+        $canChangePaymentMethod = $orderPaymentMethodService->canChange($order);
+        $changeablePaymentMethods = $canChangePaymentMethod
+            ? $orderPaymentMethodService->availableMethodsFor($order)
+            : [];
+
         return view('store.orders.show', [
             'order' => $order,
             'bankTransferDetails' => $bankTransferDetails,
@@ -73,6 +79,8 @@ class OrderController extends Controller
             'earnedTransaction' => $earnedTransaction,
             'earnedPoints' => $earnedPoints,
             'estimatedPoints' => $estimatedPoints,
+            'canChangePaymentMethod' => $canChangePaymentMethod,
+            'changeablePaymentMethods' => $changeablePaymentMethods,
         ]);
     }
 

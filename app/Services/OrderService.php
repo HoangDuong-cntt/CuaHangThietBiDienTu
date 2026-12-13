@@ -319,7 +319,7 @@ class OrderService
                     );
                 }
 
-                if (in_array($order->payment_method, ['vnpay', 'momo'], true)) {
+                if (in_array($order->payment_method, ['vnpay', 'momo', 'paypal'], true)) {
                     $order->paymentTransactions()->create([
                         'transaction_ref' => 'PAY'.Str::upper(Str::random(17)),
                         'gateway' => $order->payment_method,

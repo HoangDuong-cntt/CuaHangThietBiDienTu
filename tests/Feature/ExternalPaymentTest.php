@@ -270,7 +270,7 @@ class ExternalPaymentTest extends TestCase
         $this->actingAs($user)
             ->get(route('checkout.create'))
             ->assertOk()
-            ->assertDontSee('value="paypal"', false)
+            ->assertSee('value="paypal"', false)
             ->assertDontSee('value="installment"', false)
             ->assertDontSee('value="zalopay"', false)
             ->assertSee('value="momo"', false)

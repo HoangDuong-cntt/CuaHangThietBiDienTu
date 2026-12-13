@@ -7,6 +7,7 @@ use App\Mail\OrderStatusUpdatedMail;
 use App\Models\Order;
 use App\Services\MomoPaymentService;
 use App\Services\OrderInventoryReservationService;
+use App\Services\OrderPaymentMethodService;
 use App\Services\PaymentTransactionService;
 use App\Services\PaypalPaymentService;
 use App\Services\VnpayService;
@@ -14,6 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\Rule;
 
 class PaymentController extends Controller
 {
@@ -23,6 +25,7 @@ class PaymentController extends Controller
         private readonly MomoPaymentService $momoPaymentService,
         private readonly PaymentTransactionService $paymentTransactionService,
         private readonly OrderInventoryReservationService $inventoryReservationService,
+        private readonly OrderPaymentMethodService $orderPaymentMethodService,
     ) {}
 
     public function returned(Request $request): RedirectResponse
@@ -129,6 +132,63 @@ class PaymentController extends Controller
         }
 
         return redirect()->away($paymentUrl);
+    }
+
+    public function changeMethod(Request $request, string $orderCode): RedirectResponse
+    {
+        $order = Order::query()
+            ->where('order_code', $orderCode)
+            ->where('user_id', $request->user()->getKey())
+            ->firstOrFail();
+
+        $validated = $request->validate([
+            'payment_method' => ['required', 'string', Rule::in(OrderPaymentMethodService::SUPPORTED_METHODS)],
+        ], [
+            'payment_method.required' => 'Vui lòng chọn phương thức thanh toán mới.',
+            'payment_method.in' => 'Phương thức thanh toán đã chọn không hợp lệ.',
+        ]);
+
+        if ($this->inventoryReservationService->expireIfOverdue($order)) {
+            $expiredOrder = Order::query()->with('user')->findOrFail($order->id);
+            Mail::to($expiredOrder->user->email)->queue(new OrderStatusUpdatedMail($expiredOrder));
+
+            return redirect()
+                ->route('orders.show', ['orderCode' => $order->order_code])
+                ->withErrors(['payment' => 'Thời gian giữ hàng đã hết. Đơn hàng đã được tự động hủy.']);
+        }
+
+        $result = $this->orderPaymentMethodService->changePaymentMethod(
+            $order,
+            $request->user(),
+            $validated['payment_method'],
+        );
+
+        $updatedOrder = $result['order'];
+        $transaction = $result['transaction'];
+
+        if (in_array($updatedOrder->payment_method, OrderPaymentMethodService::REDIRECT_GATEWAYS, true) && $transaction !== null) {
+            try {
+                $paymentUrl = match ($updatedOrder->payment_method) {
+                    'vnpay' => $this->vnpayService->paymentUrl($updatedOrder, $transaction, (string) $request->ip()),
+                    'paypal' => $this->paypalPaymentService->createPaymentUrl($updatedOrder, $transaction),
+                    'momo' => $this->momoPaymentService->createPaymentUrl($updatedOrder, $transaction),
+                };
+            } catch (PaymentGatewayException $exception) {
+                return redirect()
+                    ->route('orders.show', ['orderCode' => $updatedOrder->order_code])
+                    ->withErrors(['payment' => $exception->getMessage()]);
+            }
+
+            return redirect()->away($paymentUrl);
+        }
+
+        $message = $updatedOrder->payment_method === 'bank_transfer'
+            ? 'Đã đổi phương thức thanh toán sang Chuyển khoản QR. Vui lòng quét mã QR bên dưới để hoàn tất.'
+            : 'Đã đổi phương thức thanh toán sang '.$updatedOrder->paymentMethodLabel().'.';
+
+        return redirect()
+            ->route('orders.show', ['orderCode' => $updatedOrder->order_code])
+            ->with('status', $message);
     }
 
     private function orderForPaypalOrderId(string $paypalOrderId): ?Order
