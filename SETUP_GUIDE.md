@@ -105,7 +105,7 @@ Sau đó thay credentials bằng thông tin production tương ứng. Endpoint l
 
 Trong production, các URL endpoint sandbox tùy chỉnh trong `.env` không được dùng. Đặt `APP_URL` và `VNPAY_RETURN_URL` theo domain HTTPS đã đăng ký với nhà cung cấp, cấu hình các callback/IPN trong bảng bên dưới, rồi chạy `docker compose exec laravel.test php artisan optimize:clear`. Tunnel Ngrok hiện tại hữu ích cho thử nghiệm; nhà cung cấp có thể yêu cầu domain production ổn định đã xác minh trước khi cho phép giao dịch thật.
 
-Docker Compose hiện dùng tunnel `https://mushy-undermost-chop.ngrok-free.dev`. Đặt URL tunnel này làm `APP_URL` trong `.env` để các URL return/callback do Laravel tạo ra dùng đúng domain public. Nếu tunnel đổi domain, cập nhật cả `--url` trong service `ngrok` của `docker-compose.yml` và `APP_URL`. Với VNPay, đặt thêm `VNPAY_RETURN_URL` theo `APP_URL`, sau đó chạy `docker compose exec laravel.test php artisan optimize:clear`.
+Docker Compose hỗ trợ cấu hình tunnel Ngrok qua biến `NGROK_DOMAIN` trong `.env` (ví dụ `https://<your-domain>.ngrok-free.dev`, hoặc để trống để Ngrok tự cấp link tạm). Đặt URL tunnel này làm `APP_URL` trong `.env` để các URL return/callback do Laravel tạo ra dùng đúng domain public. Với VNPay, đặt thêm `VNPAY_RETURN_URL` theo `APP_URL`, sau đó chạy `docker compose exec laravel.test php artisan optimize:clear`.
 
 Các URL return/callback ứng dụng sử dụng:
 

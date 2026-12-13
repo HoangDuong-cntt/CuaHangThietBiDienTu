@@ -196,9 +196,9 @@ class SandboxPaymentFlowTest extends TestCase
         Mail::fake();
         config([
             'services.momo.mode' => 'sandbox',
-            'services.momo.partner_code' => 'MOMO',
-            'services.momo.access_key' => 'F8BBA842ECF85',
-            'services.momo.secret_key' => 'K951B6PE1waDMi640xX08PD3vg6EkVlz',
+            'services.momo.partner_code' => 'test-momo-partner',
+            'services.momo.access_key' => 'test-momo-access-key',
+            'services.momo.secret_key' => 'test-momo-secret-key',
             'services.momo.payment_url' => 'https://test-payment.momo.vn/v2/gateway/api/create',
         ]);
 
