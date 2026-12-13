@@ -46,7 +46,6 @@ use App\Http\Controllers\Customer\DeviceController;
 use App\Http\Controllers\Customer\LoyaltyController;
 use App\Http\Controllers\Customer\NotificationController as CustomerNotificationController;
 use App\Http\Controllers\Customer\ProfileController;
-use App\Http\Controllers\Customer\ServiceRequestController;
 use App\Http\Controllers\LikeNewController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\MarketingVideoTrackingController;
@@ -55,6 +54,7 @@ use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProductComparisonController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ReviewController;
+use App\Http\Controllers\SandboxPaymentController;
 use App\Http\Controllers\StudentDealsController;
 use App\Http\Controllers\TechCornerController;
 use App\Http\Controllers\TradeInController;
@@ -198,6 +198,14 @@ Route::get('/payments/vnpay/ipn', [PaymentController::class, 'ipn'])->name('paym
 Route::get('/payments/paypal/return', [PaymentController::class, 'paypalReturn'])->name('payments.paypal.return');
 Route::get('/payments/paypal/cancel/{orderCode}', [PaymentController::class, 'paypalCancel'])->name('payments.paypal.cancel');
 Route::get('/payments/momo/return', [PaymentController::class, 'momoReturn'])->name('payments.momo.return');
+if (app()->environment(['local', 'testing'])) {
+    Route::post('/sandbox/payments/sepay/{orderCode}/simulate', [SandboxPaymentController::class, 'simulateSepay'])
+        ->middleware('auth')
+        ->name('sandbox.payments.sepay.simulate');
+    Route::post('/sandbox/payments/momo/{orderCode}/simulate', [SandboxPaymentController::class, 'simulateMomo'])
+        ->middleware('auth')
+        ->name('sandbox.payments.momo.simulate');
+}
 
 // =========================================================================
 // PHÂN HỆ XÁC THỰC (GUEST ONLY)
@@ -275,6 +283,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/orders/{orderCode}/payment/retry', [PaymentController::class, 'retry'])
         ->middleware('throttle:checkout-submit')
         ->name('orders.payment.retry');
+    Route::post('/orders/{orderCode}/payment-method', [PaymentController::class, 'changeMethod'])
+        ->middleware('throttle:checkout-submit')
+        ->name('orders.payment.change-method');
     Route::get('/notifications', [CustomerNotificationController::class, 'index'])->name('notifications.index');
     Route::get('/notifications/live', [CustomerNotificationController::class, 'live'])->name('notifications.live');
     Route::patch('/notifications/read-all', [CustomerNotificationController::class, 'markAllRead'])->name('notifications.read-all');

@@ -135,6 +135,7 @@ class PaypalPaymentService
                 ->acceptJson()
                 ->withToken($accessToken)
                 ->withHeaders(['PayPal-Request-Id' => 'CAPTURE-'.$transaction->transaction_ref])
+                ->withBody('{}', 'application/json')
                 ->post($baseUrl.'/v2/checkout/orders/'.$paypalOrderId.'/capture');
         } catch (ConnectionException $exception) {
             Log::warning('PayPal capture could not reach the gateway.', [
@@ -154,6 +155,8 @@ class PaypalPaymentService
                 'transaction_id' => $transaction->id,
                 'http_status' => $response->status(),
                 'provider_issue' => is_array($payload) ? ($payload['name'] ?? null) : null,
+                'provider_message' => is_array($payload) ? ($payload['message'] ?? null) : null,
+                'provider_details' => is_array($payload) ? ($payload['details'] ?? null) : null,
             ]);
 
             throw new PaymentGatewayException('paypal', 'PayPal chưa thể xác nhận giao dịch.');

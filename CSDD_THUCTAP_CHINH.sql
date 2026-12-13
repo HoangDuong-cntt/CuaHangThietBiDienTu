@@ -508,9 +508,9 @@ CREATE TABLE `payment_transactions` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `order_id` BIGINT UNSIGNED NOT NULL,
   `transaction_ref` VARCHAR(100) NOT NULL,
-  `gateway` ENUM('vietqr', 'vnpay', 'cod') NOT NULL,
+  `gateway` VARCHAR(30) NOT NULL,
   `amount` DECIMAL(15, 2) NOT NULL,
-  `status` ENUM('pending', 'success', 'failed', 'expired') NOT NULL DEFAULT 'pending',
+  `status` VARCHAR(30) NOT NULL DEFAULT 'pending',
   `gateway_response` JSON NULL DEFAULT NULL,
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -4052,7 +4052,6 @@ INSERT INTO `ai_chat_logs` (`session_id`, `user_id`, `product_id`, `user_message
 ('sess_guest_005', NULL, 26, 'Asus Zenbook 14 OLED UX3405CA pin dùng thực tế văn phòng được mấy tiếng?', 'Với viên pin khủng 75Wh kết hợp chip Intel Core Ultra tiết kiệm điện, Zenbook 14 OLED cho thời lượng làm việc văn phòng thực tế (soạn thảo Word, Excel, mở 10 tab web) đạt khoảng 10 - 13 tiếng liên tục, hoàn toàn đáp ứng trọn vẹn 1 ngày làm việc.', '2026-11-25 13:50:00'),
 ('sess_user_007', 7, 186, 'Sony WH-1000XM5 đeo lâu có bị đau vành tai khi đeo kính không?', 'Dạ tai nghe Sony WH-1000XM5 sử dụng đệm da mềm Soft Fit Leather ôm vừa vặn và giảm áp lực lên đỉnh đầu, bản lề không răng trơn tru nên khi đeo cùng gọng kính vẫn rất êm ái và không bị cấn đau.', '2026-11-25 14:15:00');
 
-SET FOREIGN_KEY_CHECKS = 1;
 -- MySQL dump 10.13  Distrib 8.4.13, for Linux (x86_64)
 --
 -- Host: localhost    Database: smarttech
@@ -4189,6 +4188,8 @@ SELECT `id`, 0, 0 FROM `users`;
 -- =========================================================================
 -- PHẦN 3B: BẢO HÀNH THIẾT BỊ, CHÍNH SÁCH BẢO HÀNH, BẢO TRÌ & DỊCH VỤ
 -- =========================================================================
+
+SET FOREIGN_KEY_CHECKS = 0;
 
 ALTER TABLE `payment_transactions`
   ADD COLUMN `refund_reason` text COLLATE utf8mb4_unicode_ci DEFAULT NULL,

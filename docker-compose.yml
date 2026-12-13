@@ -143,6 +143,8 @@ services:
             - mysql
     ngrok:
         image: 'ngrok/ngrok:alpine'
+        ports:
+            - '${FORWARD_NGROK_PORT:-4040}:4040'
         entrypoint:
             - /bin/sh
             - -c
@@ -152,9 +154,13 @@ services:
                     echo "NGROK_AUTHTOKEN is empty; waiting for the token before starting the Ngrok tunnel."
                     while :; do sleep 3600; done
                 fi
-                exec ngrok http laravel.test:80 --url https://mushy-undermost-chop.ngrok-free.dev
+                if [ -n "$$NGROK_DOMAIN" ]; then
+                    exec ngrok http laravel.test:80 --url "$$NGROK_DOMAIN"
+                fi
+                exec ngrok http laravel.test:80
         environment:
             NGROK_AUTHTOKEN: '${NGROK_AUTHTOKEN:-}'
+            NGROK_DOMAIN: '${NGROK_DOMAIN:-}'
         networks:
             - sail
         depends_on:

@@ -6,6 +6,7 @@ use App\Models\Branch;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\ProductVariant;
+use App\Models\UsedDeviceUnit;
 use App\Support\OrderStatusFlow;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -69,6 +70,34 @@ class OrderInventoryReservationService
                 $order->payment_method,
             ),
         ])->save();
+    }
+
+    public function refreshExpiryForPaymentMethod(Order $lockedOrder, string $newPaymentMethod): void
+    {
+        if ($lockedOrder->inventory_reservation_status === 'released' || $lockedOrder->inventory_reservation_status === 'committed') {
+            return;
+        }
+
+        $anchor = $lockedOrder->created_at?->copy() ?? now();
+
+        if ($newPaymentMethod === 'cod') {
+            $newExpiry = $anchor->copy()->addMinutes($this->reservationMinutes('cod'));
+        } else {
+            $onlineMinutes = $this->reservationMinutes($newPaymentMethod);
+            $maxOnlineCeiling = $anchor->copy()->addMinutes(max(60, $onlineMinutes));
+            $candidate = now()->addMinutes($onlineMinutes);
+            $newExpiry = $candidate->gt($maxOnlineCeiling) ? $maxOnlineCeiling : $candidate;
+        }
+
+        $lockedOrder->forceFill([
+            'inventory_reservation_status' => $lockedOrder->inventory_reservation_status ?? 'reserved',
+            'inventory_reservation_expires_at' => $newExpiry,
+        ])->save();
+
+        UsedDeviceUnit::query()
+            ->where('locked_by_order_id', $lockedOrder->id)
+            ->where('status', UsedDeviceUnit::STATUS_LOCKED)
+            ->update(['locked_until' => $newExpiry]);
     }
 
     public function commit(Order $order): bool

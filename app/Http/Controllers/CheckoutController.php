@@ -14,6 +14,7 @@ use App\Services\LoyaltyPointCalculator;
 use App\Services\LoyaltySettings;
 use App\Services\MomoPaymentService;
 use App\Services\OrderService;
+use App\Services\PaypalPaymentService;
 use App\Services\SepayPaymentService;
 use App\Services\ShippingService;
 use App\Services\VnpayService;
@@ -38,6 +39,7 @@ class CheckoutController extends Controller
         private readonly BranchInventoryService $branchInventoryService,
         private readonly VnpayService $vnpayService,
         private readonly MomoPaymentService $momoPaymentService,
+        private readonly PaypalPaymentService $paypalPaymentService,
         private readonly LoyaltyLedgerService $loyaltyLedgerService,
         private readonly LoyaltyPointCalculator $loyaltyPointCalculator,
         private readonly LoyaltySettings $loyaltySettings,
@@ -160,6 +162,8 @@ class CheckoutController extends Controller
             'vnpayMode' => config('services.vnpay.mode'),
             'bankTransferEnabled' => $this->sepayPaymentService->isConfigured(),
             'momoEnabled' => $this->momoPaymentService->isConfigured(),
+            'paypalEnabled' => $this->paypalPaymentService->isConfigured(),
+            'paypalMode' => config('services.paypal.mode'),
             'availablePoints' => $membership->available_points,
             'maximumRedeemablePoints' => $maximumRedeemablePoints,
             'pointsToUse' => $pointsToUse,
@@ -270,7 +274,7 @@ class CheckoutController extends Controller
             'street_address' => [$isStorePickup ? 'nullable' : 'required_without:address_id', 'nullable', 'string', 'max:255'],
             'note' => ['nullable', 'string', 'max:2000'],
             'shipping_method' => [$isStorePickup ? 'nullable' : 'required', 'string', Rule::in(array_keys(config('store.shipping_methods', [])))],
-            'payment_method' => ['required', Rule::in(['cod', 'vnpay', 'bank_transfer', 'momo', 'installment_0'])],
+            'payment_method' => ['required', Rule::in(['cod', 'vnpay', 'bank_transfer', 'momo', 'paypal', 'installment_0'])],
             'points_to_use' => ['nullable', 'integer', 'min:0'],
         ], [
             'address_id.integer' => 'Địa chỉ nhận hàng đã chọn không hợp lệ.',
@@ -322,17 +326,24 @@ class CheckoutController extends Controller
             ])->withInput();
         }
 
+        if ($validated['payment_method'] === 'paypal' && ! $this->paypalPaymentService->isConfigured()) {
+            return back()->withErrors([
+                'payment_method' => 'PayPal Sandbox chưa được cấu hình đầy đủ.',
+            ])->withInput();
+        }
+
         $order = $this->orderService->placeOrder($request->user(), $validated);
         $request->session()->forget(self::COUPON_SESSION_KEY);
         Mail::to($request->user()->email)->queue(new OrderConfirmationMail($order));
 
-        if (in_array($order->payment_method, ['vnpay', 'momo'], true)) {
+        if (in_array($order->payment_method, ['vnpay', 'momo', 'paypal'], true)) {
             $transaction = $order->paymentTransactions->last();
 
             try {
                 $paymentUrl = match ($order->payment_method) {
                     'vnpay' => $this->vnpayService->paymentUrl($order, $transaction, (string) $request->ip()),
                     'momo' => $this->momoPaymentService->createPaymentUrl($order, $transaction),
+                    'paypal' => $this->paypalPaymentService->createPaymentUrl($order, $transaction),
                 };
             } catch (PaymentGatewayException $exception) {
                 return redirect()

@@ -342,6 +342,13 @@
                     </span>
                 </label>
                 <label class="payment-option">
+                    <input type="radio" name="payment_method" value="paypal" @checked(old('payment_method') === 'paypal') @disabled(! $paypalEnabled)>
+                    <span>
+                        <strong>Thanh toán quốc tế PayPal</strong>
+                        <small>{{ $paypalEnabled ? ($paypalMode === 'production' ? 'Thanh toán trực tuyến qua tài khoản PayPal (tự động quy đổi USD).' : 'Thanh toán trực tuyến qua PayPal Sandbox (tự động quy đổi USD).') : 'Cổng thanh toán PayPal hiện chưa được cấu hình.' }}</small>
+                    </span>
+                </label>
+                <label class="payment-option">
                     <input type="radio" name="payment_method" value="installment_0" @checked(old('payment_method') === 'installment_0')>
                     <span>
                         <strong>Trả góp 0% lãi suất (Thẻ tín dụng / Công ty tài chính)</strong>
@@ -953,7 +960,7 @@
         }
 
         const selectedPaymentMethod = form.querySelector('input[name="payment_method"]:checked')?.value;
-        if (['bank_transfer', 'vnpay', 'momo'].includes(selectedPaymentMethod)) {
+        if (['bank_transfer', 'vnpay', 'momo', 'paypal'].includes(selectedPaymentMethod)) {
             sessionStorage.setItem(paymentReturnMarker, '1');
         } else {
             sessionStorage.removeItem(paymentReturnMarker);

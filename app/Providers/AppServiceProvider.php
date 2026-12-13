@@ -57,7 +57,7 @@ class AppServiceProvider extends ServiceProvider
         ProductVariant::observe(ProductVariantObserver::class);
         Review::observe(ReviewObserver::class);
 
-        if (str_contains(request()->getHost(), 'ngrok')) {
+        if (str_contains(request()->getHost(), 'ngrok') || str_starts_with((string) config('app.url'), 'https://')) {
             URL::forceScheme('https');
         }
 

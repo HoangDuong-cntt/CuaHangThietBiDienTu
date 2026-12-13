@@ -80,6 +80,10 @@ return [
             'production' => 'https://payment.momo.vn/v2/gateway/api/create',
             default => null,
         },
+        'request_type' => env(
+            'MOMO_REQUEST_TYPE',
+            env('MOMO_MODE', 'sandbox') === 'sandbox' ? 'payWithATM' : 'captureWallet',
+        ),
     ],
 
     'sepay' => [

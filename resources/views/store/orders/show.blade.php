@@ -25,6 +25,9 @@
     @if ($errors->has('payment'))
         <p class="flash-message form-errors" role="alert">{{ $errors->first('payment') }}</p>
     @endif
+    @if ($errors->has('payment_method'))
+        <p class="flash-message form-errors" role="alert">{{ $errors->first('payment_method') }}</p>
+    @endif
 
     <section class="card order-status-card space-y-5">
         <div class="status-heading">
@@ -169,10 +172,64 @@
             </div>
         @endauth
         @if (in_array($order->payment_method, ['vnpay', 'paypal', 'momo'], true) && $order->payment_status !== 'paid' && $order->status === 'pending')
-            <form action="{{ route('orders.payment.retry', $order->order_code) }}" method="POST">
-                @csrf
-                <button class="button button-primary" type="submit">Thử thanh toán lại</button>
-            </form>
+            <div class="mt-4 flex flex-wrap items-center gap-3">
+                <form action="{{ route('orders.payment.retry', $order->order_code) }}" method="POST">
+                    @csrf
+                    <button class="button button-primary" type="submit">Thử thanh toán lại</button>
+                </form>
+                @if ($order->payment_method === 'momo' && app()->environment(['local', 'testing']) && Route::has('sandbox.payments.momo.simulate'))
+                    <form action="{{ route('sandbox.payments.momo.simulate', $order->order_code) }}" method="POST">
+                        @csrf
+                        <button
+                            class="inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-sm font-bold text-white transition"
+                            style="background-color: #ae2070; color: #ffffff;"
+                            type="submit"
+                        >
+                            Giả lập MoMo xác nhận thanh toán (Sandbox)
+                        </button>
+                    </form>
+                @endif
+            </div>
+        @endif
+        @if (($canChangePaymentMethod ?? false) && ! empty($changeablePaymentMethods))
+            <div class="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-900">Đổi phương thức thanh toán</h3>
+                        <p class="text-xs text-slate-600 mt-0.5">
+                            Đang chọn: <strong>{{ $order->paymentMethodLabel() }}</strong>. Bạn có thể chuyển sang phương thức khác mà không cần hủy đơn.
+                        </p>
+                    </div>
+                </div>
+                <form action="{{ route('orders.payment.change-method', $order->order_code) }}" method="POST" class="mt-4 space-y-3" data-change-payment-form>
+                    @csrf
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        @foreach ($changeablePaymentMethods as $methodOption)
+                            <label class="flex items-start gap-2.5 rounded-xl border p-3 text-xs transition {{ $methodOption['enabled'] ? 'border-slate-200 bg-white hover:border-blue-400 cursor-pointer' : 'border-slate-200 bg-slate-100/70 opacity-65 cursor-not-allowed' }}">
+                                <input
+                                    type="radio"
+                                    name="payment_method"
+                                    value="{{ $methodOption['value'] }}"
+                                    data-is-redirect="{{ $methodOption['is_redirect_gateway'] ? '1' : '0' }}"
+                                    @checked(old('payment_method') === $methodOption['value'])
+                                    @disabled(! $methodOption['enabled'])
+                                    required
+                                    class="mt-0.5"
+                                >
+                                <span class="block">
+                                    <strong class="block text-slate-900">{{ $methodOption['label'] }}</strong>
+                                    <span class="block text-slate-600 mt-0.5">
+                                        {{ $methodOption['enabled'] ? $methodOption['description'] : $methodOption['disabled_reason'] }}
+                                    </span>
+                                </span>
+                            </label>
+                        @endforeach
+                    </div>
+                    <button type="submit" data-change-payment-submit class="inline-flex items-center justify-center rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-blue-700">
+                        Xác nhận đổi phương thức
+                    </button>
+                </form>
+            </div>
         @endif
         @if ($order->payment_method === 'bank_transfer' && $order->payment_status !== 'paid' && $order->status === 'pending' && $bankTransferDetails)
             <div class="mt-5 rounded-2xl border border-blue-100 bg-blue-50 p-5">
@@ -188,6 +245,14 @@
                     <div class="flex justify-between gap-4"><dt>Nội dung chuyển khoản</dt><dd class="text-right font-bold text-blue-700">{{ $order->order_code }}</dd></div>
                 </dl>
                 <p class="mt-3 text-xs text-slate-600">Vui lòng chuyển đúng số tiền và ghi chính xác mã đơn trong nội dung. Trang sẽ cập nhật thanh toán sau khi SePay xác nhận giao dịch.</p>
+                @if (app()->environment(['local', 'testing']) && Route::has('sandbox.payments.sepay.simulate'))
+                    <form action="{{ route('sandbox.payments.sepay.simulate', $order->order_code) }}" method="POST" class="mt-4">
+                        @csrf
+                        <button class="inline-flex w-full items-center justify-center rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700" type="submit">
+                            Giả lập SePay xác nhận đã chuyển khoản (Sandbox)
+                        </button>
+                    </form>
+                @endif
             </div>
         @endif
         @if (\App\Support\OrderStatusFlow::canCustomerCancel($order))
@@ -248,6 +313,28 @@
         }
 
         checkPaymentStatus();
+    })();
+    </script>
+    @endpush
+@endif
+
+@if ($canChangePaymentMethod ?? false)
+    @push('scripts')
+    <script>
+    (function setupChangePaymentMethodForm() {
+        const form = document.querySelector('[data-change-payment-form]');
+        const submitBtn = document.querySelector('[data-change-payment-submit]');
+        if (!form || !submitBtn) return;
+
+        function updateSubmitLabel() {
+            const selected = form.querySelector('input[name="payment_method"]:checked');
+            submitBtn.textContent = selected && selected.dataset.isRedirect === '1'
+                ? 'Đổi & Thanh toán ngay'
+                : 'Xác nhận đổi phương thức';
+        }
+
+        form.addEventListener('change', updateSubmitLabel);
+        updateSubmitLabel();
     })();
     </script>
     @endpush

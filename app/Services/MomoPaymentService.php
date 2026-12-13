@@ -39,7 +39,10 @@ class MomoPaymentService
         $redirectUrl = route('payments.momo.return');
         $ipnUrl = route('payments.momo.ipn');
         $extraData = '';
-        $requestType = 'captureWallet';
+        $requestType = (string) config(
+            'services.momo.request_type',
+            config('services.momo.mode') === 'sandbox' ? 'payWithATM' : 'captureWallet',
+        );
         $rawSignature = implode('&', [
             'accessKey='.$accessKey,
             'amount='.$amount,
@@ -94,11 +97,21 @@ class MomoPaymentService
             || (int) ($result['resultCode'] ?? -1) !== 0
             || ! is_string($result['payUrl'] ?? null)
         ) {
+            $providerCode = is_array($result) ? ($result['resultCode'] ?? null) : null;
+
             Log::warning('MoMo rejected payment creation.', [
                 'order_id' => $order->id,
                 'http_status' => $response->status(),
-                'provider_code' => is_array($result) ? ($result['resultCode'] ?? null) : null,
+                'provider_code' => $providerCode,
+                'provider_message' => is_array($result) ? ($result['message'] ?? null) : null,
             ]);
+
+            if ((int) $providerCode === 22) {
+                throw new PaymentGatewayException(
+                    'momo',
+                    'Số tiền đơn hàng nằm ngoài hạn mức thanh toán của ví MoMo (tối thiểu 1.000 ₫, tối đa 50.000.000 ₫). Vui lòng chọn phương thức thanh toán khác.',
+                );
+            }
 
             throw new PaymentGatewayException('momo', 'MoMo không thể khởi tạo giao dịch. Vui lòng thử lại sau.');
         }

@@ -160,6 +160,24 @@ class VnpayService
 
             $isPaid = ($parameters['vnp_ResponseCode'] ?? null) === '00'
                 && ($parameters['vnp_TransactionStatus'] ?? null) === '00';
+
+            if ($order->payment_method !== 'vnpay') {
+                $lockedTransaction->update([
+                    'status' => $isPaid ? 'success' : 'expired',
+                    'gateway_response' => $this->safeResponse($parameters),
+                ]);
+
+                if ($isPaid && $order->payment_status !== 'refund_pending') {
+                    $order->update(['payment_status' => 'refund_pending']);
+                }
+
+                return [
+                    'response_code' => '02',
+                    'message' => 'Order payment method changed',
+                    'order' => $order,
+                    'notify_customer' => $isPaid,
+                ];
+            }
             $reservationExpired = $isPaid
                 && $order->status === 'pending'
                 && $order->payment_status === 'unpaid'
