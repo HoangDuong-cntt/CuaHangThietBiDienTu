@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\StoreSetting;
 use App\Models\User;
 use App\Services\LoyaltyLedgerService;
 use App\Services\LoyaltySettings;
@@ -72,8 +73,6 @@ class AdminLoyaltyManagementTest extends TestCase
                 'vnd_per_point' => 10000,
                 'point_value_vnd' => 100,
                 'maximum_redemption_percent' => 10,
-                'pending_days' => 7,
-                'expiration_months' => 12,
                 'tiers' => [
                     ['name' => 'Thành viên', 'threshold_vnd' => 0, 'multiplier' => 1],
                 ],
@@ -114,6 +113,7 @@ class AdminLoyaltyManagementTest extends TestCase
             'type' => 'adjustment',
             'points' => 150,
             'reason' => 'Bù điểm khuyến mãi',
+            'expires_at' => null,
         ]);
 
         // Subtracting more than available_points must fail and keep balance unchanged.
@@ -151,8 +151,6 @@ class AdminLoyaltyManagementTest extends TestCase
                 'vnd_per_point' => 20000,
                 'point_value_vnd' => 200,
                 'maximum_redemption_percent' => 15,
-                'pending_days' => 5,
-                'expiration_months' => 6,
                 'tiers' => [
                     ['name' => 'Bạc', 'threshold_vnd' => 5000000, 'multiplier' => 1.5],
                 ],
@@ -166,8 +164,6 @@ class AdminLoyaltyManagementTest extends TestCase
                 'vnd_per_point' => 20000,
                 'point_value_vnd' => 200,
                 'maximum_redemption_percent' => 15,
-                'pending_days' => 5,
-                'expiration_months' => 6,
                 'tiers' => [
                     ['name' => 'Thành viên', 'threshold_vnd' => 0, 'multiplier' => 1],
                     ['name' => 'VIP', 'threshold_vnd' => 10000000, 'multiplier' => 2],
@@ -180,9 +176,30 @@ class AdminLoyaltyManagementTest extends TestCase
         $this->assertSame(20000, $rules['vnd_per_point']);
         $this->assertSame(200, $rules['point_value_vnd']);
         $this->assertSame(15, $rules['maximum_redemption_percent']);
-        $this->assertSame(5, $rules['pending_days']);
-        $this->assertSame(6, $rules['expiration_months']);
+        $this->assertArrayNotHasKey('pending_days', $rules);
+        $this->assertArrayNotHasKey('expiration_months', $rules);
         $this->assertCount(2, $rules['tiers']);
+
+        $this->actingAs($admin)
+            ->get(route('admin.loyalty.rules.edit'))
+            ->assertOk()
+            ->assertDontSee('expiration_months')
+            ->assertSee('Điểm tích lũy không hết hạn');
+    }
+
+    public function test_legacy_loyalty_rules_cannot_delay_or_expire_new_points(): void
+    {
+        StoreSetting::setMany([
+            'loyalty_rules' => json_encode([
+                'pending_days' => 7,
+                'expiration_months' => 1,
+            ], JSON_THROW_ON_ERROR),
+        ]);
+
+        $rules = app(LoyaltySettings::class)->all();
+
+        $this->assertArrayNotHasKey('pending_days', $rules);
+        $this->assertArrayNotHasKey('expiration_months', $rules);
     }
 
     public function test_admin_loyalty_report_displays_accurate_totals(): void

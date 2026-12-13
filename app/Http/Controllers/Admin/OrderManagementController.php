@@ -10,12 +10,14 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderStatusHistory;
 use App\Models\ProductVariant;
+use App\Notifications\OrderStatusUpdatedNotification;
 use App\Services\AtomicStockService;
 use App\Services\CampaignStockService;
 use App\Services\DeviceRegistrationService;
 use App\Services\LoyaltyLedgerService;
 use App\Services\OrderInventoryReservationService;
 use App\Services\OrderLoyaltyService;
+use App\Support\OrderStatusFlow;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -24,31 +26,23 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class OrderManagementController extends Controller
 {
-    private const TRANSITIONS = [
-        'pending' => ['confirmed', 'cancelled'],
-        'confirmed' => ['shipping', 'cancelled'],
-        'shipping' => ['delivered'],
-        'delivered' => ['completed'],
-        'completed' => [],
-        'cancelled' => [],
-    ];
-
     public function index(Request $request): View
     {
         $this->authorizeStaff($request);
 
         $validated = $request->validate([
-            'status' => ['nullable', 'in:pending,confirmed,shipping,delivered,completed,cancelled'],
+            'status' => ['nullable', Rule::in(OrderStatusFlow::ALL_STATUSES)],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
         ]);
 
         $orders = Order::query()
-            ->with(['user', 'branch'])
+            ->with(['user', 'branch', 'pickupBranch'])
             ->when($validated['status'] ?? null, fn ($query, string $status) => $query->where('status', $status))
             ->when($validated['branch_id'] ?? null, fn ($query, $branchId) => $query->where('branch_id', (int) $branchId))
             ->latest()
@@ -58,6 +52,7 @@ class OrderManagementController extends Controller
         return view('admin.orders.index', [
             'orders' => $orders,
             'branches' => Branch::query()->orderByDesc('is_default')->orderBy('id')->get(),
+            'statusFilterOptions' => OrderStatusFlow::filterOptions(),
         ]);
     }
 
@@ -66,13 +61,14 @@ class OrderManagementController extends Controller
         $this->authorizeStaff($request);
 
         $order = Order::query()
-            ->with(['user', 'branch', 'items.variant.product', 'items.devices', 'statusHistories.changedBy', 'paymentTransactions'])
+            ->with(['user', 'branch', 'pickupBranch', 'items.variant.product', 'items.devices', 'statusHistories.changedBy.roleModel', 'paymentTransactions'])
             ->where('order_code', $orderCode)
             ->firstOrFail();
 
         return view('admin.orders.show', [
             'order' => $order,
-            'nextStatuses' => self::TRANSITIONS[$order->status] ?? [],
+            'nextStatuses' => OrderStatusFlow::allowedTransitions($order),
+            'progressSteps' => OrderStatusFlow::progressSteps($order),
         ]);
     }
 
@@ -227,6 +223,15 @@ class OrderManagementController extends Controller
                 ->with('conflict_error', $conflictMessage);
         }
 
+        $updatedOrder = $result['order'];
+        if ($updatedOrder instanceof Order && $updatedOrder->user !== null) {
+            $updatedOrder->user->notify(new OrderStatusUpdatedNotification(
+                $updatedOrder,
+                "Thông tin đơn hàng {$updatedOrder->order_code} vừa được cập nhật",
+                'Nhân viên D&D vừa điều chỉnh thông tin chi tiết đơn hàng của bạn. Nhấn để xem lại đơn hàng.',
+            ));
+        }
+
         if ($request->expectsJson()) {
             return response()->json([
                 'message' => 'Đã cập nhật thông tin đơn hàng.',
@@ -261,8 +266,12 @@ class OrderManagementController extends Controller
         $this->authorizeStaff($request);
 
         $validated = $request->validate([
-            'status' => ['required', 'in:pending,confirmed,shipping,delivered,completed,cancelled'],
+            'status' => ['required', Rule::in(OrderStatusFlow::ALL_STATUSES)],
             'cancel_reason' => ['required_if:status,cancelled', 'nullable', 'string', 'max:255'],
+            'status_note' => ['nullable', 'string', 'max:500'],
+            'tracking_code' => ['nullable', 'string', 'max:100'],
+        ], [
+            'cancel_reason.required_if' => 'Vui lòng nhập lý do hủy đơn hàng.',
         ]);
 
         $order = DB::transaction(function () use (
@@ -272,15 +281,20 @@ class OrderManagementController extends Controller
             $deviceRegistrationService,
         ): Order {
             $order = Order::query()
+                ->with(['branch', 'pickupBranch', 'items'])
                 ->where('order_code', $orderCode)
                 ->lockForUpdate()
                 ->firstOrFail();
             $nextStatus = $validated['status'];
-            $allowedTransitions = self::TRANSITIONS[$order->status] ?? [];
 
-            if (! in_array($nextStatus, $allowedTransitions, true)) {
+            if (! OrderStatusFlow::canTransition($order, $nextStatus)) {
+                $message = OrderStatusFlow::isStorePickup($order)
+                    && in_array($nextStatus, [OrderStatusFlow::STATUS_SHIPPING, OrderStatusFlow::STATUS_DELIVERED], true)
+                    ? 'Đơn đặt giữ nhận tại cửa hàng không hỗ trợ trạng thái vận chuyển hoặc giao hàng tận nơi.'
+                    : 'Không thể chuyển đơn hàng sang trạng thái đã chọn.';
+
                 throw ValidationException::withMessages([
-                    'status' => 'Không thể chuyển đơn hàng sang trạng thái đã chọn.',
+                    'status' => $message,
                 ]);
             }
 
@@ -298,14 +312,21 @@ class OrderManagementController extends Controller
 
             if (
                 ! $order->isEligibleForConfirmation()
-                && in_array($nextStatus, ['confirmed', 'shipping', 'delivered', 'completed'], true)
+                && in_array($nextStatus, [
+                    OrderStatusFlow::STATUS_CONFIRMED,
+                    OrderStatusFlow::STATUS_IN_TRANSFER,
+                    OrderStatusFlow::STATUS_READY_FOR_PICKUP,
+                    OrderStatusFlow::STATUS_SHIPPING,
+                    OrderStatusFlow::STATUS_DELIVERED,
+                    OrderStatusFlow::STATUS_COMPLETED,
+                ], true)
             ) {
                 throw ValidationException::withMessages([
                     'status' => 'Chỉ xử lý đơn khi đã xác nhận thanh toán.',
                 ]);
             }
 
-            if ($nextStatus === 'cancelled') {
+            if (in_array($nextStatus, [OrderStatusFlow::STATUS_CANCELLED, OrderStatusFlow::STATUS_EXPIRED], true)) {
                 app(OrderInventoryReservationService::class)->release($order);
 
                 app(CampaignStockService::class)->restoreForOrder($order);
@@ -313,11 +334,13 @@ class OrderManagementController extends Controller
                 $order->paymentTransactions()
                     ->where('status', 'pending')
                     ->update(['status' => 'expired']);
-                $order->cancel_reason = $validated['cancel_reason'];
+                $order->cancel_reason = $nextStatus === OrderStatusFlow::STATUS_EXPIRED
+                    ? OrderStatusFlow::defaultLogMessage($order, OrderStatusFlow::STATUS_EXPIRED)
+                    : $validated['cancel_reason'];
             }
 
             if (
-                $nextStatus === 'confirmed'
+                $nextStatus === OrderStatusFlow::STATUS_CONFIRMED
                 && ! app(OrderInventoryReservationService::class)->commit($order)
             ) {
                 throw ValidationException::withMessages([
@@ -326,13 +349,13 @@ class OrderManagementController extends Controller
             }
 
             $order->status = $nextStatus;
-            if ($nextStatus === 'completed') {
+            if ($nextStatus === OrderStatusFlow::STATUS_COMPLETED) {
                 $order->completed_at = now();
             }
 
-            if (in_array($nextStatus, ['delivered', 'completed'], true)) {
+            if (in_array($nextStatus, [OrderStatusFlow::STATUS_DELIVERED, OrderStatusFlow::STATUS_COMPLETED], true)) {
                 $deliveredAt = $order->delivered_at ?? now();
-                if ($nextStatus === 'delivered') {
+                if ($nextStatus === OrderStatusFlow::STATUS_DELIVERED || $order->delivered_at === null) {
                     $order->delivered_at = $deliveredAt;
                 }
                 $deviceRegistrationService->registerDeliveredOrderDevices(
@@ -341,7 +364,11 @@ class OrderManagementController extends Controller
                     CarbonImmutable::instance($deliveredAt),
                 );
 
-                if ($nextStatus === 'delivered' && $order->payment_method === 'cod') {
+                if (
+                    ($nextStatus === OrderStatusFlow::STATUS_DELIVERED || ($nextStatus === OrderStatusFlow::STATUS_COMPLETED && OrderStatusFlow::isStorePickup($order)))
+                    && in_array($order->payment_method, ['cod', 'installment_0'], true)
+                    && $order->payment_status !== 'paid'
+                ) {
                     $order->payment_status = 'paid';
                 }
             }
@@ -349,28 +376,47 @@ class OrderManagementController extends Controller
             $order->version = ((int) $order->version) + 1;
             $order->save();
 
-            if ($nextStatus === 'completed') {
+            if ($nextStatus === OrderStatusFlow::STATUS_COMPLETED) {
                 app(OrderLoyaltyService::class)->awardCompletedOrder($order);
             }
+
+            $historyDescription = OrderStatusFlow::defaultLogMessage($order, $nextStatus, [
+                'note' => $validated['status_note'] ?? null,
+                'tracking_code' => $validated['tracking_code'] ?? null,
+                'cancel_reason' => $validated['cancel_reason'] ?? null,
+            ]);
 
             OrderStatusHistory::query()->create([
                 'order_id' => $order->id,
                 'status' => $nextStatus,
-                'description' => $nextStatus === 'cancelled'
-                    ? $validated['cancel_reason']
-                    : 'Trạng thái đơn hàng được cập nhật.',
+                'description' => $historyDescription,
                 'changed_by' => $request->user()->getKey(),
             ]);
 
             return $order;
         }, attempts: 3);
 
-        if ($order->status === 'cancelled') {
+        if (in_array($order->status, [OrderStatusFlow::STATUS_CANCELLED, OrderStatusFlow::STATUS_EXPIRED], true)) {
             app(AtomicStockService::class)->restoreOrderStock($order);
         }
 
+        $order->loadMissing('user');
+
+        if ($order->user !== null) {
+            $order->user->notify(new OrderStatusUpdatedNotification($order));
+        }
+
         if (
-            in_array($order->status, ['confirmed', 'cancelled', 'delivered'], true)
+            in_array($order->status, [
+                OrderStatusFlow::STATUS_CONFIRMED,
+                OrderStatusFlow::STATUS_IN_TRANSFER,
+                OrderStatusFlow::STATUS_READY_FOR_PICKUP,
+                OrderStatusFlow::STATUS_SHIPPING,
+                OrderStatusFlow::STATUS_DELIVERED,
+                OrderStatusFlow::STATUS_COMPLETED,
+                OrderStatusFlow::STATUS_CANCELLED,
+                OrderStatusFlow::STATUS_EXPIRED,
+            ], true)
             && $order->user?->email !== null
         ) {
             Mail::to($order->user->email)->queue(new OrderStatusUpdatedMail($order));
@@ -422,7 +468,7 @@ class OrderManagementController extends Controller
                 OrderStatusHistory::query()->create([
                     'order_id' => $order->id,
                     'status' => 'confirmed',
-                    'description' => 'Đơn hàng được xác nhận hàng loạt.',
+                    'description' => OrderStatusFlow::defaultLogMessage($order, OrderStatusFlow::STATUS_CONFIRMED),
                     'changed_by' => $request->user()->getKey(),
                 ]);
 
@@ -439,7 +485,12 @@ class OrderManagementController extends Controller
                 ->get();
 
             foreach ($confirmedOrders as $order) {
-                Mail::to($order->user->email)->queue(new OrderStatusUpdatedMail($order));
+                if ($order->user !== null) {
+                    $order->user->notify(new OrderStatusUpdatedNotification($order));
+                    if ($order->user->email !== null) {
+                        Mail::to($order->user->email)->queue(new OrderStatusUpdatedMail($order));
+                    }
+                }
             }
         }
 
@@ -513,8 +564,17 @@ class OrderManagementController extends Controller
             app(LoyaltyLedgerService::class)->refundOrderRedemptions($order);
         }, attempts: 3);
 
-        $order = Order::query()->where('order_code', $orderCode)->firstOrFail();
-        Mail::to($order->user->email)->queue(new OrderStatusUpdatedMail($order));
+        $order = Order::query()->with('user')->where('order_code', $orderCode)->firstOrFail();
+        if ($order->user !== null) {
+            $order->user->notify(new OrderStatusUpdatedNotification(
+                $order,
+                "Đơn hàng {$order->order_code} đã được hoàn tiền",
+                'Yêu cầu hoàn tiền cho đơn hàng của bạn đã được xác nhận hoàn tất.',
+            ));
+            if ($order->user->email !== null) {
+                Mail::to($order->user->email)->queue(new OrderStatusUpdatedMail($order));
+            }
+        }
 
         return redirect()
             ->route('admin.orders.show', $orderCode)

@@ -94,7 +94,7 @@ class BranchInventoryService
         $order->loadMissing('items');
 
         foreach ($order->items as $item) {
-            if (! $item->product_variant_id) {
+            if (! $item->product_variant_id || $item->used_device_unit_id !== null) {
                 continue;
             }
 
@@ -130,10 +130,16 @@ class BranchInventoryService
 
         foreach ($items as $item) {
             if (is_array($item)) {
+                if (! empty($item['used_unit']) || ! empty($item['used_device_unit_id'])) {
+                    continue;
+                }
                 $variant = $item['variant'] ?? null;
                 $variantId = (int) ($variant?->id ?? $item['product_variant_id'] ?? 0);
                 $qty = (int) ($item['quantity'] ?? 1);
             } else {
+                if ($item->used_device_unit_id !== null) {
+                    continue;
+                }
                 $variant = $item->variant ?? null;
                 $variantId = (int) ($variant?->id ?? $item->product_variant_id ?? 0);
                 $qty = (int) ($item->quantity ?? 1);

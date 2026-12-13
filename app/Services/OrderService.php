@@ -9,8 +9,11 @@ use App\Models\OrderItem;
 use App\Models\OrderStatusHistory;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\UsedDeviceUnit;
 use App\Models\User;
 use App\Models\UserAddress;
+use App\Models\WarrantyPackage;
+use App\Support\OrderStatusFlow;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -28,6 +31,7 @@ class OrderService
         private readonly AtomicStockService $atomicStockService,
         private readonly OrderInventoryReservationService $inventoryReservationService,
         private readonly CampaignStockService $campaignStockService,
+        private readonly UsedUnitInventoryService $usedUnitInventoryService,
     ) {}
 
     /**
@@ -71,7 +75,9 @@ class OrderService
                 }
 
                 $cartItems = $cart->items()
+                    ->with(['usedUnit', 'warrantyPackage'])
                     ->orderBy('product_variant_id')
+                    ->orderBy('id')
                     ->lockForUpdate()
                     ->get();
 
@@ -81,8 +87,13 @@ class OrderService
                     ]);
                 }
 
-                $address = $this->shippingAddress($user, $checkoutData);
+                $fulfillmentType = ($checkoutData['fulfillment_type'] ?? 'delivery') === 'store_pickup'
+                    ? 'store_pickup'
+                    : 'delivery';
+
+                $address = $this->shippingAddress($user, $checkoutData, $fulfillmentType);
                 $lockedItems = [];
+                $usedUnitIdsToLock = [];
                 $subtotalMinorUnits = 0;
 
                 foreach ($cartItems as $cartItem) {
@@ -91,21 +102,56 @@ class OrderService
                         ->lockForUpdate()
                         ->findOrFail($cartItem->product_variant_id);
 
-                    if (! $variant->is_active || ! $variant->product->is_active) {
-                        throw ValidationException::withMessages([
-                            'cart' => "{$variant->product->name} hiện không thể đặt hàng.",
-                        ]);
+                    $usedUnit = null;
+                    if ($cartItem->used_device_unit_id !== null) {
+                        $usedUnit = UsedDeviceUnit::query()
+                            ->with('branch')
+                            ->lockForUpdate()
+                            ->findOrFail($cartItem->used_device_unit_id);
+
+                        if ($usedUnit->status === UsedDeviceUnit::STATUS_LOCKED && $usedUnit->locked_until !== null && $usedUnit->locked_until->isPast()) {
+                            $usedUnit->forceFill([
+                                'status' => UsedDeviceUnit::STATUS_AVAILABLE,
+                                'locked_by_order_id' => null,
+                                'locked_until' => null,
+                            ])->save();
+                        }
+
+                        if (! $usedUnit->isAvailableForSale()) {
+                            throw ValidationException::withMessages([
+                                'cart' => "Chiếc {$variant->product->name} (IMEI {$usedUnit->maskedImei()}) vừa được khách hàng khác giữ hoặc đã bán.",
+                            ]);
+                        }
+
+                        $usedUnitIdsToLock[] = $usedUnit->id;
+                        $unitPrice = number_format((float) $usedUnit->selling_price, 2, '.', '');
+                    } else {
+                        if (! $variant->is_active || ! $variant->product->is_active) {
+                            throw ValidationException::withMessages([
+                                'cart' => "{$variant->product->name} hiện không thể đặt hàng.",
+                            ]);
+                        }
+
+                        if ($cartItem->quantity > $variant->stock_quantity) {
+                            throw ValidationException::withMessages([
+                                'cart' => "{$variant->product->name} chỉ còn {$variant->stock_quantity} sản phẩm.",
+                            ]);
+                        }
+
+                        $unitPrice = $variant->currentPrice();
                     }
 
-                    if ($cartItem->quantity > $variant->stock_quantity) {
-                        throw ValidationException::withMessages([
-                            'cart' => "{$variant->product->name} chỉ còn {$variant->stock_quantity} sản phẩm.",
-                        ]);
-                    }
+                    $warrantyPackage = $cartItem->warranty_package_id !== null
+                        ? WarrantyPackage::query()->active()->find($cartItem->warranty_package_id)
+                        : null;
+                    $warrantyPrice = $warrantyPackage !== null
+                        ? number_format((float) $warrantyPackage->price, 2, '.', '')
+                        : '0.00';
 
-                    $unitPrice = $variant->currentPrice();
-                    $subtotalMinorUnits += $this->toMinorUnits($unitPrice) * $cartItem->quantity;
-                    $lockedItems[] = [$cartItem, $variant, $unitPrice];
+                    $qty = $usedUnit !== null ? 1 : (int) $cartItem->quantity;
+                    $lineUnitMinor = $this->toMinorUnits($unitPrice) + $this->toMinorUnits($warrantyPrice);
+                    $subtotalMinorUnits += $lineUnitMinor * $qty;
+                    $lockedItems[] = [$cartItem, $variant, $unitPrice, $usedUnit, $warrantyPackage, $warrantyPrice, $qty];
                 }
 
                 $couponResult = null;
@@ -161,21 +207,39 @@ class OrderService
                     ) * 100;
                 }
 
-                $itemsForBranch = collect($lockedItems)->map(static fn (array $row): array => [
+                $newItemsForBranch = collect($lockedItems)
+                    ->filter(static fn (array $row): bool => $row[3] === null)
+                    ->map(static fn (array $row): array => [
+                        'variant' => $row[1],
+                        'quantity' => $row[6],
+                    ])
+                    ->values();
+
+                $allItemsForWeight = collect($lockedItems)->map(static fn (array $row): array => [
                     'variant' => $row[1],
-                    'quantity' => $row[0]->quantity,
+                    'quantity' => $row[6],
                 ]);
 
-                $weightGrams = $this->shippingService->calculateWeightGrams($itemsForBranch);
+                $firstUsedBranchId = collect($lockedItems)
+                    ->pluck(3)
+                    ->filter()
+                    ->first()?->branch_id;
+
+                $weightGrams = $this->shippingService->calculateWeightGrams($allItemsForWeight);
                 $preferredBranchId = isset($checkoutData['branch_id']) && $checkoutData['branch_id'] !== ''
                     ? (int) $checkoutData['branch_id']
-                    : null;
+                    : ($firstUsedBranchId ? (int) $firstUsedBranchId : null);
+
+                $pickupBranchId = isset($checkoutData['pickup_branch_id']) && $checkoutData['pickup_branch_id'] !== ''
+                    ? (int) $checkoutData['pickup_branch_id']
+                    : $preferredBranchId;
+
                 $branch = $reservedBranchId !== null
                     ? Branch::query()->active()->find($reservedBranchId)
                     : $this->shippingService->resolveBestBranch(
                         $address['province'],
-                        $itemsForBranch,
-                        $preferredBranchId,
+                        $newItemsForBranch,
+                        $fulfillmentType === 'store_pickup' ? $pickupBranchId : $preferredBranchId,
                         $this->branchInventoryService,
                     );
 
@@ -185,15 +249,35 @@ class OrderService
                     ]);
                 }
 
-                $shippingQuote = $this->shippingService->calculateForMethod(
-                    $checkoutData['shipping_method'],
-                    $address['province'],
-                    $weightGrams,
-                    (float) $this->fromMinorUnits($subtotalMinorUnits),
-                    $branch,
-                );
+                if ($fulfillmentType === 'store_pickup') {
+                    $pickupBranch = $pickupBranchId
+                        ? Branch::query()->active()->find($pickupBranchId)
+                        : $branch;
+
+                    $shippingQuote = [
+                        'label' => 'Đặt giữ & nhận tại cửa hàng',
+                        'fee' => 0,
+                    ];
+
+                    if ($pickupBranch !== null && trim($address['shipping_address']) === '') {
+                        $address['shipping_address'] = "Nhận tại chi nhánh {$pickupBranch->name} — {$pickupBranch->full_address}";
+                    }
+                    $pickupBranchId = $pickupBranch?->id;
+                } else {
+                    $shippingQuote = $this->shippingService->calculateForMethod(
+                        $checkoutData['shipping_method'],
+                        $address['province'],
+                        $weightGrams,
+                        (float) $this->fromMinorUnits($subtotalMinorUnits),
+                        $branch,
+                    );
+                    $pickupBranchId = null;
+                }
 
                 $shippingFeeMinorUnits = $shippingQuote['fee'] * 100;
+                $paymentMethod = (string) ($checkoutData['payment_method'] ?? 'cod');
+                $initialPaymentStatus = $paymentMethod === 'installment' ? 'installment_approved' : 'unpaid';
+
                 $order = Order::query()->create([
                     'order_code' => 'ST'.now()->format('ymd').Str::upper(Str::random(8)),
                     'user_id' => $user->getKey(),
@@ -202,6 +286,8 @@ class OrderService
                     'receiver_phone' => $address['receiver_phone'],
                     'shipping_address' => $address['shipping_address'],
                     'shipping_method' => $shippingQuote['label'],
+                    'fulfillment_type' => $fulfillmentType,
+                    'pickup_branch_id' => $pickupBranchId,
                     'coupon_id' => $couponResult?->couponId,
                     'note' => $checkoutData['note'] ?? null,
                     'subtotal' => $this->fromMinorUnits($subtotalMinorUnits),
@@ -212,8 +298,8 @@ class OrderService
                         $subtotalMinorUnits - $discountMinorUnits - $loyaltyDiscountMinorUnits + $shippingFeeMinorUnits,
                     ),
                     'status' => 'pending',
-                    'payment_method' => $checkoutData['payment_method'] ?? 'cod',
-                    'payment_status' => 'unpaid',
+                    'payment_method' => $paymentMethod,
+                    'payment_status' => $initialPaymentStatus,
                 ]);
 
                 if ($pointsToUse > 0) {
@@ -242,36 +328,59 @@ class OrderService
                     ]);
                 }
 
-                if ($branch !== null) {
-                    $this->branchInventoryService->deductStock($branch, $itemsForBranch);
+                if ($branch !== null && $newItemsForBranch->isNotEmpty()) {
+                    $this->branchInventoryService->deductStock($branch, $newItemsForBranch);
                 }
 
-                foreach ($lockedItems as [$cartItem, $variant, $unitPrice]) {
-                    if ($branch === null) {
-                        $variant->decrement('stock_quantity', $cartItem->quantity);
+                if ($usedUnitIdsToLock !== []) {
+                    $lockExpiry = $this->inventoryReservationService->expiresAt($order)
+                        ?? now()->addMinutes((int) config('store.inventory_reservation.minutes.online', 15));
+                    $this->usedUnitInventoryService->lockUnitsForOrder($order, $usedUnitIdsToLock, $lockExpiry);
+                }
+
+                foreach ($lockedItems as [$cartItem, $variant, $unitPrice, $usedUnit, $warrantyPackage, $warrantyPrice, $qty]) {
+                    if ($usedUnit === null && $branch === null) {
+                        $variant->decrement('stock_quantity', $qty);
                         $variant->forceFill(['last_sold_at' => now()])->save();
                     }
 
-                    $campaignConsumption = $this->campaignStockService->consumeForOrderItem(
-                        (int) $variant->product_id,
-                        (int) $cartItem->quantity,
-                    );
+                    $campaignConsumption = $usedUnit === null
+                        ? $this->campaignStockService->consumeForOrderItem((int) $variant->product_id, $qty)
+                        : ['campaign_product_id' => null, 'consumed_quantity' => 0];
 
                     Product::query()
                         ->whereKey($variant->product_id)
-                        ->increment('total_sold', (int) $cartItem->quantity);
+                        ->increment('total_sold', $qty);
+
+                    $baseWarrantyMonths = $usedUnit !== null
+                        ? (int) $usedUnit->warranty_months
+                        : (int) $variant->product->warranty_months;
+                    $totalWarrantyMonths = $baseWarrantyMonths + (int) ($warrantyPackage?->extra_months ?? 0);
+
+                    $variantLabel = $this->variantDescription($variant);
+                    if ($usedUnit !== null) {
+                        $likeNewTag = "Like New {$usedUnit->cosmetic_grade} · Pin {$usedUnit->battery_health_percent}% · {$usedUnit->origin_market} · IMEI {$usedUnit->imei}";
+                        $variantLabel = $variantLabel ? "{$variantLabel} ({$likeNewTag})" : $likeNewTag;
+                    }
+
+                    $lineTotalMinor = ($this->toMinorUnits($unitPrice) + $this->toMinorUnits($warrantyPrice)) * $qty;
 
                     OrderItem::query()->create([
                         'order_id' => $order->id,
                         'product_variant_id' => $variant->id,
+                        'used_device_unit_id' => $usedUnit?->id,
+                        'imei_snapshot' => $usedUnit?->imei,
+                        'warranty_package_id' => $warrantyPackage?->id,
+                        'warranty_package_name' => $warrantyPackage?->name,
+                        'warranty_package_price' => $warrantyPrice,
                         'marketing_campaign_product_id' => $campaignConsumption['campaign_product_id'],
                         'campaign_quantity' => $campaignConsumption['consumed_quantity'],
                         'product_name' => $variant->product->name,
-                        'variant_info' => $this->variantDescription($variant),
-                        'quantity' => $cartItem->quantity,
+                        'variant_info' => $variantLabel,
+                        'quantity' => $qty,
                         'unit_price' => $unitPrice,
-                        'total_price' => $this->fromMinorUnits($this->toMinorUnits($unitPrice) * $cartItem->quantity),
-                        'warranty_months_snapshot' => (int) $variant->product->warranty_months,
+                        'total_price' => $this->fromMinorUnits($lineTotalMinor),
+                        'warranty_months_snapshot' => $totalWarrantyMonths,
                         'warranty_expires_at' => null,
                     ]);
                 }
@@ -281,7 +390,7 @@ class OrderService
                 OrderStatusHistory::query()->create([
                     'order_id' => $order->id,
                     'status' => 'pending',
-                    'description' => 'Đơn hàng được tạo.',
+                    'description' => OrderStatusFlow::defaultLogMessage($order, OrderStatusFlow::STATUS_PENDING),
                 ]);
 
                 $this->cartService->clear($user);
@@ -315,6 +424,7 @@ class OrderService
 
         $cartItems = $cart->items()
             ->with('variant.product')
+            ->whereNull('used_device_unit_id')
             ->orderBy('product_variant_id')
             ->get();
 
@@ -322,7 +432,8 @@ class OrderService
             return [['reserved' => false, 'branch_id' => null, 'items' => []], null];
         }
 
-        $address = $this->shippingAddress($user, $checkoutData);
+        $fulfillmentType = ($checkoutData['fulfillment_type'] ?? 'delivery') === 'store_pickup' ? 'store_pickup' : 'delivery';
+        $address = $this->shippingAddress($user, $checkoutData, $fulfillmentType);
         $itemsForBranch = $cartItems->map(static fn ($cartItem): array => [
             'variant' => $cartItem->variant,
             'quantity' => $cartItem->quantity,
@@ -360,9 +471,9 @@ class OrderService
      * @param  array<string, mixed>  $checkoutData
      * @return array{receiver_name: string, receiver_phone: string, shipping_address: string, province: string}
      */
-    private function shippingAddress(User $user, array $checkoutData): array
+    private function shippingAddress(User $user, array $checkoutData, string $fulfillmentType = 'delivery'): array
     {
-        if (isset($checkoutData['address_id'])) {
+        if (isset($checkoutData['address_id']) && $checkoutData['address_id'] !== '') {
             $address = UserAddress::query()
                 ->where('user_id', $user->getKey())
                 ->findOrFail($checkoutData['address_id']);
@@ -385,10 +496,10 @@ class OrderService
         ]);
 
         return [
-            'receiver_name' => $checkoutData['receiver_name'],
-            'receiver_phone' => $checkoutData['receiver_phone'],
-            'province' => $province,
-            'shipping_address' => implode(', ', $parts),
+            'receiver_name' => (string) ($checkoutData['receiver_name'] ?? $user->name),
+            'receiver_phone' => (string) ($checkoutData['receiver_phone'] ?? $user->phone ?? ''),
+            'province' => $province !== '' ? $province : (string) config('store.origin.province', 'Tỉnh Khánh Hòa'),
+            'shipping_address' => implode(', ', $parts) ?: ($fulfillmentType === 'store_pickup' ? 'Nhận trực tiếp tại cửa hàng' : ''),
         ];
     }
 

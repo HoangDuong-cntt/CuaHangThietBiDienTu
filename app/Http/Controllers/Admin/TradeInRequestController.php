@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
+use App\Models\ProductVariant;
 use App\Models\TradeInRequest;
+use App\Models\UsedDeviceUnit;
 use App\Services\TradeInPricingService;
 use App\Services\TradeInWorkflowService;
 use Illuminate\Http\RedirectResponse;
@@ -89,12 +91,23 @@ class TradeInRequestController extends Controller
             ? $savedProfile
             : $this->pricingService->resolveProfile($tradeInRequest->tradeInDevice?->category?->slug);
 
+        $importedLikeNewUnit = UsedDeviceUnit::query()
+            ->where('trade_in_request_id', $tradeInRequest->id)
+            ->first();
+
+        $likeNewVariants = $tradeInRequest->status === TradeInRequest::STATUS_COMPLETED && $importedLikeNewUnit === null
+            ? ProductVariant::query()->with('product:id,name,base_price')->where('is_active', true)->orderBy('product_id')->get()
+            : collect();
+
         return view('admin.trade-in.show', [
             'tradeInRequest' => $tradeInRequest,
             'branches' => $branches,
             'statusLabels' => TradeInRequest::STATUS_LABELS,
             'appointmentSlots' => TradeInRequest::APPOINTMENT_SLOTS,
             'conditionProfile' => $profiles[$profileKey],
+            'importedLikeNewUnit' => $importedLikeNewUnit,
+            'likeNewVariants' => $likeNewVariants,
+            'likeNewOrigins' => UsedDeviceUnit::ORIGIN_MARKETS,
         ]);
     }
 

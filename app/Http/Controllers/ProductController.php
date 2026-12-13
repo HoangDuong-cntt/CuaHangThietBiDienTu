@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\UsedDeviceUnit;
 use App\Services\CustomerCollectionService;
 use App\Services\LoyaltyPointCalculator;
 use App\Services\LoyaltySettings;
@@ -152,6 +153,12 @@ class ProductController extends Controller
             $loyaltyRules['vnd_per_point'],
         );
 
+        $likeNewUnitsQuery = UsedDeviceUnit::query()
+            ->availableForSale()
+            ->where('product_id', $product->id);
+        $likeNewUnitsCount = (clone $likeNewUnitsQuery)->count();
+        $likeNewMinPrice = $likeNewUnitsCount > 0 ? (float) (clone $likeNewUnitsQuery)->min('selling_price') : null;
+
         return view('products.show', compact(
             'product',
             'warrantyPolicy',
@@ -161,6 +168,8 @@ class ProductController extends Controller
             'estimatedLoyaltyPoints',
             'loyaltyMultiplierBasisPoints',
             'loyaltyRules',
+            'likeNewUnitsCount',
+            'likeNewMinPrice',
         ));
     }
 }

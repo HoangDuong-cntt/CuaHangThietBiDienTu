@@ -237,6 +237,94 @@
                         </div>
                     @endif
                 </div>
+
+                @if($tradeInRequest->status === \App\Models\TradeInRequest::STATUS_COMPLETED)
+                    @if($importedLikeNewUnit)
+                        <div class="rounded-2xl bg-blue-50 border border-blue-200 p-5 text-xs space-y-2">
+                            <p class="font-extrabold text-blue-900 flex items-center gap-2">
+                                <i class="fa-solid fa-mobile-screen-button text-blue-600"></i>
+                                <span>Đã nhập vào Kho máy Like New</span>
+                            </p>
+                            <p class="text-blue-800">
+                                IMEI: <strong class="font-mono">{{ $importedLikeNewUnit->imei }}</strong> ·
+                                Trạng thái: <strong>{{ $importedLikeNewUnit->statusLabel() }}</strong>
+                            </p>
+                            <a href="{{ route('admin.used-devices.index', ['search' => $importedLikeNewUnit->imei]) }}"
+                               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold">
+                                Xem máy trong kho Like New &rarr;
+                            </a>
+                        </div>
+                    @elseif(auth()->user()->hasPermission('manage_products'))
+                        <form method="POST" action="{{ route('admin.trade-in.requests.import-like-new', $tradeInRequest) }}"
+                              class="rounded-2xl bg-white border border-blue-200 shadow-xs p-5 space-y-3.5 text-xs">
+                            @csrf
+                            <div class="border-b border-slate-100 pb-2">
+                                <h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                                    <i class="fa-solid fa-box-open text-blue-600"></i>
+                                    <span>Chuyển máy vào Kho Like New (1-click)</span>
+                                </h2>
+                                <p class="text-[11px] text-slate-500 mt-0.5">
+                                    Tự động tạo bản ghi máy cũ theo IMEI ở trạng thái <strong>Chờ kiểm định QC</strong> kèm ảnh khách gửi.
+                                </p>
+                            </div>
+
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1">Biến thể sản phẩm khớp trong hệ thống *</label>
+                                <select name="product_variant_id" required class="!min-h-[38px] !h-[38px] !py-1.5 !px-3 !rounded-lg !text-xs w-full border-slate-200">
+                                    <option value="">-- Chọn Model / Màu / Dung lượng --</option>
+                                    @foreach($likeNewVariants as $v)
+                                        <option value="{{ $v->id }}">
+                                            {{ $v->product?->name }} — {{ collect([$v->color_name, $v->ram, $v->storage])->filter()->join(' / ') ?: $v->sku }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block font-bold text-slate-700 mb-1">Mã IMEI *</label>
+                                    <input type="text" name="imei" required
+                                           value="{{ old('imei', preg_replace('/[^0-9]/', '', (string) $tradeInRequest->device_serial_imei)) }}"
+                                           placeholder="15 chữ số IMEI"
+                                           class="!min-h-[38px] !h-[38px] !py-1.5 !px-3 !rounded-lg !text-xs font-mono">
+                                </div>
+                                <div>
+                                    <label class="block font-bold text-slate-700 mb-1">Chi nhánh lưu kho *</label>
+                                    <select name="branch_id" required class="!min-h-[38px] !h-[38px] !py-1.5 !px-3 !rounded-lg !text-xs w-full border-slate-200">
+                                        @foreach($branches as $b)
+                                            <option value="{{ $b->id }}" @selected((int) $tradeInRequest->branch_id === $b->id)>{{ $b->name }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block font-bold text-slate-700 mb-1">Pin (%) *</label>
+                                    <input type="number" name="battery_health_percent" value="{{ old('battery_health_percent', 92) }}" min="50" max="100" required
+                                           class="!min-h-[38px] !h-[38px] !py-1.5 !px-3 !rounded-lg !text-xs font-mono">
+                                </div>
+                                <div>
+                                    <label class="block font-bold text-slate-700 mb-1">Xuất xứ *</label>
+                                    <select name="origin_market" required class="!min-h-[38px] !h-[38px] !py-1.5 !px-3 !rounded-lg !text-xs w-full border-slate-200">
+                                        @foreach($likeNewOrigins as $origin)
+                                            <option value="{{ $origin }}">{{ $origin }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1">Giá bán Like New dự kiến (đ) *</label>
+                                <input type="number" name="selling_price" required min="100000" step="50000"
+                                       value="{{ old('selling_price', max(1000000, (int) round(((float) ($tradeInRequest->final_device_price ?? $tradeInRequest->estimated_device_price)) * 1.25 / 100000) * 100000)) }}"
+                                       class="!min-h-[38px] !h-[38px] !py-1.5 !px-3 !rounded-lg !text-xs font-mono">
+                            </div>
+
+                            <button type="submit"
+                                    class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer">
+                                Nhập máy vào Kho Like New (Chờ QC)
+                            </button>
+                        </form>
+                    @endif
+                @endif
             @else
                 <form action="{{ route('admin.trade-in.requests.update', $tradeInRequest) }}" method="POST"
                       x-data="{

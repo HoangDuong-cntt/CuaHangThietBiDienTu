@@ -205,7 +205,7 @@ class HomepageMarketingController extends Controller
     {
         $safeUrlRule = function (string $attribute, mixed $value, \Closure $fail): void {
             if (! is_string($value) || ! $this->bannerService->isSafeUrl($value)) {
-                $fail('Đường dẫn liên kết phải bắt đầu bằng / hoặc URL http/https hợp lệ.');
+                $fail('Đường dẫn liên kết phải bắt đầu bằng /, # (ví dụ #ai-chat) hoặc URL http/https hợp lệ.');
             }
         };
 

@@ -9,7 +9,13 @@
             <p class="mt-1 text-sm text-slate-600">SKU: {{ $policy['sku'] !== '' ? $policy['sku'] : 'Đang cập nhật' }}</p>
             <p class="mt-2 text-sm font-semibold text-slate-800">
                 Thời hạn bảo hành:
-                {{ $policy['warranty_months'] > 0 ? $policy['warranty_months'] . ' tháng' : 'Không bảo hành' }}
+                @if ($policy['warranty_months'] === null)
+                    Đang cập nhật
+                @elseif ($policy['warranty_months'] > 0)
+                    {{ $policy['warranty_months'] }} tháng
+                @else
+                    Không bảo hành
+                @endif
             </p>
         </div>
     </div>
@@ -21,7 +27,6 @@
             'Điều kiện đổi máy / 1 đổi 1' => $policy['replacement_terms'],
             'Quy trình tiếp nhận' => $policy['process'],
             'Thời gian xử lý dự kiến' => $policy['estimated_processing_time'],
-            'Chi nhánh tiếp nhận' => $policy['receiving_branches'],
         ];
     @endphp
     <dl class="grid gap-3 sm:grid-cols-2">
@@ -32,6 +37,30 @@
             </div>
         @endforeach
     </dl>
+
+    <section aria-label="Chi nhánh tiếp nhận bảo hành">
+        <h3 class="text-base font-bold text-slate-900">Chi nhánh tiếp nhận bảo hành</h3>
+        @if ($policy['branches'] !== [])
+            <ul class="mt-3 grid gap-3 sm:grid-cols-2">
+                @foreach ($policy['branches'] as $branch)
+                    <li class="rounded-xl border border-slate-200 p-4">
+                        <h4 class="font-bold text-slate-900">{{ $branch['name'] }}</h4>
+                        <p class="mt-1 text-sm text-slate-600">{{ $branch['address'] }}</p>
+                        <p class="mt-1 text-sm text-slate-600">Điện thoại: {{ $branch['phone'] }}</p>
+                    </li>
+                @endforeach
+            </ul>
+        @else
+            <p class="mt-2 text-sm text-slate-600">Chưa cập nhật chi nhánh tiếp nhận.</p>
+        @endif
+    </section>
+
+    @if (filled($policy['receiving_branches']))
+        <section>
+            <h3 class="text-base font-bold text-slate-900">Hướng dẫn gửi bảo hành từ xa</h3>
+            <p class="mt-2 whitespace-pre-line text-sm leading-6 text-slate-600">{{ $policy['receiving_branches'] }}</p>
+        </section>
+    @endif
 
     @if (!empty($policy['extended_plans']))
         <section aria-label="Gói bảo hành mở rộng">

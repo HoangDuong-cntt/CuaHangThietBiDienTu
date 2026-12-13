@@ -44,7 +44,10 @@
                             <p class="text-xs text-slate-500 mt-1">Đặt lúc {{ $order->created_at->format('d/m/Y H:i') }}</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
-                            <span class="status-pill status-{{ $order->status }}">
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold border {{ $order->isStorePickup() ? 'bg-cyan-50 text-cyan-800 border-cyan-200' : 'bg-slate-50 text-slate-600 border-slate-200' }}">
+                                {{ $order->fulfillmentLabel() }}
+                            </span>
+                            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border {{ $order->statusBadgeClasses() }}">
                                 {{ $order->statusLabel() }}
                             </span>
                             <strong class="text-slate-900">{{ number_format($order->total_amount, 0, ',', '.') }} ₫</strong>

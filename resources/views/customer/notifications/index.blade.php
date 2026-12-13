@@ -9,9 +9,6 @@
                 <p class="eyebrow">TÀI KHOẢN CỦA TÔI</p>
                 <h1 class="mt-1 text-2xl font-black text-slate-900">Thông báo</h1>
             </div>
-            <a href="{{ route('maintenance-notification-preferences.edit') }}" class="text-sm font-semibold text-blue-700 hover:underline">
-                Cài đặt nhắc lịch
-            </a>
         </div>
 
         @if (session('success'))
@@ -37,10 +34,6 @@
                             <a href="{{ $notification->data['url'] }}" class="mt-2 inline-block text-sm font-semibold text-blue-700 hover:underline">
                                 Xem chi tiết →
                             </a>
-                        @elseif (isset($notification->data['reminder_type']))
-                            <a href="{{ route('service-requests.create') }}" class="mt-2 inline-block text-sm font-semibold text-blue-700 hover:underline">
-                                Đặt lịch dịch vụ
-                            </a>
                         @endif
                     </div>
                     @if (! $notification->read_at)
@@ -54,7 +47,7 @@
             @empty
                 <section class="card p-6 text-center">
                     <h2 class="font-bold text-slate-900">Chưa có thông báo</h2>
-                    <p class="mt-2 text-sm text-slate-600">Thông báo nhắc lịch sẽ hiển thị tại đây khi có lịch đến hạn.</p>
+                    <p class="mt-2 text-sm text-slate-600">Thông báo đơn hàng và tài khoản sẽ hiển thị tại đây khi có cập nhật.</p>
                 </section>
             @endforelse
         </div>

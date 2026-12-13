@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Order;
 use App\Models\ProductVariant;
 use App\Models\Review;
+use App\Models\StoreSetting;
 use App\Notifications\AdminOperationalNotification;
 use App\Notifications\LowStockAlertNotification;
 use App\Observers\OrderObserver;
@@ -17,9 +18,7 @@ use App\Services\CartService;
 use App\Services\CustomerCollectionService;
 use App\Services\HomepageMarketingService;
 use App\Services\InventoryAlertService;
-use App\Services\LogSmsGateway;
 use App\Services\MarketingVideoService;
-use App\Services\SmsGateway;
 use App\Support\PasswordPolicy;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
@@ -47,10 +46,7 @@ class AppServiceProvider extends ServiceProvider
     /**
      * Register any application services.
      */
-    public function register(): void
-    {
-        $this->app->bind(SmsGateway::class, LogSmsGateway::class);
-    }
+    public function register(): void {}
 
     /**
      * Bootstrap any application services.
@@ -120,6 +116,7 @@ class AppServiceProvider extends ServiceProvider
                 'wishlistCount' => count($wishlistProductIds),
                 'headerUnreadNotificationsCount' => (int) ($headerNotifs['unread'] ?? 0),
                 'headerRecentNotifications' => $headerNotifs['recent'] ?? collect(),
+                'storePhone' => StoreSetting::originAddress()['phone'],
             ]);
         });
 
@@ -431,21 +428,6 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perMinute(6)
                     ->by('warranty-identifier:'.$identifierHash)
                     ->response($limitResponse('tra cứu bảo hành')),
-            ];
-        });
-
-        RateLimiter::for('service-request-lookup', static function (Request $request) use ($limitResponse): array {
-            $ticketCode = mb_strtoupper(trim((string) $request->input('ticket_code', '')));
-            $phone = preg_replace('/\D+/', '', (string) $request->input('customer_phone', '')) ?? '';
-            $lookupHash = hash('sha256', $ticketCode.'|'.$phone);
-
-            return [
-                Limit::perMinute(12)
-                    ->by('service-request-lookup-ip:'.$request->ip())
-                    ->response($limitResponse('tra cứu phiếu dịch vụ')),
-                Limit::perMinute(6)
-                    ->by('service-request-lookup:'.$lookupHash)
-                    ->response($limitResponse('tra cứu phiếu dịch vụ')),
             ];
         });
 

@@ -64,19 +64,9 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(Device::class);
     }
 
-    public function maintenanceNotificationPreference(): HasOne
-    {
-        return $this->hasOne(MaintenanceNotificationPreference::class);
-    }
-
     public function serviceRequests(): HasMany
     {
         return $this->hasMany(ServiceRequest::class);
-    }
-
-    public function routeNotificationForSms(): ?string
-    {
-        return $this->phone;
     }
 
     public function loyaltyMembership(): HasOne
@@ -106,6 +96,30 @@ class User extends Authenticatable implements MustVerifyEmail
     public function couponUsages(): HasMany
     {
         return $this->hasMany(CouponUsage::class);
+    }
+
+    /**
+     * Danh sách hồ sơ xác minh Học sinh - Sinh viên (D&D Student).
+     */
+    public function studentVerifications(): HasMany
+    {
+        return $this->hasMany(StudentVerification::class);
+    }
+
+    /**
+     * Hồ sơ xác minh HSSV gần nhất của tài khoản.
+     */
+    public function latestStudentVerification(): HasOne
+    {
+        return $this->hasOne(StudentVerification::class)->latestOfMany();
+    }
+
+    /**
+     * Kiểm tra tài khoản đã được xác minh Học sinh - Sinh viên và còn hiệu lực hay chưa.
+     */
+    public function isVerifiedStudent(): bool
+    {
+        return $this->studentVerifications()->currentlyActive()->exists();
     }
 
     /**
@@ -173,7 +187,6 @@ class User extends Authenticatable implements MustVerifyEmail
             'view_dashboard' => 'admin.dashboard',
             'quick_lookup' => 'admin.quick-lookup.index',
             'manage_orders' => 'admin.orders.index',
-            'manage_service_requests' => 'admin.service-requests.index',
             'manage_warranty_devices' => 'admin.devices.index',
             'manage_products' => 'admin.products.index',
             'view_inventory' => 'admin.inventory.low-stock',
@@ -187,7 +200,6 @@ class User extends Authenticatable implements MustVerifyEmail
             'manage_categories' => 'admin.categories.index',
             'manage_specifications' => 'admin.specifications.index',
             'manage_warranty_policies' => 'admin.warranty-policies.index',
-            'manage_maintenance_reminders' => 'admin.maintenance-reminders.index',
             'manage_users' => 'admin.staff.index',
             'manage_roles' => 'admin.roles.index',
             'manage_branches' => 'admin.branches.index',

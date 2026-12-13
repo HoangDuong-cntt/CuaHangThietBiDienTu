@@ -108,7 +108,6 @@
     }
 
     body {
-        min-width: 320px;
         min-height: 100vh;
         margin: 0;
         background-color: #ffffff;
@@ -608,9 +607,25 @@ textarea:focus {
     font-weight: 700;
 }
 
-.status-cancelled {
+.status-cancelled,
+.status-expired {
     background: #fff0ef;
     color: #a42d26;
+}
+
+.status-pending {
+    background: #fffbeb;
+    color: #92400e;
+}
+
+.status-in_transfer {
+    background: #f5f3ff;
+    color: #5b21b6;
+}
+
+.status-ready_for_pickup {
+    background: #ecfeff;
+    color: #155e75;
 }
 
 .status-delivered,

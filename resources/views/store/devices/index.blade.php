@@ -6,7 +6,7 @@
 <div class="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
     <div class="page-heading">
         <div>
-            <p class="eyebrow">BẢO HÀNH & BẢO TRÌ</p>
+            <p class="eyebrow">BẢO HÀNH</p>
             <h1>Thiết bị của tôi</h1>
         </div>
         <a class="text-link" href="{{ route('orders.index') }}">Đơn hàng của tôi</a>
@@ -49,9 +49,6 @@
                     <p class="text-sm text-slate-600">Hết hạn: {{ $device->warranty_expires_at->format('d/m/Y') }}</p>
                     <div class="mt-auto flex flex-wrap gap-2 pt-2">
                         <a class="button button-secondary" href="{{ route('warranty.form', ['identifier' => $device->warranty_code]) }}">Tra cứu</a>
-                        @if ($device->status === 'active')
-                            <a class="button button-primary" href="{{ route('service-requests.create', ['device_id' => $device->id]) }}">Đặt lịch sửa chữa/bảo trì</a>
-                        @endif
                     </div>
                 </article>
             @endforeach

@@ -4,7 +4,9 @@ namespace App\Console\Commands;
 
 use App\Mail\OrderStatusUpdatedMail;
 use App\Models\Order;
+use App\Notifications\OrderStatusUpdatedNotification;
 use App\Services\OrderInventoryReservationService;
+use App\Services\UsedUnitInventoryService;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -14,8 +16,10 @@ use Illuminate\Support\Facades\Mail;
 #[Description('Release stock reservations for overdue unpaid orders.')]
 class ExpireUnpaidOrders extends Command
 {
-    public function handle(OrderInventoryReservationService $reservationService): int
-    {
+    public function handle(
+        OrderInventoryReservationService $reservationService,
+        UsedUnitInventoryService $usedUnitInventoryService,
+    ): int {
         $now = now();
         $onlineCutoff = $now->copy()->subMinutes((int) config('store.inventory_reservation.minutes.online'));
         $codCutoff = $now->copy()->subMinutes((int) config('store.inventory_reservation.minutes.cod'));
@@ -46,12 +50,18 @@ class ExpireUnpaidOrders extends Command
                     }
 
                     $expiredOrder = Order::query()->with('user')->findOrFail($order->id);
-                    Mail::to($expiredOrder->user->email)->queue(new OrderStatusUpdatedMail($expiredOrder));
+                    if ($expiredOrder->user !== null) {
+                        $expiredOrder->user->notify(new OrderStatusUpdatedNotification($expiredOrder));
+                        if ($expiredOrder->user->email !== null) {
+                            Mail::to($expiredOrder->user->email)->queue(new OrderStatusUpdatedMail($expiredOrder));
+                        }
+                    }
                     $expiredCount++;
                 }
             });
 
-        $this->info("Expired {$expiredCount} order(s).");
+        $releasedUnits = $usedUnitInventoryService->releaseExpiredUnitLocks();
+        $this->info("Expired {$expiredCount} order(s). Released {$releasedUnits} stale IMEI lock(s).");
 
         return self::SUCCESS;
     }

@@ -6,6 +6,7 @@ use App\DTOs\CouponCalculationResult;
 use App\Models\Coupon;
 use App\Models\CouponUsage;
 use App\Models\Order;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -51,6 +52,35 @@ class CouponService
                 subtotal: $subtotal,
                 finalTotal: $subtotal,
             );
+        }
+
+        // TẦNG 1.5: Kiểm tra điều kiện đối tượng Học sinh - Sinh viên (D&D Student)
+        if ($coupon->is_student_only) {
+            if (! $userId) {
+                return new CouponCalculationResult(
+                    isValid: false,
+                    message: "Mã ưu đãi HSSV [{$coupon->code}] yêu cầu đăng nhập tài khoản đã xác minh Học sinh - Sinh viên.",
+                    couponId: $coupon->id,
+                    code: $coupon->code,
+                    errorCode: 'STUDENT_LOGIN_REQUIRED',
+                    subtotal: $subtotal,
+                    finalTotal: $subtotal,
+                );
+            }
+
+            $user = User::query()->find($userId);
+
+            if (! $user || ! $user->isVerifiedStudent()) {
+                return new CouponCalculationResult(
+                    isValid: false,
+                    message: "Mã [{$coupon->code}] chỉ dành riêng cho tài khoản đã xác minh Học sinh - Sinh viên (D&D Student). Vui lòng xác minh tại trang Ưu đãi HSSV.",
+                    couponId: $coupon->id,
+                    code: $coupon->code,
+                    errorCode: 'STUDENT_VERIFICATION_REQUIRED',
+                    subtotal: $subtotal,
+                    finalTotal: $subtotal,
+                );
+            }
         }
 
         // TẦNG 2: Kiểm tra thời hạn hiệu lực
@@ -177,6 +207,16 @@ class CouponService
                 throw ValidationException::withMessages([
                     'coupon_code' => 'Mã giảm giá không còn hiệu lực.',
                 ]);
+            }
+
+            if ($coupon->is_student_only) {
+                $user = User::query()->find($userId);
+
+                if (! $user || ! $user->isVerifiedStudent()) {
+                    throw ValidationException::withMessages([
+                        'coupon_code' => "Mã [{$coupon->code}] chỉ dành riêng cho tài khoản đã xác minh Học sinh - Sinh viên.",
+                    ]);
+                }
             }
 
             if ($coupon->usage_limit !== null && $coupon->used_count >= $coupon->usage_limit) {

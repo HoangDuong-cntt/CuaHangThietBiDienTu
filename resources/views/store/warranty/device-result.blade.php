@@ -15,7 +15,8 @@
     <div class="space-y-4">
         @foreach ($devices as $device)
             @php
-                $isActive = $device->status === 'active';
+                $orderCancelled = $device->order?->status === 'cancelled';
+                $isActive = $device->status === 'active' && ! $orderCancelled;
                 $isCovered = $isActive && $device->warranty_expires_at->greaterThanOrEqualTo(today());
                 $daysRemaining = $isCovered
                     ? (int) today()->diffInDays($device->warranty_expires_at, false)
@@ -24,7 +25,11 @@
             <section class="card space-y-3 p-4 sm:p-6">
                 <h2 class="text-lg font-bold {{ $isCovered ? 'text-emerald-700' : 'text-slate-700' }}">
                     @if (! $isActive)
-                        {{ $device->status === 'returned' ? 'Thiết bị đã trả hàng — mã bảo hành đã khóa' : 'Thiết bị đã đổi — mã bảo hành cũ đã khóa' }}
+                        @if ($orderCancelled)
+                            Đơn hàng đã hủy — mã bảo hành không còn hiệu lực
+                        @else
+                            {{ $device->status === 'returned' ? 'Thiết bị đã trả hàng — mã bảo hành đã khóa' : 'Thiết bị đã đổi — mã bảo hành cũ đã khóa' }}
+                        @endif
                     @else
                         {{ $isCovered ? 'Còn bảo hành' : 'Đã hết hạn bảo hành' }}
                     @endif
@@ -53,28 +58,6 @@
                         <p><strong>Bắt đầu bảo hành:</strong> {{ $device->warranty_started_at->format('d/m/Y') }}</p>
                     </div>
 
-                    <div class="border-t border-slate-200 pt-3">
-                        <h3 class="font-bold">Lịch sử sửa chữa, vệ sinh và bảo trì</h3>
-                        @forelse ($device->serviceHistories as $history)
-                            <article class="mt-3 rounded-lg bg-slate-50 p-3">
-                                <p class="font-semibold">
-                                    {{ [
-                                        'repair' => 'Sửa chữa',
-                                        'cleaning' => 'Vệ sinh',
-                                        'maintenance' => 'Bảo dưỡng',
-                                        'parts_replacement' => 'Thay linh kiện',
-                                    ][$history->service_type] ?? 'Dịch vụ' }}
-                                    · {{ $history->serviced_at->format('d/m/Y') }}
-                                </p>
-                                <p class="mt-1 text-sm">{{ $history->description }}</p>
-                                @if ($history->parts_replaced)
-                                    <p class="mt-1 text-sm"><strong>Linh kiện:</strong> {{ $history->parts_replaced }}</p>
-                                @endif
-                            </article>
-                        @empty
-                            <p class="mt-2 text-sm text-slate-600">Chưa có lịch sử dịch vụ.</p>
-                        @endforelse
-                    </div>
                 @endif
             </section>
         @endforeach

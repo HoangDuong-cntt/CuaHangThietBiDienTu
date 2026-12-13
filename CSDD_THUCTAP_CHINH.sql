@@ -4,6 +4,13 @@ SET FOREIGN_KEY_CHECKS = 0;
 -- =========================================================================
 -- XÓA CÁC BẢNG CŨ NẾU ĐÃ TỒN TẠI
 -- =========================================================================
+DROP TABLE IF EXISTS `stock_alert_subscriptions`;
+DROP TABLE IF EXISTS `branch_transfers`;
+DROP TABLE IF EXISTS `used_device_qc_reports`;
+DROP TABLE IF EXISTS `used_device_unit_images`;
+DROP TABLE IF EXISTS `used_device_units`;
+DROP TABLE IF EXISTS `warranty_packages`;
+DROP TABLE IF EXISTS `student_verifications`;
 DROP TABLE IF EXISTS `loyalty_point_allocations`;
 DROP TABLE IF EXISTS `loyalty_point_transactions`;
 DROP TABLE IF EXISTS `loyalty_memberships`;
@@ -267,6 +274,7 @@ CREATE TABLE `coupons` (
   `starts_at` TIMESTAMP NULL DEFAULT NULL,
   `expires_at` TIMESTAMP NULL DEFAULT NULL,
   `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `is_student_only` TINYINT(1) NOT NULL DEFAULT 0,
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
@@ -450,9 +458,11 @@ CREATE TABLE `orders` (
   `loyalty_discount_amount` DECIMAL(15, 2) NOT NULL DEFAULT 0,
   `shipping_fee` DECIMAL(15, 2) NOT NULL DEFAULT 0,
   `total_amount` DECIMAL(15, 2) NOT NULL,
-  `status` ENUM('pending', 'confirmed', 'shipping', 'delivered', 'completed', 'cancelled') NOT NULL DEFAULT 'pending',
-  `payment_method` ENUM('cod', 'vietqr', 'vnpay') NOT NULL DEFAULT 'cod',
-  `payment_status` ENUM('unpaid', 'paid', 'failed', 'refunded') NOT NULL DEFAULT 'unpaid',
+  `status` VARCHAR(40) NOT NULL DEFAULT 'pending',
+  `payment_method` VARCHAR(30) NOT NULL DEFAULT 'cod',
+  `payment_status` VARCHAR(30) NOT NULL DEFAULT 'unpaid',
+  `inventory_reservation_status` VARCHAR(20) NULL DEFAULT NULL,
+  `inventory_reservation_expires_at` TIMESTAMP NULL DEFAULT NULL,
   `cancel_reason` VARCHAR(255) NULL DEFAULT NULL,
   `delivered_at` TIMESTAMP NULL DEFAULT NULL,
   `completed_at` TIMESTAMP NULL DEFAULT NULL,
@@ -4192,9 +4202,7 @@ ALTER TABLE `products`
 ALTER TABLE `order_items`
   ADD COLUMN `warranty_months_snapshot` smallint unsigned DEFAULT NULL AFTER `warranty_expires_at`;
 
-DROP TABLE IF EXISTS `maintenance_notification_preferences`;
-DROP TABLE IF EXISTS `maintenance_reminders`;
-DROP TABLE IF EXISTS `maintenance_reminder_policies`;
+DROP TABLE IF EXISTS `branch_warranty_policy`;
 DROP TABLE IF EXISTS `warranty_policies`;
 DROP TABLE IF EXISTS `device_service_histories`;
 DROP TABLE IF EXISTS `service_request_attachments`;
@@ -4348,54 +4356,6 @@ CREATE TABLE `device_service_histories` (
   CONSTRAINT `device_service_histories_service_request_id_foreign` FOREIGN KEY (`service_request_id`) REFERENCES `service_requests` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE `maintenance_reminder_policies` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `category_id` bigint unsigned NOT NULL,
-  `reminder_type` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `interval_months` smallint unsigned DEFAULT NULL,
-  `lead_days` smallint unsigned NOT NULL DEFAULT '0',
-  `is_enabled` tinyint(1) NOT NULL DEFAULT '0',
-  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `maintenance_reminder_policies_category_id_reminder_type_unique` (`category_id`,`reminder_type`),
-  KEY `maintenance_reminder_policies_is_enabled_reminder_type_index` (`is_enabled`,`reminder_type`),
-  CONSTRAINT `maintenance_reminder_policies_category_id_foreign` FOREIGN KEY (`category_id`) REFERENCES `categories` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE `maintenance_reminders` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `maintenance_reminder_policy_id` bigint unsigned NOT NULL,
-  `device_id` bigint unsigned NOT NULL,
-  `due_date` date NOT NULL,
-  `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'processing',
-  `channels` json NOT NULL,
-  `claimed_at` timestamp NOT NULL,
-  `sent_at` timestamp NULL DEFAULT NULL,
-  `error_message` text COLLATE utf8mb4_unicode_ci,
-  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `maintenance_reminders_policy_device_due_unique` (`maintenance_reminder_policy_id`,`device_id`,`due_date`),
-  KEY `maintenance_reminders_status_claimed_at_index` (`status`,`claimed_at`),
-  CONSTRAINT `maintenance_reminders_maintenance_reminder_policy_id_foreign` FOREIGN KEY (`maintenance_reminder_policy_id`) REFERENCES `maintenance_reminder_policies` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `maintenance_reminders_device_id_foreign` FOREIGN KEY (`device_id`) REFERENCES `devices` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE `maintenance_notification_preferences` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `user_id` bigint unsigned NOT NULL,
-  `reminders_enabled` tinyint(1) NOT NULL DEFAULT '1',
-  `email_enabled` tinyint(1) NOT NULL DEFAULT '1',
-  `in_app_enabled` tinyint(1) NOT NULL DEFAULT '1',
-  `sms_enabled` tinyint(1) NOT NULL DEFAULT '0',
-  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `maintenance_notification_preferences_user_id_unique` (`user_id`),
-  CONSTRAINT `maintenance_notification_preferences_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 CREATE TABLE `warranty_policies` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `category_id` bigint unsigned DEFAULT NULL,
@@ -4415,6 +4375,84 @@ CREATE TABLE `warranty_policies` (
   CONSTRAINT `warranty_policies_category_id_foreign` FOREIGN KEY (`category_id`) REFERENCES `categories` (`id`) ON DELETE CASCADE,
   CONSTRAINT `warranty_policies_product_id_foreign` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `branch_warranty_policy` (
+  `branch_id` bigint unsigned NOT NULL,
+  `warranty_policy_id` bigint unsigned NOT NULL,
+  PRIMARY KEY (`branch_id`, `warranty_policy_id`),
+  KEY `branch_warranty_policy_warranty_policy_id_index` (`warranty_policy_id`),
+  CONSTRAINT `branch_warranty_policy_branch_id_foreign` FOREIGN KEY (`branch_id`) REFERENCES `branches` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `branch_warranty_policy_warranty_policy_id_foreign` FOREIGN KEY (`warranty_policy_id`) REFERENCES `warranty_policies` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SET @warranty_common_exclusions = 'Không áp dụng bảo hành miễn phí với hư hỏng do rơi vỡ, móp méo, vào nước hoặc oxy hóa; cháy nổ do nguồn điện không phù hợp; tự tháo sửa hoặc sửa tại nơi không được ủy quyền; hao mòn tự nhiên và trầy xước phát sinh sau khi nhận hàng.\nLỗi ngoại quan cần được báo ngay khi nhận hàng để được kiểm tra theo chính sách đổi mới.';
+SET @warranty_mobile_exclusions = CONCAT(@warranty_common_exclusions, '\nRoot, jailbreak, cài ROM hoặc phần mềm không được hãng hỗ trợ có thể bị từ chối nếu là nguyên nhân gây lỗi. Áp dụng ngoại lệ nếu hãng xác nhận lỗi vẫn thuộc phạm vi bảo hành.');
+SET @warranty_laptop_exclusions = CONCAT(@warranty_common_exclusions, '\nCan thiệp BIOS, firmware hoặc phần mềm không theo hướng dẫn của hãng có thể bị từ chối nếu là nguyên nhân gây lỗi.');
+SET @warranty_audio_exclusions = CONCAT(@warranty_common_exclusions, '\nĐệm tai, dây rời và phụ kiện tiêu hao không bảo hành do hao mòn; chỉ xem xét đổi nếu lỗi được ghi nhận và xác nhận ngay khi nhận hàng.');
+SET @warranty_gear_exclusions = CONCAT(@warranty_common_exclusions, '\nKeycap, feet chuột và vật tư hao mòn không bảo hành khi mòn do sử dụng; lỗi nhà sản xuất được xác nhận vẫn được xem xét theo điều kiện hãng.');
+SET @warranty_common_process = 'Khách cung cấp mã đơn hàng, serial hoặc IMEI. Shop kiểm tra thời hạn và điều kiện theo model, lập phiếu/văn bản tiếp nhận có ghi nhận tình trạng máy.\nShop cập nhật tiến độ; bố trí thiết bị tương tự cho khách mượn trong thời gian chờ hoặc thống nhất trước phương án khác nếu không có máy cho mượn.\nVới lỗi thuộc bảo hành, shop chịu chi phí sửa chữa và vận chuyển. Thời gian thiết bị được giữ để bảo hành không tính vào thời hạn bảo hành.\nNếu không sửa được lỗi hoặc lỗi vẫn tái diễn sau 3 lần bảo hành, shop xử lý đổi mới hoặc hoàn tiền theo quy định hiện hành và điều kiện áp dụng cho sản phẩm.\nKhách vui lòng sao lưu dữ liệu và đăng xuất iCloud/Google trước khi gửi máy. Shop sẽ hướng dẫn cách gửi từ xa khi khách liên hệ.';
+SET @warranty_common_processing_time = 'Dự kiến 7-15 ngày làm việc; có thể lâu hơn nếu chờ linh kiện hoặc hãng xử lý. Shop sẽ thông báo nếu thời gian thay đổi.';
+SET @warranty_common_branches = 'Khách ở xa vui lòng liên hệ chi nhánh qua số điện thoại hiển thị để nhận hướng dẫn đóng gói và gửi máy.';
+SET @warranty_common_scope = 'Sản phẩm được bảo hành theo thời hạn và điều kiện hiển thị trên trang sản phẩm, hóa đơn và kết quả tra cứu serial/IMEI. Linh kiện, pin và phụ kiện áp dụng điều kiện riêng do nhà sản xuất công bố.';
+SET @warranty_common_replacement = 'Trong 30 ngày kể từ ngày nhận hàng, sản phẩm được hỗ trợ đổi mới nếu cửa hàng xác nhận lỗi do nhà sản xuất và sản phẩm đáp ứng điều kiện đổi mới đã công bố.';
+
+INSERT INTO `warranty_policies`
+  (`category_id`, `product_id`, `coverage_scope`, `exclusions`, `replacement_terms`, `process`, `estimated_processing_time`, `receiving_branches`, `extended_plans`)
+SELECT `category`.`id`, NULL,
+  CASE
+    WHEN LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%laptop%' THEN 'Laptop được bảo hành chính hãng theo thời hạn hiển thị trên trang sản phẩm, hóa đơn và kết quả tra cứu serial. Pin, bộ sạc và phụ kiện áp dụng thời hạn, điều kiện riêng do nhà sản xuất công bố.'
+    WHEN LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%dien-thoai%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%iphone%' THEN 'Điện thoại được bảo hành chính hãng theo thời hạn hiển thị trên trang sản phẩm, hóa đơn và kết quả tra cứu serial/IMEI. Pin và phụ kiện đi kèm áp dụng thời hạn, điều kiện riêng do nhà sản xuất công bố.'
+    WHEN LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%may-tinh-bang%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%tablet%' THEN 'Máy tính bảng được bảo hành chính hãng theo thời hạn hiển thị trên trang sản phẩm, hóa đơn và kết quả tra cứu serial/IMEI. Pin và phụ kiện đi kèm áp dụng thời hạn, điều kiện riêng do nhà sản xuất công bố.'
+    WHEN LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%am-thanh%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%tai-nghe%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%loa%' THEN 'Tai nghe và loa được bảo hành chính hãng theo thời hạn hiển thị trên trang sản phẩm, hóa đơn và kết quả tra cứu serial. Đệm tai, dây rời và phụ kiện áp dụng điều kiện riêng do nhà sản xuất công bố.'
+    WHEN LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%phu-kien%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%chuot%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%ban-phim%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%gear%' THEN 'Chuột, bàn phím và thiết bị gear được bảo hành chính hãng theo thời hạn hiển thị trên trang sản phẩm, hóa đơn và kết quả tra cứu serial. Phụ kiện đi kèm áp dụng điều kiện riêng do nhà sản xuất công bố.'
+    ELSE @warranty_common_scope
+  END,
+  CASE
+    WHEN LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%laptop%' THEN @warranty_laptop_exclusions
+    WHEN LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%dien-thoai%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%iphone%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%may-tinh-bang%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%tablet%' THEN @warranty_mobile_exclusions
+    WHEN LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%am-thanh%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%tai-nghe%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%loa%' THEN @warranty_audio_exclusions
+    WHEN LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%phu-kien%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%chuot%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%ban-phim%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%gear%' THEN @warranty_gear_exclusions
+    ELSE @warranty_common_exclusions
+  END,
+  CASE
+    WHEN LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%am-thanh%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%tai-nghe%'
+      OR LOWER(CONCAT(`category`.`slug`, ' ', COALESCE(`parent_category`.`slug`, ''))) LIKE '%loa%'
+      THEN CONCAT(@warranty_common_replacement, ' Đệm tai và dây rời chỉ được xem xét đổi nếu lỗi được báo khi nhận hàng.')
+    ELSE @warranty_common_replacement
+  END,
+  @warranty_common_process,
+  @warranty_common_processing_time,
+  @warranty_common_branches,
+  NULL
+FROM `categories` AS `category`
+LEFT JOIN `categories` AS `parent_category` ON `parent_category`.`id` = `category`.`parent_id`;
+
+INSERT INTO `warranty_policies`
+  (`category_id`, `product_id`, `coverage_scope`, `exclusions`, `replacement_terms`, `process`, `estimated_processing_time`, `receiving_branches`, `extended_plans`)
+SELECT NULL, `product`.`id`, NULL, NULL, NULL, NULL, NULL, NULL, NULL
+FROM `products` AS `product`;
+
+INSERT INTO `branch_warranty_policy` (`branch_id`, `warranty_policy_id`)
+SELECT `branch`.`id`, `policy`.`id`
+FROM `branches` AS `branch`
+CROSS JOIN `warranty_policies` AS `policy`
+WHERE `branch`.`is_active` = 1;
 
 -- =========================================================================
 -- PHẦN 4: HỆ THỐNG THU CŨ ĐỔI MỚI (TRADE-IN)
@@ -4554,3 +4592,279 @@ LEFT JOIN `categories` c ON c.slug = v.cat_slug
 LEFT JOIN `brands` b ON b.slug = v.brand_slug;
 
 
+
+-- =========================================================================
+-- PHẦN 4: XÁC MINH HSSV (D&D STUDENT), KHO MÁY CŨ LIKE NEW (IMEI),
+--         GÓI BẢO HÀNH MỞ RỘNG, ĐIỀU CHUYỂN CHI NHÁNH & CHUẨN HÓA ĐƠN HÀNG
+-- =========================================================================
+
+SET FOREIGN_KEY_CHECKS = 0;
+
+CREATE TABLE `student_verifications` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` bigint unsigned NOT NULL,
+  `verification_method` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'edu_email',
+  `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pending',
+  `school_name` varchar(180) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `student_code` varchar(60) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `edu_email` varchar(180) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `otp_code_hash` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `otp_expires_at` timestamp NULL DEFAULT NULL,
+  `card_image_path` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `note` text COLLATE utf8mb4_unicode_ci,
+  `rejection_reason` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `reviewed_by` bigint unsigned DEFAULT NULL,
+  `verified_at` timestamp NULL DEFAULT NULL,
+  `expires_at` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `student_verifications_reviewed_by_foreign` (`reviewed_by`),
+  KEY `student_verifications_user_id_status_index` (`user_id`,`status`),
+  KEY `student_verifications_status_index` (`status`),
+  KEY `student_verifications_edu_email_index` (`edu_email`),
+  CONSTRAINT `student_verifications_reviewed_by_foreign` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `student_verifications_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `warranty_packages` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `code` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `name` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `description` text COLLATE utf8mb4_unicode_ci,
+  `extra_months` smallint unsigned NOT NULL DEFAULT '0',
+  `price` decimal(15,2) NOT NULL DEFAULT '0.00',
+  `applies_to` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'all',
+  `is_active` tinyint(1) NOT NULL DEFAULT '1',
+  `sort_order` int unsigned NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `warranty_packages_code_unique` (`code`),
+  KEY `warranty_packages_applies_to_index` (`applies_to`),
+  KEY `warranty_packages_is_active_index` (`is_active`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `used_device_units` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `product_id` bigint unsigned NOT NULL,
+  `product_variant_id` bigint unsigned NOT NULL,
+  `branch_id` bigint unsigned NOT NULL,
+  `trade_in_request_id` bigint unsigned DEFAULT NULL,
+  `imei` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `serial_number` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `cosmetic_grade` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '99%',
+  `battery_health_percent` tinyint unsigned NOT NULL DEFAULT '95',
+  `charge_cycles` int unsigned DEFAULT NULL,
+  `origin_market` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'VN/A',
+  `appearance_notes` text COLLATE utf8mb4_unicode_ci,
+  `accessories_included` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `cost_price` decimal(15,2) DEFAULT NULL,
+  `selling_price` decimal(15,2) NOT NULL,
+  `compare_at_price` decimal(15,2) DEFAULT NULL,
+  `warranty_months` smallint unsigned NOT NULL DEFAULT '6',
+  `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'qc_pending',
+  `is_published` tinyint(1) NOT NULL DEFAULT '0',
+  `locked_by_order_id` bigint unsigned DEFAULT NULL,
+  `locked_until` timestamp NULL DEFAULT NULL,
+  `sold_at` timestamp NULL DEFAULT NULL,
+  `created_by` bigint unsigned DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `used_device_units_imei_unique` (`imei`),
+  UNIQUE KEY `used_device_units_serial_number_unique` (`serial_number`),
+  KEY `used_device_units_product_variant_id_foreign` (`product_variant_id`),
+  KEY `used_device_units_trade_in_request_id_foreign` (`trade_in_request_id`),
+  KEY `used_device_units_locked_by_order_id_foreign` (`locked_by_order_id`),
+  KEY `used_device_units_created_by_foreign` (`created_by`),
+  KEY `idx_used_units_listing` (`product_id`,`status`,`is_published`),
+  KEY `idx_used_units_branch_status` (`branch_id`,`status`),
+  KEY `used_device_units_cosmetic_grade_index` (`cosmetic_grade`),
+  KEY `used_device_units_battery_health_percent_index` (`battery_health_percent`),
+  KEY `used_device_units_origin_market_index` (`origin_market`),
+  KEY `used_device_units_status_index` (`status`),
+  KEY `used_device_units_is_published_index` (`is_published`),
+  KEY `used_device_units_locked_until_index` (`locked_until`),
+  CONSTRAINT `used_device_units_branch_id_foreign` FOREIGN KEY (`branch_id`) REFERENCES `branches` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `used_device_units_created_by_foreign` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `used_device_units_locked_by_order_id_foreign` FOREIGN KEY (`locked_by_order_id`) REFERENCES `orders` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `used_device_units_product_id_foreign` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `used_device_units_product_variant_id_foreign` FOREIGN KEY (`product_variant_id`) REFERENCES `product_variants` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `used_device_units_trade_in_request_id_foreign` FOREIGN KEY (`trade_in_request_id`) REFERENCES `trade_in_requests` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `used_device_unit_images` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `used_device_unit_id` bigint unsigned NOT NULL,
+  `image_url` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `caption` varchar(180) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `sort_order` int unsigned NOT NULL DEFAULT '0',
+  `is_primary` tinyint(1) NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `used_device_unit_images_used_device_unit_id_sort_order_index` (`used_device_unit_id`,`sort_order`),
+  CONSTRAINT `used_device_unit_images_used_device_unit_id_foreign` FOREIGN KEY (`used_device_unit_id`) REFERENCES `used_device_units` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `used_device_qc_reports` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `used_device_unit_id` bigint unsigned NOT NULL,
+  `inspector_id` bigint unsigned DEFAULT NULL,
+  `checklist` json NOT NULL,
+  `overall_result` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'passed',
+  `summary_note` text COLLATE utf8mb4_unicode_ci,
+  `inspected_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `used_device_qc_reports_inspector_id_foreign` (`inspector_id`),
+  KEY `used_device_qc_reports_used_device_unit_id_inspected_at_index` (`used_device_unit_id`,`inspected_at`),
+  CONSTRAINT `used_device_qc_reports_inspector_id_foreign` FOREIGN KEY (`inspector_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `used_device_qc_reports_used_device_unit_id_foreign` FOREIGN KEY (`used_device_unit_id`) REFERENCES `used_device_units` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `branch_transfers` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `transfer_code` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `used_device_unit_id` bigint unsigned NOT NULL,
+  `from_branch_id` bigint unsigned NOT NULL,
+  `to_branch_id` bigint unsigned NOT NULL,
+  `user_id` bigint unsigned DEFAULT NULL,
+  `customer_name` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `customer_phone` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `deposit_amount` decimal(15,2) NOT NULL DEFAULT '500000.00',
+  `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'requested',
+  `note` text COLLATE utf8mb4_unicode_ci,
+  `requested_by` bigint unsigned DEFAULT NULL,
+  `eta_date` date DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `branch_transfers_transfer_code_unique` (`transfer_code`),
+  KEY `branch_transfers_from_branch_id_foreign` (`from_branch_id`),
+  KEY `branch_transfers_to_branch_id_foreign` (`to_branch_id`),
+  KEY `branch_transfers_user_id_foreign` (`user_id`),
+  KEY `branch_transfers_requested_by_foreign` (`requested_by`),
+  KEY `branch_transfers_used_device_unit_id_status_index` (`used_device_unit_id`,`status`),
+  KEY `branch_transfers_status_index` (`status`),
+  CONSTRAINT `branch_transfers_from_branch_id_foreign` FOREIGN KEY (`from_branch_id`) REFERENCES `branches` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `branch_transfers_requested_by_foreign` FOREIGN KEY (`requested_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `branch_transfers_to_branch_id_foreign` FOREIGN KEY (`to_branch_id`) REFERENCES `branches` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `branch_transfers_used_device_unit_id_foreign` FOREIGN KEY (`used_device_unit_id`) REFERENCES `used_device_units` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `branch_transfers_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `stock_alert_subscriptions` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `product_id` bigint unsigned NOT NULL,
+  `user_id` bigint unsigned DEFAULT NULL,
+  `email` varchar(180) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `phone` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `preferred_grade` varchar(10) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `min_battery_health` tinyint unsigned DEFAULT NULL,
+  `notified_at` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `stock_alert_subscriptions_user_id_foreign` (`user_id`),
+  KEY `stock_alert_subscriptions_product_id_email_index` (`product_id`,`email`),
+  CONSTRAINT `stock_alert_subscriptions_product_id_foreign` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `stock_alert_subscriptions_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Mở rộng bảng cart_items, orders, order_items cho Like New IMEI & Store Pickup
+ALTER TABLE `cart_items`
+  ADD COLUMN `used_device_unit_id` bigint unsigned DEFAULT NULL AFTER `product_variant_id`,
+  ADD COLUMN `warranty_package_id` bigint unsigned DEFAULT NULL AFTER `used_device_unit_id`,
+  ADD KEY `cart_items_cart_id_idx` (`cart_id`),
+  ADD KEY `cart_items_variant_id_idx` (`product_variant_id`),
+  ADD UNIQUE KEY `cart_unit_unique` (`cart_id`,`used_device_unit_id`),
+  DROP INDEX `cart_variant_unique`,
+  ADD CONSTRAINT `cart_items_used_device_unit_id_foreign` FOREIGN KEY (`used_device_unit_id`) REFERENCES `used_device_units` (`id`) ON DELETE SET NULL,
+  ADD CONSTRAINT `cart_items_warranty_package_id_foreign` FOREIGN KEY (`warranty_package_id`) REFERENCES `warranty_packages` (`id`) ON DELETE SET NULL;
+
+ALTER TABLE `orders`
+  ADD COLUMN `fulfillment_type` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'delivery' AFTER `shipping_method`,
+  ADD COLUMN `pickup_branch_id` bigint unsigned DEFAULT NULL AFTER `fulfillment_type`,
+  ADD KEY `orders_fulfillment_type_index` (`fulfillment_type`),
+  ADD KEY `orders_inventory_reservation_status_index` (`inventory_reservation_status`),
+  ADD KEY `orders_inventory_reservation_expires_at_index` (`inventory_reservation_expires_at`),
+  ADD CONSTRAINT `orders_pickup_branch_id_foreign` FOREIGN KEY (`pickup_branch_id`) REFERENCES `branches` (`id`) ON DELETE SET NULL;
+
+ALTER TABLE `order_items`
+  ADD COLUMN `used_device_unit_id` bigint unsigned DEFAULT NULL AFTER `product_variant_id`,
+  ADD COLUMN `imei_snapshot` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL AFTER `used_device_unit_id`,
+  ADD COLUMN `warranty_package_id` bigint unsigned DEFAULT NULL AFTER `imei_snapshot`,
+  ADD COLUMN `warranty_package_name` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL AFTER `warranty_package_id`,
+  ADD COLUMN `warranty_package_price` decimal(15,2) NOT NULL DEFAULT '0.00' AFTER `warranty_package_name`,
+  ADD COLUMN `marketing_campaign_product_id` bigint unsigned DEFAULT NULL AFTER `warranty_package_price`,
+  ADD COLUMN `campaign_quantity` int unsigned NOT NULL DEFAULT '0' AFTER `marketing_campaign_product_id`,
+  ADD CONSTRAINT `order_items_used_device_unit_id_foreign` FOREIGN KEY (`used_device_unit_id`) REFERENCES `used_device_units` (`id`) ON DELETE SET NULL,
+  ADD CONSTRAINT `order_items_warranty_package_id_foreign` FOREIGN KEY (`warranty_package_id`) REFERENCES `warranty_packages` (`id`) ON DELETE SET NULL,
+  ADD CONSTRAINT `order_items_marketing_campaign_product_id_foreign` FOREIGN KEY (`marketing_campaign_product_id`) REFERENCES `marketing_campaign_products` (`id`) ON DELETE SET NULL;
+
+-- Chi nhánh thứ 2 phục vụ demo bộ lọc chi nhánh & điều chuyển liên chi nhánh
+INSERT IGNORE INTO `branches` (`id`, `code`, `name`, `phone`, `province`, `ward`, `street_address`, `is_default`, `is_active`) VALUES
+(2, 'HCM-Q1', 'SmartTech D&D - Chi nhánh TP. HCM (Quận 1)', '18006019', 'Thành phố Hồ Chí Minh', 'Phường Bến Nghé', '128 Nguyễn Huệ, Quận 1', 0, 1);
+
+-- 3 gói bảo hành mở rộng cho máy Like New
+INSERT INTO `warranty_packages` (`id`, `code`, `name`, `description`, `extra_months`, `price`, `applies_to`, `is_active`, `sort_order`) VALUES
+(1, 'STD-6M', 'Bảo hành tiêu chuẩn D&D (Mặc định)', '1 đổi 1 trong 30 ngày nếu lỗi phần cứng nhà sản xuất, bảo hành 6 tháng tại toàn hệ thống D&D.', 0, 0.00, 'like_new', 1, 1),
+(2, 'VIP-12M', 'D&D VIP 1 đổi 1 (+6 tháng)', 'Mở rộng thêm 6 tháng bảo hành toàn diện nguồn & màn hình, hỗ trợ đổi máy tương đương ngay lập tức.', 6, 790000.00, 'like_new', 1, 2),
+(3, 'CARE-PLUS-12M', 'D&D Care+ Rơi vỡ & Vào nước (+12 tháng)', 'Bảo vệ toàn diện thêm 12 tháng, hỗ trợ 80% chi phí sửa chữa rơi vỡ, vào nước và thay pin miễn phí 1 lần.', 12, 1290000.00, 'like_new', 1, 3);
+
+-- 12 máy cũ Like New quản lý theo IMEI (11 sẵn bán + 1 chờ QC)
+INSERT INTO `used_device_units` (`id`, `product_id`, `product_variant_id`, `branch_id`, `imei`, `serial_number`, `cosmetic_grade`, `battery_health_percent`, `charge_cycles`, `origin_market`, `appearance_notes`, `accessories_included`, `cost_price`, `selling_price`, `compare_at_price`, `warranty_months`, `status`, `is_published`, `created_by`) VALUES
+(1, 10, 19, 1, '358912098700101', 'DNC8A7D4ED90', '99%', 98, 42, 'VN/A', 'Máy đẹp keng như mới 99%, màn hình không trầy, nguyên zin áp suất, còn bảo hành Apple Care.', 'Cáp sạc nhanh zin, que chọc SIM, dán cường lực', 21400000.00, 26100000.00, 33490000.00, 6, 'available', 1, 1),
+(2, 10, 20, 2, '358912098700102', 'DN4416A158DE', '98%', 92, 138, 'LL/A', 'Ngoại hình 98% đẹp đều, viền có 1 vết xước mảnh li ti ở cổng sạc, màn hình và camera hoàn hảo.', 'Cáp sạc nhanh zin, que chọc SIM, dán cường lực', 22100000.00, 27000000.00, 37490000.00, 6, 'available', 1, 1),
+(3, 10, 19, 1, '358912098700103', 'DND969F988D6', '95%', 87, 264, 'KH/A', 'Ngoại hình 95% có dấu hiệu sử dụng nhẹ ở khung viền, hoạt động mượt mà 100%, đã test QC 8/8.', 'Cáp sạc nhanh zin, que chọc SIM, dán cường lực', 17900000.00, 21800000.00, 33490000.00, 6, 'available', 1, 1),
+(4, 11, 21, 2, '358912098700104', 'DN80BCFDAD00', '99%', 98, 42, 'VN/A', 'Máy đẹp keng như mới 99%, màn hình không trầy, nguyên zin áp suất, còn bảo hành Apple Care.', 'Cáp sạc nhanh zin, que chọc SIM, dán cường lực', 17500000.00, 21400000.00, 27490000.00, 6, 'available', 1, 1),
+(5, 11, 22, 1, '358912098700105', 'DNB93FEC9DAF', '98%', 92, 138, 'LL/A', 'Ngoại hình 98% đẹp đều, viền có 1 vết xước mảnh li ti ở cổng sạc, màn hình và camera hoàn hảo.', 'Cáp sạc nhanh zin, que chọc SIM, dán cường lực', 18600000.00, 22700000.00, 31490000.00, 6, 'available', 1, 1),
+(6, 11, 21, 2, '358912098700106', 'DN791124C337', '95%', 87, 264, 'KH/A', 'Ngoại hình 95% có dấu hiệu sử dụng nhẹ ở khung viền, hoạt động mượt mà 100%, đã test QC 8/8.', 'Cáp sạc nhanh zin, que chọc SIM, dán cường lực', 14700000.00, 17900000.00, 27490000.00, 6, 'available', 1, 1),
+(7, 12, 23, 1, '358912098700107', 'DNA9DFF53B84', '99%', 98, 42, 'VN/A', 'Máy đẹp keng như mới 99%, màn hình không trầy, nguyên zin áp suất, còn bảo hành Apple Care.', 'Cáp sạc nhanh zin, que chọc SIM, dán cường lực', 15700000.00, 19100000.00, 24490000.00, 6, 'available', 1, 1),
+(8, 12, 24, 2, '358912098700108', 'DNDF0D35BA69', '98%', 92, 138, 'LL/A', 'Ngoại hình 98% đẹp đều, viền có 1 vết xước mảnh li ti ở cổng sạc, màn hình và camera hoàn hảo.', 'Cáp sạc nhanh zin, que chọc SIM, dán cường lực', 16800000.00, 20500000.00, 28490000.00, 6, 'available', 1, 1),
+(9, 12, 23, 1, '358912098700109', 'DN74DC04D8E7', '95%', 87, 264, 'KH/A', 'Ngoại hình 95% có dấu hiệu sử dụng nhẹ ở khung viền, hoạt động mượt mà 100%, đã test QC 8/8.', 'Cáp sạc nhanh zin, que chọc SIM, dán cường lực', 13000000.00, 15900000.00, 24490000.00, 6, 'available', 1, 1),
+(10, 13, 25, 2, '358912098700110', 'DNAEFA8CEACF', '99%', 98, 42, 'VN/A', 'Máy đẹp keng như mới 99%, màn hình không trầy, nguyên zin áp suất, còn bảo hành Apple Care.', 'Cáp sạc nhanh zin, que chọc SIM, dán cường lực', 13800000.00, 16800000.00, 21490000.00, 6, 'available', 1, 1),
+(11, 13, 26, 1, '358912098700111', 'DN67A9384109', '98%', 92, 138, 'LL/A', 'Ngoại hình 98% đẹp đều, viền có 1 vết xước mảnh li ti ở cổng sạc, màn hình và camera hoàn hảo.', 'Cáp sạc nhanh zin, que chọc SIM, dán cường lực', 15100000.00, 18400000.00, 25490000.00, 6, 'available', 1, 1),
+(12, 13, 25, 2, '358912098700112', 'DNA1C48622D4', '95%', 87, 264, 'KH/A', 'Ngoại hình 95% có dấu hiệu sử dụng nhẹ ở khung viền, hoạt động mượt mà 100%, chờ KTV duyệt phiếu QC.', 'Cáp sạc nhanh zin, que chọc SIM, dán cường lực', 11500000.00, 14000000.00, 21490000.00, 6, 'qc_pending', 0, 1);
+
+-- Ảnh chụp thực tế mẫu cho từng chiếc IMEI
+INSERT INTO `used_device_unit_images` (`id`, `used_device_unit_id`, `image_url`, `caption`, `sort_order`, `is_primary`) VALUES
+(1, 1, '/storage/products/iphone-16-pro-max-256gb-vna-titan-sa-mac-main.jpg', 'Ảnh thực tế mặt trước & tổng thể', 0, 1),
+(2, 1, '/storage/products/iphone-16-pro-max-256gb-vna-titan-sa-mac-ports.jpg', 'Ảnh thực tế cạnh viền & cổng sạc', 1, 0),
+(3, 2, '/storage/products/iphone-16-pro-max-256gb-vna-titan-tu-nhien-main.jpg', 'Ảnh thực tế mặt trước & tổng thể', 0, 1),
+(4, 3, '/storage/products/iphone-16-pro-max-256gb-vna-titan-sa-mac-main.jpg', 'Ảnh thực tế mặt trước & tổng thể', 0, 1),
+(5, 3, '/storage/products/iphone-16-pro-max-256gb-vna-titan-sa-mac-ports.jpg', 'Ảnh thực tế cạnh viền & cổng sạc', 1, 0),
+(6, 4, '/storage/products/iphone-16-pro-128gb-vna-titan-en-main.jpg', 'Ảnh thực tế mặt trước & tổng thể', 0, 1),
+(7, 4, '/storage/products/iphone-16-pro-128gb-vna-titan-en-ports.jpg', 'Ảnh thực tế cạnh viền & cổng sạc', 1, 0),
+(8, 5, '/storage/products/iphone-16-pro-128gb-vna-titan-trang-main.jpg', 'Ảnh thực tế mặt trước & tổng thể', 0, 1),
+(9, 6, '/storage/products/iphone-16-pro-128gb-vna-titan-en-main.jpg', 'Ảnh thực tế mặt trước & tổng thể', 0, 1),
+(10, 6, '/storage/products/iphone-16-pro-128gb-vna-titan-en-ports.jpg', 'Ảnh thực tế cạnh viền & cổng sạc', 1, 0),
+(11, 7, '/storage/products/iphone-16-plus-128gb-vna-xanh-luu-ly-main.jpg', 'Ảnh thực tế mặt trước & tổng thể', 0, 1),
+(12, 7, '/storage/products/iphone-16-plus-128gb-vna-xanh-luu-ly-ports.jpg', 'Ảnh thực tế cạnh viền & cổng sạc', 1, 0),
+(13, 8, '/storage/products/iphone-16-plus-128gb-vna-hong-main.jpg', 'Ảnh thực tế mặt trước & tổng thể', 0, 1),
+(14, 9, '/storage/products/iphone-16-plus-128gb-vna-xanh-luu-ly-main.jpg', 'Ảnh thực tế mặt trước & tổng thể', 0, 1),
+(15, 9, '/storage/products/iphone-16-plus-128gb-vna-xanh-luu-ly-ports.jpg', 'Ảnh thực tế cạnh viền & cổng sạc', 1, 0),
+(16, 10, '/storage/products/iphone-16-128gb-vna-xanh-mong-ket-main.jpg', 'Ảnh thực tế mặt trước & tổng thể', 0, 1),
+(17, 10, '/storage/products/iphone-16-128gb-vna-xanh-mong-ket-ports.jpg', 'Ảnh thực tế cạnh viền & cổng sạc', 1, 0),
+(18, 11, '/storage/products/iphone-16-128gb-vna-en-main.jpg', 'Ảnh thực tế mặt trước & tổng thể', 0, 1),
+(19, 12, '/storage/products/iphone-16-128gb-vna-xanh-mong-ket-main.jpg', 'Ảnh thực tế mặt trước & tổng thể', 0, 1),
+(20, 12, '/storage/products/iphone-16-128gb-vna-xanh-mong-ket-ports.jpg', 'Ảnh thực tế cạnh viền & cổng sạc', 1, 0);
+
+-- Phiếu kiểm định kỹ thuật QC 8 hạng mục cho 11 máy sẵn bán
+INSERT INTO `used_device_qc_reports` (`id`, `used_device_unit_id`, `inspector_id`, `checklist`, `overall_result`, `summary_note`, `inspected_at`) VALUES
+(1, 1, 1, '{"audio":true,"screen":true,"cameras":true,"biometrics":true,"connectivity":true,"buttons_frame":true,"original_parts":true,"charging_battery":true}', 'passed', 'Đã hoàn tất quy trình kiểm định kỹ thuật 8 bước tại D&D Lab. Ngoại hình xuất sắc, pin cao.', '2026-12-07 22:03:20'),
+(2, 2, 1, '{"audio":true,"screen":true,"cameras":true,"biometrics":true,"connectivity":true,"buttons_frame":true,"original_parts":true,"charging_battery":true}', 'passed', 'Đã hoàn tất quy trình kiểm định kỹ thuật 8 bước tại D&D Lab. Mọi chức năng phần cứng hoạt động ổn định 100%.', '2026-12-11 22:03:20'),
+(3, 3, 1, '{"audio":true,"screen":true,"cameras":true,"biometrics":true,"connectivity":true,"buttons_frame":true,"original_parts":true,"charging_battery":true}', 'passed_with_notes', 'Đã hoàn tất quy trình kiểm định kỹ thuật 8 bước tại D&D Lab. Mọi chức năng phần cứng hoạt động ổn định 100%.', '2026-12-07 22:03:20'),
+(4, 4, 1, '{"audio":true,"screen":true,"cameras":true,"biometrics":true,"connectivity":true,"buttons_frame":true,"original_parts":true,"charging_battery":true}', 'passed', 'Đã hoàn tất quy trình kiểm định kỹ thuật 8 bước tại D&D Lab. Ngoại hình xuất sắc, pin cao.', '2026-12-07 22:03:21'),
+(5, 5, 1, '{"audio":true,"screen":true,"cameras":true,"biometrics":true,"connectivity":true,"buttons_frame":true,"original_parts":true,"charging_battery":true}', 'passed', 'Đã hoàn tất quy trình kiểm định kỹ thuật 8 bước tại D&D Lab. Mọi chức năng phần cứng hoạt động ổn định 100%.', '2026-12-07 22:03:21'),
+(6, 6, 1, '{"audio":true,"screen":true,"cameras":true,"biometrics":true,"connectivity":true,"buttons_frame":true,"original_parts":true,"charging_battery":true}', 'passed_with_notes', 'Đã hoàn tất quy trình kiểm định kỹ thuật 8 bước tại D&D Lab. Mọi chức năng phần cứng hoạt động ổn định 100%.', '2026-12-08 22:03:21'),
+(7, 7, 1, '{"audio":true,"screen":true,"cameras":true,"biometrics":true,"connectivity":true,"buttons_frame":true,"original_parts":true,"charging_battery":true}', 'passed', 'Đã hoàn tất quy trình kiểm định kỹ thuật 8 bước tại D&D Lab. Ngoại hình xuất sắc, pin cao.', '2026-12-08 22:03:21'),
+(8, 8, 1, '{"audio":true,"screen":true,"cameras":true,"biometrics":true,"connectivity":true,"buttons_frame":true,"original_parts":true,"charging_battery":true}', 'passed', 'Đã hoàn tất quy trình kiểm định kỹ thuật 8 bước tại D&D Lab. Mọi chức năng phần cứng hoạt động ổn định 100%.', '2026-12-08 22:03:21'),
+(9, 9, 1, '{"audio":true,"screen":true,"cameras":true,"biometrics":true,"connectivity":true,"buttons_frame":true,"original_parts":true,"charging_battery":true}', 'passed_with_notes', 'Đã hoàn tất quy trình kiểm định kỹ thuật 8 bước tại D&D Lab. Mọi chức năng phần cứng hoạt động ổn định 100%.', '2026-12-10 22:03:21'),
+(10, 10, 1, '{"audio":true,"screen":true,"cameras":true,"biometrics":true,"connectivity":true,"buttons_frame":true,"original_parts":true,"charging_battery":true}', 'passed', 'Đã hoàn tất quy trình kiểm định kỹ thuật 8 bước tại D&D Lab. Ngoại hình xuất sắc, pin cao.', '2026-12-10 22:03:21'),
+(11, 11, 1, '{"audio":true,"screen":true,"cameras":true,"biometrics":true,"connectivity":true,"buttons_frame":true,"original_parts":true,"charging_battery":true}', 'passed', 'Đã hoàn tất quy trình kiểm định kỹ thuật 8 bước tại D&D Lab. Mọi chức năng phần cứng hoạt động ổn định 100%.', '2026-12-11 22:03:21');
+
+SET FOREIGN_KEY_CHECKS = 1;

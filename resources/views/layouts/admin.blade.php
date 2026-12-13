@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" class="h-full bg-slate-50">
+<html lang="{{ app()->getLocale() }}" class="h-full bg-slate-50">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -145,20 +145,6 @@
                             'icon' => 'M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z',
                         ],
                         [
-                            'label' => 'Phiếu bảo trì & Lịch hẹn',
-                            'route' => 'admin.service-requests.index',
-                            'active' => request()->routeIs('admin.service-requests.*', 'admin.service-slots.*'),
-                            'permission' => 'manage_service_requests',
-                            'icon' => 'M8 7h8m-8 5h8m-8 5h4m-7 4h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z',
-                        ],
-                        [
-                            'label' => 'Nhắc lịch bảo trì',
-                            'route' => 'admin.maintenance-reminders.index',
-                            'active' => request()->routeIs('admin.maintenance-reminders.*'),
-                            'permission' => 'manage_maintenance_reminders',
-                            'icon' => 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z',
-                        ],
-                        [
                             'label' => 'Chính sách bảo hành',
                             'route' => 'admin.warranty-policies.index',
                             'active' => request()->routeIs('admin.warranty-policies.*'),
@@ -178,6 +164,20 @@
                             'active' => request()->routeIs('admin.products.*'),
                             'permission' => 'manage_products',
                             'icon' => 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4',
+                        ],
+                        [
+                            'label' => 'Kho máy Like New (IMEI)',
+                            'route' => 'admin.used-devices.index',
+                            'active' => request()->routeIs('admin.used-devices.*'),
+                            'permission' => 'manage_products',
+                            'icon' => 'M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z',
+                        ],
+                        [
+                            'label' => 'Điều chuyển chi nhánh',
+                            'route' => 'admin.branch-transfers.index',
+                            'active' => request()->routeIs('admin.branch-transfers.*'),
+                            'permission' => 'manage_products',
+                            'icon' => 'M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4',
                         ],
                         [
                             'label' => 'Cảnh báo tồn kho',
@@ -229,6 +229,13 @@
                             'active' => request()->routeIs('admin.coupons.*'),
                             'permission' => 'manage_coupons',
                             'icon' => 'M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z',
+                        ],
+                        [
+                            'label' => 'Duyệt xác minh HSSV',
+                            'route' => 'admin.student-verifications.index',
+                            'active' => request()->routeIs('admin.student-verifications.*'),
+                            'permission' => 'manage_coupons',
+                            'icon' => 'M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z',
                         ],
                         [
                             'label' => 'Banner & Quảng cáo',
@@ -502,6 +509,8 @@
 
             <!-- Header Action Controls -->
             <div class="flex items-center gap-2.5 sm:gap-3">
+                <x-language-switcher variant="admin" />
+
                 @if(auth()->user()->hasAnyPermission(['view_inventory', 'manage_orders', 'manage_reviews']))
                     <!-- Chuông thông báo Quản trị hợp nhất + Real-time 8 giây -->
                     <div class="relative" x-data="{ notifOpen: false }">

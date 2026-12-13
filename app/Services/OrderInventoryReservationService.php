@@ -6,6 +6,7 @@ use App\Models\Branch;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\ProductVariant;
+use App\Support\OrderStatusFlow;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -14,6 +15,7 @@ class OrderInventoryReservationService
 {
     public function __construct(
         private readonly BranchInventoryService $branchInventoryService,
+        private readonly UsedUnitInventoryService $usedUnitInventoryService,
     ) {}
 
     public function reserve(Order $order): void
@@ -87,6 +89,8 @@ class OrderInventoryReservationService
                 'inventory_reservation_expires_at' => null,
             ])->save();
 
+            $this->usedUnitInventoryService->commitOrderUnits($lockedOrder);
+
             $order->setRawAttributes($lockedOrder->getAttributes(), true);
 
             return true;
@@ -139,10 +143,13 @@ class OrderInventoryReservationService
             }
 
             $this->releaseLockedOrder($order);
-            $reason = 'Hết thời gian giữ hàng; đơn hàng được tự động hủy.';
+            $reason = OrderStatusFlow::defaultLogMessage($order, OrderStatusFlow::STATUS_EXPIRED);
+            $nextOrderStatus = OrderStatusFlow::isStorePickup($order)
+                ? OrderStatusFlow::STATUS_EXPIRED
+                : OrderStatusFlow::STATUS_CANCELLED;
 
             $order->update([
-                'status' => 'cancelled',
+                'status' => $nextOrderStatus,
                 'payment_status' => 'unpaid',
                 'cancel_reason' => $reason,
             ]);
@@ -151,7 +158,7 @@ class OrderInventoryReservationService
                 ->update(['status' => 'expired']);
             OrderStatusHistory::query()->create([
                 'order_id' => $order->id,
-                'status' => 'cancelled',
+                'status' => OrderStatusFlow::STATUS_EXPIRED,
                 'description' => $reason,
             ]);
 
@@ -165,15 +172,21 @@ class OrderInventoryReservationService
             return false;
         }
 
-        if ($order->branch_id !== null) {
-            $this->branchInventoryService->restoreStock($order);
-        } else {
-            foreach ($order->items()->orderBy('product_variant_id')->get() as $item) {
-                ProductVariant::query()
-                    ->whereKey($item->product_variant_id)
-                    ->lockForUpdate()
-                    ->firstOrFail()
-                    ->increment('stock_quantity', $item->quantity);
+        $this->usedUnitInventoryService->releaseOrderUnits($order);
+
+        $newItems = $order->items()->whereNull('used_device_unit_id')->orderBy('product_variant_id')->get();
+
+        if ($newItems->isNotEmpty()) {
+            if ($order->branch_id !== null) {
+                $this->branchInventoryService->restoreStock($order);
+            } else {
+                foreach ($newItems as $item) {
+                    ProductVariant::query()
+                        ->whereKey($item->product_variant_id)
+                        ->lockForUpdate()
+                        ->firstOrFail()
+                        ->increment('stock_quantity', $item->quantity);
+                }
             }
         }
 

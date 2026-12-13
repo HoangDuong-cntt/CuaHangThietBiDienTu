@@ -40,10 +40,65 @@
         <form id="checkout-form" class="card checkout-form" action="{{ route('checkout.store') }}" method="POST" novalidate>
             @csrf
             <x-honeypot suffix="checkout" />
+
+            @if($hasLikeNewItems ?? false)
+                <div class="rounded-2xl bg-blue-50 border border-blue-200 p-3.5 text-xs text-blue-900 flex items-start gap-2.5">
+                    <i class="fa-solid fa-lock text-blue-600 mt-0.5 shrink-0"></i>
+                    <div>
+                        <p class="font-extrabold">Đơn hàng có máy cũ Like New quản lý theo IMEI</p>
+                        <p class="text-blue-800 mt-0.5">Ngay khi bấm Đặt hàng, hệ thống sẽ tự động <strong>khóa giữ chiếc IMEI này trong 15 phút</strong> để tránh trùng đơn và kích hoạt bảo hành điện tử theo đúng số IMEI khi bàn giao.</p>
+                    </div>
+                </div>
+            @endif
+
             <section class="form-section">
-                <h2>Địa chỉ nhận hàng</h2>
+                <h2>Hình thức nhận hàng</h2>
+                @php $currentFulfillment = old('fulfillment_type', $selectedFulfillmentType ?? 'delivery'); @endphp
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label data-fulfillment-card="delivery"
+                           class="flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all {{ $currentFulfillment === 'delivery' ? 'border-blue-600 bg-blue-50/40 ring-1 ring-blue-600/20' : 'border-slate-200 bg-white' }}">
+                        <input type="radio" name="fulfillment_type" value="delivery" class="mt-1 text-blue-600" @checked($currentFulfillment === 'delivery')>
+                        <div>
+                            <div class="text-sm font-bold text-slate-900">Giao hàng tận nơi</div>
+                            <div class="text-xs text-slate-500 mt-0.5">Giao nhanh theo khu vực, hỗ trợ kiểm tra máy.</div>
+                        </div>
+                    </label>
+                    <label data-fulfillment-card="store_pickup"
+                           class="flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all {{ $currentFulfillment === 'store_pickup' ? 'border-blue-600 bg-blue-50/40 ring-1 ring-blue-600/20' : 'border-slate-200 bg-white' }}">
+                        <input type="radio" name="fulfillment_type" value="store_pickup" class="mt-1 text-blue-600" @checked($currentFulfillment === 'store_pickup')>
+                        <div>
+                            <div class="text-sm font-bold text-slate-900">Đặt giữ &amp; nhận tại cửa hàng</div>
+                            <div class="text-xs text-emerald-700 font-semibold mt-0.5">Miễn phí vận chuyển · Xem &amp; test máy trực tiếp</div>
+                        </div>
+                    </label>
+                </div>
+
+                @if (! empty($branchOptions))
+                    <div class="mt-3 space-y-1.5 {{ $currentFulfillment === 'store_pickup' ? '' : 'hidden' }}" data-pickup-only>
+                        <label class="block text-xs font-bold text-slate-700" for="pickup_branch_id">
+                            Chọn chi nhánh đến xem &amp; nhận máy <span class="text-rose-500">*</span>
+                        </label>
+                        <select id="pickup_branch_id" name="pickup_branch_id" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm">
+                            @foreach ($branchOptions as $branchOpt)
+                                <option
+                                    value="{{ $branchOpt['id'] }}"
+                                    @selected((int) old('pickup_branch_id', $selectedBranchId) === (int) $branchOpt['id'])
+                                >
+                                    {{ $branchOpt['name'] }} — {{ $branchOpt['full_address'] }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('pickup_branch_id')
+                            <p class="text-[11px] font-medium text-rose-600 mt-1">{{ $message }}</p>
+                        @enderror
+                    </div>
+                @endif
+            </section>
+
+            <section class="form-section">
+                <h2 data-address-heading>{{ $currentFulfillment === 'store_pickup' ? 'Thông tin người đến nhận máy' : 'Địa chỉ nhận hàng' }}</h2>
                 @if ($addresses->isNotEmpty())
-                    <div class="space-y-1.5">
+                    <div class="space-y-1.5 {{ $currentFulfillment === 'store_pickup' ? 'hidden' : '' }}" data-delivery-only>
                         <label class="block text-xs font-bold text-slate-700" for="address_id">Chọn từ sổ địa chỉ</label>
                         <select id="address_id" name="address_id" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm">
                             <option value="">Nhập địa chỉ khác</option>
@@ -106,66 +161,71 @@
                         </p>
                     </div>
 
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1.5" for="street_address">
-                            Địa chỉ <span class="text-rose-500">*</span>
-                        </label>
-                        <input
-                            id="street_address"
-                            name="street_address"
-                            value="{{ old('street_address') }}"
-                            placeholder="VD: 123 Nguyễn Trãi (số nhà, tên đường)"
-                            autocomplete="street-address"
-                            data-required-field="Vui lòng nhập địa chỉ cụ thể (số nhà, tên đường)."
-                            class="{{ $errors->has('street_address') ? '!border-rose-400 !bg-rose-50/30' : '' }}"
-                        >
-                        <p class="field-error text-[11px] font-medium text-rose-600 mt-1 {{ $errors->has('street_address') ? '' : 'hidden' }}" data-error-for="street_address">
-                            @error('street_address'){{ $message }}@enderror
-                        </p>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="space-y-4 {{ $currentFulfillment === 'store_pickup' ? 'hidden' : '' }}" data-delivery-only>
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1.5" for="province">
-                                Tỉnh / thành phố (34 tỉnh) <span class="text-rose-500">*</span>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5" for="street_address">
+                                Địa chỉ <span class="text-rose-500">*</span>
                             </label>
-                            <select
-                                id="province"
-                                name="province"
-                                data-old-province="{{ old('province') }}"
-                                data-required-field="Vui lòng chọn tỉnh / thành phố."
-                                class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm {{ $errors->has('province') ? '!border-rose-400 !bg-rose-50/30' : '' }}"
+                            <input
+                                id="street_address"
+                                name="street_address"
+                                value="{{ old('street_address') }}"
+                                placeholder="VD: 123 Nguyễn Trãi (số nhà, tên đường)"
+                                autocomplete="street-address"
+                                data-required-field="Vui lòng nhập địa chỉ cụ thể (số nhà, tên đường)."
+                                data-delivery-required
+                                class="{{ $errors->has('street_address') ? '!border-rose-400 !bg-rose-50/30' : '' }}"
                             >
-                                <option value="">-- Chọn Tỉnh / Thành phố --</option>
-                            </select>
-                            <p class="field-error text-[11px] font-medium text-rose-600 mt-1 {{ $errors->has('province') ? '' : 'hidden' }}" data-error-for="province">
-                                @error('province'){{ $message }}@enderror
+                            <p class="field-error text-[11px] font-medium text-rose-600 mt-1 {{ $errors->has('street_address') ? '' : 'hidden' }}" data-error-for="street_address">
+                                @error('street_address'){{ $message }}@enderror
                             </p>
                         </div>
 
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1.5" for="ward">
-                                Phường / xã <span class="text-rose-500">*</span>
-                            </label>
-                            <select
-                                id="ward"
-                                name="ward"
-                                data-old-ward="{{ old('ward') }}"
-                                data-required-field="Vui lòng chọn phường / xã."
-                                class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm disabled:opacity-50 {{ $errors->has('ward') ? '!border-rose-400 !bg-rose-50/30' : '' }}"
-                                disabled
-                            >
-                                <option value="">-- Chọn Tỉnh trước --</option>
-                            </select>
-                            <p class="field-error text-[11px] font-medium text-rose-600 mt-1 {{ $errors->has('ward') ? '' : 'hidden' }}" data-error-for="ward">
-                                @error('ward'){{ $message }}@enderror
-                            </p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1.5" for="province">
+                                    Tỉnh / thành phố (34 tỉnh) <span class="text-rose-500">*</span>
+                                </label>
+                                <select
+                                    id="province"
+                                    name="province"
+                                    data-old-province="{{ old('province') }}"
+                                    data-required-field="Vui lòng chọn tỉnh / thành phố."
+                                    data-delivery-required
+                                    class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm {{ $errors->has('province') ? '!border-rose-400 !bg-rose-50/30' : '' }}"
+                                >
+                                    <option value="">-- Chọn Tỉnh / Thành phố --</option>
+                                </select>
+                                <p class="field-error text-[11px] font-medium text-rose-600 mt-1 {{ $errors->has('province') ? '' : 'hidden' }}" data-error-for="province">
+                                    @error('province'){{ $message }}@enderror
+                                </p>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1.5" for="ward">
+                                    Phường / xã <span class="text-rose-500">*</span>
+                                </label>
+                                <select
+                                    id="ward"
+                                    name="ward"
+                                    data-old-ward="{{ old('ward') }}"
+                                    data-required-field="Vui lòng chọn phường / xã."
+                                    data-delivery-required
+                                    class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm disabled:opacity-50 {{ $errors->has('ward') ? '!border-rose-400 !bg-rose-50/30' : '' }}"
+                                    disabled
+                                >
+                                    <option value="">-- Chọn Tỉnh trước --</option>
+                                </select>
+                                <p class="field-error text-[11px] font-medium text-rose-600 mt-1 {{ $errors->has('ward') ? '' : 'hidden' }}" data-error-for="ward">
+                                    @error('ward'){{ $message }}@enderror
+                                </p>
+                            </div>
                         </div>
                     </div>
                 </div>
             </section>
 
-            <section class="form-section">
+            <section class="form-section {{ $currentFulfillment === 'store_pickup' ? 'hidden' : '' }}" data-delivery-only>
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                     <h2 class="!mb-0">Đơn vị vận chuyển</h2>
                     <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200" data-shipping-zone-badge>
@@ -281,6 +341,13 @@
                         <small>{{ $momoEnabled ? 'Thanh toán nhanh qua ứng dụng ví MoMo (hỗ trợ ví trả sau nếu tài khoản đủ điều kiện).' : 'Cổng thanh toán MoMo hiện chưa được cấu hình.' }}</small>
                     </span>
                 </label>
+                <label class="payment-option">
+                    <input type="radio" name="payment_method" value="installment_0" @checked(old('payment_method') === 'installment_0')>
+                    <span>
+                        <strong>Trả góp 0% lãi suất (Thẻ tín dụng / Công ty tài chính)</strong>
+                        <small>Ước tính chỉ từ <strong class="text-blue-700" data-installment-monthly>—</strong>/tháng (kỳ hạn 12 tháng, duyệt hồ sơ nhanh tại cửa hàng hoặc online).</small>
+                    </span>
+                </label>
             </section>
 
             <section class="form-section">
@@ -317,9 +384,25 @@
         <aside class="order-summary card">
             <h2>Đơn hàng</h2>
             @foreach ($items as $item)
+                @php
+                    $usedUnit = $item['used_unit'] ?? null;
+                    $warrantyPkg = $item['warranty_package'] ?? null;
+                @endphp
                 <div class="summary-product">
-                    <span>{{ $item['variant']->product->name }} × {{ $item['quantity'] }}</span>
-                    <strong>{{ number_format($item['lineTotal'], 0, ',', '.') }} ₫</strong>
+                    <div class="min-w-0 pr-2">
+                        <span class="block font-semibold text-slate-900">{{ $item['variant']->product->name }} × {{ $item['quantity'] }}</span>
+                        @if($usedUnit)
+                            <span class="block text-[11px] text-slate-500 mt-0.5">
+                                {{ $usedUnit->gradeLabel() }} · Pin {{ $usedUnit->battery_health_percent }}% · IMEI {{ $usedUnit->maskedImei() }}
+                            </span>
+                        @endif
+                        @if($warrantyPkg)
+                            <span class="block text-[11px] text-blue-700 font-medium mt-0.5">
+                                + {{ $warrantyPkg->name }}
+                            </span>
+                        @endif
+                    </div>
+                    <strong class="shrink-0">{{ number_format($item['lineTotal'], 0, ',', '.') }} ₫</strong>
                 </div>
             @endforeach
             <div class="summary-line"><span>Tạm tính</span><strong>{{ number_format($subtotal, 0, ',', '.') }} ₫</strong></div>
@@ -539,7 +622,8 @@
     }
 
     function syncSavedAddressState() {
-        const usingSaved = Boolean(addressSelect && addressSelect.value.trim() !== '');
+        const isPickup = form.querySelector('input[name="fulfillment_type"]:checked')?.value === 'store_pickup';
+        const usingSaved = !isPickup && Boolean(addressSelect && addressSelect.value.trim() !== '');
         const selectedAddress = addressSelect?.selectedOptions[0];
         const savedValues = {
             receiver_name: selectedAddress?.dataset.receiverName,
@@ -574,6 +658,35 @@
             if (clientAlert) clientAlert.classList.add('hidden');
         }
     }
+
+    const fulfillmentRadios = Array.from(form.querySelectorAll('input[name="fulfillment_type"]'));
+    const deliveryOnlyEls = Array.from(form.querySelectorAll('[data-delivery-only]'));
+    const pickupOnlyEls = Array.from(form.querySelectorAll('[data-pickup-only]'));
+    const addressHeadingEl = form.querySelector('[data-address-heading]');
+
+    function syncFulfillmentUI() {
+        const isPickup = form.querySelector('input[name="fulfillment_type"]:checked')?.value === 'store_pickup';
+        fulfillmentRadios.forEach((r) => {
+            const card = r.closest('[data-fulfillment-card]');
+            if (!card) return;
+            const active = r.checked;
+            card.classList.toggle('border-blue-600', active);
+            card.classList.toggle('bg-blue-50/40', active);
+            card.classList.toggle('ring-1', active);
+            card.classList.toggle('ring-blue-600/20', active);
+            card.classList.toggle('border-slate-200', !active);
+            card.classList.toggle('bg-white', !active);
+        });
+        deliveryOnlyEls.forEach((el) => el.classList.toggle('hidden', isPickup));
+        pickupOnlyEls.forEach((el) => el.classList.toggle('hidden', !isPickup));
+        if (addressHeadingEl) {
+            addressHeadingEl.textContent = isPickup ? 'Thông tin người đến nhận máy' : 'Địa chỉ nhận hàng';
+        }
+        syncSavedAddressState();
+        updateSummaryTotals();
+    }
+
+    fulfillmentRadios.forEach((r) => r.addEventListener('change', syncFulfillmentUI));
 
     if (addressSelect) {
         addressSelect.addEventListener('change', syncSavedAddressState);
@@ -615,22 +728,29 @@
         });
     }
 
+    function syncInstallmentEstimate() {
+        const monthlyEl = document.querySelector('[data-installment-monthly]');
+        if (!monthlyEl || !checkoutTotalEl) return;
+        const total = parseFloat(checkoutTotalEl.dataset.total || '0') || 0;
+        monthlyEl.textContent = formatVnd(Math.ceil(total / 12));
+    }
+
     function updateSummaryTotals() {
+        const isPickup = form.querySelector('input[name="fulfillment_type"]:checked')?.value === 'store_pickup';
         const selectedRadio = shippingRadios.find((r) => r.checked) || shippingRadios.find((r) => !r.disabled);
-        if (!selectedRadio) return;
 
-        const fee = Math.max(0, parseFloat(selectedRadio.dataset.fee || '0') || 0);
-        const originalFee = Math.max(0, parseFloat(selectedRadio.dataset.originalFee || String(fee)) || 0);
-        const freeshipDiscount = Math.max(0, parseFloat(selectedRadio.dataset.freeshipDiscount || '0') || 0);
-        const label = selectedRadio.dataset.label || '';
+        const fee = isPickup ? 0 : Math.max(0, parseFloat(selectedRadio?.dataset.fee || '0') || 0);
+        const originalFee = isPickup ? 0 : Math.max(0, parseFloat(selectedRadio?.dataset.originalFee || String(fee)) || 0);
+        const freeshipDiscount = isPickup ? 0 : Math.max(0, parseFloat(selectedRadio?.dataset.freeshipDiscount || '0') || 0);
+        const label = isPickup ? 'Nhận tại cửa hàng' : (selectedRadio?.dataset.label || '');
 
-        if (shippingFeeEl) shippingFeeEl.textContent = formatVnd(originalFee);
+        if (shippingFeeEl) shippingFeeEl.textContent = isPickup ? 'Miễn phí' : formatVnd(originalFee);
         if (freeshipRowEl && freeshipDiscountEl) {
             freeshipDiscountEl.textContent = '-' + formatVnd(freeshipDiscount);
             freeshipRowEl.classList.toggle('hidden', freeshipDiscount <= 0);
         }
         if (shippingLabelEl) shippingLabelEl.textContent = label;
-        if (shippingZoneBadgeEl && selectedRadio.dataset.zoneLabel) {
+        if (!isPickup && shippingZoneBadgeEl && selectedRadio?.dataset.zoneLabel) {
             shippingZoneBadgeEl.textContent = `${selectedRadio.dataset.zoneLabel} · ${selectedRadio.dataset.eta || ''}`;
         }
         if (checkoutTotalEl) {
@@ -652,6 +772,8 @@
 
         syncCardActiveStyles();
     }
+
+    syncFulfillmentUI();
 
     pointsInputEl?.addEventListener('input', updateSummaryTotals);
 
@@ -771,7 +893,8 @@
     });
 
     form.addEventListener('submit', (event) => {
-        const usingSaved = Boolean(addressSelect && addressSelect.value.trim() !== '');
+        const isPickup = form.querySelector('input[name="fulfillment_type"]:checked')?.value === 'store_pickup';
+        const usingSaved = !isPickup && Boolean(addressSelect && addressSelect.value.trim() !== '');
         if (usingSaved) {
             return;
         }
@@ -780,6 +903,10 @@
         const missingMessages = [];
 
         requiredInputs.forEach((input) => {
+            if (isPickup && input.hasAttribute('data-delivery-required')) {
+                clearFieldError(input);
+                return;
+            }
             const value = input.value.trim();
             if (value === '') {
                 const msg = input.dataset.requiredField || 'Vui lòng nhập thông tin này.';

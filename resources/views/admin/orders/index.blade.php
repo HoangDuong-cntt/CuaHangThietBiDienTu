@@ -25,8 +25,8 @@
             <label class="sr-only" for="status">Lọc trạng thái</label>
             <select id="status" name="status" onchange="this.form.submit()">
                 <option value="">Tất cả trạng thái</option>
-                @foreach (['pending', 'confirmed', 'shipping', 'delivered', 'completed', 'cancelled'] as $status)
-                    <option value="{{ $status }}" @selected(request('status') === $status)>{{ str($status)->replace('_', ' ')->title() }}</option>
+                @foreach (($statusFilterOptions ?? \App\Support\OrderStatusFlow::filterOptions()) as $statusKey => $statusLabel)
+                    <option value="{{ $statusKey }}" @selected(request('status') === $statusKey)>{{ $statusLabel }}</option>
                 @endforeach
             </select>
         </form>
@@ -87,7 +87,14 @@
                             <td>{{ $order->user->name }}<small>{{ $order->receiver_phone }}</small></td>
                             <td>{{ $order->created_at->format('d/m/Y H:i') }}</td>
                             <td>{{ $order->paymentMethodLabel() }} / {{ $order->paymentStatusLabel() }}</td>
-                            <td><span class="status-pill status-{{ $order->status }}">{{ $order->statusLabel() }}</span></td>
+                            <td>
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border {{ $order->statusBadgeClasses() }}">
+                                    {{ $order->statusLabel() }}
+                                </span>
+                                @if ($order->isStorePickup())
+                                    <span class="block text-[10px] font-semibold text-cyan-700 mt-1">Nhận tại cửa hàng</span>
+                                @endif
+                            </td>
                             <td>{{ number_format($order->total_amount, 0, ',', '.') }} ₫</td>
                             <td class="space-x-2">
                                 <a class="text-link" href="{{ route('admin.orders.show', $order->order_code) }}">Chi tiết</a>

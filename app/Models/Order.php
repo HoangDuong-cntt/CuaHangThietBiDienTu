@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\OrderStatusFlow;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -24,6 +25,8 @@ class Order extends Model
         'receiver_phone',
         'shipping_address',
         'shipping_method',
+        'fulfillment_type',
+        'pickup_branch_id',
         'note',
         'subtotal',
         'discount_amount',
@@ -64,6 +67,11 @@ class Order extends Model
         return $this->belongsTo(Branch::class);
     }
 
+    public function pickupBranch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class, 'pickup_branch_id');
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);
@@ -84,22 +92,37 @@ class Order extends Model
         return $this->hasMany(PaymentTransaction::class);
     }
 
-    public function statusLabel(): string
+    public function isStorePickup(): bool
     {
-        return self::statusLabelFor($this->status);
+        return OrderStatusFlow::isStorePickup($this);
     }
 
-    public static function statusLabelFor(?string $status): string
+    public function fulfillmentLabel(): string
     {
-        return match ($status) {
-            'pending' => 'Chờ xác nhận',
-            'confirmed' => 'Đã xác nhận',
-            'shipping' => 'Đang giao hàng',
-            'delivered' => 'Đã giao hàng',
-            'completed' => 'Hoàn thành',
-            'cancelled' => 'Đã hủy',
-            default => (string) $status,
-        };
+        return OrderStatusFlow::fulfillmentLabel($this);
+    }
+
+    public function statusLabel(): string
+    {
+        return OrderStatusFlow::label($this->status, $this);
+    }
+
+    public function statusBadgeClasses(): string
+    {
+        return OrderStatusFlow::badgeClasses($this->status);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function allowedNextStatuses(): array
+    {
+        return OrderStatusFlow::allowedTransitions($this);
+    }
+
+    public static function statusLabelFor(?string $status, Order|string|null $modeOrOrder = null): string
+    {
+        return OrderStatusFlow::label($status, $modeOrOrder);
     }
 
     public function paymentMethodLabel(): string
@@ -110,6 +133,7 @@ class Order extends Model
             'bank_transfer' => 'Chuyển khoản QR',
             'paypal' => 'PayPal',
             'momo' => 'MoMo',
+            'installment_0' => 'Trả góp 0% lãi suất',
             'installment' => 'Phương thức thanh toán cũ (đã ngừng hỗ trợ)',
             'zalopay' => 'Phương thức thanh toán cũ (đã ngừng hỗ trợ)',
             default => strtoupper($this->payment_method),

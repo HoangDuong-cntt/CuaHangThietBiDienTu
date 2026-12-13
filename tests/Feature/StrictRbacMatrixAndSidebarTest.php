@@ -19,10 +19,13 @@ class StrictRbacMatrixAndSidebarTest extends TestCase
         RbacMatrix::sync();
     }
 
-    public function test_rbac_matrix_seeds_all_24_permissions_and_5_default_roles(): void
+    public function test_rbac_matrix_seeds_all_22_permissions_and_5_default_roles(): void
     {
-        $this->assertSame(24, Permission::query()->count());
+        $this->assertSame(22, Permission::query()->count());
         $this->assertNull(Permission::query()->where('name', 'export_reports')->first());
+        $this->assertSame(0, Permission::query()
+            ->whereIn('name', ['manage_service_requests', 'manage_maintenance_reminders'])
+            ->count());
 
         foreach (['admin', 'sales_staff', 'warehouse_staff', 'warranty_staff', 'marketing_staff'] as $roleSlug) {
             $this->assertNotNull(Role::query()->where('name', $roleSlug)->first(), "Thiếu vai trò mặc định: {$roleSlug}");
@@ -48,7 +51,6 @@ class StrictRbacMatrixAndSidebarTest extends TestCase
         $this->actingAs($salesUser)->get(route('admin.products.index'))->assertForbidden();
         $this->actingAs($salesUser)->get(route('admin.inventory.low-stock'))->assertForbidden();
         $this->actingAs($salesUser)->get(route('admin.devices.index'))->assertForbidden();
-        $this->actingAs($salesUser)->get(route('admin.service-requests.index'))->assertForbidden();
         $this->actingAs($salesUser)->get(route('admin.marketing.campaigns.index'))->assertForbidden();
         $this->actingAs($salesUser)->get(route('admin.marketing.videos.index'))->assertForbidden();
         $this->actingAs($salesUser)->get(route('admin.roles.index'))->assertForbidden();
@@ -84,8 +86,6 @@ class StrictRbacMatrixAndSidebarTest extends TestCase
         $this->actingAs($warrantyUser)->get(route('admin.dashboard'))->assertForbidden();
         $this->actingAs($warrantyUser)->get(route('admin.orders.index'))->assertForbidden();
         $this->actingAs($warrantyUser)->get(route('admin.devices.index'))->assertOk();
-        $this->actingAs($warrantyUser)->get(route('admin.service-requests.index'))->assertOk();
-        $this->actingAs($warrantyUser)->get(route('admin.maintenance-reminders.index'))->assertOk();
         $this->actingAs($warrantyUser)->get(route('admin.warranty-policies.index'))->assertOk();
     }
 

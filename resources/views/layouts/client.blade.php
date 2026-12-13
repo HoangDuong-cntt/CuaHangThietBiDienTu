@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" class="h-full bg-white">
+<html lang="{{ app()->getLocale() }}" class="h-full bg-white">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -47,15 +47,11 @@
         $topBarList = ($topBarBanners ?? collect())->values();
         $firstTopBar = $topBarList->first();
         $firstTopTheme = $firstTopBar ? $resolveTopBarTheme($firstTopBar) : ['class' => 'bg-[#0F172A] text-slate-300 border-slate-900', 'bg' => '', 'text' => ''];
-        $topBarStyle = ($firstTopTheme['bg'] !== '' || $firstTopTheme['text'] !== '')
-            ? 'background-color: '.e($firstTopTheme['bg']).'; color: '.e($firstTopTheme['text']).';'
-            : '';
         $topBarClass = $firstTopTheme['class'];
     @endphp
     <div id="top-promo-bar"
-         class="{{ $topBarClass }} text-xs sm:text-[13px] font-medium py-2 px-4 border-b transition-all duration-300"
-         @if($topBarStyle !== '') style="{{ $topBarStyle }}" @endif>
-        <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+         class="{{ $topBarClass }} text-xs sm:text-[13px] font-medium py-2 px-4 border-b transition-all duration-300">
+        <div class="max-w-7xl mx-auto flex min-w-0 items-center justify-between gap-3">
             @if($topBarList->isNotEmpty())
                 <div class="flex items-center gap-2.5 min-w-0 flex-1">
                     @foreach($topBarList as $idx => $tb)
@@ -95,11 +91,11 @@
                     <i class="fa-solid fa-xmark text-xs"></i>
                 </button>
             @else
-                <div class="flex items-center gap-2.5">
+                <div class="flex min-w-0 items-center gap-2.5">
                     <span class="inline-block w-2 h-2 rounded-full bg-emerald-400"></span>
-                    <span>Giao hàng miễn phí cho đơn từ 2 triệu &bull; Đổi mới trong 30 ngày</span>
+                    <span class="truncate">Giao hàng miễn phí cho đơn từ 2 triệu &bull; Đổi mới trong 30 ngày</span>
                 </div>
-                <a href="{{ route('shop.index') }}" class="text-white hover:text-blue-300 font-semibold transition-colors flex items-center gap-1.5">
+                <a href="{{ route('shop.index') }}" class="shrink-0 text-white hover:text-blue-300 font-semibold transition-colors flex items-center gap-1.5">
                     <span>Khám phá ngay</span>
                     <span class="text-sm">&rarr;</span>
                 </a>
@@ -110,14 +106,14 @@
     <!-- MAIN NAVBAR -->
     <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-20 gap-4 sm:gap-6">
+            <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 py-2 sm:flex-nowrap sm:h-20 sm:gap-6 sm:py-0">
 
                 <!-- Logo D&D. -->
                 <a href="{{ route('home') }}" class="flex items-center gap-1 shrink-0 group">
                     <span class="text-3xl sm:text-[34px] font-black tracking-tight text-slate-900 group-hover:text-blue-600 transition-colors leading-none">D&D<span class="text-blue-600 font-extrabold text-4xl leading-none">.</span></span>
                 </a>
 
-                <div class="flex-1 max-w-2xl relative" id="autocomplete-wrapper">
+                <div class="order-3 w-full max-w-2xl relative sm:order-none sm:flex-1" id="autocomplete-wrapper">
                     <form action="{{ route('shop.index') }}" method="GET" class="relative">
                         <div class="relative flex items-center">
                                 <input
@@ -162,7 +158,7 @@
                 </div>
 
                 <!-- Navigation Links & Actions matching screenshot: Tư vấn | Tài khoản | Giỏ hàng -->
-                <nav class="flex items-center gap-2 sm:gap-3.5 shrink-0">
+                <nav class="order-2 flex items-center gap-1 shrink-0 sm:order-none sm:gap-3.5">
                     <!-- Tư vấn Button -->
                     <button 
                         type="button" 
@@ -221,12 +217,20 @@
                                             $isUnread = $notif->read_at === null;
                                             $notifType = (string) ($data['type'] ?? '');
                                             $targetUrl = (string) ($data['url'] ?? (isset($data['reminder_type']) ? route('service-requests.create') : route('notifications.index')));
-                                            $iconBg = $notifType === 'trade_in'
-                                                ? 'bg-blue-100 text-blue-600'
-                                                : (isset($data['reminder_type']) ? 'bg-amber-100 text-amber-600' : 'bg-slate-100 text-slate-600');
-                                            $iconClass = $notifType === 'trade_in'
-                                                ? 'fa-solid fa-arrows-rotate'
-                                                : (isset($data['reminder_type']) ? 'fa-solid fa-screwdriver-wrench' : 'fa-regular fa-bell');
+                                            $iconBg = match (true) {
+                                                $notifType === 'order' => 'bg-emerald-100 text-emerald-700',
+                                                $notifType === 'trade_in' => 'bg-blue-100 text-blue-600',
+                                                $notifType === 'student_verification' => 'bg-indigo-100 text-indigo-600',
+                                                isset($data['reminder_type']) => 'bg-amber-100 text-amber-600',
+                                                default => 'bg-slate-100 text-slate-600',
+                                            };
+                                            $iconClass = match (true) {
+                                                $notifType === 'order' => 'fa-solid fa-box-open',
+                                                $notifType === 'trade_in' => 'fa-solid fa-arrows-rotate',
+                                                $notifType === 'student_verification' => 'fa-solid fa-graduation-cap',
+                                                isset($data['reminder_type']) => 'fa-solid fa-screwdriver-wrench',
+                                                default => 'fa-regular fa-bell',
+                                            };
                                         @endphp
                                         <a href="{{ $targetUrl }}"
                                            data-notif-id="{{ $notif->id }}"
@@ -258,16 +262,12 @@
                                                 <i class="fa-regular fa-bell-slash text-base"></i>
                                             </span>
                                             <p class="text-xs font-semibold text-slate-600">Bạn chưa có thông báo nào</p>
-                                            <p class="text-[11px] text-slate-400">Thông báo đơn hàng, thu cũ đổi mới và nhắc lịch bảo trì sẽ hiện tại đây.</p>
+                                            <p class="text-[11px] text-slate-400">Thông báo đơn hàng và thu cũ đổi mới sẽ hiện tại đây.</p>
                                         </div>
                                     @endforelse
                                 </div>
 
                                 <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs">
-                                    <a href="{{ route('maintenance-notification-preferences.edit') }}"
-                                       class="text-[11px] text-slate-500 hover:text-slate-800 font-medium">
-                                        <i class="fa-solid fa-sliders mr-1"></i>Cài đặt
-                                    </a>
                                     <a href="{{ route('notifications.index') }}"
                                        class="text-xs font-bold text-blue-600 hover:text-blue-800">
                                         Xem tất cả thông báo →
@@ -309,14 +309,6 @@
                                     <i class="fa-solid fa-shield-halved text-slate-400 w-4"></i>
                                     <span>Tra cứu bảo hành</span>
                                 </a>
-                                <a href="{{ route('service-requests.track.form') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-colors">
-                                    <i class="fa-solid fa-screwdriver-wrench text-slate-400 w-4"></i>
-                                    <span>Tra cứu phiếu dịch vụ</span>
-                                </a>
-                                <a href="{{ route('service-requests.create') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-colors">
-                                    <i class="fa-solid fa-calendar-plus text-slate-400 w-4"></i>
-                                    <span>Đặt lịch dịch vụ</span>
-                                </a>
                             </div>
                         @else
                             <button
@@ -354,10 +346,6 @@
                                     <i class="fa-solid fa-id-card text-blue-600 w-4"></i>
                                     <span>Hồ sơ & Địa chỉ</span>
                                 </a>
-                                <a href="{{ route('maintenance-notification-preferences.edit') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
-                                    <i class="fa-solid fa-sliders text-slate-500 w-4"></i>
-                                    <span>Cài đặt nhắc lịch</span>
-                                </a>
                                 <a href="{{ route('orders.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
                                     <i class="fa-solid fa-truck-fast text-emerald-600 w-4"></i>
                                     <span>Đơn hàng của tôi</span>
@@ -373,14 +361,6 @@
                                 <a href="{{ route('warranty.form') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
                                     <i class="fa-solid fa-shield-halved text-amber-500 w-4"></i>
                                     <span>Tra cứu bảo hành</span>
-                                </a>
-                                <a href="{{ route('service-requests.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
-                                    <i class="fa-solid fa-screwdriver-wrench text-blue-600 w-4"></i>
-                                    <span>Phiếu bảo trì &amp; sửa chữa</span>
-                                </a>
-                                <a href="{{ route('service-requests.create') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
-                                    <i class="fa-solid fa-calendar-plus text-emerald-600 w-4"></i>
-                                    <span>Đặt lịch dịch vụ</span>
                                 </a>
                                 @if(Auth::user()->isStaff() && Auth::user()->firstAccessibleAdminRoute() !== null)
                                     <div class="my-1 border-t border-slate-100"></div>
@@ -407,6 +387,9 @@
                         <span class="hidden sm:inline">Giỏ hàng</span>
                         <span class="min-w-[20px] h-[20px] px-1.5 bg-blue-600 text-[11px] font-bold text-white rounded-full flex items-center justify-center ml-0.5 tabular-nums" data-cart-count>{{ $cartCount ?? 0 }}</span>
                     </a>
+
+                    <!-- Bộ chọn ngôn ngữ VI / EN -->
+                    <x-language-switcher variant="store" />
                 </nav>
             </div>
         </div>
@@ -436,6 +419,9 @@
                 <div class="flex items-center gap-3.5 lg:gap-4 xl:gap-6 text-slate-600 pl-3.5 xl:pl-5 border-l border-slate-200">
                     <a href="{{ route('shop.index', ['sort' => 'sale']) }}" class="hover:text-blue-600 font-semibold transition-colors flex items-center gap-1">
                         <span>Ưu đãi hôm nay</span>
+                    </a>
+                    <a href="{{ route('like-new.index') }}" class="hover:text-blue-600 font-semibold transition-colors flex items-center gap-1 {{ request()->routeIs('like-new.*') ? 'text-blue-600 font-bold' : 'text-slate-600' }}">
+                        <span>Máy cũ Like New</span>
                     </a>
                     <a href="{{ route('trade-in.index') }}" class="hover:text-blue-600 font-semibold transition-colors flex items-center gap-1 {{ request()->routeIs('trade-in.*') ? 'text-blue-600 font-bold' : 'text-slate-600' }}">
                         <span>Thu cũ đổi mới</span>
@@ -510,8 +496,7 @@
                 <div>
                     <h4 class="text-slate-900 text-xs font-bold uppercase tracking-wider mb-4">Luôn ở đây vì bạn</h4>
                     <ul class="space-y-2 text-xs text-slate-600">
-                        <li>Tư vấn: <span class="font-bold text-slate-900 tabular-nums">1800 0000</span></li>
-                        <li>Hỗ trợ: <span class="font-bold text-slate-900 tabular-nums">1800 0001</span></li>
+                        <li>Liên hệ cửa hàng: <span class="font-bold text-slate-900 tabular-nums">{{ $storePhone }}</span></li>
                         <li class="text-slate-500">08:00 - 21:00, mỗi ngày</li>
                         <li class="pt-1">
                             <button type="button" onclick="window.SmartTechAI && window.SmartTechAI.openChat()" class="text-xs text-blue-600 hover:text-blue-700 font-semibold flex items-center gap-1 cursor-pointer">
@@ -723,12 +708,22 @@
         </div>
     </div>
 
+    <div id="client-runtime-config"
+         hidden
+         data-authenticated="{{ auth()->check() ? 'true' : 'false' }}"
+         data-login-url="{{ route('login') }}"
+         data-register-url="{{ route('register') }}"
+         data-wishlist-product-ids="{{ json_encode($wishlistProductIds ?? []) }}"></div>
+
     <script>
         let currentDrawerTab = 'wishlist';
-        window.__isCustomerAuthenticated = @json(auth()->check());
-        window.__loginUrl = @json(route('login'));
-        window.__registerUrl = @json(route('register'));
-        window.__wishlistProductIds = @json($wishlistProductIds ?? []).map(id => parseInt(id, 10)).filter(id => !isNaN(id));
+        const clientRuntimeConfig = document.getElementById('client-runtime-config').dataset;
+        window.__isCustomerAuthenticated = clientRuntimeConfig.authenticated === 'true';
+        window.__loginUrl = clientRuntimeConfig.loginUrl;
+        window.__registerUrl = clientRuntimeConfig.registerUrl;
+        window.__wishlistProductIds = JSON.parse(clientRuntimeConfig.wishlistProductIds)
+            .map(id => parseInt(id, 10))
+            .filter(id => !isNaN(id));
 
         function escapeDrawerHtml(str) {
             return String(str || '').replace(/[&<>"']/g, function(m) {
@@ -1285,8 +1280,9 @@
                     if (Array.isArray(data.items) && data.items.length > 0) {
                         listEl.innerHTML = data.items.map(item => `
                             <a href="${escHtml(item.url)}"
-                               onclick="return handleHeaderNotifClick(event, '${escHtml(item.id)}', '${escHtml(item.url)}', ${item.is_unread ? 'true' : 'false'})"
+                               data-notif-id="${escHtml(item.id)}"
                                data-notif-unread="${item.is_unread ? '1' : '0'}"
+                               onclick="return handleHeaderNotifClick(event, this)"
                                class="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 transition-colors ${item.is_unread ? 'bg-blue-50/50' : ''}">
                                 <span data-notif-dot class="mt-1.5 w-2 h-2 rounded-full bg-blue-600 shrink-0 ${item.is_unread ? '' : 'hidden'}"></span>
                                 <div class="min-w-0 flex-1">
@@ -1454,10 +1450,11 @@
         <div id="floating-promo-widget"
              data-banner-id="{{ $floatingBanner->id }}"
              data-banner-impression="{{ $floatingBanner->id }}"
-             class="hidden fixed bottom-5 left-5 z-30 w-52 sm:w-60 rounded-2xl overflow-hidden shadow-2xl border border-slate-200/90 bg-white group"
-             @if($floatingBg !== '' || $floatingText !== '') style="background-color: {{ $floatingBg ?: '#ffffff' }}; color: {{ $floatingText ?: '#0f172a' }};" @endif>
+             data-promo-bg="{{ $floatingBg }}"
+             data-promo-text="{{ $floatingText }}"
+             class="hidden fixed bottom-5 left-5 z-30 w-52 sm:w-60 rounded-2xl overflow-hidden shadow-2xl border border-slate-200/90 bg-white group">
             <button type="button"
-                    onclick="window.dismissFloatingPromo && window.dismissFloatingPromo({{ $floatingBanner->id }})"
+                    data-dismiss-floating-promo
                     class="absolute top-2 right-2 z-20 w-6 h-6 rounded-full bg-slate-900/75 hover:bg-slate-900 text-white flex items-center justify-center text-[11px] cursor-pointer"
                     aria-label="Đóng quảng cáo góc">
                 <i class="fa-solid fa-xmark"></i>
@@ -1586,6 +1583,13 @@
                 return;
             }
             const items = bar.querySelectorAll('.top-bar-item');
+            const applyTheme = (item) => {
+                bar.style.backgroundColor = item.getAttribute('data-bar-bg') || '';
+                bar.style.color = item.getAttribute('data-bar-text') || '';
+            };
+            if (items.length > 0) {
+                applyTheme(items[0]);
+            }
             if (items.length <= 1) return;
             const baseClass = 'text-xs sm:text-[13px] font-medium py-2 px-4 border-b transition-all duration-300';
             let idx = 0;
@@ -1597,11 +1601,8 @@
                 next.classList.remove('hidden');
                 next.classList.add('flex');
                 const cls = next.getAttribute('data-bar-class') || '';
-                const bg = next.getAttribute('data-bar-bg') || '';
-                const txt = next.getAttribute('data-bar-text') || '';
                 bar.className = `${cls} ${baseClass}`;
-                bar.style.backgroundColor = bg;
-                bar.style.color = txt;
+                applyTheme(next);
             }, 5000);
         })();
 
@@ -1610,6 +1611,12 @@
             const widget = document.getElementById('floating-promo-widget');
             if (!widget) return;
             const id = widget.getAttribute('data-banner-id');
+            const background = widget.dataset.promoBg;
+            const text = widget.dataset.promoText;
+            if (background || text) {
+                widget.style.backgroundColor = background || '#ffffff';
+                widget.style.color = text || '#0f172a';
+            }
             if (sessionStorage.getItem('dnd_floating_closed_' + id) === '1') {
                 return;
             }
@@ -1618,6 +1625,9 @@
                 widget.classList.add('hidden');
                 sessionStorage.setItem('dnd_floating_closed_' + bannerId, '1');
             };
+            widget.querySelector('[data-dismiss-floating-promo]')?.addEventListener('click', () => {
+                window.dismissFloatingPromo(id);
+            });
         })();
 
         // Popup Marketing Modal with frequency capping

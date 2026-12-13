@@ -31,15 +31,6 @@ class LoyaltyController extends Controller
         $rules = $this->loyaltySettings->all();
         $tiers = collect($rules['tiers'])->sortBy('threshold_vnd')->values();
         $nextTier = $tiers->first(fn (array $tier): bool => $tier['threshold_vnd'] > $spendVnd);
-        $expiringCredits = $membership->transactions()
-            ->where('bucket', 'available')
-            ->where('points', '>', 0)
-            ->whereBetween('expires_at', [now(), now()->addDays(30)])
-            ->withSum('debits', 'points')
-            ->get();
-        $pointsExpiringSoon = $expiringCredits->sum(
-            fn ($credit): int => max(0, (int) $credit->points - (int) ($credit->debits_sum_points ?? 0)),
-        );
         $transactions = $membership->transactions()
             ->with(['order', 'sourceTransaction'])
             ->latest()
@@ -52,7 +43,6 @@ class LoyaltyController extends Controller
             'nextTier' => $nextTier,
             'spendVnd' => $spendVnd,
             'spendToNextTier' => $nextTier === null ? 0 : max(0, (int) $nextTier['threshold_vnd'] - $spendVnd),
-            'pointsExpiringSoon' => $pointsExpiringSoon,
             'transactions' => $transactions,
             'loyaltyRules' => $rules,
         ]);

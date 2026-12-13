@@ -355,6 +355,10 @@ class BannerService
             return ! preg_match('/[\x00-\x1F\x7F]/', $trimmed);
         }
 
+        if (preg_match('/^#[A-Za-z0-9_-]+$/', $trimmed) === 1) {
+            return true;
+        }
+
         if (filter_var($trimmed, FILTER_VALIDATE_URL) === false) {
             return false;
         }

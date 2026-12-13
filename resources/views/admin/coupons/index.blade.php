@@ -18,7 +18,8 @@
         usage_limit_per_user: '1',
         starts_at: '',
         expires_at: '',
-        is_active: true
+        is_active: true,
+        is_student_only: false
     },
     openCreate() {
         this.isEdit = false;
@@ -34,7 +35,8 @@
             usage_limit_per_user: '1',
             starts_at: '{{ now()->format('Y-m-d\TH:i') }}',
             expires_at: '{{ now()->addMonth()->format('Y-m-d\TH:i') }}',
-            is_active: true
+            is_active: true,
+            is_student_only: false
         };
         this.modalOpen = true;
     },
@@ -52,7 +54,8 @@
             usage_limit_per_user: coupon.usage_limit_per_user || '1',
             starts_at: coupon.starts_at ? coupon.starts_at.substring(0, 16) : '',
             expires_at: coupon.expires_at ? coupon.expires_at.substring(0, 16) : '',
-            is_active: Boolean(coupon.is_active)
+            is_active: Boolean(coupon.is_active),
+            is_student_only: Boolean(coupon.is_student_only)
         };
         this.modalOpen = true;
     },
@@ -221,9 +224,16 @@
                             
                             <!-- Coupon Code Pill -->
                             <td class="py-3.5 px-5">
-                                <span class="px-2.5 py-1 rounded-md text-xs font-mono font-bold tracking-wider bg-purple-50 text-purple-700 border border-purple-200 select-all">
-                                    {{ $coupon->code }}
-                                </span>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="px-2.5 py-1 rounded-md text-xs font-mono font-bold tracking-wider bg-purple-50 text-purple-700 border border-purple-200 select-all">
+                                        {{ $coupon->code }}
+                                    </span>
+                                    @if($coupon->is_student_only)
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                            HSSV ONLY
+                                        </span>
+                                    @endif
+                                </div>
                             </td>
 
                             <!-- Discount Type & Value -->
@@ -540,16 +550,30 @@
                             </div>
 
                             <!-- Is Active Checkbox -->
-                            <div class="flex items-center gap-2 pt-1">
-                                <input type="checkbox" 
-                                       id="is_active" 
-                                       name="is_active" 
-                                       value="1" 
-                                       x-model="formData.is_active"
-                                       class="rounded bg-white border-slate-300 text-blue-600 focus:ring-blue-500">
-                                <label for="is_active" class="text-xs text-slate-700 select-none cursor-pointer font-medium">
-                                    Kích hoạt hoạt động ngay sau khi lưu
-                                </label>
+                            <div class="space-y-2 pt-1">
+                                <div class="flex items-center gap-2">
+                                    <input type="checkbox"
+                                           id="is_active"
+                                           name="is_active"
+                                           value="1"
+                                           x-model="formData.is_active"
+                                           class="rounded bg-white border-slate-300 text-blue-600 focus:ring-blue-500">
+                                    <label for="is_active" class="text-xs text-slate-700 select-none cursor-pointer font-medium">
+                                        Kích hoạt hoạt động ngay sau khi lưu
+                                    </label>
+                                </div>
+
+                                <div class="flex items-center gap-2">
+                                    <input type="checkbox"
+                                           id="is_student_only"
+                                           name="is_student_only"
+                                           value="1"
+                                           x-model="formData.is_student_only"
+                                           class="rounded bg-white border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                                    <label for="is_student_only" class="text-xs text-emerald-800 select-none cursor-pointer font-semibold">
+                                        Chỉ dành cho tài khoản đã xác minh HSSV (D&amp;D Student)
+                                    </label>
+                                </div>
                             </div>
 
                         </div>

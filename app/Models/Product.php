@@ -89,6 +89,16 @@ class Product extends Model
     }
 
     /**
+     * Danh sách các chiếc máy cũ Like New quản lý theo IMEI thuộc dòng sản phẩm này.
+     *
+     * @return HasMany<UsedDeviceUnit, $this>
+     */
+    public function usedUnits(): HasMany
+    {
+        return $this->hasMany(UsedDeviceUnit::class);
+    }
+
+    /**
      * @return HasMany<ProductVariant, $this>
      */
     public function variants(): HasMany

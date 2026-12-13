@@ -1,7 +1,9 @@
 import Alpine from 'alpinejs';
+import { initI18nBridge } from './i18n-bridge';
 
 window.Alpine = Alpine;
 Alpine.start();
+initI18nBridge();
 
 const currency = new Intl.NumberFormat('vi-VN', {
     maximumFractionDigits: 0,

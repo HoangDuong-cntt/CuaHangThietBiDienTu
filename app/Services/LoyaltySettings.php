@@ -11,8 +11,6 @@ class LoyaltySettings
      *     vnd_per_point: int,
      *     point_value_vnd: int,
      *     maximum_redemption_percent: int,
-     *     pending_days: int,
-     *     expiration_months: int,
      *     tiers: array<int, array{name: string, threshold_vnd: int, multiplier_basis_points: int}>
      * }
      */

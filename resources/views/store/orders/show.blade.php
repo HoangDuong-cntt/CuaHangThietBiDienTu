@@ -26,21 +26,48 @@
         <p class="flash-message form-errors" role="alert">{{ $errors->first('payment') }}</p>
     @endif
 
-    <section class="card order-status-card">
+    <section class="card order-status-card space-y-5">
         <div class="status-heading">
-            <div>
-                <span class="status-pill status-{{ $order->status }}">{{ $order->statusLabel() }}</span>
+            <div class="space-y-1.5">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border {{ $order->statusBadgeClasses() }}">
+                        {{ $order->statusLabel() }}
+                    </span>
+                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold border {{ $order->isStorePickup() ? 'bg-cyan-50 text-cyan-800 border-cyan-200' : 'bg-slate-50 text-slate-700 border-slate-200' }}">
+                        {{ $order->fulfillmentLabel() }}
+                    </span>
+                </div>
                 <p>Đặt lúc {{ $order->created_at->format('d/m/Y H:i') }}</p>
             </div>
             <strong>{{ number_format($order->total_amount, 0, ',', '.') }} ₫</strong>
         </div>
+
+        @php
+            $progressSteps = \App\Support\OrderStatusFlow::progressSteps($order);
+            $stepColsClass = count($progressSteps) >= 5 ? 'sm:grid-cols-5' : 'sm:grid-cols-4';
+        @endphp
+        <div class="grid grid-cols-2 {{ $stepColsClass }} gap-2.5">
+            @foreach ($progressSteps as $idx => $step)
+                <div class="rounded-xl border p-2.5 text-xs flex items-center gap-2 {{ $step['state'] === 'done' ? 'bg-emerald-50/60 border-emerald-200 text-emerald-900' : ($step['state'] === 'current' ? 'bg-blue-50/70 border-blue-300 text-blue-900' : 'bg-slate-50 border-slate-200/70 text-slate-400') }}">
+                    <span class="w-5 h-5 rounded-full text-[10px] font-extrabold flex items-center justify-center shrink-0 {{ $step['state'] === 'done' ? 'bg-emerald-600 text-white' : ($step['state'] === 'current' ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-500') }}">
+                        @if ($step['state'] === 'done')
+                            <i class="fa-solid fa-check text-[9px]"></i>
+                        @else
+                            {{ $idx + 1 }}
+                        @endif
+                    </span>
+                    <span class="font-bold leading-snug">{{ $step['label'] }}</span>
+                </div>
+            @endforeach
+        </div>
+
         <ol class="timeline">
             @foreach ($order->statusHistories as $history)
                 <li class="timeline-item">
                     <span class="timeline-dot"></span>
                     <div>
-                        <strong>{{ \App\Models\Order::statusLabelFor($history->status) }}</strong>
-                        <p>{{ $history->description }}</p>
+                        <strong>{{ \App\Support\OrderStatusFlow::label($history->status, $order) }}</strong>
+                        <p>{{ \App\Support\OrderStatusFlow::displayDescription($order, $history) }}</p>
                         <time>{{ $history->created_at->format('d/m/Y H:i') }}</time>
                     </div>
                 </li>
@@ -54,12 +81,29 @@
             <div class="summary-product flex items-center justify-between py-2 border-b border-slate-100 last:border-b-0">
                 <div>
                     <div>{{ $item->product_name }} {{ $item->variant_info ? ' - '.$item->variant_info : '' }} × {{ $item->quantity }}</div>
+                    @if ($item->imei_snapshot)
+                        <p class="text-xs font-mono text-slate-600 mt-0.5">
+                            <span class="px-1.5 py-0.5 rounded bg-slate-100 font-bold text-slate-800">Like New</span>
+                            IMEI: <strong>{{ $item->imei_snapshot }}</strong>
+                        </p>
+                    @endif
+                    @if ($item->warranty_package_name)
+                        <p class="text-xs text-blue-700 font-medium mt-0.5">
+                            Gói bảo hành: {{ $item->warranty_package_name }}
+                            @if ((float) $item->warranty_package_price > 0)
+                                (+{{ number_format((float) $item->warranty_package_price, 0, ',', '.') }} ₫)
+                            @endif
+                        </p>
+                    @endif
                     @if (in_array($order->status, ['delivered', 'completed'], true) && $item->devices->isNotEmpty())
                         <div class="mt-2 space-y-1">
                             @foreach ($item->devices as $device)
                                 @if ($device->warranty_code)
                                     <p class="text-xs text-slate-600">
                                         Mã bảo hành: <a class="font-semibold text-blue-700" href="{{ route('warranty.form', ['identifier' => $device->warranty_code]) }}">{{ $device->warranty_code }}</a>
+                                        @if ($device->imei)
+                                            · IMEI: <a class="font-mono font-semibold text-emerald-700" href="{{ route('warranty.form', ['identifier' => $device->imei]) }}">{{ $device->imei }}</a>
+                                        @endif
                                     </p>
                                 @endif
                             @endforeach
@@ -112,7 +156,7 @@
                         <p class="text-sm font-semibold text-slate-900 mt-1">
                             Dự kiến nhận <span class="text-amber-700">+{{ number_format($estimatedPoints, 0, ',', '.') }} điểm</span> khi đơn hàng hoàn thành.
                         </p>
-                        <p class="text-xs text-slate-600 mt-0.5">Điểm sẽ ở trạng thái chờ {{ $loyaltyPendingDays }} ngày trước khi khả dụng để đổi giảm giá.</p>
+                        <p class="text-xs text-slate-600 mt-0.5">Điểm được cộng ngay khi đơn hàng hoàn tất.</p>
                     @elseif ($order->status === 'cancelled')
                         <p class="text-sm text-slate-600 mt-1">Đơn hàng đã hủy nên không phát sinh điểm tích lũy.</p>
                     @else
@@ -146,7 +190,7 @@
                 <p class="mt-3 text-xs text-slate-600">Vui lòng chuyển đúng số tiền và ghi chính xác mã đơn trong nội dung. Trang sẽ cập nhật thanh toán sau khi SePay xác nhận giao dịch.</p>
             </div>
         @endif
-        @if (in_array($order->status, ['pending', 'confirmed'], true))
+        @if (\App\Support\OrderStatusFlow::canCustomerCancel($order))
             <form action="{{ route('orders.cancel', $order->order_code) }}" method="POST" class="mt-4" onsubmit="return confirm('Bạn có chắc chắn muốn hủy đơn hàng này?')">
                 @csrf
                 <label class="field-label" for="customer-cancel-reason">Lý do hủy đơn</label>

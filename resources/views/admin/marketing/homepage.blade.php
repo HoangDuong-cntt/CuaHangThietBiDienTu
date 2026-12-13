@@ -282,6 +282,9 @@
                         <select @change="if($event.target.value){ shortcutData.link_url = $event.target.value; $event.target.value = ''; }"
                                 class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-[11px]">
                             <option value="">+ Chọn Danh mục / Trang...</option>
+                            <option value="/uu-dai-hssv">Đặc quyền Ưu đãi HSSV (/uu-dai-hssv)</option>
+                            <option value="#ai-chat">Mở hộp thoại Tư vấn AI (#ai-chat)</option>
+                            <option value="/thu-cu-doi-moi">Thu cũ đổi mới (/thu-cu-doi-moi)</option>
                             <option value="/shop?sort=sale">Ưu đãi giảm giá sâu</option>
                             <option value="/shop?sort=bestseller">Sản phẩm bán chạy</option>
                             <option value="/warranty">Tra cứu bảo hành</option>

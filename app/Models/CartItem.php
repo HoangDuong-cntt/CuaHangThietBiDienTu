@@ -7,7 +7,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CartItem extends Model
 {
-    protected $fillable = ['cart_id', 'product_variant_id', 'quantity'];
+    protected $fillable = [
+        'cart_id',
+        'product_variant_id',
+        'used_device_unit_id',
+        'warranty_package_id',
+        'quantity',
+    ];
 
     protected function casts(): array
     {
@@ -24,5 +30,15 @@ class CartItem extends Model
     public function variant(): BelongsTo
     {
         return $this->belongsTo(ProductVariant::class, 'product_variant_id');
+    }
+
+    public function usedUnit(): BelongsTo
+    {
+        return $this->belongsTo(UsedDeviceUnit::class, 'used_device_unit_id');
+    }
+
+    public function warrantyPackage(): BelongsTo
+    {
+        return $this->belongsTo(WarrantyPackage::class, 'warranty_package_id');
     }
 }

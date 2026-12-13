@@ -35,46 +35,90 @@
                 @foreach ($items as $item)
                     @php
                         $variant = $item['variant'];
-                        $unitPrice = (float) $variant->currentPrice();
+                        $usedUnit = $item['used_unit'] ?? null;
+                        $warrantyPackage = $item['warranty_package'] ?? null;
+                        $unitPrice = (float) ($item['unit_price'] ?? $variant->currentPrice());
+                        $warrantyPrice = (float) ($item['warranty_price'] ?? 0);
+                        $thumbUrl = $usedUnit
+                            ? $usedUnit->primaryImageUrl()
+                            : ($variant->product->images->first()?->image_url ?? null);
+                        $itemUrl = $usedUnit
+                            ? route('like-new.show', ['slug' => $variant->product->slug, 'unit' => $usedUnit->id])
+                            : route('products.show', $variant->product->slug);
                     @endphp
                     <article
                         class="cart-row"
                         data-cart-row
                         data-variant-id="{{ $variant->id }}"
+                        @if($usedUnit) data-used-unit-id="{{ $usedUnit->id }}" @endif
                         data-quantity="{{ $item['quantity'] }}"
                     >
-                        @if($variant->product->images->first()?->image_url)
+                        @if($thumbUrl)
                             <div class="w-16 h-16 rounded-2xl bg-[#F1F5F9] overflow-hidden flex items-center justify-center shrink-0">
-                                <img src="{{ $variant->product->images->first()->image_url }}" alt="{{ $variant->product->name }}" class="w-full h-full object-cover" onerror="this.src='/images/placeholder.svg'">
+                                <img src="{{ $thumbUrl }}" alt="{{ $variant->product->name }}" class="w-full h-full object-cover" onerror="this.src='/images/placeholder.svg'">
                             </div>
                         @else
                             <div class="product-placeholder" aria-hidden="true">{{ mb_substr($variant->product->name, 0, 1) }}</div>
                         @endif
                         <div class="cart-product">
                             <h2>
-                                <a href="{{ route('products.show', $variant->product->slug) }}" class="hover:text-blue-600 transition-colors">
+                                <a href="{{ $itemUrl }}" class="hover:text-blue-600 transition-colors">
                                     {{ $variant->product->name }}
                                 </a>
                             </h2>
                             <p>{{ collect([$variant->color_name, $variant->ram, $variant->storage])->filter()->join(' / ') ?: $variant->sku }}</p>
+                            @if ($usedUnit)
+                                <div class="flex flex-wrap items-center gap-1.5 my-1 text-[11px]">
+                                    <span class="px-2 py-0.5 rounded-full bg-slate-900 text-white font-bold">{{ $usedUnit->gradeLabel() }}</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold">Pin {{ $usedUnit->battery_health_percent }}%</span>
+                                    <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono font-bold">IMEI {{ $usedUnit->maskedImei() }}</span>
+                                    @if($usedUnit->branch)
+                                        <span class="text-slate-500">· {{ $usedUnit->branch->name }}</span>
+                                    @endif
+                                </div>
+                            @endif
+                            @if ($warrantyPackage)
+                                <p class="text-xs text-blue-700 font-semibold">
+                                    <i class="fa-solid fa-shield-halved mr-1"></i>{{ $warrantyPackage->name }}
+                                    ({{ $warrantyPrice > 0 ? '+' . number_format($warrantyPrice, 0, ',', '.') . ' ₫' : 'Miễn phí' }})
+                                </p>
+                            @endif
                             <strong>{{ number_format($unitPrice, 0, ',', '.') }} ₫</strong>
-                            @if ($item['quantity'] > $variant->stock_quantity)
+                            @if (! $usedUnit && $item['quantity'] > $variant->stock_quantity)
                                 <span class="stock-warning">Chỉ còn {{ $variant->stock_quantity }} sản phẩm trong kho.</span>
                             @endif
+                            @if ($usedUnit && ! $usedUnit->isAvailableForSale())
+                                <span class="stock-warning">Chiếc máy này vừa có khách khác giữ chỗ hoặc đã bán.</span>
+                            @endif
                         </div>
-                        <form class="cart-quantity-form" action="{{ route('cart.items.update', $variant->id) }}" method="POST" data-ajax-cart data-cart-action="update" data-auto-cart-update data-stock="{{ $variant->stock_quantity }}">
-                            @csrf
-                            @method('PATCH')
-                            <label class="sr-only" for="quantity-{{ $variant->id }}">Số lượng</label>
-                            <input id="quantity-{{ $variant->id }}" name="quantity" type="number" min="1" max="{{ min(99, $variant->stock_quantity) }}" value="{{ $item['quantity'] }}">
-                        </form>
+                        @if ($usedUnit)
+                            <div class="text-xs text-slate-500 font-semibold px-2 text-center">
+                                <span class="inline-block px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-bold">SL: 1</span>
+                                <span class="block text-[10px] mt-1">Máy duy nhất</span>
+                            </div>
+                        @else
+                            <form class="cart-quantity-form" action="{{ route('cart.items.update', $variant->id) }}" method="POST" data-ajax-cart data-cart-action="update" data-auto-cart-update data-stock="{{ $variant->stock_quantity }}">
+                                @csrf
+                                @method('PATCH')
+                                <label class="sr-only" for="quantity-{{ $variant->id }}">Số lượng</label>
+                                <input id="quantity-{{ $variant->id }}" name="quantity" type="number" min="1" max="{{ min(99, $variant->stock_quantity) }}" value="{{ $item['quantity'] }}">
+                            </form>
+                        @endif
                         <div class="cart-row-total">
                             <strong class="cart-line-total">{{ number_format($item['lineTotal'], 0, ',', '.') }} ₫</strong>
-                            <form action="{{ route('cart.items.destroy', $variant->id) }}" method="POST" data-ajax-cart data-cart-action="remove">
-                                @csrf
-                                @method('DELETE')
-                                <button class="button-link" type="submit">Xóa</button>
-                            </form>
+                            @if ($usedUnit)
+                                <form action="{{ route('cart.used-units.destroy', $usedUnit->id) }}" method="POST">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button class="button-link" type="submit">Xóa</button>
+                                </form>
+                            @else
+                                <form action="{{ route('cart.items.destroy', $variant->id) }}" method="POST" data-ajax-cart data-cart-action="remove">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button class="button-link" type="submit">Xóa</button>
+                                </form>
+                            @endif
                         </div>
                     </article>
                 @endforeach

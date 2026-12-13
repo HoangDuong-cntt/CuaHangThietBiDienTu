@@ -131,6 +131,20 @@ class AdminOperationalNotificationTest extends TestCase
             ->assertRedirect(route('admin.notifications.index'));
     }
 
+    public function test_admin_live_notification_feed_returns_visible_items_and_pending_order_badge(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        Order::factory()->create(['status' => 'pending']);
+
+        $this->actingAs($admin)
+            ->getJson(route('admin.notifications.live'))
+            ->assertOk()
+            ->assertJsonPath('unread_count', 1)
+            ->assertJsonPath('items.0.title', 'Có đơn hàng COD mới')
+            ->assertJsonPath('items.0.is_unread', true)
+            ->assertJsonPath('badges.pending_orders_count', 1);
+    }
+
     public function test_header_includes_orders_near_inventory_reservation_expiry(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);

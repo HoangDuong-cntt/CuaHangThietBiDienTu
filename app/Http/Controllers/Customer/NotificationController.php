@@ -20,12 +20,14 @@ class NotificationController extends Controller
 
     public function index(Request $request): ViewResponse
     {
+        $notifications = $request->user()
+            ->notifications()
+            ->whereNotIn('type', self::ADMIN_NOTIFICATION_TYPES)
+            ->latest()
+            ->paginate(20);
+
         return View::make('customer.notifications.index', [
-            'notifications' => $request->user()
-                ->notifications()
-                ->whereNotIn('type', self::ADMIN_NOTIFICATION_TYPES)
-                ->latest()
-                ->paginate(20),
+            'notifications' => $notifications,
         ]);
     }
 

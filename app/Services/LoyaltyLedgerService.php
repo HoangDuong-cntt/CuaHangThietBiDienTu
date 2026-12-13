@@ -14,6 +14,39 @@ use Illuminate\Validation\ValidationException;
 
 class LoyaltyLedgerService
 {
+    public function awardAvailable(
+        User $user,
+        int $points,
+        string $idempotencyKey,
+        ?Order $order = null,
+        ?string $reason = null,
+    ): LoyaltyPointTransaction {
+        if ($points <= 0) {
+            throw new \InvalidArgumentException('Points to award must be greater than zero.');
+        }
+
+        return DB::transaction(function () use ($user, $points, $idempotencyKey, $order, $reason): LoyaltyPointTransaction {
+            $membership = $this->lockedMembership($user);
+            $existing = $membership->transactions()->where('idempotency_key', $idempotencyKey)->first();
+
+            if ($existing !== null) {
+                return $existing;
+            }
+
+            $transaction = $membership->transactions()->create([
+                'order_id' => $order?->id,
+                'type' => 'earn',
+                'bucket' => 'available',
+                'points' => $points,
+                'idempotency_key' => $idempotencyKey,
+                'reason' => $reason,
+            ]);
+            $membership->increment('available_points', $points);
+
+            return $transaction;
+        }, attempts: 3);
+    }
+
     public function awardPending(
         User $user,
         int $points,
@@ -41,7 +74,7 @@ class LoyaltyLedgerService
                 'points' => $points,
                 'idempotency_key' => $idempotencyKey,
                 'reason' => $reason,
-                'available_at' => $availableAt ?? now()->addDays(app(LoyaltySettings::class)->all()['pending_days']),
+                'available_at' => $availableAt ?? now(),
             ]);
             $membership->increment('pending_points', $points);
 
@@ -103,7 +136,6 @@ class LoyaltyLedgerService
                     'points' => $points,
                     'idempotency_key' => $idempotencyKey,
                     'reason' => $lockedPending->reason,
-                    'expires_at' => now()->addMonths(app(LoyaltySettings::class)->all()['expiration_months']),
                 ]);
                 $membership->decrement('pending_points', $points);
                 $membership->increment('available_points', $points);
@@ -146,9 +178,6 @@ class LoyaltyLedgerService
             $credits = $membership->transactions()
                 ->where('bucket', 'available')
                 ->where('points', '>', 0)
-                ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
-                ->orderByRaw('CASE WHEN expires_at IS NULL THEN 1 ELSE 0 END')
-                ->orderBy('expires_at')
                 ->orderBy('id')
                 ->get();
             $debit = $membership->transactions()->create([
@@ -214,7 +243,6 @@ class LoyaltyLedgerService
                     'points' => $points,
                     'idempotency_key' => $idempotencyKey,
                     'reason' => $reason,
-                    'expires_at' => now()->addMonths(app(LoyaltySettings::class)->all()['expiration_months']),
                 ]);
                 $membership->increment('available_points', $points);
 
@@ -230,9 +258,6 @@ class LoyaltyLedgerService
             $credits = $membership->transactions()
                 ->where('bucket', 'available')
                 ->where('points', '>', 0)
-                ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
-                ->orderByRaw('CASE WHEN expires_at IS NULL THEN 1 ELSE 0 END')
-                ->orderBy('expires_at')
                 ->orderBy('id')
                 ->get();
             $debit = $membership->transactions()->create([
@@ -304,11 +329,6 @@ class LoyaltyLedgerService
                     }
 
                     $source = $allocation->creditTransaction;
-                    $expiresAt = $source->expires_at;
-
-                    if ($expiresAt !== null && $expiresAt->isPast()) {
-                        $expiresAt = now()->addMonths(app(LoyaltySettings::class)->all()['expiration_months']);
-                    }
 
                     $membership->transactions()->create([
                         'order_id' => $order->id,
@@ -318,7 +338,6 @@ class LoyaltyLedgerService
                         'points' => $allocation->points,
                         'idempotency_key' => $idempotencyKey,
                         'reason' => 'Hoàn điểm đổi cho đơn hàng '.$order->order_code,
-                        'expires_at' => $expiresAt,
                     ]);
                     $membership->increment('available_points', $allocation->points);
                     $refundedPoints += (int) $allocation->points;
@@ -327,66 +346,6 @@ class LoyaltyLedgerService
 
             return $refundedPoints;
         }, attempts: 3);
-    }
-
-    public function expireDuePoints(int $limit = 100): int
-    {
-        $credits = LoyaltyPointTransaction::query()
-            ->where('bucket', 'available')
-            ->where('points', '>', 0)
-            ->whereNotNull('expires_at')
-            ->where('expires_at', '<=', now())
-            ->orderBy('expires_at')
-            ->orderBy('id')
-            ->limit(max(1, $limit))
-            ->get();
-        $expiredPoints = 0;
-
-        foreach ($credits as $credit) {
-            $expiredPoints += DB::transaction(function () use ($credit): int {
-                $membership = LoyaltyMembership::query()
-                    ->lockForUpdate()
-                    ->findOrFail($credit->loyalty_membership_id);
-                $idempotencyKey = 'expire:'.$credit->id;
-
-                if ($membership->transactions()->where('idempotency_key', $idempotencyKey)->exists()) {
-                    return 0;
-                }
-
-                $allocatedPoints = (int) LoyaltyPointAllocation::query()
-                    ->where('credit_transaction_id', $credit->id)
-                    ->sum('points');
-                $pointsToExpire = max(0, (int) $credit->points - $allocatedPoints);
-
-                if ($membership->available_points < $pointsToExpire) {
-                    throw ValidationException::withMessages([
-                        'points' => 'Sổ điểm không khớp với số dư khi hết hạn điểm.',
-                    ]);
-                }
-
-                $expiration = $membership->transactions()->create([
-                    'type' => 'expire',
-                    'bucket' => 'available',
-                    'points' => -$pointsToExpire,
-                    'idempotency_key' => $idempotencyKey,
-                    'source_transaction_id' => $credit->id,
-                    'reason' => 'Điểm đã hết hạn.',
-                ]);
-
-                if ($pointsToExpire > 0) {
-                    LoyaltyPointAllocation::query()->create([
-                        'debit_transaction_id' => $expiration->id,
-                        'credit_transaction_id' => $credit->id,
-                        'points' => $pointsToExpire,
-                    ]);
-                    $membership->decrement('available_points', $pointsToExpire);
-                }
-
-                return $pointsToExpire;
-            }, attempts: 3);
-        }
-
-        return $expiredPoints;
     }
 
     private function lockedMembership(User $user): LoyaltyMembership

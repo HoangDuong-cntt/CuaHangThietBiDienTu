@@ -217,6 +217,25 @@
                 </div>
 
                 <!-- Live Price Card -->
+                @if(($likeNewUnitsCount ?? 0) > 0)
+                    <a href="{{ route('like-new.show', $product->slug) }}"
+                       class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-gradient-to-r from-slate-900 to-blue-950 text-white hover:opacity-95 transition-opacity">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-mobile-screen-button text-blue-300"></i>
+                            </span>
+                            <div class="min-w-0">
+                                <p class="text-xs font-extrabold">Tiết kiệm hơn với bản Like New (QC 8/8)</p>
+                                <p class="text-[11px] text-slate-300 truncate">
+                                    Đang có <strong>{{ $likeNewUnitsCount }} máy</strong> chọn từng IMEI — giá chỉ từ <strong class="text-emerald-300">{{ number_format((float) $likeNewMinPrice, 0, ',', '.') }} ₫</strong>
+                                </p>
+                            </div>
+                        </div>
+                        <span class="shrink-0 px-3 py-1.5 rounded-xl bg-white text-slate-900 text-[11px] font-extrabold">
+                            Xem máy cũ &rarr;
+                        </span>
+                    </a>
+                @endif
                 @php
                     $displaySalePrice = (float) ($initialVariant?->sale_price ?? $initialVariant?->price ?? $product->sale_price ?? $product->base_price);
                     $displayBasePrice = (float) ($initialVariant?->price ?? $product->base_price);

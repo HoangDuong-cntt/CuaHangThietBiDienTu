@@ -62,7 +62,15 @@ class CheckoutController extends Controller
         $fallbackOrigin = $this->shippingService->originAddress();
         $destProvince = (string) old('province', $selectedAddress?->province ?? $fallbackOrigin['province']);
 
-        $preferredBranchId = old('branch_id') ? (int) old('branch_id') : null;
+        $preferredBranchId = old('branch_id', $request->query('branch_id')) ? (int) old('branch_id', $request->query('branch_id')) : null;
+        $firstUsedUnitBranchId = $items->pluck('used_unit')->filter()->first()?->branch_id;
+        if ($preferredBranchId === null && $firstUsedUnitBranchId !== null) {
+            $preferredBranchId = (int) $firstUsedUnitBranchId;
+        }
+        $selectedFulfillmentType = old('fulfillment_type', $request->query('fulfillment', 'delivery')) === 'store_pickup'
+            ? 'store_pickup'
+            : 'delivery';
+        $hasLikeNewItems = $items->contains(fn (array $row): bool => $row['used_unit'] !== null);
         $selectedBranch = $this->shippingService->resolveBestBranch(
             $destProvince,
             $items,
@@ -144,7 +152,9 @@ class CheckoutController extends Controller
             'branchOptions' => $branchOptions,
             'shippingMethods' => $shippingQuotes,
             'selectedShippingMethod' => $selectedShippingMethod,
-            'shippingFee' => $shippingQuotes[$selectedShippingMethod]['fee'],
+            'selectedFulfillmentType' => $selectedFulfillmentType,
+            'hasLikeNewItems' => $hasLikeNewItems,
+            'shippingFee' => $selectedFulfillmentType === 'store_pickup' ? 0 : $shippingQuotes[$selectedShippingMethod]['fee'],
             'addresses' => $addresses,
             'vnpayEnabled' => $this->vnpayService->isConfigured(),
             'vnpayMode' => config('services.vnpay.mode'),
@@ -245,18 +255,22 @@ class CheckoutController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $isStorePickup = $request->input('fulfillment_type') === 'store_pickup';
+
         $validated = $request->validate([
+            'fulfillment_type' => ['sometimes', 'in:delivery,store_pickup'],
+            'pickup_branch_id' => [$isStorePickup ? 'required' : 'nullable', 'integer', 'exists:branches,id'],
             'address_id' => ['nullable', 'integer', 'exists:user_addresses,id'],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
-            'receiver_name' => ['required_without:address_id', 'nullable', 'string', 'max:255'],
-            'receiver_phone' => ['required_without:address_id', 'nullable', 'string', 'max:20'],
-            'province' => ['required_without:address_id', 'nullable', 'string', 'max:100'],
+            'receiver_name' => [$isStorePickup ? 'required' : 'required_without:address_id', 'nullable', 'string', 'max:255'],
+            'receiver_phone' => [$isStorePickup ? 'required' : 'required_without:address_id', 'nullable', 'string', 'max:20'],
+            'province' => [$isStorePickup ? 'nullable' : 'required_without:address_id', 'nullable', 'string', 'max:100'],
             'district' => ['nullable', 'string', 'max:100'],
-            'ward' => ['required_without:address_id', 'nullable', 'string', 'max:100'],
-            'street_address' => ['required_without:address_id', 'nullable', 'string', 'max:255'],
+            'ward' => [$isStorePickup ? 'nullable' : 'required_without:address_id', 'nullable', 'string', 'max:100'],
+            'street_address' => [$isStorePickup ? 'nullable' : 'required_without:address_id', 'nullable', 'string', 'max:255'],
             'note' => ['nullable', 'string', 'max:2000'],
-            'shipping_method' => ['required', 'string', Rule::in(array_keys(config('store.shipping_methods', [])))],
-            'payment_method' => ['required', Rule::in(['cod', 'vnpay', 'bank_transfer', 'momo'])],
+            'shipping_method' => [$isStorePickup ? 'nullable' : 'required', 'string', Rule::in(array_keys(config('store.shipping_methods', [])))],
+            'payment_method' => ['required', Rule::in(['cod', 'vnpay', 'bank_transfer', 'momo', 'installment_0'])],
             'points_to_use' => ['nullable', 'integer', 'min:0'],
         ], [
             'address_id.integer' => 'Địa chỉ nhận hàng đã chọn không hợp lệ.',
@@ -286,6 +300,8 @@ class CheckoutController extends Controller
             $validated['coupon_code'] = $couponCode;
         }
 
+        $validated['fulfillment_type'] = $isStorePickup ? 'store_pickup' : 'delivery';
+        $validated['shipping_method'] = $validated['shipping_method'] ?? 'standard';
         $validated['points_to_use'] = (int) ($validated['points_to_use'] ?? 0);
 
         if ($validated['payment_method'] === 'vnpay' && ! $this->vnpayService->isConfigured()) {
