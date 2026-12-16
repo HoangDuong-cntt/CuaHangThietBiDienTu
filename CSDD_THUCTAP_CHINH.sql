@@ -4269,12 +4269,17 @@ CREATE TABLE `service_requests` (
   `ticket_code` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
   `user_id` bigint unsigned DEFAULT NULL,
   `device_id` bigint unsigned DEFAULT NULL,
-  `service_appointment_slot_id` bigint unsigned NOT NULL,
+  `service_appointment_slot_id` bigint unsigned DEFAULT NULL,
   `branch_id` bigint unsigned DEFAULT NULL,
   `assigned_technician_id` bigint unsigned DEFAULT NULL,
   `service_type` varchar(24) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `issue_category` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `service_method` varchar(24) COLLATE utf8mb4_unicode_ci NOT NULL,
   `status` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pending_intake',
+  `warranty_approval_status` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `rejection_reason` text COLLATE utf8mb4_unicode_ci,
+  `reviewed_by` bigint unsigned DEFAULT NULL,
+  `reviewed_at` datetime DEFAULT NULL,
   `device_name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `serial_number` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `imei` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -4301,11 +4306,13 @@ CREATE TABLE `service_requests` (
   KEY `service_requests_user_id_status_index` (`user_id`,`status`),
   KEY `service_requests_service_appointment_slot_id_status_index` (`service_appointment_slot_id`,`status`),
   KEY `service_requests_branch_id_status_index` (`branch_id`,`status`),
+  KEY `service_requests_reviewed_by_foreign` (`reviewed_by`),
   CONSTRAINT `service_requests_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   CONSTRAINT `service_requests_device_id_foreign` FOREIGN KEY (`device_id`) REFERENCES `devices` (`id`) ON DELETE SET NULL,
   CONSTRAINT `service_requests_service_appointment_slot_id_foreign` FOREIGN KEY (`service_appointment_slot_id`) REFERENCES `service_appointment_slots` (`id`) ON DELETE RESTRICT,
   CONSTRAINT `service_requests_branch_id_foreign` FOREIGN KEY (`branch_id`) REFERENCES `branches` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `service_requests_assigned_technician_id_foreign` FOREIGN KEY (`assigned_technician_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+  CONSTRAINT `service_requests_assigned_technician_id_foreign` FOREIGN KEY (`assigned_technician_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `service_requests_reviewed_by_foreign` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `service_request_histories` (

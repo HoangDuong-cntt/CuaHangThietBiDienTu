@@ -9,7 +9,10 @@
             <p class="eyebrow">BẢO HÀNH</p>
             <h1>Thiết bị của tôi</h1>
         </div>
-        <a class="text-link" href="{{ route('orders.index') }}">Đơn hàng của tôi</a>
+        <div class="flex flex-wrap items-center gap-3">
+            <a class="text-link" href="{{ route('warranty-claims.index') }}">Phiếu bảo hành của tôi</a>
+            <a class="text-link" href="{{ route('orders.index') }}">Đơn hàng của tôi</a>
+        </div>
     </div>
 
     @if ($devices->isEmpty())
@@ -49,6 +52,9 @@
                     <p class="text-sm text-slate-600">Hết hạn: {{ $device->warranty_expires_at->format('d/m/Y') }}</p>
                     <div class="mt-auto flex flex-wrap gap-2 pt-2">
                         <a class="button button-secondary" href="{{ route('warranty.form', ['identifier' => $device->warranty_code]) }}">Tra cứu</a>
+                        @if ($isCovered)
+                            <a class="button button-primary" href="{{ route('warranty-claims.create', ['device_id' => $device->id]) }}">Gửi bảo hành</a>
+                        @endif
                     </div>
                 </article>
             @endforeach
