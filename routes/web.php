@@ -29,6 +29,7 @@ use App\Http\Controllers\Admin\StudentVerificationController as AdminStudentVeri
 use App\Http\Controllers\Admin\TradeInDeviceController as AdminTradeInDeviceController;
 use App\Http\Controllers\Admin\TradeInRequestController as AdminTradeInRequestController;
 use App\Http\Controllers\Admin\UsedDeviceUnitController as AdminUsedDeviceUnitController;
+use App\Http\Controllers\Admin\WarrantyClaimController as AdminWarrantyClaimController;
 use App\Http\Controllers\Admin\WarrantyPolicyController as AdminWarrantyPolicyController;
 use App\Http\Controllers\AiAssistantController;
 use App\Http\Controllers\Api\CouponApiController;
@@ -46,6 +47,7 @@ use App\Http\Controllers\Customer\DeviceController;
 use App\Http\Controllers\Customer\LoyaltyController;
 use App\Http\Controllers\Customer\NotificationController as CustomerNotificationController;
 use App\Http\Controllers\Customer\ProfileController;
+use App\Http\Controllers\Customer\WarrantyClaimController;
 use App\Http\Controllers\LikeNewController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\MarketingVideoTrackingController;
@@ -275,6 +277,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/orders/{orderCode}/payment-status', [OrderController::class, 'paymentStatus'])->name('orders.payment-status');
 
     Route::get('/my-devices', [DeviceController::class, 'index'])->name('devices.index');
+    Route::get('/warranty-claims', [WarrantyClaimController::class, 'index'])->name('warranty-claims.index');
+    Route::get('/warranty-claims/create', [WarrantyClaimController::class, 'create'])->name('warranty-claims.create');
+    Route::post('/warranty-claims', [WarrantyClaimController::class, 'store'])->name('warranty-claims.store');
+    Route::get('/warranty-claims/{serviceRequest:ticket_code}', [WarrantyClaimController::class, 'show'])->name('warranty-claims.show');
 
     Route::get('/orders/{orderCode}', [OrderController::class, 'show'])->name('orders.show');
     Route::post('/orders/{orderCode}/cancel', [OrderController::class, 'cancel'])
@@ -399,6 +405,11 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::patch('/devices/{device}/return', [DeviceManagementController::class, 'markReturned'])->name('devices.return');
         Route::post('/devices/{device}/replacement', [DeviceManagementController::class, 'replace'])->name('devices.replace');
         Route::post('/devices/{device}/service-histories', [DeviceManagementController::class, 'storeServiceHistory'])->name('devices.histories.store');
+
+        Route::get('/warranty-claims', [AdminWarrantyClaimController::class, 'index'])->name('warranty-claims.index');
+        Route::get('/warranty-claims/{serviceRequest}', [AdminWarrantyClaimController::class, 'show'])->name('warranty-claims.show');
+        Route::post('/warranty-claims/{serviceRequest}/approve', [AdminWarrantyClaimController::class, 'approve'])->name('warranty-claims.approve');
+        Route::post('/warranty-claims/{serviceRequest}/reject', [AdminWarrantyClaimController::class, 'reject'])->name('warranty-claims.reject');
     });
 
     // Bảo hành & Hậu mãi: Chính sách bảo hành sản phẩm
