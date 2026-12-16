@@ -16,7 +16,7 @@
             aria-label="Chọn ngôn ngữ / Select language"
             class="{{ $buttonClass }}">
         <i class="fa-solid fa-globe text-blue-600 text-xs"></i>
-        <span class="tracking-tight">{{ $currentLocale === 'en' ? 'EN · English' : 'VI · Tiếng Việt' }}</span>
+        <span class="tracking-tight">{{ $currentLocale === 'en' ? 'EN' : 'VI' }}<span class="hidden sm:inline">{{ $currentLocale === 'en' ? ' · English' : ' · Tiếng Việt' }}</span></span>
         <i class="fa-solid fa-chevron-down text-[9px] text-slate-400 transition-transform duration-200" :class="open ? 'rotate-180 text-blue-600' : ''"></i>
     </button>
 

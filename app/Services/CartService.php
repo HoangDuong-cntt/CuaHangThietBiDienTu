@@ -50,9 +50,13 @@ class CartService
         $lineTotals = [];
 
         foreach ($items as $item) {
-            $unitPrice = (string) ($item['unit_price'] ?? $item['variant']->currentPrice());
-            $warrantyPrice = (string) ($item['warranty_package']?->price ?? '0.00');
-            $lineMinor = ($this->toMinorUnits($unitPrice) + $this->toMinorUnits($warrantyPrice)) * (int) $item['quantity'];
+            if (isset($item['lineTotal'])) {
+                $lineMinor = $this->toMinorUnits(number_format((float) $item['lineTotal'], 2, '.', ''));
+            } else {
+                $unitPrice = (string) ($item['unit_price'] ?? $item['variant']->currentPrice());
+                $warrantyPrice = (string) ($item['warranty_package']?->price ?? '0.00');
+                $lineMinor = ($this->toMinorUnits($unitPrice) + $this->toMinorUnits($warrantyPrice)) * (int) $item['quantity'];
+            }
             $subtotalMinorUnits += $lineMinor;
 
             if ($item['used_unit'] === null) {
@@ -82,18 +86,23 @@ class CartService
     {
         if ($request->user() !== null) {
             $cart = $this->userCart($request, $request->user());
-
-            return $cart->items()
+            $items = $cart->items()
                 ->with(['variant.product', 'usedUnit.branch', 'usedUnit.images', 'warrantyPackage'])
                 ->orderBy('id')
-                ->get()
-                ->map(function (CartItem $item): array {
-                    $unitPrice = $item->usedUnit !== null
-                        ? number_format((float) $item->usedUnit->selling_price, 2, '.', '')
-                        : $item->variant->currentPrice();
-                    $warrantyPrice = $item->warrantyPackage !== null
-                        ? number_format((float) $item->warrantyPackage->price, 2, '.', '')
-                        : '0.00';
+                ->get();
+
+            $campaignPricing = app(CampaignPricingService::class);
+            $campaignMap = $campaignPricing->preloadActiveForProductIds(
+                $items->filter(static fn (CartItem $i): bool => $i->usedUnit === null)->pluck('variant.product_id')
+            );
+
+            return $items->map(function (CartItem $item) use ($campaignPricing, $campaignMap): array {
+                $warrantyPrice = $item->warrantyPackage !== null
+                    ? number_format((float) $item->warrantyPackage->price, 2, '.', '')
+                    : '0.00';
+
+                if ($item->usedUnit !== null) {
+                    $unitPrice = number_format((float) $item->usedUnit->selling_price, 2, '.', '');
 
                     return [
                         'cart_item_id' => $item->id,
@@ -103,8 +112,33 @@ class CartService
                         'unit_price' => $unitPrice,
                         'quantity' => $item->quantity,
                         'lineTotal' => $this->lineTotalWithWarranty($unitPrice, $warrantyPrice, $item->quantity),
+                        'is_campaign_price' => false,
+                        'campaign_name' => null,
+                        'campaign_quantity' => 0,
                     ];
-                });
+                }
+
+                $campaignItem = $campaignMap[(int) $item->variant->product_id] ?? null;
+                $remainingSlots = $campaignItem?->remainingSlots();
+                $eligibleCampaignQty = $campaignItem !== null
+                    ? ($remainingSlots === null ? (int) $item->quantity : min((int) $item->quantity, $remainingSlots))
+                    : 0;
+                $line = $campaignPricing->calculateLineForQuantity($item->variant, (int) $item->quantity, $campaignItem, $eligibleCampaignQty);
+                $unitPrice = $line['effective_unit_price'];
+
+                return [
+                    'cart_item_id' => $item->id,
+                    'variant' => $item->variant,
+                    'used_unit' => null,
+                    'warranty_package' => $item->warrantyPackage,
+                    'unit_price' => $unitPrice,
+                    'quantity' => $item->quantity,
+                    'lineTotal' => round(((float) $line['line_total']) + (((float) $warrantyPrice) * $item->quantity), 2),
+                    'is_campaign_price' => $line['campaign_quantity'] > 0,
+                    'campaign_name' => $line['campaign_quantity'] > 0 ? $campaignItem?->campaign?->name : null,
+                    'campaign_quantity' => $line['campaign_quantity'],
+                ];
+            });
         }
 
         $rows = collect();
@@ -117,6 +151,9 @@ class CartService
                 ->get()
                 ->keyBy('id');
 
+            $campaignPricing = app(CampaignPricingService::class);
+            $campaignMap = $campaignPricing->preloadActiveForProductIds($variants->pluck('product_id'));
+
             foreach ($sessionItems as $variantId => $quantity) {
                 $variant = $variants->get((int) $variantId);
                 if ($variant === null) {
@@ -124,7 +161,13 @@ class CartService
                 }
 
                 $qty = (int) $quantity;
-                $unitPrice = $variant->currentPrice();
+                $campaignItem = $campaignMap[(int) $variant->product_id] ?? null;
+                $remainingSlots = $campaignItem?->remainingSlots();
+                $eligibleCampaignQty = $campaignItem !== null
+                    ? ($remainingSlots === null ? $qty : min($qty, $remainingSlots))
+                    : 0;
+                $line = $campaignPricing->calculateLineForQuantity($variant, $qty, $campaignItem, $eligibleCampaignQty);
+                $unitPrice = $line['effective_unit_price'];
 
                 $rows->push([
                     'cart_item_id' => null,
@@ -133,7 +176,10 @@ class CartService
                     'warranty_package' => null,
                     'unit_price' => $unitPrice,
                     'quantity' => $qty,
-                    'lineTotal' => $this->lineTotalWithWarranty($unitPrice, '0.00', $qty),
+                    'lineTotal' => round((float) $line['line_total'], 2),
+                    'is_campaign_price' => $line['campaign_quantity'] > 0,
+                    'campaign_name' => $line['campaign_quantity'] > 0 ? $campaignItem?->campaign?->name : null,
+                    'campaign_quantity' => $line['campaign_quantity'],
                 ]);
             }
         }

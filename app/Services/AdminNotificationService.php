@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\Order;
 use App\Models\ProductVariant;
 use App\Models\Review;
+use App\Models\StudentVerification;
+use App\Models\TradeInRequest;
 use App\Models\User;
 use App\Notifications\AdminOperationalNotification;
 
@@ -146,6 +148,102 @@ class AdminNotificationService
             ->get()
             ->filter(fn (User $user): bool => $user->hasPermission('view_inventory'))
             ->each(fn (User $user) => $this->notifyIfAbsent($user, $notification, $variant, $onlyIfUnread));
+    }
+
+    public function tradeInRequestCreated(TradeInRequest $tradeInRequest): void
+    {
+        $deviceLabel = $tradeInRequest->deviceDisplayName();
+
+        $this->notifyUsersWithPermission(
+            'manage_trade_in',
+            new AdminOperationalNotification(
+                category: 'trade_in',
+                event: 'trade_in_created',
+                title: 'Có phiếu Thu cũ đổi mới mới',
+                message: sprintf(
+                    'Phiếu %s (%s) từ %s — ước tính %s đ.',
+                    $tradeInRequest->request_code,
+                    $deviceLabel,
+                    $tradeInRequest->customer_name,
+                    number_format((float) $tradeInRequest->estimated_total, 0, ',', '.'),
+                ),
+                severity: 'high',
+                url: route('admin.trade-in.requests.show', $tradeInRequest),
+                details: [
+                    'trade_in_request_id' => $tradeInRequest->id,
+                    'request_code' => $tradeInRequest->request_code,
+                ],
+            ),
+        );
+    }
+
+    public function tradeInCustomerResponded(TradeInRequest $tradeInRequest, string $action): void
+    {
+        [$title, $message, $severity] = match ($action) {
+            'accept_quote' => [
+                'Khách đã ĐỒNG Ý giá chốt Thu cũ',
+                sprintf('Phiếu %s (%s) đã được khách chấp nhận mức giá chốt. Có thể hoàn tất quy đổi.', $tradeInRequest->request_code, $tradeInRequest->customer_name),
+                'success',
+            ],
+            'reject_quote' => [
+                'Khách từ chối giá chốt Thu cũ',
+                sprintf('Phiếu %s (%s) đã bị khách từ chối mức giá chốt.', $tradeInRequest->request_code, $tradeInRequest->customer_name),
+                'warning',
+            ],
+            'cancel' => [
+                'Khách đã hủy phiếu Thu cũ',
+                sprintf('Phiếu %s (%s) đã được khách hủy.', $tradeInRequest->request_code, $tradeInRequest->customer_name),
+                'info',
+            ],
+            default => [null, null, null],
+        };
+
+        if ($title === null || $message === null || $severity === null) {
+            return;
+        }
+
+        $this->notifyUsersWithPermission(
+            'manage_trade_in',
+            new AdminOperationalNotification(
+                category: 'trade_in',
+                event: 'trade_in_'.$action,
+                title: $title,
+                message: $message,
+                severity: $severity,
+                url: route('admin.trade-in.requests.show', $tradeInRequest),
+                details: [
+                    'trade_in_request_id' => $tradeInRequest->id,
+                    'request_code' => $tradeInRequest->request_code,
+                    'action' => $action,
+                ],
+            ),
+        );
+    }
+
+    public function studentVerificationSubmitted(StudentVerification $verification): void
+    {
+        $verification->loadMissing('user:id,name');
+        $studentName = $verification->user?->name ?? 'Khách hàng';
+
+        $this->notifyUsersWithPermission(
+            'manage_coupons',
+            new AdminOperationalNotification(
+                category: 'student_verification',
+                event: 'student_id_submitted',
+                title: 'Hồ sơ xác minh HSSV mới cần duyệt',
+                message: sprintf(
+                    '%s vừa gửi thẻ HSSV (%s — MSSV: %s).',
+                    $studentName,
+                    $verification->school_name,
+                    $verification->student_code,
+                ),
+                severity: 'high',
+                url: route('admin.student-verifications.index'),
+                details: [
+                    'student_verification_id' => $verification->id,
+                ],
+            ),
+        );
     }
 
     private function notifyIfAbsent(User $user, AdminOperationalNotification $notification, ProductVariant $variant, bool $onlyIfUnread): void

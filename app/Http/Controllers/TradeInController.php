@@ -10,6 +10,7 @@ use App\Models\Product;
 use App\Models\TradeInDevice;
 use App\Models\TradeInRequest;
 use App\Services\TradeInPricingService;
+use App\Services\TradeInSettings;
 use App\Services\TradeInWorkflowService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -22,7 +23,8 @@ class TradeInController extends Controller
 {
     public function __construct(
         protected TradeInPricingService $pricingService,
-        protected TradeInWorkflowService $workflowService
+        protected TradeInWorkflowService $workflowService,
+        protected TradeInSettings $tradeInSettings
     ) {}
 
     /**
@@ -125,7 +127,7 @@ class TradeInController extends Controller
             'category_id' => $d->category_id,
             'category_name' => $d->category?->name ?? 'Khác',
             'brand_name' => $d->brand?->name ?? 'Khác',
-            'profile' => $this->pricingService->resolveProfile($d->category?->slug),
+            'profile' => $this->pricingService->resolveProfile($d->category?->slug, $d->category_id ? (int) $d->category_id : null),
             'model_name' => $d->model_name,
             'storage_variant' => $d->storage_variant ?? '',
             'label' => $d->displayLabel(),
@@ -143,7 +145,7 @@ class TradeInController extends Controller
             'preselectedProduct' => $preselectedProduct,
             'customerDevices' => $customerDevices,
             'conditionProfiles' => $this->pricingService->conditionProfiles(),
-            'appointmentSlots' => TradeInRequest::APPOINTMENT_SLOTS,
+            'appointmentSlots' => $this->tradeInSettings->appointmentSlots(),
             'lookupCode' => $lookupCode,
             'lookupPhone' => $lookupPhone,
             'lookupResult' => $lookupResult,

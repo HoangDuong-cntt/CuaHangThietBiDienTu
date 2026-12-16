@@ -54,6 +54,7 @@ DROP TABLE IF EXISTS `specifications`;
 DROP TABLE IF EXISTS `specification_groups`;
 DROP TABLE IF EXISTS `brands`;
 DROP TABLE IF EXISTS `categories`;
+DROP TABLE IF EXISTS `social_accounts`;
 DROP TABLE IF EXISTS `user_addresses`;
 DROP TABLE IF EXISTS `password_reset_tokens`;
 DROP TABLE IF EXISTS `users`;
@@ -86,6 +87,21 @@ CREATE TABLE `password_reset_tokens` (
   `token` VARCHAR(255) NOT NULL,
   `created_at` TIMESTAMP NULL DEFAULT NULL,
   PRIMARY KEY (`email`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `social_accounts` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` BIGINT UNSIGNED NOT NULL,
+  `provider` VARCHAR(32) NOT NULL,
+  `provider_id` VARCHAR(191) NOT NULL,
+  `provider_email` VARCHAR(255) NULL DEFAULT NULL,
+  `avatar` VARCHAR(500) NULL DEFAULT NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `social_accounts_provider_provider_id_unique` (`provider`, `provider_id`),
+  UNIQUE KEY `social_accounts_user_id_provider_unique` (`user_id`, `provider`),
+  CONSTRAINT `fk_social_accounts_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `user_addresses` (
@@ -335,6 +351,8 @@ CREATE TABLE `marketing_campaigns` (
   `badge_text` VARCHAR(60) NULL DEFAULT NULL,
   `subtitle` VARCHAR(255) NULL DEFAULT NULL,
   `theme_color` VARCHAR(32) NOT NULL DEFAULT 'rose',
+  `default_discount_type` VARCHAR(20) NULL DEFAULT NULL,
+  `default_discount_value` DECIMAL(12,2) NULL DEFAULT NULL,
   `banner_image_url` VARCHAR(2048) NULL DEFAULT NULL,
   `link_url` VARCHAR(2048) NULL DEFAULT NULL,
   `starts_at` TIMESTAMP NULL DEFAULT NULL,
@@ -353,6 +371,8 @@ CREATE TABLE `marketing_campaign_products` (
   `campaign_id` BIGINT UNSIGNED NOT NULL,
   `product_id` BIGINT UNSIGNED NOT NULL,
   `promo_badge` VARCHAR(60) NULL DEFAULT NULL,
+  `discount_type` VARCHAR(20) NULL DEFAULT NULL,
+  `discount_value` DECIMAL(12,2) NULL DEFAULT NULL,
   `stock_limit` INT UNSIGNED NULL DEFAULT NULL,
   `sold_count` INT UNSIGNED NOT NULL DEFAULT 0,
   `sort_order` INT NOT NULL DEFAULT 0,

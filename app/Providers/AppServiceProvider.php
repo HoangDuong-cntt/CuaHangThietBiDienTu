@@ -26,12 +26,15 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
+use SocialiteProviders\Discord\Provider as DiscordProvider;
+use SocialiteProviders\Manager\SocialiteWasCalled;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -65,6 +68,7 @@ class AppServiceProvider extends ServiceProvider
         Carbon::setLocale(config('app.locale', 'vi'));
         $this->configureVietnameseAuthEmails();
         $this->configureRateLimiting();
+        $this->configureSocialiteProviders();
 
         view()->composer(['layouts.client', 'client.home', 'client.shop.index', 'products.show', 'products.index'], function (View $view): void {
             $request = request();
@@ -242,6 +246,14 @@ class AppServiceProvider extends ServiceProvider
                     }
                 }
 
+                if ($user->hasPermission('manage_trade_in')) {
+                    $allowedCategories[] = 'trade_in';
+                }
+
+                if ($user->hasPermission('manage_coupons')) {
+                    $allowedCategories[] = 'student_verification';
+                }
+
                 if (Schema::hasTable('notifications') && ($allowedCategories !== [] || $user->hasPermission('view_inventory'))) {
                     $notifQuery = $user->notifications()
                         ->where(function ($query) use ($allowedCategories, $user): void {
@@ -273,6 +285,13 @@ class AppServiceProvider extends ServiceProvider
                 'sidebarLowStockCount' => $sidebarLowStockCount,
                 'sidebarPendingOrdersCount' => $sidebarPendingOrdersCount,
             ]);
+        });
+    }
+
+    private function configureSocialiteProviders(): void
+    {
+        Event::listen(function (SocialiteWasCalled $event): void {
+            $event->extendSocialite('discord', DiscordProvider::class);
         });
     }
 

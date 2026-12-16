@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Coupon;
 use App\Models\Product;
 use App\Models\StudentVerification;
+use App\Services\AdminNotificationService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -321,7 +322,7 @@ class StudentDealsController extends Controller
 
         $storedPath = $request->file('card_image')->store('student-verifications', 'public');
 
-        StudentVerification::create([
+        $verification = StudentVerification::create([
             'user_id' => $user->id,
             'verification_method' => StudentVerification::METHOD_ID_CARD,
             'status' => StudentVerification::STATUS_PENDING,
@@ -332,6 +333,8 @@ class StudentDealsController extends Controller
                 ? trim((string) $validated['note'])
                 : null,
         ]);
+
+        app(AdminNotificationService::class)->studentVerificationSubmitted($verification);
 
         return redirect()->to(route('student-deals.index').'#edu-verify')
             ->with('success', 'Đã gửi hồ sơ xác minh thẻ HSSV thành công! Quản trị viên sẽ kiểm tra và duyệt sớm nhất (thông báo sẽ gửi vào chuông của bạn).');

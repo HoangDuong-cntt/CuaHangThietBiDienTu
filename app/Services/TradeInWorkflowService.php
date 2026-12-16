@@ -95,7 +95,7 @@ class TradeInWorkflowService
             }
         }
 
-        return DB::transaction(function () use (
+        $created = DB::transaction(function () use (
             $data,
             $user,
             $customerDevice,
@@ -151,6 +151,10 @@ class TradeInWorkflowService
 
             return $request;
         });
+
+        app(AdminNotificationService::class)->tradeInRequestCreated($created);
+
+        return $created;
     }
 
     /**
@@ -272,7 +276,7 @@ class TradeInWorkflowService
      */
     public function respondByCustomer(TradeInRequest $tradeInRequest, User $customer, string $action): TradeInRequest
     {
-        return DB::transaction(function () use ($tradeInRequest, $customer, $action): TradeInRequest {
+        $updated = DB::transaction(function () use ($tradeInRequest, $customer, $action): TradeInRequest {
             $oldStatus = $tradeInRequest->status;
 
             if ($action === 'cancel') {
@@ -331,6 +335,10 @@ class TradeInWorkflowService
 
             throw new InvalidArgumentException('Thao tác không hợp lệ.');
         });
+
+        app(AdminNotificationService::class)->tradeInCustomerResponded($updated, $action);
+
+        return $updated;
     }
 
     protected function issueSingleUseCoupon(float $discountValue): Coupon
