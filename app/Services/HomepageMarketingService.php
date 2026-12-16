@@ -246,11 +246,10 @@ class HomepageMarketingService
     public function formatCampaignProduct(MarketingCampaignProduct $item): array
     {
         $product = $item->product;
-        $basePrice = (float) $product->base_price;
-        $currentPrice = (float) $product->current_price;
-        $discountPercent = ($basePrice > 0 && $currentPrice < $basePrice)
-            ? (int) round((($basePrice - $currentPrice) / $basePrice) * 100)
-            : 0;
+        $pricing = app(CampaignPricingService::class)->resolveForProduct($product, $item, false);
+        $basePrice = $pricing['original_price'];
+        $currentPrice = $pricing['final_price'];
+        $discountPercent = $pricing['discount_percent'];
 
         $defaultVariant = $product->variants->firstWhere('is_active', true) ?? $product->variants->first();
         $firstImage = $product->images->first()?->image_url ?? '/images/placeholder.svg';
@@ -265,7 +264,8 @@ class HomepageMarketingService
             'category_name' => $product->category?->name,
             'price_formatted' => number_format($currentPrice, 0, ',', '.').' đ',
             'base_price_formatted' => number_format($basePrice, 0, ',', '.').' đ',
-            'is_on_sale' => $product->is_on_sale,
+            'is_on_sale' => $currentPrice < $basePrice,
+            'has_campaign_deal' => $pricing['has_campaign_deal'],
             'discount_percent' => $discountPercent,
             'promo_badge' => $item->promo_badge ?: ($discountPercent > 0 ? "-{$discountPercent}%" : 'HOT DEAL'),
             'stock_limit' => $item->stock_limit,

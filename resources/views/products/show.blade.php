@@ -236,6 +236,24 @@
                         </span>
                     </a>
                 @endif
+                @if(!empty($activeCampaignDeal))
+                    <div class="rounded-2xl bg-gradient-to-r from-rose-600 to-orange-500 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-black uppercase tracking-wider shrink-0">
+                                <i class="fa-solid fa-fire mr-1"></i>{{ $activeCampaignDeal['promo_badge'] ?? 'HOT SALE' }}
+                            </span>
+                            <span class="text-xs font-bold truncate">{{ $activeCampaignDeal['campaign_name'] }}</span>
+                        </div>
+                        <div class="flex items-center gap-2 text-[11px] font-semibold">
+                            @if($activeCampaignDeal['remaining_slots'] !== null)
+                                <span class="px-2 py-0.5 rounded-full bg-black/20">Còn {{ $activeCampaignDeal['remaining_slots'] }} suất</span>
+                            @endif
+                            @if(!empty($activeCampaignDeal['expires_at']))
+                                <span class="px-2 py-0.5 rounded-full bg-black/20">Đến {{ \Illuminate\Support\Carbon::parse($activeCampaignDeal['expires_at'])->timezone(config('app.timezone'))->format('H:i d/m') }}</span>
+                            @endif
+                        </div>
+                    </div>
+                @endif
                 @php
                     $displaySalePrice = (float) ($initialVariant?->sale_price ?? $initialVariant?->price ?? $product->sale_price ?? $product->base_price);
                     $displayBasePrice = (float) ($initialVariant?->price ?? $product->base_price);

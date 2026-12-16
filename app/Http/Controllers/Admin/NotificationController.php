@@ -18,7 +18,7 @@ use Illuminate\View\View;
 
 class NotificationController extends Controller
 {
-    private const CATEGORIES = ['orders', 'payments', 'reviews', 'inventory'];
+    private const CATEGORIES = ['orders', 'payments', 'reviews', 'inventory', 'trade_in', 'student_verification'];
 
     public function index(Request $request): View
     {
@@ -108,6 +108,7 @@ class NotificationController extends Controller
                 return [
                     'id' => (string) $notification->id,
                     'type' => $notification->type === LowStockAlertNotification::class ? 'low_stock' : 'operational',
+                    'category' => (string) ($data['category'] ?? ($notification->type === LowStockAlertNotification::class ? 'inventory' : 'operational')),
                     'title' => (string) ($data['title'] ?? 'Thông báo quản trị'),
                     'message' => (string) ($data['message'] ?? ''),
                     'severity' => (string) ($data['severity'] ?? 'info'),
@@ -212,6 +213,14 @@ class NotificationController extends Controller
 
         if ($user->hasPermission('view_inventory')) {
             $categories[] = 'inventory';
+        }
+
+        if ($user->hasPermission('manage_trade_in')) {
+            $categories[] = 'trade_in';
+        }
+
+        if ($user->hasPermission('manage_coupons')) {
+            $categories[] = 'student_verification';
         }
 
         return $categories;

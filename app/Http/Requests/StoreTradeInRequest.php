@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\TradeInRequest;
+use App\Services\TradeInSettings;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
@@ -19,19 +20,23 @@ class StoreTradeInRequest extends FormRequest
      */
     public function rules(): array
     {
+        $settings = app(TradeInSettings::class);
+        $profileKeys = array_keys($settings->conditionProfiles());
+        $validOptions = $settings->validOptionKeysByQuestion();
+
         return [
             'trade_in_device_id' => ['nullable', 'integer', 'exists:trade_in_devices,id'],
             'custom_device_name' => ['nullable', 'string', 'max:180', 'required_without:trade_in_device_id'],
-            'device_profile' => ['nullable', Rule::in(['phone', 'laptop', 'tablet', 'accessory'])],
+            'device_profile' => ['nullable', Rule::in($profileKeys)],
             'customer_device_id' => Schema::hasTable('devices')
                 ? ['nullable', 'integer', 'exists:devices,id']
                 : ['nullable', 'integer'],
             'device_serial_imei' => ['nullable', 'string', 'max:80'],
             'condition' => ['required', 'array'],
-            'condition.power' => ['required', Rule::in(['perfect', 'minor_issue', 'non_working'])],
-            'condition.screen' => ['required', Rule::in(['perfect', 'light_scratch', 'burn_or_line', 'cracked'])],
-            'condition.body' => ['required', Rule::in(['perfect', 'light_wear', 'dented'])],
-            'condition.accessories' => ['required', Rule::in(['device_only', 'with_charger', 'full_box'])],
+            'condition.power' => ['required', Rule::in($validOptions['power'] ?? ['perfect'])],
+            'condition.screen' => ['required', Rule::in($validOptions['screen'] ?? ['perfect'])],
+            'condition.body' => ['required', Rule::in($validOptions['body'] ?? ['perfect'])],
+            'condition.accessories' => ['required', Rule::in($validOptions['accessories'] ?? ['device_only'])],
             'condition.no_lock' => ['required', 'accepted'],
             'trade_mode' => ['required', Rule::in([TradeInRequest::MODE_UPGRADE, TradeInRequest::MODE_SELL_ONLY])],
             'target_product_id' => ['nullable', 'integer', 'exists:products,id'],
@@ -41,7 +46,7 @@ class StoreTradeInRequest extends FormRequest
             'customer_email' => ['nullable', 'email', 'max:150'],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             'appointment_date' => ['nullable', 'date', 'after_or_equal:today'],
-            'appointment_slot' => ['nullable', 'string', Rule::in(array_keys(TradeInRequest::APPOINTMENT_SLOTS))],
+            'appointment_slot' => ['nullable', 'string', Rule::in(array_keys($settings->appointmentSlots()))],
             'customer_note' => ['nullable', 'string', 'max:1000'],
             'photos' => ['nullable', 'array', 'max:4'],
             'photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],

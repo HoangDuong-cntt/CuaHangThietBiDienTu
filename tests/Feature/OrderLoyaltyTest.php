@@ -102,4 +102,76 @@ class OrderLoyaltyTest extends TestCase
 
         $this->travelBack();
     }
+
+    public function test_confirming_order_awards_available_points_immediately_without_double_award_on_completion(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 4)->setTime(10, 0));
+        $user = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'admin']);
+        $order = Order::factory()->create([
+            'user_id' => $user->id,
+            'subtotal' => 5000000,
+            'discount_amount' => 0,
+            'loyalty_discount_amount' => 0,
+            'shipping_fee' => 0,
+            'total_amount' => 5000000,
+            'status' => 'pending',
+            'payment_method' => 'cod',
+            'payment_status' => 'unpaid',
+        ]);
+
+        $this->actingAs($admin)
+            ->patch(route('admin.orders.status.update', $order->order_code), ['status' => 'confirmed'])
+            ->assertRedirect(route('admin.orders.show', $order->order_code));
+
+        $this->assertSame(0, $user->loyaltyMembership()->value('pending_points'));
+        $this->assertSame(500, $user->loyaltyMembership()->value('available_points'));
+        $this->assertDatabaseHas('loyalty_point_transactions', [
+            'loyalty_membership_id' => $user->loyaltyMembership()->value('id'),
+            'order_id' => $order->id,
+            'type' => 'earn',
+            'bucket' => 'available',
+            'points' => 500,
+        ]);
+
+        // Transitioning through shipping -> delivered -> completed must not double-award points.
+        $this->actingAs($admin)
+            ->patch(route('admin.orders.status.update', $order->order_code), ['status' => 'shipping']);
+        $this->actingAs($admin)
+            ->patch(route('admin.orders.status.update', $order->order_code), ['status' => 'delivered']);
+        $this->actingAs($admin)
+            ->patch(route('admin.orders.status.update', $order->order_code), ['status' => 'completed']);
+
+        $this->assertSame(500, $user->loyaltyMembership()->value('available_points'));
+        $this->assertSame(1, $user->loyaltyMembership()->first()->transactions()->where('order_id', $order->id)->where('type', 'earn')->count());
+
+        $this->travelBack();
+    }
+
+    public function test_bulk_confirming_orders_awards_available_points_immediately(): void
+    {
+        $user = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'admin']);
+        $order = Order::factory()->create([
+            'user_id' => $user->id,
+            'subtotal' => 3000000,
+            'discount_amount' => 0,
+            'loyalty_discount_amount' => 0,
+            'shipping_fee' => 0,
+            'total_amount' => 3000000,
+            'status' => 'pending',
+            'payment_method' => 'cod',
+            'payment_status' => 'unpaid',
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.orders.bulk-confirm'), [
+                'order_ids' => [$order->id],
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('confirmed', $order->fresh()->status);
+        $this->assertSame(0, $user->loyaltyMembership()->value('pending_points'));
+        $this->assertSame(300, $user->loyaltyMembership()->value('available_points'));
+    }
 }

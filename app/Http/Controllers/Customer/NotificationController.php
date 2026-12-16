@@ -50,6 +50,7 @@ class NotificationController extends Controller
 
                 return [
                     'id' => (string) $notif->id,
+                    'category' => (string) ($data['type'] ?? 'general'),
                     'title' => (string) ($data['title'] ?? 'Thông báo hệ thống'),
                     'message' => (string) ($data['message'] ?? ''),
                     'url' => (string) ($data['url'] ?? route('notifications.index')),
