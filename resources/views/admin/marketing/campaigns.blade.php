@@ -88,6 +88,8 @@
                     'badge_text' => $campaign->badge_text,
                     'subtitle' => $campaign->subtitle,
                     'theme_color' => $campaign->theme_color ?: ($isBackToSchool ? 'blue' : 'rose'),
+                    'default_discount_type' => $campaign->default_discount_type ?? '',
+                    'default_discount_value' => $campaign->default_discount_value !== null ? (float) $campaign->default_discount_value : '',
                     'banner_image_url' => $campaign->banner_image_url,
                     'link_url' => $campaign->link_url,
                     'starts_at_local' => $campaign->starts_at?->timezone(config('app.timezone'))->format('Y-m-d\TH:i') ?? '',
@@ -102,9 +104,13 @@
                     'name' => $item->product?->name ?? 'Sản phẩm #'.$item->product_id,
                     'sku' => $item->product?->sku_master ?? '',
                     'image_url' => $item->product?->images->first()?->image_url ?? '/images/placeholder.svg',
+                    'base_price' => $item->product ? (float) $item->product->base_price : 0,
+                    'current_price' => $item->product ? (float) $item->product->current_price : 0,
                     'price_formatted' => $item->product ? number_format((float) $item->product->current_price, 0, ',', '.').' đ' : '',
                     'is_on_sale' => $item->product ? (bool) $item->product->is_on_sale : false,
                     'promo_badge' => $item->promo_badge ?? '',
+                    'discount_type' => $item->discount_type ?? '',
+                    'discount_value' => $item->discount_value !== null ? (float) $item->discount_value : '',
                     'stock_limit' => $item->stock_limit ?? '',
                     'sold_count' => $item->sold_count ?? 0,
                 ])->values()->all();
@@ -353,6 +359,25 @@
                     </div>
                 </div>
 
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3 rounded-xl bg-rose-50/60 border border-rose-200/70">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Mức giảm mặc định cả chiến dịch</label>
+                        <select name="default_discount_type" x-model="formData.default_discount_type"
+                                class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800">
+                            <option value="">Đặt riêng theo từng sản phẩm</option>
+                            <option value="percent">Giảm theo phần trăm (%)</option>
+                            <option value="fixed_amount">Giảm trực tiếp số tiền (VNĐ)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Giá trị giảm mặc định</label>
+                        <input type="number" step="any" min="0" name="default_discount_value" x-model="formData.default_discount_value"
+                               :disabled="!formData.default_discount_type"
+                               :placeholder="formData.default_discount_type === 'percent' ? 'Ví dụ: 15 (%)' : 'Ví dụ: 1000000 (VNĐ)'"
+                               class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-mono text-slate-800 disabled:bg-slate-100">
+                    </div>
+                </div>
+
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Mô tả ngắn (Subtitle)</label>
                     <input type="text" name="subtitle" x-model="formData.subtitle" maxlength="255"
@@ -559,20 +584,43 @@
                     </template>
 
                     <template x-for="(item, idx) in selectedProducts" :key="item.product_id">
-                        <div class="p-3 rounded-xl bg-white border border-slate-200 flex flex-col sm:flex-row sm:items-center gap-3">
+                        <div class="p-3 rounded-xl bg-white border border-slate-200 space-y-2.5">
                             <input type="hidden" :name="`items[${idx}][product_id]`" :value="item.product_id">
-                            <div class="flex items-center gap-3 flex-1 min-w-0">
-                                <img :src="item.image_url" class="w-11 h-11 rounded-lg object-cover border border-slate-200 shrink-0" onerror="this.src='/images/placeholder.svg'">
-                                <div class="min-w-0">
-                                    <div class="text-xs font-bold text-slate-900 truncate" x-text="item.name"></div>
-                                    <div class="flex items-center gap-2">
-                                        <span class="text-[11px] font-mono text-rose-600 font-semibold" x-text="item.price_formatted"></span>
-                                        <span x-show="item.is_on_sale === false" class="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-[9px] font-semibold text-amber-700">Chưa đặt giá sale</span>
+                            <div class="flex items-center justify-between gap-3">
+                                <div class="flex items-center gap-3 flex-1 min-w-0">
+                                    <img :src="item.image_url" class="w-11 h-11 rounded-lg object-cover border border-slate-200 shrink-0" onerror="this.src='/images/placeholder.svg'">
+                                    <div class="min-w-0">
+                                        <div class="text-xs font-bold text-slate-900 truncate" x-text="item.name"></div>
+                                        <div class="flex flex-wrap items-center gap-2 mt-0.5">
+                                            <span class="text-[11px] font-mono text-slate-500" x-text="'Gốc: ' + formatVnd(item.base_price || item.current_price)"></span>
+                                            <span class="text-[11px] font-mono text-rose-600 font-bold" x-text="'Hot Sale: ' + formatVnd(previewDealPrice(item))"></span>
+                                        </div>
                                     </div>
                                 </div>
+
+                                <button type="button" @click="removeProduct(item.product_id)"
+                                        class="p-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs cursor-pointer shrink-0">
+                                    <i class="fa-regular fa-trash-can"></i>
+                                </button>
                             </div>
 
-                            <div class="grid grid-cols-3 gap-2 sm:w-96 shrink-0">
+                            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                                <div>
+                                    <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Kiểu giảm giá</label>
+                                    <select :name="`items[${idx}][discount_type]`" x-model="item.discount_type"
+                                            class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px]">
+                                        <option value="">Theo chiến dịch</option>
+                                        <option value="percent">Giảm %</option>
+                                        <option value="fixed_amount">Giảm tiền (đ)</option>
+                                        <option value="fixed_price">Giá cố định (đ)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Giá trị giảm</label>
+                                    <input type="number" step="any" min="0" :name="`items[${idx}][discount_value]`" x-model="item.discount_value"
+                                           :placeholder="item.discount_type === 'percent' ? '15' : '1000000'"
+                                           class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-[11px] font-mono">
+                                </div>
                                 <div>
                                     <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Nhãn deal</label>
                                     <input type="text" :name="`items[${idx}][promo_badge]`" x-model="item.promo_badge" placeholder="GIÁ SỐC"
@@ -589,11 +637,6 @@
                                            class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-[11px] font-mono">
                                 </div>
                             </div>
-
-                            <button type="button" @click="removeProduct(item.product_id)"
-                                    class="p-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs cursor-pointer self-end sm:self-center">
-                                <i class="fa-regular fa-trash-can"></i>
-                            </button>
                         </div>
                     </template>
                 </div>
@@ -642,6 +685,8 @@ function campaignManager(config) {
             badge_text: 'HOT SALE',
             subtitle: '',
             theme_color: 'rose',
+            default_discount_type: '',
+            default_discount_value: '',
             banner_image_url: '',
             link_url: '/shop?sort=sale',
             starts_at: '',
@@ -779,6 +824,8 @@ function campaignManager(config) {
                 badge_text: 'HOT SALE',
                 subtitle: 'Số lượng có hạn • Săn deal chính hãng mỗi ngày',
                 theme_color: 'rose',
+                default_discount_type: 'percent',
+                default_discount_value: 15,
                 banner_image_url: '',
                 link_url: '/shop?sort=sale',
                 starts_at: '',
@@ -802,6 +849,8 @@ function campaignManager(config) {
                 badge_text: campaign.badge_text || '',
                 subtitle: campaign.subtitle || '',
                 theme_color: campaign.theme_color || 'rose',
+                default_discount_type: campaign.default_discount_type || '',
+                default_discount_value: campaign.default_discount_value ?? '',
                 banner_image_url: campaign.banner_image_url || '',
                 link_url: campaign.link_url || '',
                 starts_at: campaign.starts_at_local || '',
@@ -813,11 +862,41 @@ function campaignManager(config) {
             this.modalOpen = true;
         },
 
+        activeCampaignDefaultType: '',
+        activeCampaignDefaultValue: '',
+
         openProducts(campaign, items) {
             this.activeCampaignName = campaign.name;
+            this.activeCampaignDefaultType = campaign.default_discount_type || '';
+            this.activeCampaignDefaultValue = campaign.default_discount_value ?? '';
             this.syncProductsAction = '/admin/marketing/campaigns/' + campaign.id + '/products';
             this.selectedProducts = Array.isArray(items) ? items : [];
             this.productsModalOpen = true;
+        },
+
+        formatVnd(val) {
+            const num = Math.max(0, Math.round(Number(val) || 0));
+            return num.toLocaleString('vi-VN') + ' đ';
+        },
+
+        previewDealPrice(item) {
+            const base = Number(item.base_price) || Number(item.current_price) || 0;
+            const regular = Number(item.current_price) || base;
+            const type = item.discount_type || this.activeCampaignDefaultType;
+            const rawVal = item.discount_type ? item.discount_value : (item.discount_value !== '' ? item.discount_value : this.activeCampaignDefaultValue);
+            const val = Number(rawVal);
+            if (!type || !val || val <= 0 || base <= 0) {
+                return regular;
+            }
+            let calc = regular;
+            if (type === 'percent') {
+                calc = Math.max(0, Math.round(base * (1 - Math.min(99, val) / 100)));
+            } else if (type === 'fixed_amount') {
+                calc = Math.max(0, Math.round(base - val));
+            } else if (type === 'fixed_price' && val < base) {
+                calc = Math.max(0, Math.round(val));
+            }
+            return Math.min(calc, regular);
         },
 
         async searchCatalog() {
@@ -841,11 +920,15 @@ function campaignManager(config) {
                 name: prod.name,
                 sku: prod.sku || '',
                 image_url: prod.image_url,
+                base_price: Number(prod.base_price) || Number(prod.current_price) || 0,
+                current_price: Number(prod.current_price) || 0,
                 price_formatted: prod.price_formatted,
                 is_on_sale: Boolean(prod.is_on_sale),
                 promo_badge: 'HOT DEAL',
+                discount_type: '',
+                discount_value: '',
                 stock_limit: 20,
-                sold_count: 5,
+                sold_count: 0,
             });
         },
 

@@ -7,6 +7,7 @@ use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\TradeInDevice;
+use App\Services\TradeInSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,6 +15,8 @@ use Illuminate\View\View;
 
 class TradeInDeviceController extends Controller
 {
+    public function __construct(protected TradeInSettings $tradeInSettings) {}
+
     public function index(Request $request): View
     {
         $search = trim((string) $request->query('search', ''));
@@ -50,6 +53,7 @@ class TradeInDeviceController extends Controller
             'categories' => $categories,
             'brands' => $brands,
             'stats' => $stats,
+            'pricingRules' => $this->tradeInSettings->pricingRules(),
             'search' => $search,
             'categoryId' => $categoryId,
         ]);
@@ -130,6 +134,10 @@ class TradeInDeviceController extends Controller
         $created = 0;
         $skipped = 0;
 
+        $rules = $this->tradeInSettings->pricingRules();
+        $roundingStep = (int) $rules['rounding_step'];
+        $minDevicePrice = (float) $rules['min_device_price'];
+
         foreach ($products as $product) {
             $modelName = trim($product->name);
             $key = mb_strtolower($modelName).'|';
@@ -141,7 +149,7 @@ class TradeInDeviceController extends Controller
             }
 
             $baseRef = (float) ($product->sale_price ?? $product->base_price);
-            $maxTradeIn = max(50000.0, floor(($baseRef * $ratio) / 50000.0) * 50000.0);
+            $maxTradeIn = max($minDevicePrice, $this->tradeInSettings->roundAmount($baseRef * $ratio, $roundingStep));
 
             $nextOrder++;
             TradeInDevice::create([
@@ -163,6 +171,63 @@ class TradeInDeviceController extends Controller
 
         return redirect()->route('admin.trade-in.devices.index')
             ->with('success', "Đã đồng bộ từ Kho sản phẩm: thêm mới {$created} dòng máy (tỷ lệ {$validated['trade_in_percent']}%), bỏ qua {$skipped} dòng đã có.");
+    }
+
+    /**
+     * Điều chỉnh hàng loạt giá thu tối đa / trợ giá theo % hoặc số tiền cố định.
+     */
+    public function bulkAdjustPrices(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'category_id' => ['nullable', 'integer', 'exists:categories,id'],
+            'adjust_mode' => ['required', 'in:percent,fixed_amount'],
+            'adjust_value' => ['required', 'numeric', 'min:-90000000', 'max:90000000'],
+            'bonus_percent' => ['nullable', 'integer', 'min:0', 'max:50'],
+            'max_bonus_amount' => ['nullable', 'numeric', 'min:0', 'max:50000000'],
+        ]);
+
+        if ($validated['adjust_mode'] === 'percent' && ((float) $validated['adjust_value'] < -80 || (float) $validated['adjust_value'] > 200)) {
+            return redirect()->route('admin.trade-in.devices.index')
+                ->with('error', 'Tỷ lệ điều chỉnh hàng loạt theo % phải nằm trong khoảng từ -80% đến +200%.');
+        }
+
+        $query = TradeInDevice::query();
+        if (! empty($validated['category_id'])) {
+            $selectedCatId = (int) $validated['category_id'];
+            $childCatIds = Category::query()->where('parent_id', $selectedCatId)->pluck('id')->all();
+            $query->whereIn('category_id', array_merge([$selectedCatId], $childCatIds));
+        }
+
+        $rules = $this->tradeInSettings->pricingRules();
+        $roundingStep = (int) $rules['rounding_step'];
+        $minDevicePrice = (float) $rules['min_device_price'];
+        $adjustValue = (float) $validated['adjust_value'];
+        $updatedCount = 0;
+
+        $query->orderBy('id')->chunkById(200, function ($devices) use ($validated, $adjustValue, $roundingStep, $minDevicePrice, &$updatedCount): void {
+            foreach ($devices as $device) {
+                $current = (float) $device->max_trade_in_price;
+                $rawNew = $validated['adjust_mode'] === 'percent'
+                    ? $current * (1 + ($adjustValue / 100.0))
+                    : $current + $adjustValue;
+
+                $newPrice = max($minDevicePrice, min(500000000.0, $this->tradeInSettings->roundAmount($rawNew, $roundingStep)));
+                $updates = ['max_trade_in_price' => $newPrice];
+
+                if (isset($validated['bonus_percent']) && $validated['bonus_percent'] !== null && $validated['bonus_percent'] !== '') {
+                    $updates['bonus_percent'] = (int) $validated['bonus_percent'];
+                }
+                if (isset($validated['max_bonus_amount']) && $validated['max_bonus_amount'] !== null && $validated['max_bonus_amount'] !== '') {
+                    $updates['max_bonus_amount'] = (float) $validated['max_bonus_amount'];
+                }
+
+                $device->update($updates);
+                $updatedCount++;
+            }
+        });
+
+        return redirect()->route('admin.trade-in.devices.index')
+            ->with('success', "Đã điều chỉnh giá thu hàng loạt cho {$updatedCount} dòng máy thành công!");
     }
 
     /**

@@ -158,7 +158,7 @@
                 </div>
 
                 <!-- Navigation Links & Actions matching screenshot: Tư vấn | Tài khoản | Giỏ hàng -->
-                <nav class="order-2 flex items-center gap-1 shrink-0 sm:order-none sm:gap-3.5">
+                <nav class="order-2 flex w-full items-center justify-between gap-1 shrink-0 sm:order-none sm:w-auto sm:justify-end sm:gap-3.5">
                     <!-- Tư vấn Button -->
                     <button 
                         type="button" 
@@ -193,7 +193,7 @@
                             </button>
 
                             <div id="notif-dropdown"
-                                 class="hidden absolute right-0 top-full mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200/80 z-50 overflow-hidden">
+                                 class="hidden fixed inset-x-3 top-auto mt-2 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200/80 z-50 overflow-hidden">
                                 <div class="px-4 py-3 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
                                     <div class="flex items-center gap-2">
                                         <span class="text-sm font-extrabold text-slate-900">Thông báo</span>
@@ -291,7 +291,7 @@
                                 <span class="hidden sm:inline">Tài khoản</span>
                             </button>
 
-                            <div id="user-dropdown" class="hidden absolute right-0 top-full mt-2 w-52 bg-white rounded-2xl shadow-xl border border-slate-100 p-2 z-50 text-xs">
+                            <div id="user-dropdown" class="hidden absolute left-0 sm:left-auto sm:right-0 top-full mt-2 w-56 max-w-[calc(100vw-2rem)] bg-white rounded-2xl shadow-xl border border-slate-100 p-2 z-50 text-xs">
                                 <a href="{{ route('login') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-semibold transition-colors">
                                     <i class="fa-solid fa-arrow-right-to-bracket text-blue-600 w-4"></i>
                                     <span>Đăng nhập</span>
@@ -324,11 +324,11 @@
                                         {{ mb_substr(Auth::user()->name, 0, 1) }}
                                     </div>
                                 @endif
-                                <span class="max-w-[120px] truncate">{{ Auth::user()->name }}</span>
+                                <span class="hidden sm:inline max-w-[120px] truncate">{{ Auth::user()->name }}</span>
                                 <i class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i>
                             </button>
 
-                            <div id="user-dropdown" class="hidden absolute right-0 top-full mt-2 w-56 bg-white rounded-2xl shadow-xl border border-slate-100 p-2 z-50 text-xs">
+                            <div id="user-dropdown" class="hidden absolute left-0 sm:left-auto sm:right-0 top-full mt-2 w-60 max-w-[calc(100vw-2rem)] bg-white rounded-2xl shadow-xl border border-slate-100 p-2 z-50 text-xs">
                                 <div class="px-3 py-2 border-b border-slate-100 mb-1 flex items-center gap-2.5">
                                     @if(Auth::user()->avatar)
                                         <img src="{{ str_starts_with(Auth::user()->avatar, 'http') ? Auth::user()->avatar : asset('storage/' . Auth::user()->avatar) }}" alt="{{ Auth::user()->name }}" class="w-8 h-8 rounded-full object-cover shrink-0">
@@ -357,6 +357,14 @@
                                 <a href="{{ route('customer.trade-in.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
                                     <i class="fa-solid fa-arrows-rotate text-blue-600 w-4"></i>
                                     <span>Phiếu Thu cũ đổi mới</span>
+                                </a>
+                                <a href="{{ route('devices.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
+                                    <i class="fa-solid fa-laptop text-cyan-600 w-4"></i>
+                                    <span>Thiết bị của tôi</span>
+                                </a>
+                                <a href="{{ route('warranty-claims.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
+                                    <i class="fa-solid fa-file-shield text-emerald-600 w-4"></i>
+                                    <span>Phiếu bảo hành</span>
                                 </a>
                                 <a href="{{ route('warranty.form') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
                                     <i class="fa-solid fa-shield-halved text-amber-500 w-4"></i>
@@ -1257,15 +1265,96 @@
                 .catch(() => {});
         }
 
-        // Real-time đồng bộ Chuông thông báo Khách hàng mỗi 10 giây (khi đã đăng nhập & tab đang mở)
+        // Real-time đồng bộ Chuông & Toast thông báo Khách hàng mỗi 10 giây (khi đã đăng nhập & tab đang mở)
         @auth
         (function initCustomerNotifRealtime() {
             const listEl = document.getElementById('header-notif-list');
             if (!listEl) return;
+            const storageKey = 'customer_notif_seen_' + @js((string) auth()->id());
             let fetching = false;
+
+            let toastContainer = document.getElementById('customer-realtime-toast-container');
+            if (!toastContainer) {
+                toastContainer = document.createElement('div');
+                toastContainer.id = 'customer-realtime-toast-container';
+                toastContainer.setAttribute('aria-live', 'polite');
+                toastContainer.className = 'fixed bottom-24 left-4 right-4 sm:left-auto sm:right-5 sm:w-96 z-50 flex flex-col gap-2.5 pointer-events-none';
+                document.body.appendChild(toastContainer);
+            }
 
             function escHtml(v) {
                 return String(v ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m]));
+            }
+
+            function loadSeenIds() {
+                try {
+                    const raw = sessionStorage.getItem(storageKey);
+                    if (raw === null) return null;
+                    const parsed = JSON.parse(raw);
+                    return Array.isArray(parsed) ? new Set(parsed) : new Set();
+                } catch (_) {
+                    return new Set();
+                }
+            }
+
+            function saveSeenIds(seenSet) {
+                try {
+                    sessionStorage.setItem(storageKey, JSON.stringify(Array.from(seenSet).slice(-100)));
+                } catch (_) {
+                    // Bỏ qua nếu sessionStorage bị khóa
+                }
+            }
+
+            function customerToastMeta(item) {
+                const cat = item.category || '';
+                if (cat === 'order') return { ring: 'border-l-emerald-500', badge: 'bg-emerald-100 text-emerald-700', label: 'Đơn hàng' };
+                if (cat === 'trade_in') return { ring: 'border-l-blue-600', badge: 'bg-blue-100 text-blue-700', label: 'Thu cũ đổi mới' };
+                if (cat === 'student_verification') return { ring: 'border-l-indigo-600', badge: 'bg-indigo-100 text-indigo-700', label: 'Ưu đãi HSSV' };
+                return { ring: 'border-l-slate-700', badge: 'bg-slate-100 text-slate-700', label: 'Thông báo mới' };
+            }
+
+            function showCustomerNotifToast(item) {
+                while (toastContainer.children.length >= 3) {
+                    toastContainer.firstElementChild?.remove();
+                }
+
+                const meta = customerToastMeta(item);
+                const card = document.createElement('div');
+                card.className = `pointer-events-auto rounded-2xl bg-white border border-slate-200 border-l-4 ${meta.ring} shadow-2xl p-3.5 transition-all duration-300 opacity-0 translate-y-2`;
+                card.innerHTML = `
+                    <div class="flex items-start justify-between gap-2">
+                        <a href="${escHtml(item.url)}"
+                           data-notif-id="${escHtml(item.id)}"
+                           data-notif-unread="1"
+                           onclick="return handleHeaderNotifClick(event, this)"
+                           class="min-w-0 flex-1 group">
+                            <div class="flex items-center gap-1.5 mb-1">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${meta.badge}">${escHtml(meta.label)}</span>
+                                <span class="text-[10px] text-slate-400">${escHtml(item.time_ago || 'Vừa xong')}</span>
+                            </div>
+                            <p class="text-xs font-bold text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-1">${escHtml(item.title)}</p>
+                            <p class="text-[11px] text-slate-600 mt-0.5 line-clamp-2 leading-snug">${escHtml(item.message)}</p>
+                        </a>
+                        <button type="button" data-toast-close class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer shrink-0" aria-label="Đóng">
+                            <i class="fa-solid fa-xmark text-xs"></i>
+                        </button>
+                    </div>
+                `;
+
+                const dismiss = () => {
+                    card.classList.add('opacity-0', 'translate-y-2');
+                    setTimeout(() => card.remove(), 250);
+                };
+
+                let timer = setTimeout(dismiss, 7000);
+                card.addEventListener('mouseenter', () => clearTimeout(timer));
+                card.addEventListener('mouseleave', () => { timer = setTimeout(dismiss, 3500); });
+                card.querySelector('[data-toast-close]')?.addEventListener('click', dismiss);
+
+                toastContainer.appendChild(card);
+                requestAnimationFrame(() => {
+                    card.classList.remove('opacity-0', 'translate-y-2');
+                });
             }
 
             async function syncCustomerNotifs() {
@@ -1277,21 +1366,36 @@
                     const data = await res.json();
                     updateHeaderNotifBadge(Number(data.unread_count || 0));
 
-                    if (Array.isArray(data.items) && data.items.length > 0) {
-                        listEl.innerHTML = data.items.map(item => `
-                            <a href="${escHtml(item.url)}"
-                               data-notif-id="${escHtml(item.id)}"
-                               data-notif-unread="${item.is_unread ? '1' : '0'}"
-                               onclick="return handleHeaderNotifClick(event, this)"
-                               class="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 transition-colors ${item.is_unread ? 'bg-blue-50/50' : ''}">
-                                <span data-notif-dot class="mt-1.5 w-2 h-2 rounded-full bg-blue-600 shrink-0 ${item.is_unread ? '' : 'hidden'}"></span>
-                                <div class="min-w-0 flex-1">
-                                    <p class="text-xs font-bold text-slate-900 truncate">${escHtml(item.title)}</p>
-                                    <p class="text-[11px] text-slate-600 mt-0.5 line-clamp-2">${escHtml(item.message)}</p>
-                                    <span class="block text-[10px] text-slate-400 mt-1">${escHtml(item.time_ago)}</span>
-                                </div>
-                            </a>
-                        `).join('');
+                    if (Array.isArray(data.items)) {
+                        if (data.items.length > 0) {
+                            listEl.innerHTML = data.items.map(item => `
+                                <a href="${escHtml(item.url)}"
+                                   data-notif-id="${escHtml(item.id)}"
+                                   data-notif-unread="${item.is_unread ? '1' : '0'}"
+                                   onclick="return handleHeaderNotifClick(event, this)"
+                                   class="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 transition-colors ${item.is_unread ? 'bg-blue-50/50' : ''}">
+                                    <span data-notif-dot class="mt-1.5 w-2 h-2 rounded-full bg-blue-600 shrink-0 ${item.is_unread ? '' : 'hidden'}"></span>
+                                    <div class="min-w-0 flex-1">
+                                        <p class="text-xs font-bold text-slate-900 truncate">${escHtml(item.title)}</p>
+                                        <p class="text-[11px] text-slate-600 mt-0.5 line-clamp-2">${escHtml(item.message)}</p>
+                                        <span class="block text-[10px] text-slate-400 mt-1">${escHtml(item.time_ago)}</span>
+                                    </div>
+                                </a>
+                            `).join('');
+                        }
+
+                        let seen = loadSeenIds();
+                        if (seen === null) {
+                            seen = new Set(data.items.map(i => String(i.id)));
+                            saveSeenIds(seen);
+                        } else {
+                            const freshUnread = data.items.filter(i => i.is_unread && !seen.has(String(i.id)));
+                            if (freshUnread.length > 0) {
+                                freshUnread.slice(0, 3).reverse().forEach(showCustomerNotifToast);
+                            }
+                            data.items.forEach(i => seen.add(String(i.id)));
+                            saveSeenIds(seen);
+                        }
                     }
                 } catch (_) {
                     // Bỏ qua lỗi mạng tạm thời
@@ -1300,6 +1404,7 @@
                 }
             }
 
+            syncCustomerNotifs();
             setInterval(syncCustomerNotifs, 10000);
             document.addEventListener('visibilitychange', () => {
                 if (document.visibilityState === 'visible') syncCustomerNotifs();

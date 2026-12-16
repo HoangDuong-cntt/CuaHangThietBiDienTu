@@ -104,6 +104,10 @@ class MarketingCampaignController extends Controller
             'badge_text' => $validated['badge_text'] ?? null,
             'subtitle' => $validated['subtitle'] ?? null,
             'theme_color' => $validated['theme_color'],
+            'default_discount_type' => $validated['default_discount_type'] ?? null,
+            'default_discount_value' => isset($validated['default_discount_type']) && $validated['default_discount_type'] !== null && isset($validated['default_discount_value'])
+                ? (float) $validated['default_discount_value']
+                : null,
             'banner_image_url' => $bannerImageUrl,
             'link_url' => $validated['link_url'] ?? ($campaignType === MarketingCampaign::TYPE_BACK_TO_SCHOOL ? '/uu-dai-hssv' : null),
             'starts_at' => $startsAt,
@@ -155,6 +159,10 @@ class MarketingCampaignController extends Controller
             'badge_text' => $validated['badge_text'] ?? null,
             'subtitle' => $validated['subtitle'] ?? null,
             'theme_color' => $validated['theme_color'],
+            'default_discount_type' => $validated['default_discount_type'] ?? null,
+            'default_discount_value' => isset($validated['default_discount_type']) && $validated['default_discount_type'] !== null && isset($validated['default_discount_value'])
+                ? (float) $validated['default_discount_value']
+                : null,
             'banner_image_url' => $newImageUrl,
             'link_url' => $validated['link_url'] ?? null,
             'starts_at' => $startsAt,
@@ -322,6 +330,8 @@ class MarketingCampaignController extends Controller
                 'id' => $p->id,
                 'name' => $p->name,
                 'sku' => $p->sku_master,
+                'base_price' => (float) $p->base_price,
+                'current_price' => (float) $p->current_price,
                 'price_formatted' => number_format((float) $p->current_price, 0, ',', '.').' đ',
                 'is_on_sale' => $p->is_on_sale,
                 'image_url' => $p->images->first()?->image_url ?? '/images/placeholder.svg',
@@ -343,6 +353,8 @@ class MarketingCampaignController extends Controller
             'items' => ['nullable', 'array'],
             'items.*.product_id' => ['required', 'integer', 'distinct', 'exists:products,id'],
             'items.*.promo_badge' => ['nullable', 'string', 'max:60'],
+            'items.*.discount_type' => ['nullable', 'string', 'in:percent,fixed_amount,fixed_price'],
+            'items.*.discount_value' => ['nullable', 'numeric', 'min:0', 'max:500000000'],
             'items.*.stock_limit' => ['nullable', 'integer', 'min:1', 'max:99999'],
             'items.*.sold_count' => ['nullable', 'integer', 'min:0', 'max:99999'],
         ]);
@@ -363,12 +375,24 @@ class MarketingCampaignController extends Controller
                     $soldCount = min($soldCount, $stockLimit);
                 }
 
+                $discountType = isset($row['discount_type']) && trim((string) $row['discount_type']) !== ''
+                    ? trim((string) $row['discount_type'])
+                    : null;
+                $discountValue = $discountType !== null && isset($row['discount_value']) && $row['discount_value'] !== ''
+                    ? (float) $row['discount_value']
+                    : null;
+                if ($discountType === MarketingCampaign::DISCOUNT_PERCENT && $discountValue !== null) {
+                    $discountValue = min(99.0, max(0.0, $discountValue));
+                }
+
                 MarketingCampaignProduct::create([
                     'campaign_id' => $campaign->id,
                     'product_id' => (int) $row['product_id'],
                     'promo_badge' => isset($row['promo_badge']) && trim((string) $row['promo_badge']) !== ''
                         ? trim((string) $row['promo_badge'])
                         : null,
+                    'discount_type' => $discountValue !== null ? $discountType : null,
+                    'discount_value' => $discountValue,
                     'stock_limit' => $stockLimit,
                     'sold_count' => $soldCount,
                     'sort_order' => $index + 1,

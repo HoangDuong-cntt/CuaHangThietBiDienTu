@@ -54,6 +54,7 @@ DROP TABLE IF EXISTS `specifications`;
 DROP TABLE IF EXISTS `specification_groups`;
 DROP TABLE IF EXISTS `brands`;
 DROP TABLE IF EXISTS `categories`;
+DROP TABLE IF EXISTS `social_accounts`;
 DROP TABLE IF EXISTS `user_addresses`;
 DROP TABLE IF EXISTS `password_reset_tokens`;
 DROP TABLE IF EXISTS `users`;
@@ -86,6 +87,21 @@ CREATE TABLE `password_reset_tokens` (
   `token` VARCHAR(255) NOT NULL,
   `created_at` TIMESTAMP NULL DEFAULT NULL,
   PRIMARY KEY (`email`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `social_accounts` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` BIGINT UNSIGNED NOT NULL,
+  `provider` VARCHAR(32) NOT NULL,
+  `provider_id` VARCHAR(191) NOT NULL,
+  `provider_email` VARCHAR(255) NULL DEFAULT NULL,
+  `avatar` VARCHAR(500) NULL DEFAULT NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `social_accounts_provider_provider_id_unique` (`provider`, `provider_id`),
+  UNIQUE KEY `social_accounts_user_id_provider_unique` (`user_id`, `provider`),
+  CONSTRAINT `fk_social_accounts_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `user_addresses` (
@@ -340,6 +356,8 @@ CREATE TABLE `marketing_campaigns` (
   `badge_text` VARCHAR(60) NULL DEFAULT NULL,
   `subtitle` VARCHAR(255) NULL DEFAULT NULL,
   `theme_color` VARCHAR(32) NOT NULL DEFAULT 'rose',
+  `default_discount_type` VARCHAR(20) NULL DEFAULT NULL,
+  `default_discount_value` DECIMAL(12,2) NULL DEFAULT NULL,
   `banner_image_url` VARCHAR(2048) NULL DEFAULT NULL,
   `link_url` VARCHAR(2048) NULL DEFAULT NULL,
   `starts_at` TIMESTAMP NULL DEFAULT NULL,
@@ -362,6 +380,8 @@ CREATE TABLE `marketing_campaign_products` (
   `campaign_id` BIGINT UNSIGNED NOT NULL,
   `product_id` BIGINT UNSIGNED NOT NULL,
   `promo_badge` VARCHAR(60) NULL DEFAULT NULL,
+  `discount_type` VARCHAR(20) NULL DEFAULT NULL,
+  `discount_value` DECIMAL(12,2) NULL DEFAULT NULL,
   `stock_limit` INT UNSIGNED NULL DEFAULT NULL,
   `sold_count` INT UNSIGNED NOT NULL DEFAULT 0,
   `sort_order` INT NOT NULL DEFAULT 0,
@@ -4279,12 +4299,17 @@ CREATE TABLE `service_requests` (
   `ticket_code` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
   `user_id` bigint unsigned DEFAULT NULL,
   `device_id` bigint unsigned DEFAULT NULL,
-  `service_appointment_slot_id` bigint unsigned NOT NULL,
+  `service_appointment_slot_id` bigint unsigned DEFAULT NULL,
   `branch_id` bigint unsigned DEFAULT NULL,
   `assigned_technician_id` bigint unsigned DEFAULT NULL,
   `service_type` varchar(24) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `issue_category` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `service_method` varchar(24) COLLATE utf8mb4_unicode_ci NOT NULL,
   `status` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pending_intake',
+  `warranty_approval_status` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `rejection_reason` text COLLATE utf8mb4_unicode_ci,
+  `reviewed_by` bigint unsigned DEFAULT NULL,
+  `reviewed_at` datetime DEFAULT NULL,
   `device_name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `serial_number` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `imei` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -4311,11 +4336,13 @@ CREATE TABLE `service_requests` (
   KEY `service_requests_user_id_status_index` (`user_id`,`status`),
   KEY `service_requests_service_appointment_slot_id_status_index` (`service_appointment_slot_id`,`status`),
   KEY `service_requests_branch_id_status_index` (`branch_id`,`status`),
+  KEY `service_requests_reviewed_by_foreign` (`reviewed_by`),
   CONSTRAINT `service_requests_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   CONSTRAINT `service_requests_device_id_foreign` FOREIGN KEY (`device_id`) REFERENCES `devices` (`id`) ON DELETE SET NULL,
   CONSTRAINT `service_requests_service_appointment_slot_id_foreign` FOREIGN KEY (`service_appointment_slot_id`) REFERENCES `service_appointment_slots` (`id`) ON DELETE RESTRICT,
   CONSTRAINT `service_requests_branch_id_foreign` FOREIGN KEY (`branch_id`) REFERENCES `branches` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `service_requests_assigned_technician_id_foreign` FOREIGN KEY (`assigned_technician_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+  CONSTRAINT `service_requests_assigned_technician_id_foreign` FOREIGN KEY (`assigned_technician_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `service_requests_reviewed_by_foreign` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `service_request_histories` (

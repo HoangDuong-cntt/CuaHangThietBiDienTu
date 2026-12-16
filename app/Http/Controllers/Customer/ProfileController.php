@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Customer;
 
+use App\Enums\SocialProvider;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Customer\UpdatePasswordRequest;
 use App\Http\Requests\Customer\UpdateProfileRequest;
@@ -20,10 +21,15 @@ class ProfileController extends Controller
     {
         $user = Auth::user();
         $addresses = $user->addresses()->orderBy('is_default', 'desc')->latest()->get();
+        $linkedSocialAccounts = $user->socialAccounts()
+            ->get()
+            ->keyBy(static fn ($account): string => $account->provider->value);
 
         return view('customer.profile', [
             'user' => $user,
             'addresses' => $addresses,
+            'socialProviders' => SocialProvider::cases(),
+            'linkedSocialAccounts' => $linkedSocialAccounts,
             'title' => 'Hồ sơ cá nhân & Sổ địa chỉ',
         ]);
     }
