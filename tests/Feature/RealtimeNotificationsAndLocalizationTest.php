@@ -8,9 +8,13 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Role;
+use App\Models\StudentVerification;
+use App\Models\TradeInDevice;
 use App\Models\User;
 use App\Notifications\AdminOperationalNotification;
 use App\Notifications\LowStockAlertNotification;
+use App\Services\AdminNotificationService;
+use App\Services\TradeInWorkflowService;
 use App\Support\RbacMatrix;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -147,5 +151,70 @@ class RealtimeNotificationsAndLocalizationTest extends TestCase
 
         $this->assertStringContainsString('Cửa Hàng Thiết Bị Điện Tử', $appName);
         $this->assertStringContainsString('Cửa Hàng Thiết Bị Điện Tử', $mailFromName);
+    }
+
+    public function test_trade_in_and_student_verification_dispatch_admin_live_notifications_with_categories(): void
+    {
+        $adminRole = Role::query()->where('name', 'admin')->firstOrFail();
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'role_id' => $adminRole->id,
+            'is_active' => true,
+        ]);
+
+        $customer = User::factory()->create(['role' => 'customer', 'is_active' => true]);
+
+        $device = TradeInDevice::create([
+            'model_name' => 'iPhone 15 Pro Max',
+            'max_trade_in_price' => 22000000,
+            'bonus_percent' => 10,
+            'max_bonus_amount' => 2000000,
+            'is_active' => true,
+        ]);
+
+        app(TradeInWorkflowService::class)->createRequest([
+            'trade_in_device_id' => $device->id,
+            'trade_mode' => 'sell_only',
+            'condition' => [
+                'power' => 'perfect',
+                'screen' => 'perfect',
+                'body' => 'perfect',
+                'accessories' => 'device_only',
+                'no_lock' => true,
+            ],
+            'customer_name' => 'Nguyễn Văn A',
+            'customer_phone' => '0901234567',
+        ], $customer);
+
+        $verification = StudentVerification::create([
+            'user_id' => $customer->id,
+            'verification_method' => StudentVerification::METHOD_ID_CARD,
+            'status' => StudentVerification::STATUS_PENDING,
+            'school_name' => 'Đại học Nha Trang',
+            'student_code' => '64130123',
+            'card_image_path' => 'student-verifications/sample.jpg',
+        ]);
+
+        app(AdminNotificationService::class)->studentVerificationSubmitted($verification);
+
+        $liveResponse = $this->actingAs($admin)->getJson(route('admin.notifications.live'));
+        $liveResponse->assertOk();
+        $liveResponse->assertJsonPath('unread_count', 2);
+
+        $categories = collect($liveResponse->json('items'))->pluck('category')->all();
+        $this->assertContains('trade_in', $categories);
+        $this->assertContains('student_verification', $categories);
+
+        // Kiểm tra layout Admin có container Toast real-time
+        $this->actingAs($admin)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('admin-realtime-toast-container');
+
+        // Kiểm tra layout Khách hàng có script Toast real-time
+        $this->actingAs($customer)
+            ->get(route('home'))
+            ->assertOk()
+            ->assertSee('customer-realtime-toast-container');
     }
 }

@@ -75,6 +75,14 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Danh sách các tài khoản mạng xã hội đã liên kết (Google, Facebook, GitHub, Discord).
+     */
+    public function socialAccounts(): HasMany
+    {
+        return $this->hasMany(SocialAccount::class);
+    }
+
+    /**
      * Sổ địa chỉ của người dùng.
      */
     public function addresses(): HasMany

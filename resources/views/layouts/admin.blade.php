@@ -272,6 +272,13 @@
                             'permission' => 'manage_trade_in',
                             'icon' => 'M7 7h.01M3 3h7l11 11-7 7L3 10V3z',
                         ],
+                        [
+                            'label' => 'Quy tắc định giá Thu cũ',
+                            'route' => 'admin.trade-in.settings.edit',
+                            'active' => request()->routeIs('admin.trade-in.settings.*'),
+                            'permission' => 'manage_trade_in',
+                            'icon' => 'M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4',
+                        ],
                     ],
                 ],
                 [
@@ -511,7 +518,7 @@
             <div class="flex items-center gap-2.5 sm:gap-3">
                 <x-language-switcher variant="admin" />
 
-                @if(auth()->user()->hasAnyPermission(['view_inventory', 'manage_orders', 'manage_reviews']))
+                @if(auth()->user()->hasAnyPermission(['view_inventory', 'manage_orders', 'manage_reviews', 'manage_trade_in', 'manage_coupons']))
                     <!-- Chuông thông báo Quản trị hợp nhất + Real-time 8 giây -->
                     <div class="relative" x-data="{ notifOpen: false }">
                         <button type="button"
@@ -672,14 +679,102 @@
             <div class="text-[11px] text-emerald-600 font-semibold">Hệ thống sẵn sàng</div>
         </footer>
 
-        @if(auth()->user()->hasAnyPermission(['view_inventory', 'manage_orders', 'manage_reviews']))
+        @if(auth()->user()->hasAnyPermission(['view_inventory', 'manage_orders', 'manage_reviews', 'manage_trade_in', 'manage_coupons']))
+            <div id="admin-realtime-toast-container"
+                 class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 w-80 sm:w-96 max-w-[calc(100vw-2rem)] pointer-events-none"
+                 aria-live="polite"></div>
+
             <script>
                 (function initAdminRealtimeNotifications() {
                     const liveUrl = @js(route('admin.notifications.live'));
+                    const storageKey = 'admin_notif_seen_' + @js((string) auth()->id());
+                    const toastContainer = document.getElementById('admin-realtime-toast-container');
                     let isFetching = false;
 
                     function esc(val) {
                         return String(val ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m]));
+                    }
+
+                    function loadSeenIds() {
+                        try {
+                            const raw = sessionStorage.getItem(storageKey);
+                            if (raw === null) return null;
+                            const parsed = JSON.parse(raw);
+                            return Array.isArray(parsed) ? new Set(parsed) : new Set();
+                        } catch (_) {
+                            return new Set();
+                        }
+                    }
+
+                    function saveSeenIds(seenSet) {
+                        try {
+                            const arr = Array.from(seenSet).slice(-120);
+                            sessionStorage.setItem(storageKey, JSON.stringify(arr));
+                        } catch (_) {
+                            // Bỏ qua nếu sessionStorage bị khóa
+                        }
+                    }
+
+                    function toastVisualFor(item) {
+                        const cat = item.category || '';
+                        if (cat === 'inventory' || item.type === 'low_stock') {
+                            return { ring: 'border-l-amber-500', badgeBg: 'bg-amber-100 text-amber-700', label: 'Tồn kho' };
+                        }
+                        if (cat === 'trade_in') {
+                            return { ring: 'border-l-violet-600', badgeBg: 'bg-violet-100 text-violet-700', label: 'Thu cũ đổi mới' };
+                        }
+                        if (cat === 'student_verification') {
+                            return { ring: 'border-l-indigo-600', badgeBg: 'bg-indigo-100 text-indigo-700', label: 'Xác minh HSSV' };
+                        }
+                        if (cat === 'orders' || cat === 'payments') {
+                            return { ring: 'border-l-blue-600', badgeBg: 'bg-blue-100 text-blue-700', label: cat === 'payments' ? 'Thanh toán' : 'Đơn hàng' };
+                        }
+                        if (cat === 'reviews') {
+                            return { ring: 'border-l-emerald-600', badgeBg: 'bg-emerald-100 text-emerald-700', label: 'Đánh giá' };
+                        }
+                        return { ring: 'border-l-slate-700', badgeBg: 'bg-slate-100 text-slate-700', label: 'Thông báo mới' };
+                    }
+
+                    function showAdminToast(item) {
+                        if (!toastContainer) return;
+
+                        while (toastContainer.children.length >= 3) {
+                            toastContainer.firstElementChild?.remove();
+                        }
+
+                        const visual = toastVisualFor(item);
+                        const card = document.createElement('div');
+                        card.className = `pointer-events-auto rounded-2xl bg-white border border-slate-200 border-l-4 ${visual.ring} shadow-xl p-3.5 transition-all duration-300 opacity-0 translate-y-2`;
+                        card.innerHTML = `
+                            <div class="flex items-start justify-between gap-2">
+                                <a href="${esc(item.url)}" class="min-w-0 flex-1 group">
+                                    <div class="flex items-center gap-1.5 mb-1">
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${visual.badgeBg}">${esc(visual.label)}</span>
+                                        <span class="text-[10px] text-slate-400">${esc(item.time_ago || 'Vừa xong')}</span>
+                                    </div>
+                                    <div class="text-xs font-bold text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-1">${esc(item.title)}</div>
+                                    <p class="text-[11px] text-slate-600 mt-0.5 leading-snug line-clamp-2">${esc(item.message)}</p>
+                                </a>
+                                <button type="button" data-toast-close class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer shrink-0" aria-label="Đóng">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                </button>
+                            </div>
+                        `;
+
+                        const removeToast = () => {
+                            card.classList.add('opacity-0', 'translate-y-2');
+                            setTimeout(() => card.remove(), 250);
+                        };
+
+                        let timer = setTimeout(removeToast, 7000);
+                        card.addEventListener('mouseenter', () => clearTimeout(timer));
+                        card.addEventListener('mouseleave', () => { timer = setTimeout(removeToast, 3500); });
+                        card.querySelector('[data-toast-close]')?.addEventListener('click', removeToast);
+
+                        toastContainer.appendChild(card);
+                        requestAnimationFrame(() => {
+                            card.classList.remove('opacity-0', 'translate-y-2');
+                        });
                     }
 
                     function updateSidebarBadge(key, count) {
@@ -725,13 +820,26 @@
                             const list = document.getElementById('admin-notif-list');
                             if (list && Array.isArray(data.items)) {
                                 if (data.items.length === 0) {
-                                    list.innerHTML = `<div class="px-4 py-8 text-center"><div class="text-xs font-semibold text-slate-700">Chưa có thông báo vận hành mới</div><p class="text-[11px] text-slate-400 mt-1">Đơn hàng mới, đánh giá và cảnh báo tồn kho sẽ tự động cập nhật trực tiếp tại đây.</p></div>`;
+                                    list.innerHTML = `<div class="px-4 py-8 text-center"><div class="text-xs font-semibold text-slate-700">Chưa có thông báo vận hành mới</div><p class="text-[11px] text-slate-400 mt-1">Đơn hàng mới, thu cũ đổi mới, đánh giá và cảnh báo tồn kho sẽ tự động cập nhật trực tiếp tại đây.</p></div>`;
                                 } else {
                                     list.innerHTML = data.items.map(item => {
-                                        const dot = ['out_of_stock', 'high', 'critical'].includes(item.severity) ? 'bg-rose-500' : 'bg-amber-500';
+                                        const dot = ['out_of_stock', 'high', 'critical', 'urgent'].includes(item.severity) ? 'bg-rose-500' : 'bg-amber-500';
                                         const bg = item.is_unread ? 'bg-blue-50/40' : 'bg-white';
                                         return `<a href="${esc(item.url)}" class="block px-4 py-3 hover:bg-slate-50 transition-colors ${bg}"><div class="flex items-start gap-2.5"><span class="mt-1.5 w-2 h-2 rounded-full shrink-0 ${dot}"></span><div class="min-w-0 flex-1"><div class="text-xs font-bold text-slate-900 truncate">${esc(item.title)}</div><p class="text-[11px] text-slate-600 mt-0.5 leading-snug">${esc(item.message)}</p><span class="block text-[10px] text-slate-400 mt-1">${esc(item.time_ago)}</span></div></div></a>`;
                                     }).join('');
+                                }
+
+                                let seen = loadSeenIds();
+                                if (seen === null) {
+                                    seen = new Set(data.items.map(i => String(i.id)));
+                                    saveSeenIds(seen);
+                                } else {
+                                    const freshUnread = data.items.filter(i => i.is_unread && !seen.has(String(i.id)));
+                                    if (freshUnread.length > 0) {
+                                        freshUnread.slice(0, 3).reverse().forEach(showAdminToast);
+                                    }
+                                    data.items.forEach(i => seen.add(String(i.id)));
+                                    saveSeenIds(seen);
                                 }
                             }
 
@@ -746,6 +854,7 @@
                         }
                     }
 
+                    syncAdminRealtime();
                     setInterval(syncAdminRealtime, 8000);
                     document.addEventListener('visibilitychange', () => {
                         if (document.visibilityState === 'visible') syncAdminRealtime();

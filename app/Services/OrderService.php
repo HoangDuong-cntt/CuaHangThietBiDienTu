@@ -31,6 +31,7 @@ class OrderService
         private readonly AtomicStockService $atomicStockService,
         private readonly OrderInventoryReservationService $inventoryReservationService,
         private readonly CampaignStockService $campaignStockService,
+        private readonly CampaignPricingService $campaignPricingService,
         private readonly UsedUnitInventoryService $usedUnitInventoryService,
     ) {}
 
@@ -138,7 +139,23 @@ class OrderService
                             ]);
                         }
 
-                        $unitPrice = $variant->currentPrice();
+                        $qty = (int) $cartItem->quantity;
+                        $campaignConsumption = $this->campaignStockService->consumeForOrderItem((int) $variant->product_id, $qty);
+                        $campaignProduct = $campaignConsumption['campaign_product'] ?? null;
+
+                        if ($campaignProduct !== null && $campaignConsumption['consumed_quantity'] > 0) {
+                            $campaignLine = $this->campaignPricingService->calculateLineForQuantity(
+                                $variant,
+                                $qty,
+                                $campaignProduct,
+                                (int) $campaignConsumption['consumed_quantity']
+                            );
+                            $unitPrice = $campaignLine['effective_unit_price'];
+                            $productLineTotalMinor = $this->toMinorUnits($campaignLine['line_total']);
+                        } else {
+                            $unitPrice = $variant->currentPrice();
+                            $productLineTotalMinor = $this->toMinorUnits($unitPrice) * $qty;
+                        }
                     }
 
                     $warrantyPackage = $cartItem->warranty_package_id !== null
@@ -149,9 +166,13 @@ class OrderService
                         : '0.00';
 
                     $qty = $usedUnit !== null ? 1 : (int) $cartItem->quantity;
-                    $lineUnitMinor = $this->toMinorUnits($unitPrice) + $this->toMinorUnits($warrantyPrice);
-                    $subtotalMinorUnits += $lineUnitMinor * $qty;
-                    $lockedItems[] = [$cartItem, $variant, $unitPrice, $usedUnit, $warrantyPackage, $warrantyPrice, $qty];
+                    if ($usedUnit !== null) {
+                        $campaignConsumption = ['campaign_product_id' => null, 'consumed_quantity' => 0, 'campaign_product' => null];
+                        $productLineTotalMinor = $this->toMinorUnits($unitPrice) * $qty;
+                    }
+                    $lineTotalMinor = $productLineTotalMinor + ($this->toMinorUnits($warrantyPrice) * $qty);
+                    $subtotalMinorUnits += $lineTotalMinor;
+                    $lockedItems[] = [$cartItem, $variant, $unitPrice, $usedUnit, $warrantyPackage, $warrantyPrice, $qty, $campaignConsumption, $lineTotalMinor];
                 }
 
                 $couponResult = null;
@@ -338,15 +359,11 @@ class OrderService
                     $this->usedUnitInventoryService->lockUnitsForOrder($order, $usedUnitIdsToLock, $lockExpiry);
                 }
 
-                foreach ($lockedItems as [$cartItem, $variant, $unitPrice, $usedUnit, $warrantyPackage, $warrantyPrice, $qty]) {
+                foreach ($lockedItems as [$cartItem, $variant, $unitPrice, $usedUnit, $warrantyPackage, $warrantyPrice, $qty, $campaignConsumption, $lineTotalMinor]) {
                     if ($usedUnit === null && $branch === null) {
                         $variant->decrement('stock_quantity', $qty);
                         $variant->forceFill(['last_sold_at' => now()])->save();
                     }
-
-                    $campaignConsumption = $usedUnit === null
-                        ? $this->campaignStockService->consumeForOrderItem((int) $variant->product_id, $qty)
-                        : ['campaign_product_id' => null, 'consumed_quantity' => 0];
 
                     Product::query()
                         ->whereKey($variant->product_id)
@@ -362,8 +379,6 @@ class OrderService
                         $likeNewTag = "Like New {$usedUnit->cosmetic_grade} · Pin {$usedUnit->battery_health_percent}% · {$usedUnit->origin_market} · IMEI {$usedUnit->imei}";
                         $variantLabel = $variantLabel ? "{$variantLabel} ({$likeNewTag})" : $likeNewTag;
                     }
-
-                    $lineTotalMinor = ($this->toMinorUnits($unitPrice) + $this->toMinorUnits($warrantyPrice)) * $qty;
 
                     OrderItem::query()->create([
                         'order_id' => $order->id,
