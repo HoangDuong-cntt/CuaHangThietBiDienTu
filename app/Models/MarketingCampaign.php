@@ -13,6 +13,12 @@ class MarketingCampaign extends Model
 {
     use HasFactory;
 
+    public const DISCOUNT_PERCENT = 'percent';
+
+    public const DISCOUNT_FIXED_AMOUNT = 'fixed_amount';
+
+    public const DISCOUNT_FIXED_PRICE = 'fixed_price';
+
     /**
      * @var array<string, string>
      */
@@ -30,6 +36,8 @@ class MarketingCampaign extends Model
         'badge_text',
         'subtitle',
         'theme_color',
+        'default_discount_type',
+        'default_discount_value',
         'banner_image_url',
         'link_url',
         'starts_at',
@@ -44,6 +52,7 @@ class MarketingCampaign extends Model
     protected function casts(): array
     {
         return [
+            'default_discount_value' => 'decimal:2',
             'starts_at' => 'datetime',
             'expires_at' => 'datetime',
             'is_active' => 'boolean',
@@ -77,7 +86,7 @@ class MarketingCampaign extends Model
     public function products(): BelongsToMany
     {
         return $this->belongsToMany(Product::class, 'marketing_campaign_products', 'campaign_id', 'product_id')
-            ->withPivot(['promo_badge', 'stock_limit', 'sold_count', 'sort_order'])
+            ->withPivot(['promo_badge', 'discount_type', 'discount_value', 'stock_limit', 'sold_count', 'sort_order'])
             ->withTimestamps()
             ->orderByPivot('sort_order');
     }

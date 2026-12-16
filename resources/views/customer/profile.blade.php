@@ -206,6 +206,67 @@
             </form>
         </div>
 
+        <!-- Card 3: Tài khoản mạng xã hội đã liên kết -->
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-2xs">
+            <div class="mb-5">
+                <h2 class="text-base font-bold text-slate-900 tracking-tight">
+                    Tài khoản mạng xã hội đã liên kết
+                </h2>
+                <p class="text-xs text-slate-500 mt-0.5">
+                    Liên kết với Google, Facebook, GitHub hoặc Discord để đăng nhập nhanh chỉ với một chạm.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                @foreach($socialProviders as $provider)
+                    @php
+                        $linkedAccount = $linkedSocialAccounts->get($provider->value);
+                    @endphp
+                    <div class="flex items-center justify-between gap-3 p-3.5 rounded-xl border {{ $linkedAccount ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200 bg-slate-50/50' }}">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2">
+                                <span class="text-sm font-bold text-slate-900">{{ $provider->label() }}</span>
+                                @if($linkedAccount)
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">
+                                        Đã liên kết
+                                    </span>
+                                @else
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200/80 text-slate-600">
+                                        Chưa liên kết
+                                    </span>
+                                @endif
+                            </div>
+                            <p class="text-[11px] text-slate-500 truncate mt-0.5">
+                                @if($linkedAccount)
+                                    {{ $linkedAccount->provider_email ?? ('ID: '.$linkedAccount->provider_id) }}
+                                @else
+                                    Chưa kết nối tài khoản {{ $provider->label() }}
+                                @endif
+                            </p>
+                        </div>
+
+                        <div class="shrink-0">
+                            @if($linkedAccount)
+                                <form action="{{ route('profile.social.unlink', ['provider' => $provider->value]) }}" method="POST">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit"
+                                            class="px-3 py-1.5 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-xs font-semibold transition-all cursor-pointer">
+                                        Hủy liên kết
+                                    </button>
+                                </form>
+                            @else
+                                <a href="{{ route('social.redirect', ['provider' => $provider->value]) }}"
+                                   class="inline-flex items-center px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition-all">
+                                    Liên kết
+                                </a>
+                            @endif
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+
     </div>
 
     <!-- TAB 2: SỔ ĐỊA CHỈ NHẬN HÀNG -->

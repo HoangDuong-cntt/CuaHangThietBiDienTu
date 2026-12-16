@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\SocialProvider;
 use App\Http\Controllers\Admin\AdminNotificationController as LowStockNotificationController;
 use App\Http\Controllers\Admin\BannerController;
 use App\Http\Controllers\Admin\BranchController;
@@ -28,6 +29,7 @@ use App\Http\Controllers\Admin\StoreSettingController;
 use App\Http\Controllers\Admin\StudentVerificationController as AdminStudentVerificationController;
 use App\Http\Controllers\Admin\TradeInDeviceController as AdminTradeInDeviceController;
 use App\Http\Controllers\Admin\TradeInRequestController as AdminTradeInRequestController;
+use App\Http\Controllers\Admin\TradeInSettingController as AdminTradeInSettingController;
 use App\Http\Controllers\Admin\UsedDeviceUnitController as AdminUsedDeviceUnitController;
 use App\Http\Controllers\Admin\WarrantyClaimController as AdminWarrantyClaimController;
 use App\Http\Controllers\Admin\WarrantyPolicyController as AdminWarrantyPolicyController;
@@ -38,6 +40,7 @@ use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\ResetPasswordController;
+use App\Http\Controllers\Auth\SocialAuthController;
 use App\Http\Controllers\BannerTrackingController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CatalogController;
@@ -234,11 +237,19 @@ Route::middleware('guest')->group(function () {
     Route::post('/reset-password', [ResetPasswordController::class, 'reset'])
         ->middleware(['antispam', 'throttle:auth-password-reset'])
         ->name('password.update');
-
-    // Đăng nhập qua mạng xã hội (Google OAuth2)
-    Route::get('/auth/google', [GoogleController::class, 'redirectToGoogle'])->name('login.google');
-    Route::get('/auth/google/callback', [GoogleController::class, 'handleGoogleCallback'])->name('login.google.callback');
 });
+
+// =========================================================================
+// PHÂN HỆ OAUTH ĐA NỀN TẢNG (HỖ TRỢ CẢ ĐĂNG NHẬP GUEST & LIÊN KẾT TỪ PROFILE)
+// =========================================================================
+Route::get('/auth/google', [GoogleController::class, 'redirectToGoogle'])->name('login.google');
+Route::get('/auth/google/callback', [GoogleController::class, 'handleGoogleCallback'])->name('login.google.callback');
+Route::get('/auth/{provider}/redirect', [SocialAuthController::class, 'redirect'])
+    ->whereIn('provider', SocialProvider::values())
+    ->name('social.redirect');
+Route::get('/auth/{provider}/callback', [SocialAuthController::class, 'callback'])
+    ->whereIn('provider', SocialProvider::values())
+    ->name('social.callback');
 
 // =========================================================================
 // PHÂN HỆ XÁC THỰC EMAIL & NGƯỜI DÙNG (YÊU CẦU ĐĂNG NHẬP)
@@ -325,6 +336,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'updateProfile'])->name('profile.update');
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
+    Route::delete('/profile/social-accounts/{provider}', [SocialAuthController::class, 'unlink'])
+        ->whereIn('provider', SocialProvider::values())
+        ->name('profile.social.unlink');
 
     // Sổ địa chỉ nhận hàng
     Route::post('/profile/addresses', [AddressController::class, 'store'])->name('addresses.store');
@@ -353,7 +367,7 @@ Route::middleware('auth')->group(function () {
 // =========================================================================
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     // Trung tâm thông báo vận hành Quản trị (khóa theo quyền thực tế)
-    Route::middleware('permission:manage_orders|manage_reviews|view_inventory')->group(function () {
+    Route::middleware('permission:manage_orders|manage_reviews|view_inventory|manage_trade_in|manage_coupons')->group(function () {
         Route::get('/notifications', [AdminNotificationController::class, 'index'])->name('notifications.index');
         Route::get('/notifications/live', [AdminNotificationController::class, 'live'])->name('notifications.live');
         Route::patch('/notifications/{notification}/read', [AdminNotificationController::class, 'markRead'])
@@ -574,6 +588,10 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::get('/devices', [AdminTradeInDeviceController::class, 'index'])->name('devices.index');
         Route::post('/devices', [AdminTradeInDeviceController::class, 'store'])->name('devices.store');
         Route::post('/devices/sync-from-catalog', [AdminTradeInDeviceController::class, 'syncFromCatalog'])->name('devices.sync-catalog');
+        Route::post('/devices/bulk-adjust', [AdminTradeInDeviceController::class, 'bulkAdjustPrices'])->name('devices.bulk-adjust');
+        Route::get('/settings', [AdminTradeInSettingController::class, 'edit'])->name('settings.edit');
+        Route::put('/settings', [AdminTradeInSettingController::class, 'update'])->name('settings.update');
+        Route::post('/settings/reset', [AdminTradeInSettingController::class, 'reset'])->name('settings.reset');
         Route::put('/devices/{device}', [AdminTradeInDeviceController::class, 'update'])->name('devices.update');
         Route::patch('/devices/{device}/quick-price', [AdminTradeInDeviceController::class, 'quickPrice'])->name('devices.quick-price');
         Route::post('/devices/{device}/toggle-status', [AdminTradeInDeviceController::class, 'toggleStatus'])->name('devices.toggle');

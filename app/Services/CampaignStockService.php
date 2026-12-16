@@ -13,12 +13,12 @@ class CampaignStockService
     /**
      * Ghi nhận suất Hot Sale đã bán khi khách hàng đặt đơn (chạy bên trong DB transaction).
      *
-     * @return array{campaign_product_id: int|null, consumed_quantity: int}
+     * @return array{campaign_product_id: int|null, consumed_quantity: int, campaign_product: MarketingCampaignProduct|null}
      */
     public function consumeForOrderItem(int $productId, int $quantity): array
     {
         if ($quantity <= 0) {
-            return ['campaign_product_id' => null, 'consumed_quantity' => 0];
+            return ['campaign_product_id' => null, 'consumed_quantity' => 0, 'campaign_product' => null];
         }
 
         $liveCampaignIds = MarketingCampaign::query()
@@ -28,10 +28,11 @@ class CampaignStockService
             ->pluck('id');
 
         if ($liveCampaignIds->isEmpty()) {
-            return ['campaign_product_id' => null, 'consumed_quantity' => 0];
+            return ['campaign_product_id' => null, 'consumed_quantity' => 0, 'campaign_product' => null];
         }
 
         $campaignProduct = MarketingCampaignProduct::query()
+            ->with('campaign')
             ->whereIn('campaign_id', $liveCampaignIds)
             ->where('product_id', $productId)
             ->orderBy('sort_order')
@@ -40,7 +41,7 @@ class CampaignStockService
             ->first();
 
         if (! $campaignProduct) {
-            return ['campaign_product_id' => null, 'consumed_quantity' => 0];
+            return ['campaign_product_id' => null, 'consumed_quantity' => 0, 'campaign_product' => null];
         }
 
         $consumed = $quantity;
@@ -49,7 +50,7 @@ class CampaignStockService
             $remaining = max(0, (int) $campaignProduct->stock_limit - (int) $campaignProduct->sold_count);
 
             if ($remaining <= 0) {
-                return ['campaign_product_id' => null, 'consumed_quantity' => 0];
+                return ['campaign_product_id' => null, 'consumed_quantity' => 0, 'campaign_product' => null];
             }
 
             $consumed = min($quantity, $remaining);
@@ -60,6 +61,7 @@ class CampaignStockService
         return [
             'campaign_product_id' => (int) $campaignProduct->id,
             'consumed_quantity' => $consumed,
+            'campaign_product' => $campaignProduct,
         ];
     }
 

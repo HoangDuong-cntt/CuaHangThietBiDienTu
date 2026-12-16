@@ -39,6 +39,11 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
+            <a href="{{ route('admin.trade-in.settings.edit') }}"
+               class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold">
+                <i class="fa-solid fa-sliders text-amber-600"></i>
+                <span>Quy tắc định giá (%)</span>
+            </a>
             <a href="{{ route('admin.trade-in.requests.index') }}"
                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold">
                 <i class="fa-solid fa-clipboard-list text-blue-600"></i>
@@ -80,7 +85,7 @@
     </div>
 
     <!-- One-Click Sync from Product Catalog -->
-    <section class="rounded-2xl bg-slate-950 text-white p-5 border border-slate-800 shadow-sm">
+    <section class="rounded-2xl bg-slate-950 text-white p-5 border border-slate-800 shadow-sm space-y-4">
         <div class="flex flex-col xl:flex-row xl:items-end justify-between gap-4">
             <div class="space-y-1 max-w-xl">
                 <div class="inline-flex items-center gap-2">
@@ -111,18 +116,55 @@
                 </div>
                 <div>
                     <label class="block text-[10px] text-slate-400 font-semibold mb-1">% Trợ giá</label>
-                    <input type="number" name="bonus_percent" value="10" min="0" max="50" required
+                    <input type="number" name="bonus_percent" value="{{ $pricingRules['default_bonus_percent'] ?? 10 }}" min="0" max="50" required
                            class="h-9 w-16 px-2.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white font-mono">
                 </div>
                 <div>
                     <label class="block text-[10px] text-slate-400 font-semibold mb-1">Trần trợ giá (đ)</label>
-                    <input type="number" name="max_bonus_amount" value="2500000" min="0" step="100000" required
+                    <input type="number" name="max_bonus_amount" value="{{ $pricingRules['default_max_bonus_amount'] ?? 3000000 }}" min="0" step="100000" required
                            class="h-9 w-28 px-2.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white font-mono">
                 </div>
                 <button type="submit"
                         class="h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5">
                     <i class="fa-solid fa-rotate"></i>
                     <span>Đồng bộ từ Kho SP</span>
+                </button>
+            </form>
+        </div>
+
+        <div class="pt-4 border-t border-slate-800 flex flex-col xl:flex-row xl:items-end justify-between gap-4">
+            <div class="space-y-0.5 max-w-xl">
+                <p class="text-xs font-bold text-amber-300 uppercase tracking-wider">Điều chỉnh giá thu hàng loạt</p>
+                <p class="text-[11px] text-slate-400">Tăng/giảm nhanh giá thu tối đa theo % hoặc VNĐ (tự làm tròn theo bước {{ number_format($pricingRules['rounding_step'] ?? 50000, 0, ',', '.') }} đ).</p>
+            </div>
+            <form method="POST" action="{{ route('admin.trade-in.devices.bulk-adjust') }}" class="flex flex-wrap items-end gap-2">
+                @csrf
+                <div>
+                    <label class="block text-[10px] text-slate-400 font-semibold mb-1">Danh mục áp dụng</label>
+                    <select name="category_id" class="h-9 px-2.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
+                        <option value="">Toàn bộ bảng giá</option>
+                        @foreach($categories as $cat)
+                            <option value="{{ $cat->id }}">{{ $cat->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[10px] text-slate-400 font-semibold mb-1">Kiểu chỉnh</label>
+                    <select name="adjust_mode" class="h-9 px-2.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
+                        <option value="percent">Theo % (vd: -5, +10)</option>
+                        <option value="fixed_amount">Theo VNĐ (vd: -500000)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[10px] text-slate-400 font-semibold mb-1">Giá trị</label>
+                    <input type="number" name="adjust_value" step="any" placeholder="-5 hoặc 500000" required
+                           class="h-9 w-32 px-2.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white font-mono">
+                </div>
+                <button type="submit"
+                        onclick="return confirm('Áp dụng điều chỉnh giá thu hàng loạt cho các dòng máy đã chọn?')"
+                        class="h-9 px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-bolt"></i>
+                    <span>Áp dụng hàng loạt</span>
                 </button>
             </form>
         </div>
