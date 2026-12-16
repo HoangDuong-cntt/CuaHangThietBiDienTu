@@ -16,6 +16,7 @@ use App\Http\Controllers\Admin\MarketingCampaignController;
 use App\Http\Controllers\Admin\MarketingVideoController;
 use App\Http\Controllers\Admin\NotificationController as AdminNotificationController;
 use App\Http\Controllers\Admin\OrderManagementController;
+use App\Http\Controllers\Admin\OrderReturnRequestController as AdminOrderReturnRequestController;
 use App\Http\Controllers\Admin\ProductDataHealthController;
 use App\Http\Controllers\Admin\ProductImportController;
 use App\Http\Controllers\Admin\ProductManagementController;
@@ -50,6 +51,7 @@ use App\Http\Controllers\LikeNewController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\MarketingVideoTrackingController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\OrderReturnRequestController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProductComparisonController;
 use App\Http\Controllers\ProductController;
@@ -273,6 +275,7 @@ Route::middleware('auth')->group(function () {
         ->name('checkout.store');
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{orderCode}/payment-status', [OrderController::class, 'paymentStatus'])->name('orders.payment-status');
+    Route::post('/orders/{orderCode}/returns', [OrderReturnRequestController::class, 'store'])->name('orders.returns.store');
 
     Route::get('/my-devices', [DeviceController::class, 'index'])->name('devices.index');
 
@@ -381,6 +384,13 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
     // Quản lý Đơn hàng & Vận chuyển
     Route::middleware('permission:manage_orders')->group(function () {
+        Route::get('/order-returns', [AdminOrderReturnRequestController::class, 'index'])->name('order-returns.index');
+        Route::patch('/order-returns/{returnRequestId}/status', [AdminOrderReturnRequestController::class, 'updateStatus'])->name('order-returns.status');
+        Route::post('/order-returns/{returnRequestId}/inspect', [AdminOrderReturnRequestController::class, 'inspect'])->name('order-returns.inspect');
+        Route::get('/order-returns/{returnRequestId}/items/{returnItemId}/photos/{photoIndex}', [AdminOrderReturnRequestController::class, 'inspectionPhoto'])
+            ->whereNumber(['returnRequestId', 'returnItemId', 'photoIndex'])
+            ->name('order-returns.photos');
+        Route::post('/order-returns/{returnRequestId}/refund', [AdminOrderReturnRequestController::class, 'refund'])->name('order-returns.refund');
         Route::get('/orders', [OrderManagementController::class, 'index'])->name('orders.index');
         Route::get('/orders/{orderCode}/invoice', [OrderManagementController::class, 'invoice'])->name('orders.invoice');
         Route::get('/orders/{orderCode}/edit', [OrderManagementController::class, 'edit'])->name('orders.edit');

@@ -219,6 +219,7 @@
                                             $targetUrl = (string) ($data['url'] ?? (isset($data['reminder_type']) ? route('service-requests.create') : route('notifications.index')));
                                             $iconBg = match (true) {
                                                 $notifType === 'order' => 'bg-emerald-100 text-emerald-700',
+                                                $notifType === 'order_return' => 'bg-amber-100 text-amber-700',
                                                 $notifType === 'trade_in' => 'bg-blue-100 text-blue-600',
                                                 $notifType === 'student_verification' => 'bg-indigo-100 text-indigo-600',
                                                 isset($data['reminder_type']) => 'bg-amber-100 text-amber-600',
@@ -226,6 +227,7 @@
                                             };
                                             $iconClass = match (true) {
                                                 $notifType === 'order' => 'fa-solid fa-box-open',
+                                                $notifType === 'order_return' => 'fa-solid fa-rotate-left',
                                                 $notifType === 'trade_in' => 'fa-solid fa-arrows-rotate',
                                                 $notifType === 'student_verification' => 'fa-solid fa-graduation-cap',
                                                 isset($data['reminder_type']) => 'fa-solid fa-screwdriver-wrench',

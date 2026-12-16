@@ -1,0 +1,513 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Branch;
+use App\Models\Device;
+use App\Models\Order;
+use App\Models\OrderReturnRequest;
+use App\Models\OrderReturnRequestHistory;
+use App\Models\OrderReturnRequestItem;
+use App\Models\UsedDeviceUnit;
+use App\Notifications\OrderReturnStatusNotification;
+use App\Services\InventoryAlertService;
+use App\Services\LoyaltyLedgerService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+use RuntimeException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
+
+class OrderReturnRequestController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $this->authorizeStaff($request);
+
+        $returnRequests = OrderReturnRequest::query()
+            ->with(['order.user', 'receivedBranch', 'items.orderItem.usedUnit', 'items.orderItem.devices', 'histories.actor'])
+            ->latest()
+            ->paginate(20);
+
+        return view('admin.order-returns.index', [
+            'returnRequests' => $returnRequests,
+            'branches' => Branch::query()->where('is_active', true)->orderBy('name')->get(),
+        ]);
+    }
+
+    public function updateStatus(Request $request, int $returnRequestId): RedirectResponse
+    {
+        $this->authorizeStaff($request);
+
+        $validated = $request->validate([
+            'status' => ['required', Rule::in([
+                OrderReturnRequest::STATUS_APPROVED,
+                OrderReturnRequest::STATUS_REJECTED,
+                OrderReturnRequest::STATUS_RECEIVED,
+            ])],
+            'admin_note' => ['required_if:status,rejected,received', 'nullable', 'string', 'min:3', 'max:1000'],
+            'received_branch_id' => ['required_if:status,received', 'nullable', 'integer', 'exists:branches,id'],
+            'items' => ['nullable', 'array'],
+            'items.*' => ['nullable', 'array'],
+            'items.*.device_ids' => ['nullable', 'array'],
+            'items.*.device_ids.*' => ['required', 'integer', 'distinct', 'exists:devices,id'],
+        ]);
+
+        DB::transaction(function () use ($request, $returnRequestId, $validated): void {
+            $returnRequest = OrderReturnRequest::query()
+                ->with('items.orderItem.devices', 'items.orderItem.usedUnit')
+                ->lockForUpdate()
+                ->findOrFail($returnRequestId);
+            $order = Order::query()->with('user')->lockForUpdate()->findOrFail($returnRequest->order_id);
+
+            if (! $returnRequest->canTransitionTo($validated['status'])) {
+                throw ValidationException::withMessages([
+                    'status' => 'Không thể chuyển yêu cầu trả hàng sang trạng thái đã chọn.',
+                ]);
+            }
+
+            $previousStatus = $returnRequest->status;
+            $returnRequest->status = $validated['status'];
+            if (isset($validated['admin_note'])) {
+                $returnRequest->admin_note = $validated['admin_note'];
+            }
+
+            if (in_array($validated['status'], [
+                OrderReturnRequest::STATUS_APPROVED,
+                OrderReturnRequest::STATUS_REJECTED,
+            ], true)) {
+                $returnRequest->reviewed_by = $request->user()->getKey();
+                $returnRequest->reviewed_at = now();
+            }
+
+            if ($validated['status'] === OrderReturnRequest::STATUS_RECEIVED) {
+                $branch = Branch::query()
+                    ->where('is_active', true)
+                    ->lockForUpdate()
+                    ->findOrFail($validated['received_branch_id']);
+                $returnRequest->received_by = $request->user()->getKey();
+                $returnRequest->received_branch_id = $branch->id;
+                $returnRequest->received_at = now();
+
+                foreach ($returnRequest->items as $returnItem) {
+                    $orderItem = $returnItem->orderItem;
+                    if ($orderItem === null) {
+                        continue;
+                    }
+
+                    if ($orderItem->usedUnit !== null) {
+                        $usedUnit = UsedDeviceUnit::query()->lockForUpdate()->find($orderItem->used_device_unit_id);
+                        if ($usedUnit !== null) {
+                            $usedUnit->forceFill([
+                                'status' => UsedDeviceUnit::STATUS_RETURNED,
+                                'branch_id' => $branch->id,
+                                'is_published' => false,
+                                'locked_by_order_id' => null,
+                                'locked_until' => null,
+                                'sold_at' => null,
+                            ])->save();
+                        }
+                    }
+
+                    $activeDevices = Device::query()
+                        ->where('order_item_id', $orderItem->id)
+                        ->where('status', 'active')
+                        ->whereNull('replaces_device_id')
+                        ->orderBy('id')
+                        ->lockForUpdate()
+                        ->get();
+                    $deviceIds = array_map(
+                        'intval',
+                        $validated['items'][$returnItem->id]['device_ids'] ?? [],
+                    );
+
+                    if ($activeDevices->isNotEmpty() && count($deviceIds) !== (int) $returnItem->quantity) {
+                        throw ValidationException::withMessages([
+                            'items' => 'Chọn đúng IMEI của từng thiết bị khách đã gửi trả.',
+                        ]);
+                    }
+
+                    if ($deviceIds !== [] && $activeDevices->whereIn('id', $deviceIds)->count() !== count($deviceIds)) {
+                        throw ValidationException::withMessages([
+                            'items' => 'IMEI đã chọn không thuộc sản phẩm này hoặc không còn hoạt động.',
+                        ]);
+                    }
+
+                    $activeDevices->when($deviceIds !== [], fn ($devices) => $devices->whereIn('id', $deviceIds))
+                        ->each(function (Device $device) use ($request, $returnRequest): void {
+                            $device->forceFill([
+                                'status' => 'returned',
+                                'locked_at' => now(),
+                                'locked_by' => $request->user()->getKey(),
+                                'lock_reason' => 'Đã nhận hàng trả theo yêu cầu #'.$returnRequest->id,
+                            ])->save();
+                        });
+                }
+            }
+
+            $returnRequest->save();
+
+            $eventDetails = match ($validated['status']) {
+                OrderReturnRequest::STATUS_APPROVED => [
+                    OrderReturnRequestHistory::EVENT_APPROVED,
+                    'Yêu cầu trả hàng đã được duyệt',
+                    'Cửa hàng đã duyệt yêu cầu trả hàng của bạn và đang chờ tiếp nhận sản phẩm.',
+                ],
+                OrderReturnRequest::STATUS_REJECTED => [
+                    OrderReturnRequestHistory::EVENT_REJECTED,
+                    'Yêu cầu trả hàng chưa được chấp nhận',
+                    $validated['admin_note'] ?? 'Cửa hàng đã từ chối yêu cầu trả hàng.',
+                ],
+                default => [
+                    OrderReturnRequestHistory::EVENT_RECEIVED,
+                    'Cửa hàng đã nhận hàng trả',
+                    'Cửa hàng đã nhận sản phẩm tại '.$returnRequest->receivedBranch()->value('name').'. Sản phẩm sẽ được kiểm tra trước khi hoàn tiền.',
+                ],
+            };
+            $returnRequest->setRelation('order', $order);
+            $this->recordEvent(
+                $request,
+                $returnRequest,
+                $eventDetails[0],
+                $previousStatus,
+                $returnRequest->status,
+                $validated['admin_note'] ?? null,
+                $eventDetails[1],
+                $eventDetails[2],
+            );
+        }, attempts: 3);
+
+        return redirect()
+            ->route('admin.order-returns.index')
+            ->with('status', 'Đã cập nhật yêu cầu trả hàng.');
+    }
+
+    public function inspect(
+        Request $request,
+        int $returnRequestId,
+        InventoryAlertService $inventoryAlertService,
+    ): RedirectResponse {
+        $this->authorizeStaff($request);
+
+        $validated = $request->validate([
+            'items' => ['required', 'array', 'min:1'],
+            'items.*' => ['required', 'array'],
+            'items.*.disposition' => ['required', Rule::in(['restock', 'service', 'write_off', 'used_device_qc'])],
+            'items.*.inspection_note' => ['required', 'string', 'min:3', 'max:1000'],
+            'items.*.photos' => ['required', 'array', 'min:1', 'max:5'],
+            'items.*.photos.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ]);
+
+        $storedPhotoPaths = [];
+
+        try {
+            DB::transaction(function () use ($request, $returnRequestId, $validated, $inventoryAlertService, &$storedPhotoPaths): void {
+                $returnRequest = OrderReturnRequest::query()
+                    ->with(['receivedBranch', 'items.orderItem.usedUnit'])
+                    ->lockForUpdate()
+                    ->findOrFail($returnRequestId);
+
+                if ($returnRequest->status !== OrderReturnRequest::STATUS_RECEIVED || $returnRequest->receivedBranch === null) {
+                    throw ValidationException::withMessages([
+                        'items' => 'Chỉ kiểm tra hàng sau khi đã tiếp nhận tại một chi nhánh.',
+                    ]);
+                }
+
+                if ($returnRequest->items->contains(static fn (OrderReturnRequestItem $item): bool => $item->inspected_at !== null)) {
+                    throw ValidationException::withMessages([
+                        'items' => 'Yêu cầu này đã được kiểm tra trước đó.',
+                    ]);
+                }
+
+                if (count($validated['items']) !== $returnRequest->items->count()) {
+                    throw ValidationException::withMessages([
+                        'items' => 'Cần ghi nhận kết quả cho từng sản phẩm trong yêu cầu.',
+                    ]);
+                }
+
+                foreach ($returnRequest->items as $returnItem) {
+                    $itemData = $validated['items'][$returnItem->id] ?? null;
+                    $orderItem = $returnItem->orderItem;
+                    if ($itemData === null || $orderItem === null) {
+                        throw ValidationException::withMessages([
+                            'items' => 'Dữ liệu kiểm tra không khớp với sản phẩm trả hàng.',
+                        ]);
+                    }
+
+                    $isUsedDevice = $orderItem->used_device_unit_id !== null;
+                    $allowedDispositions = $isUsedDevice
+                        ? ['used_device_qc', 'service', 'write_off']
+                        : ['restock', 'service', 'write_off'];
+                    if (! in_array($itemData['disposition'], $allowedDispositions, true)) {
+                        throw ValidationException::withMessages([
+                            'items' => 'Thiết bị Like New phải đi qua QC riêng trước khi được đăng bán lại.',
+                        ]);
+                    }
+
+                    $photoPaths = [];
+                    foreach ($itemData['photos'] as $photo) {
+                        $photoPath = Storage::disk('local')->putFile('return-inspections/'.$returnRequest->id, $photo);
+                        if (! is_string($photoPath)) {
+                            throw new RuntimeException('Không thể lưu ảnh kiểm tra hàng trả.');
+                        }
+                        $storedPhotoPaths[] = $photoPath;
+                        $photoPaths[] = $photoPath;
+                    }
+
+                    if ($itemData['disposition'] === 'restock') {
+                        $orderItem->loadMissing('variant');
+                        if ($orderItem->variant === null) {
+                            throw ValidationException::withMessages([
+                                'items' => 'Không tìm thấy biến thể để nhập lại kho.',
+                            ]);
+                        }
+
+                        $inventoryAlertService->restock(
+                            $returnRequest->receivedBranch,
+                            $orderItem->variant,
+                            (int) $returnItem->quantity,
+                            (float) $orderItem->unit_price,
+                            'Hàng trả #'.$returnRequest->id.' đã qua kiểm tra và nhập lại kho.',
+                            $request->user(),
+                        );
+                    }
+
+                    $returnItem->forceFill([
+                        'inspection_disposition' => $itemData['disposition'],
+                        'inspection_note' => $itemData['inspection_note'],
+                        'inspection_photos' => $photoPaths,
+                        'inspected_by' => $request->user()->getKey(),
+                        'inspected_at' => now(),
+                        'restocked_at' => $itemData['disposition'] === 'restock' ? now() : null,
+                    ])->save();
+                }
+
+                $inspectionSummary = $returnRequest->items
+                    ->map(fn (OrderReturnRequestItem $item): string => $item->orderItem->product_name.': '.$validated['items'][$item->id]['disposition'])
+                    ->implode('; ');
+                $this->recordEvent(
+                    $request,
+                    $returnRequest,
+                    OrderReturnRequestHistory::EVENT_INSPECTED,
+                    OrderReturnRequest::STATUS_RECEIVED,
+                    OrderReturnRequest::STATUS_RECEIVED,
+                    $inspectionSummary,
+                    'Cửa hàng đã kiểm tra hàng trả',
+                    'Sản phẩm đã được kiểm tra. Cửa hàng đang tiếp tục xử lý yêu cầu hoàn tiền.',
+                );
+            }, attempts: 3);
+        } catch (Throwable $exception) {
+            Storage::disk('local')->delete($storedPhotoPaths);
+            throw $exception;
+        }
+
+        return redirect()
+            ->route('admin.order-returns.index')
+            ->with('status', 'Đã lưu kết quả kiểm tra hàng trả. Hàng đạt QC đã được nhập vào kho chi nhánh nhận hàng.');
+    }
+
+    public function inspectionPhoto(Request $request, int $returnRequestId, int $returnItemId, int $photoIndex): StreamedResponse
+    {
+        $this->authorizeStaff($request);
+
+        $returnItem = OrderReturnRequestItem::query()
+            ->where('order_return_request_id', $returnRequestId)
+            ->findOrFail($returnItemId);
+        $photoPath = $returnItem->inspection_photos[$photoIndex] ?? null;
+
+        abort_unless(is_string($photoPath) && Storage::disk('local')->exists($photoPath), 404);
+
+        return Storage::disk('local')->response($photoPath);
+    }
+
+    public function refund(
+        Request $request,
+        int $returnRequestId,
+        LoyaltyLedgerService $loyaltyLedgerService,
+    ): RedirectResponse {
+        $this->authorizeStaff($request);
+
+        $validated = $request->validate([
+            'refund_amount' => ['required', 'numeric', 'gt:0', 'max:9999999999999.99'],
+            'refund_method' => ['required', Rule::in(['bank_transfer', 'cash'])],
+            'refund_reference' => ['required_if:refund_method,bank_transfer', 'nullable', 'string', 'max:100'],
+            'admin_note' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        DB::transaction(function () use ($request, $returnRequestId, $validated, $loyaltyLedgerService): void {
+            $returnRequest = OrderReturnRequest::query()
+                ->with('items.orderItem')
+                ->lockForUpdate()
+                ->findOrFail($returnRequestId);
+            $order = Order::query()
+                ->lockForUpdate()
+                ->findOrFail($returnRequest->order_id);
+
+            if ($returnRequest->status !== OrderReturnRequest::STATUS_RECEIVED) {
+                throw ValidationException::withMessages([
+                    'refund_amount' => 'Chỉ ghi nhận hoàn tiền sau khi đã nhận và kiểm tra hàng trả.',
+                ]);
+            }
+
+            if ($returnRequest->items->contains(static fn (OrderReturnRequestItem $item): bool => $item->inspected_at === null)) {
+                throw ValidationException::withMessages([
+                    'refund_amount' => 'Cần kiểm tra và ghi nhận kết quả cho toàn bộ sản phẩm trước khi hoàn tiền.',
+                ]);
+            }
+
+            $allowedRefundMethods = $order->payment_method === 'cod'
+                ? ['bank_transfer', 'cash']
+                : ['bank_transfer'];
+            if (! in_array($validated['refund_method'], $allowedRefundMethods, true)) {
+                throw ValidationException::withMessages([
+                    'refund_method' => 'Đơn đã thanh toán không dùng tiền mặt cần hoàn về phương thức gốc hoặc chuyển khoản.',
+                ]);
+            }
+
+            $alreadyRefundedCents = $this->toMinorUnits((string) OrderReturnRequest::query()
+                ->where('order_id', $order->id)
+                ->where('status', OrderReturnRequest::STATUS_REFUNDED)
+                ->sum('refund_amount'));
+            $orderTotalCents = $this->toMinorUnits((string) $order->total_amount);
+            $shippingCents = $this->toMinorUnits((string) $order->shipping_fee);
+            $subtotalCents = $this->toMinorUnits((string) $order->subtotal);
+            $returnedGrossCents = 0;
+
+            foreach ($returnRequest->items as $returnItem) {
+                $orderItem = $returnItem->orderItem;
+                if ($orderItem !== null && (int) $orderItem->quantity > 0) {
+                    $lineCents = $this->toMinorUnits((string) $orderItem->total_price);
+                    $returnedGrossCents += (int) round(
+                        $lineCents * (int) $returnItem->quantity / (int) $orderItem->quantity,
+                    );
+                }
+            }
+
+            $merchandisePaidCents = max(0, $orderTotalCents - $shippingCents);
+            $itemRefundCapCents = $subtotalCents > 0
+                ? (int) floor($returnedGrossCents * $merchandisePaidCents / $subtotalCents)
+                : 0;
+            $orderedQuantity = (int) $order->items()->sum('quantity');
+            $returnedQuantity = (int) $returnRequest->items->sum('quantity');
+            $refundShippingCapCents = $returnedQuantity === $orderedQuantity
+                && $orderedQuantity > 0
+                && $returnRequest->request_type !== OrderReturnRequest::TYPE_CHANGE_OF_MIND
+                    ? $shippingCents
+                    : 0;
+            $remainingOrderCents = max(0, $orderTotalCents - $alreadyRefundedCents);
+            $refundCapCents = min($itemRefundCapCents + $refundShippingCapCents, $remainingOrderCents);
+            $refundAmountCents = $this->toMinorUnits((string) $validated['refund_amount']);
+
+            if ($refundAmountCents !== $refundCapCents) {
+                throw ValidationException::withMessages([
+                    'refund_amount' => 'Số tiền hoàn phải bằng số tiền thực trả phân bổ cho sản phẩm trả và phí giao hàng đủ điều kiện.',
+                ]);
+            }
+
+            $refundShippingCents = min(
+                $refundShippingCapCents,
+                max(0, $refundAmountCents - $itemRefundCapCents),
+            );
+
+            $pointsRedeemed = abs((int) DB::table('loyalty_point_transactions')
+                ->where('order_id', $order->id)
+                ->where('type', 'redeem')
+                ->where('points', '<', 0)
+                ->sum('points'));
+            $pointsToRefund = $subtotalCents > 0
+                ? (int) round($pointsRedeemed * $returnedGrossCents / $subtotalCents)
+                : 0;
+            $refundedPoints = $pointsToRefund > 0
+                ? $loyaltyLedgerService->refundOrderRedemptionsForReturn(
+                    $order,
+                    $returnRequest->id,
+                    $pointsToRefund,
+                )
+                : 0;
+
+            $returnRequest->forceFill([
+                'status' => OrderReturnRequest::STATUS_REFUNDED,
+                'refund_amount' => $this->fromMinorUnits($refundAmountCents),
+                'refund_shipping_fee' => $this->fromMinorUnits($refundShippingCents),
+                'loyalty_points_refunded' => $refundedPoints,
+                'refund_method' => $validated['refund_method'],
+                'refund_reference' => $validated['refund_reference'] ?? null,
+                'refunded_by' => $request->user()->getKey(),
+                'refunded_at' => now(),
+                'admin_note' => $validated['admin_note'] ?? $returnRequest->admin_note,
+            ])->save();
+
+            $order->forceFill([
+                'payment_status' => $alreadyRefundedCents + $refundAmountCents >= $orderTotalCents
+                    ? 'refunded'
+                    : 'partially_refunded',
+                'version' => ((int) $order->version) + 1,
+            ])->save();
+
+            $returnRequest->setRelation('order', $order);
+            $this->recordEvent(
+                $request,
+                $returnRequest,
+                OrderReturnRequestHistory::EVENT_REFUNDED,
+                OrderReturnRequest::STATUS_RECEIVED,
+                OrderReturnRequest::STATUS_REFUNDED,
+                'Hoàn '.number_format($refundAmountCents / 100, 0, ',', '.').' ₫; kênh '.$validated['refund_method'].'.',
+                'Cửa hàng đã ghi nhận hoàn tiền',
+                'Yêu cầu trả hàng đã hoàn tất. Số tiền hoàn: '.number_format($refundAmountCents / 100, 0, ',', '.').' ₫.',
+            );
+        }, attempts: 3);
+
+        return redirect()
+            ->route('admin.order-returns.index')
+            ->with('status', 'Đã ghi nhận hoàn tiền thủ công. Hãy đối soát mã giao dịch trước khi xác nhận.');
+    }
+
+    private function authorizeStaff(Request $request): void
+    {
+        abort_unless(in_array($request->user()->role, ['admin', 'staff'], true), 403);
+    }
+
+    private function recordEvent(
+        Request $request,
+        OrderReturnRequest $returnRequest,
+        string $event,
+        ?string $fromStatus,
+        ?string $toStatus,
+        ?string $note,
+        string $title,
+        string $message,
+    ): void {
+        $returnRequest->loadMissing('order.user');
+        $returnRequest->histories()->create([
+            'actor_id' => $request->user()->getKey(),
+            'event' => $event,
+            'from_status' => $fromStatus,
+            'to_status' => $toStatus,
+            'note' => $note,
+        ]);
+        $returnRequest->order->user?->notify(new OrderReturnStatusNotification($returnRequest, $title, $message));
+    }
+
+    private function toMinorUnits(string $amount): int
+    {
+        $normalized = trim($amount);
+        if (! preg_match('/^\d+(?:\.\d{1,2})?$/D', $normalized)) {
+            throw new \InvalidArgumentException('Refund amount must be a non-negative decimal amount.');
+        }
+
+        [$whole, $fraction] = array_pad(explode('.', $normalized, 2), 2, '0');
+
+        return ((int) $whole * 100) + (int) str_pad(substr($fraction, 0, 2), 2, '0');
+    }
+
+    private function fromMinorUnits(int $amount): string
+    {
+        return intdiv($amount, 100).'.'.str_pad((string) ($amount % 100), 2, '0', STR_PAD_LEFT);
+    }
+}
