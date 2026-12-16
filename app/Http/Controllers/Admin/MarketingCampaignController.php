@@ -8,19 +8,26 @@ use App\Models\MarketingCampaign;
 use App\Models\MarketingCampaignProduct;
 use App\Models\Product;
 use App\Services\BannerService;
+use App\Services\HomepageMarketingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class MarketingCampaignController extends Controller
 {
-    public function __construct(protected BannerService $bannerService) {}
+    public function __construct(
+        protected BannerService $bannerService,
+        protected HomepageMarketingService $homepageMarketingService,
+    ) {}
 
     /**
-     * Danh sách chiến dịch Hot Sale / Flash Sale trang chủ.
+     * Danh sách chiến dịch Hot Sale & Back to School kèm trạng thái lịch Cron.
      */
     public function index(): View
     {
@@ -39,17 +46,28 @@ class MarketingCampaignController extends Controller
             ->limit(24)
             ->get();
 
+        $now = now();
+        $scheduleStats = [
+            'total' => $campaigns->count(),
+            'active' => $campaigns->filter(static fn (MarketingCampaign $c): bool => in_array($c->scheduleStatus($now), [MarketingCampaign::STATUS_RUNNING, MarketingCampaign::STATUS_FORCED_ON], true))->count(),
+            'upcoming' => $campaigns->filter(static fn (MarketingCampaign $c): bool => $c->scheduleStatus($now) === MarketingCampaign::STATUS_UPCOMING)->count(),
+            'inactive' => $campaigns->filter(static fn (MarketingCampaign $c): bool => in_array($c->scheduleStatus($now), [MarketingCampaign::STATUS_ENDED, MarketingCampaign::STATUS_FORCED_OFF], true))->count(),
+        ];
+
         return view('admin.marketing.campaigns', [
-            'title' => 'Chiến dịch Hot Sale & Flash Sale',
+            'title' => 'Quản lý Chiến dịch & Lịch Khuyến mãi',
             'campaigns' => $campaigns,
             'themeColors' => MarketingCampaign::THEME_COLORS,
+            'campaignTypes' => MarketingCampaign::CAMPAIGN_TYPES,
+            'scheduleModes' => MarketingCampaign::SCHEDULE_MODES,
+            'scheduleStats' => $scheduleStats,
             'candidateProducts' => $featuredCandidateProducts,
             'mediaPresets' => $this->bannerService->getAvailableMediaPresets(),
         ]);
     }
 
     /**
-     * Tạo chiến dịch Hot Sale / Flash Sale mới.
+     * Tạo chiến dịch khuyến mãi mới (Hot Sale hoặc Back to School).
      */
     public function store(MarketingCampaignRequest $request): RedirectResponse
     {
@@ -70,26 +88,40 @@ class MarketingCampaignController extends Controller
             ? (int) $validated['sort_order']
             : ((int) MarketingCampaign::query()->max('sort_order')) + 1;
 
-        $campaign = MarketingCampaign::create([
+        $campaignType = $validated['campaign_type'] ?? MarketingCampaign::TYPE_HOT_SALE;
+        $scheduleMode = $validated['schedule_mode'] ?? (
+            ($request->has('is_active') && ! $request->boolean('is_active'))
+                ? MarketingCampaign::MODE_FORCE_OFF
+                : MarketingCampaign::MODE_AUTO
+        );
+        $startsAt = $this->parseScheduleDate($validated['starts_at'] ?? null);
+        $expiresAt = $this->parseScheduleDate($validated['expires_at'] ?? null);
+
+        $campaign = new MarketingCampaign([
             'name' => $validated['name'],
             'slug' => $slug,
+            'campaign_type' => $campaignType,
             'badge_text' => $validated['badge_text'] ?? null,
             'subtitle' => $validated['subtitle'] ?? null,
             'theme_color' => $validated['theme_color'],
             'banner_image_url' => $bannerImageUrl,
-            'link_url' => $validated['link_url'] ?? null,
-            'starts_at' => $validated['starts_at'] ?? null,
-            'expires_at' => $validated['expires_at'] ?? null,
-            'is_active' => $request->has('is_active') ? $request->boolean('is_active') : true,
+            'link_url' => $validated['link_url'] ?? ($campaignType === MarketingCampaign::TYPE_BACK_TO_SCHOOL ? '/uu-dai-hssv' : null),
+            'starts_at' => $startsAt,
+            'expires_at' => $expiresAt,
+            'schedule_mode' => $scheduleMode,
             'sort_order' => $sortOrder,
         ]);
+        $campaign->is_active = $campaign->shouldBeActiveAt(now());
+        $campaign->save();
+
+        $this->flushMarketingCaches();
 
         return redirect()->route('admin.marketing.campaigns.index')
-            ->with('success', "Đã tạo chiến dịch [{$campaign->name}] thành công!");
+            ->with('success', "Đã tạo chiến dịch [{$campaign->name}] (Trạng thái: {$campaign->scheduleStatusLabel()})!");
     }
 
     /**
-     * Cập nhật chiến dịch Hot Sale.
+     * Cập nhật chiến dịch & lịch chạy.
      */
     public function update(MarketingCampaignRequest $request, MarketingCampaign $campaign): RedirectResponse
     {
@@ -107,34 +139,91 @@ class MarketingCampaignController extends Controller
             $newImageUrl = $this->bannerService->storeUploadedImage($request->file('banner_image'));
         }
 
-        $campaign->update([
+        $campaignType = $validated['campaign_type'] ?? $campaign->resolvedCampaignType();
+        $scheduleMode = $validated['schedule_mode'] ?? $campaign->resolvedScheduleMode();
+        if (! $request->has('schedule_mode') && $request->has('is_active') && ! $request->boolean('is_active')) {
+            $scheduleMode = MarketingCampaign::MODE_FORCE_OFF;
+        }
+
+        $startsAt = $this->parseScheduleDate($validated['starts_at'] ?? null);
+        $expiresAt = $this->parseScheduleDate($validated['expires_at'] ?? null);
+
+        $campaign->fill([
             'name' => $validated['name'],
+            'campaign_type' => $campaignType,
             'badge_text' => $validated['badge_text'] ?? null,
             'subtitle' => $validated['subtitle'] ?? null,
             'theme_color' => $validated['theme_color'],
             'banner_image_url' => $newImageUrl,
             'link_url' => $validated['link_url'] ?? null,
-            'starts_at' => $validated['starts_at'] ?? null,
-            'expires_at' => $validated['expires_at'] ?? null,
-            'is_active' => $request->has('is_active') ? $request->boolean('is_active') : $campaign->is_active,
+            'starts_at' => $startsAt,
+            'expires_at' => $expiresAt,
+            'schedule_mode' => $scheduleMode,
             'sort_order' => isset($validated['sort_order']) ? (int) $validated['sort_order'] : $campaign->sort_order,
         ]);
+        $campaign->is_active = $campaign->shouldBeActiveAt(now());
+        $campaign->save();
 
         if ($oldImageUrl !== $newImageUrl) {
             $this->bannerService->deleteStoredImage($oldImageUrl);
         }
 
+        $this->flushMarketingCaches();
+
         return redirect()->route('admin.marketing.campaigns.index')
-            ->with('success', "Đã cập nhật chiến dịch [{$campaign->name}] thành công!");
+            ->with('success', "Đã cập nhật chiến dịch [{$campaign->name}] (Trạng thái: {$campaign->scheduleStatusLabel()})!");
     }
 
     /**
-     * Bật / Tắt nhanh chiến dịch.
+     * Chuyển nhanh chế độ chạy lịch: Tự động (auto) / Ép bật (force_on) / Ép tắt (force_off).
+     */
+    public function updateScheduleMode(Request $request, MarketingCampaign $campaign): RedirectResponse
+    {
+        $validated = $request->validate([
+            'schedule_mode' => ['required', 'string', Rule::in(array_keys(MarketingCampaign::SCHEDULE_MODES))],
+        ]);
+
+        $campaign->schedule_mode = $validated['schedule_mode'];
+        $campaign->is_active = $campaign->shouldBeActiveAt(now());
+        $campaign->save();
+
+        $this->flushMarketingCaches();
+
+        $modeLabel = MarketingCampaign::SCHEDULE_MODES[$campaign->schedule_mode] ?? $campaign->schedule_mode;
+
+        return redirect()->route('admin.marketing.campaigns.index')
+            ->with('success', "Chiến dịch [{$campaign->name}] đã chuyển sang [{$modeLabel}] — Trạng thái hiện tại: {$campaign->scheduleStatusLabel()}.");
+    }
+
+    /**
+     * Kích hoạt chạy tay lệnh Cron đồng bộ lịch ngay lập tức từ Admin.
+     */
+    public function syncSchedules(): RedirectResponse
+    {
+        Artisan::call('marketing:sync-schedules');
+        $output = trim((string) Artisan::output());
+
+        $this->flushMarketingCaches();
+
+        return redirect()->route('admin.marketing.campaigns.index')
+            ->with('success', $output !== '' ? $output : 'Đã chạy đồng bộ lịch chiến dịch khuyến mãi.');
+    }
+
+    /**
+     * Bật / Tắt nhanh chiến dịch (tương thích ngược: chuyển giữa force_on và force_off).
      */
     public function toggleStatus(MarketingCampaign $campaign): RedirectResponse
     {
-        $campaign->update(['is_active' => ! $campaign->is_active]);
-        $stateText = $campaign->is_active ? 'Kích hoạt' : 'Tạm ẩn';
+        $currentlyActive = $campaign->shouldBeActiveAt(now());
+        $campaign->schedule_mode = $currentlyActive
+            ? MarketingCampaign::MODE_FORCE_OFF
+            : MarketingCampaign::MODE_FORCE_ON;
+        $campaign->is_active = ! $currentlyActive;
+        $campaign->save();
+
+        $this->flushMarketingCaches();
+
+        $stateText = $campaign->is_active ? 'Đang bật thủ công' : 'Đang tắt thủ công';
 
         return redirect()->route('admin.marketing.campaigns.index')
             ->with('success', "Đã chuyển chiến dịch [{$campaign->name}] sang trạng thái {$stateText}.");
@@ -149,9 +238,25 @@ class MarketingCampaignController extends Controller
         $imageUrl = $campaign->banner_image_url;
         $campaign->delete();
         $this->bannerService->deleteStoredImage($imageUrl);
+        $this->flushMarketingCaches();
 
         return redirect()->route('admin.marketing.campaigns.index')
             ->with('success', "Đã xóa chiến dịch [{$name}] thành công!");
+    }
+
+    private function parseScheduleDate(?string $value): ?Carbon
+    {
+        if ($value === null || trim($value) === '') {
+            return null;
+        }
+
+        return Carbon::parse($value, (string) config('app.timezone', 'Asia/Ho_Chi_Minh'));
+    }
+
+    private function flushMarketingCaches(): void
+    {
+        $this->homepageMarketingService->clearCache();
+        $this->bannerService->clearCache();
     }
 
     /**

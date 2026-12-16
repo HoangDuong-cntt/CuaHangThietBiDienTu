@@ -43,8 +43,14 @@ class BannerService
         }
 
         $now = now();
-        $validRows = array_values(array_filter($cached, static function (mixed $row) use ($now): bool {
+        $isBackToSchoolOpen = app(HomepageMarketingService::class)->isBackToSchoolActive($now);
+
+        $validRows = array_values(array_filter($cached, static function (mixed $row) use ($now, $isBackToSchoolOpen): bool {
             if (! is_array($row)) {
+                return false;
+            }
+
+            if (! $isBackToSchoolOpen && str_starts_with(trim((string) ($row['link_url'] ?? '')), '/uu-dai-hssv')) {
                 return false;
             }
 

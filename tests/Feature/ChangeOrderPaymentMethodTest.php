@@ -145,7 +145,7 @@ class ChangeOrderPaymentMethodTest extends TestCase
         foreach ([$paidOrder, $confirmedOrder, $cancelledOrder] as $blockedOrder) {
             $this->actingAs($owner)
                 ->post(route('orders.payment.change-method', ['orderCode' => $blockedOrder->order_code]), [
-                    'payment_method' => 'installment_0',
+                    'payment_method' => 'cod',
                 ])
                 ->assertSessionHasErrors('payment');
         }

@@ -17,7 +17,9 @@ class HomepageMarketingService
 
     public const SHORTCUTS_CACHE_KEY = 'home.shortcuts.v1';
 
-    public const CAMPAIGNS_CACHE_KEY = 'home.campaigns.v1';
+    public const CAMPAIGNS_CACHE_KEY = 'home.campaigns.v2';
+
+    public const BACK_TO_SCHOOL_CACHE_KEY = 'home.back_to_school_campaign.v1';
 
     /**
      * Lấy cấu hình tất cả các khối trang chủ (dạng Collection keyed by key).
@@ -98,7 +100,62 @@ class HomepageMarketingService
             Cache::put(self::SHORTCUTS_CACHE_KEY, $cached, now()->addMinutes(30));
         }
 
-        return MarketingShortcut::hydrate($cached);
+        $shortcuts = MarketingShortcut::hydrate($cached);
+
+        if (! $this->isBackToSchoolActive()) {
+            $shortcuts = $shortcuts
+                ->reject(static fn (MarketingShortcut $shortcut): bool => str_starts_with(trim((string) $shortcut->link_url), '/uu-dai-hssv'))
+                ->values();
+        }
+
+        return $shortcuts;
+    }
+
+    /**
+     * Lấy chiến dịch Back to School (/uu-dai-hssv) từ cache mảng thuần.
+     */
+    public function getBackToSchoolCampaign(): ?MarketingCampaign
+    {
+        if (! Schema::hasTable('marketing_campaigns')) {
+            return null;
+        }
+
+        $cached = Cache::get(self::BACK_TO_SCHOOL_CACHE_KEY);
+
+        if (! is_array($cached)) {
+            $campaign = MarketingCampaign::query()
+                ->where('campaign_type', MarketingCampaign::TYPE_BACK_TO_SCHOOL)
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->first();
+
+            $cached = $campaign !== null
+                ? ['found' => true, 'data' => $campaign->getAttributes()]
+                : ['found' => false];
+
+            Cache::put(self::BACK_TO_SCHOOL_CACHE_KEY, $cached, now()->addMinutes(15));
+        }
+
+        if (empty($cached['found']) || ! is_array($cached['data'] ?? null)) {
+            return null;
+        }
+
+        return MarketingCampaign::hydrate([$cached['data']])->first();
+    }
+
+    /**
+     * Kiểm tra chương trình Back to School có đang mở tại thời điểm $at hay không.
+     * Nếu DB chưa tạo bản ghi back_to_school thì mặc định mở để giữ tương thích ngược.
+     */
+    public function isBackToSchoolActive(?Carbon $at = null): bool
+    {
+        $campaign = $this->getBackToSchoolCampaign();
+
+        if ($campaign === null) {
+            return true;
+        }
+
+        return $campaign->shouldBeActiveAt($at ?? now());
     }
 
     /**
@@ -112,37 +169,26 @@ class HomepageMarketingService
             return new Collection;
         }
 
-        $cachedIds = Cache::get(self::CAMPAIGNS_CACHE_KEY);
-        if (! is_array($cachedIds)) {
-            $cachedIds = MarketingCampaign::query()
-                ->where('is_active', true)
+        $cachedRows = Cache::get(self::CAMPAIGNS_CACHE_KEY);
+        if (! is_array($cachedRows)) {
+            $cachedRows = MarketingCampaign::query()
+                ->where('campaign_type', MarketingCampaign::TYPE_HOT_SALE)
                 ->orderBy('sort_order')
                 ->orderBy('id')
-                ->get(['id', 'starts_at', 'expires_at'])
-                ->map(static fn (MarketingCampaign $c): array => [
-                    'id' => $c->id,
-                    'starts_at' => $c->starts_at?->toIso8601String(),
-                    'expires_at' => $c->expires_at?->toIso8601String(),
-                ])
+                ->get(['id', 'campaign_type', 'schedule_mode', 'is_active', 'starts_at', 'expires_at'])
+                ->map(static fn (MarketingCampaign $c): array => $c->getAttributes())
                 ->all();
 
-            Cache::put(self::CAMPAIGNS_CACHE_KEY, $cachedIds, now()->addMinutes(15));
+            Cache::put(self::CAMPAIGNS_CACHE_KEY, $cachedRows, now()->addMinutes(15));
         }
 
         $now = now();
-        $liveIds = [];
-        foreach ($cachedIds as $row) {
-            if (! is_array($row) || empty($row['id'])) {
-                continue;
-            }
-            if (! empty($row['starts_at']) && Carbon::parse((string) $row['starts_at'])->isAfter($now)) {
-                continue;
-            }
-            if (! empty($row['expires_at']) && Carbon::parse((string) $row['expires_at'])->isBefore($now)) {
-                continue;
-            }
-            $liveIds[] = (int) $row['id'];
-        }
+        $liveIds = MarketingCampaign::hydrate($cachedRows)
+            ->filter(static fn (MarketingCampaign $campaign): bool => $campaign->shouldBeActiveAt($now))
+            ->pluck('id')
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->values()
+            ->all();
 
         if ($liveIds === []) {
             return new Collection;
@@ -238,7 +284,9 @@ class HomepageMarketingService
         Cache::forget(self::SECTIONS_CACHE_KEY);
         Cache::forget('home.sections.v1');
         Cache::forget(self::SHORTCUTS_CACHE_KEY);
+        Cache::forget('home.campaigns.v1');
         Cache::forget(self::CAMPAIGNS_CACHE_KEY);
+        Cache::forget(self::BACK_TO_SCHOOL_CACHE_KEY);
     }
 
     /**

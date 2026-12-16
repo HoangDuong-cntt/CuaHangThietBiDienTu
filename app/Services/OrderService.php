@@ -276,7 +276,7 @@ class OrderService
 
                 $shippingFeeMinorUnits = $shippingQuote['fee'] * 100;
                 $paymentMethod = (string) ($checkoutData['payment_method'] ?? 'cod');
-                $initialPaymentStatus = $paymentMethod === 'installment' ? 'installment_approved' : 'unpaid';
+                $initialPaymentStatus = 'unpaid';
 
                 $order = Order::query()->create([
                     'order_code' => 'ST'.now()->format('ymd').Str::upper(Str::random(8)),

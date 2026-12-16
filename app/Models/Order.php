@@ -133,9 +133,7 @@ class Order extends Model
             'bank_transfer' => 'Chuyển khoản QR',
             'paypal' => 'PayPal',
             'momo' => 'MoMo',
-            'installment_0' => 'Trả góp 0% lãi suất',
-            'installment' => 'Phương thức thanh toán cũ (đã ngừng hỗ trợ)',
-            'zalopay' => 'Phương thức thanh toán cũ (đã ngừng hỗ trợ)',
+            'installment_0', 'installment', 'zalopay' => 'Phương thức thanh toán cũ (đã ngừng hỗ trợ)',
             default => strtoupper($this->payment_method),
         };
     }

@@ -120,6 +120,14 @@ class PasswordPolicyTest extends TestCase
 
     public function test_login_is_rate_limited_after_five_failed_attempts(): void
     {
+        config([
+            'services.turnstile.site_key' => '1x00000000000000000000AA',
+            'services.turnstile.secret_key' => '1x0000000000000000000000000000000AA',
+        ]);
+        Http::fake([
+            'challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response(['success' => true], 200),
+        ]);
+
         $user = User::factory()->create([
             'email' => 'throttle@example.com',
             'password' => Hash::make('Valid#Pass2026!'),
@@ -129,12 +137,14 @@ class PasswordPolicyTest extends TestCase
             $this->post(route('login.post'), [
                 'email' => $user->email,
                 'password' => 'WrongPassword123!',
+                'cf-turnstile-response' => 'XXXX.DUMMY.TOKEN.XXXX',
             ])->assertSessionHasErrors('email');
         }
 
         $throttledResponse = $this->post(route('login.post'), [
             'email' => $user->email,
             'password' => 'Valid#Pass2026!',
+            'cf-turnstile-response' => 'XXXX.DUMMY.TOKEN.XXXX',
         ]);
 
         $throttledResponse->assertSessionHasErrors('email');
@@ -161,6 +171,14 @@ class PasswordPolicyTest extends TestCase
 
     public function test_login_allows_legacy_short_password_and_rejects_inactive_account(): void
     {
+        config([
+            'services.turnstile.site_key' => '1x00000000000000000000AA',
+            'services.turnstile.secret_key' => '1x0000000000000000000000000000000AA',
+        ]);
+        Http::fake([
+            'challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response(['success' => true], 200),
+        ]);
+
         $legacyUser = User::factory()->create([
             'email' => 'legacy@example.com',
             'password' => Hash::make('12345678'),
@@ -170,6 +188,7 @@ class PasswordPolicyTest extends TestCase
         $this->post(route('login.post'), [
             'email' => $legacyUser->email,
             'password' => '12345678',
+            'cf-turnstile-response' => 'XXXX.DUMMY.TOKEN.XXXX',
         ])->assertRedirect('/');
         $this->assertAuthenticatedAs($legacyUser);
 
@@ -185,12 +204,21 @@ class PasswordPolicyTest extends TestCase
         $this->post(route('login.post'), [
             'email' => $lockedUser->email,
             'password' => 'Valid#Pass2026!',
+            'cf-turnstile-response' => 'XXXX.DUMMY.TOKEN.XXXX',
         ])->assertSessionHas('error');
         $this->assertGuest();
     }
 
     public function test_login_rate_limiter_resets_after_successful_login(): void
     {
+        config([
+            'services.turnstile.site_key' => '1x00000000000000000000AA',
+            'services.turnstile.secret_key' => '1x0000000000000000000000000000000AA',
+        ]);
+        Http::fake([
+            'challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response(['success' => true], 200),
+        ]);
+
         $user = User::factory()->create([
             'email' => 'resetlimit@example.com',
             'password' => Hash::make('Valid#Pass2026!'),
@@ -200,12 +228,14 @@ class PasswordPolicyTest extends TestCase
             $this->post(route('login.post'), [
                 'email' => $user->email,
                 'password' => 'WrongPass123!',
+                'cf-turnstile-response' => 'XXXX.DUMMY.TOKEN.XXXX',
             ])->assertSessionHasErrors('email');
         }
 
         $this->post(route('login.post'), [
             'email' => $user->email,
             'password' => 'Valid#Pass2026!',
+            'cf-turnstile-response' => 'XXXX.DUMMY.TOKEN.XXXX',
         ])->assertRedirect('/');
 
         $this->assertAuthenticatedAs($user);

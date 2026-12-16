@@ -48,11 +48,11 @@ class HomepageMarketingSeeder extends Seeder
                 'is_active' => true,
             ],
             [
-                'title' => 'Trả Góp 0%',
-                'icon_class' => 'fa-solid fa-credit-card',
-                'badge_text' => '0% LÃI',
+                'title' => 'Máy Cũ Like New',
+                'icon_class' => 'fa-solid fa-mobile-screen-button',
+                'badge_text' => 'QC 8/8',
                 'badge_color' => 'blue',
-                'link_url' => '/shop?category=laptop',
+                'link_url' => '/may-cu',
                 'sort_order' => 3,
                 'is_active' => true,
             ],
@@ -96,6 +96,7 @@ class HomepageMarketingSeeder extends Seeder
             ['slug' => 'hot-sale-cuoi-tuan'],
             [
                 'name' => 'HOT SALE CUỐI TUẦN',
+                'campaign_type' => MarketingCampaign::TYPE_HOT_SALE,
                 'badge_text' => 'GIỜ VÀNG GIÁ SỐC',
                 'subtitle' => 'Giảm giá trực tiếp trên các thiết bị công nghệ bán chạy nhất tại D&D.',
                 'theme_color' => 'rose',
@@ -103,7 +104,25 @@ class HomepageMarketingSeeder extends Seeder
                 'starts_at' => now()->subHour(),
                 'expires_at' => now()->addDays(4),
                 'is_active' => true,
+                'schedule_mode' => MarketingCampaign::MODE_AUTO,
                 'sort_order' => 1,
+            ]
+        );
+
+        MarketingCampaign::updateOrCreate(
+            ['slug' => 'back-to-school'],
+            [
+                'name' => 'Back To School 2026',
+                'campaign_type' => MarketingCampaign::TYPE_BACK_TO_SCHOOL,
+                'badge_text' => 'CHÀO NĂM HỌC MỚI 2026',
+                'subtitle' => 'Đặc quyền ưu đãi Học sinh - Sinh viên giảm thêm đến 1 Triệu & mở khóa kho Voucher D&D Student.',
+                'theme_color' => 'blue',
+                'link_url' => '/uu-dai-hssv',
+                'starts_at' => now()->subDay(),
+                'expires_at' => now()->addDays(30),
+                'is_active' => true,
+                'schedule_mode' => MarketingCampaign::MODE_AUTO,
+                'sort_order' => 2,
             ]
         );
 

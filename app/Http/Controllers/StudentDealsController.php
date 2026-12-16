@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Mail\StudentVerificationOtpMail;
 use App\Models\Category;
 use App\Models\Coupon;
+use App\Models\MarketingCampaign;
 use App\Models\Product;
 use App\Models\StudentVerification;
+use App\Services\HomepageMarketingService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,12 +19,22 @@ use Illuminate\View\View;
 
 class StudentDealsController extends Controller
 {
+    public function __construct(
+        private readonly HomepageMarketingService $homepageMarketingService,
+    ) {}
+
     /**
      * Trang Đặc quyền Ưu đãi Học sinh - Sinh viên (/uu-dai-hssv).
      * Mã giảm giá HSSV chỉ được mở khóa và hiển thị khi tài khoản đã xác minh D&D Student.
      */
     public function index(Request $request): View
     {
+        $backToSchoolCampaign = $this->homepageMarketingService->getBackToSchoolCampaign();
+        $isCampaignOpen = $backToSchoolCampaign !== null
+            ? $backToSchoolCampaign->shouldBeActiveAt(now())
+            : true;
+        $campaignScheduleStatus = $backToSchoolCampaign?->scheduleStatus() ?? MarketingCampaign::STATUS_RUNNING;
+
         $user = $request->user();
         $isVerifiedStudent = $user?->isVerifiedStudent() ?? false;
         $latestVerification = $user?->latestStudentVerification;
@@ -162,6 +174,9 @@ class StudentDealsController extends Controller
             'activeVerification' => $activeVerification,
             'latestVerification' => $latestVerification,
             'pendingEduOtp' => $pendingEduOtp,
+            'backToSchoolCampaign' => $backToSchoolCampaign,
+            'isCampaignOpen' => $isCampaignOpen,
+            'campaignScheduleStatus' => $campaignScheduleStatus,
         ]);
     }
 

@@ -115,7 +115,7 @@
             }, 2500);
         },
         initScrollSpy() {
-            const ids = ['edu-perks', 'edu-verify', 'edu-vouchers', 'block-laptop', 'block-mobile-tablet', 'block-audio', 'block-accessories', 'edu-financing', 'edu-faq'];
+            const ids = ['edu-perks', 'edu-verify', 'edu-vouchers', 'block-laptop', 'block-mobile-tablet', 'block-audio', 'block-accessories', 'edu-tradein', 'edu-faq'];
             const els = ids.map(id => document.getElementById(id)).filter(Boolean);
             if (!('IntersectionObserver' in window) || els.length === 0) return;
 
@@ -132,6 +132,70 @@
      }"
      x-init="initScrollSpy()">
 
+    @php
+        $campaignOpen = $isCampaignOpen ?? true;
+        $campaignStatus = $campaignScheduleStatus ?? \App\Models\MarketingCampaign::STATUS_RUNNING;
+        $btsCampaign = $backToSchoolCampaign ?? null;
+    @endphp
+
+    @if(! $campaignOpen && $btsCampaign)
+        <!-- ==================== TRẠNG THÁI CHƯA MỞ / ĐÃ KẾT THÚC BACK TO SCHOOL ==================== -->
+        <section class="relative overflow-hidden bg-gradient-to-br from-sky-50 via-blue-50/80 to-indigo-100/80 border-b border-blue-200/70 edu-grid-bg py-14 sm:py-20">
+            <div class="max-w-3xl mx-auto px-4 sm:px-6 text-center space-y-6">
+                <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider {{ $campaignStatus === 'upcoming' ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-slate-900 text-white' }}">
+                    <i class="fa-solid {{ $campaignStatus === 'upcoming' ? 'fa-hourglass-half' : 'fa-calendar-xmark' }}"></i>
+                    <span>{{ $btsCampaign->scheduleStatusLabel() }}</span>
+                </div>
+
+                <h1 class="text-3xl sm:text-4xl font-black text-slate-950 tracking-tight">
+                    {{ $btsCampaign->name }}
+                </h1>
+
+                @if($campaignStatus === 'upcoming' && $btsCampaign->starts_at)
+                    <p class="text-sm sm:text-base text-slate-600 max-w-xl mx-auto leading-relaxed">
+                        Chương trình ưu đãi Học sinh - Sinh viên sẽ tự động mở vào lúc
+                        <strong class="text-blue-700 font-mono">{{ $btsCampaign->starts_at->timezone(config('app.timezone'))->format('H:i \n\g\à\y d/m/Y') }}</strong>.
+                        Hãy quay lại đúng giờ để săn deal giảm thêm đến 1 Triệu!
+                    </p>
+
+                    <div class="inline-flex flex-col sm:flex-row items-center gap-3 bg-white/95 px-6 py-4 rounded-2xl border border-blue-200 shadow-md"
+                         data-edu-countdown-end="{{ $btsCampaign->starts_at->timezone(config('app.timezone'))->toIso8601String() }}">
+                        <span class="text-xs font-bold text-slate-600 uppercase tracking-wider">Mở bán sau:</span>
+                        <div class="flex items-center gap-1.5 font-mono text-base font-black tabular-nums">
+                            <span class="edu-cd-days px-2.5 py-1.5 rounded-xl bg-slate-900 text-white">00</span>
+                            <span class="text-slate-400">:</span>
+                            <span class="edu-cd-hours px-2.5 py-1.5 rounded-xl bg-slate-900 text-white">00</span>
+                            <span class="text-slate-400">:</span>
+                            <span class="edu-cd-mins px-2.5 py-1.5 rounded-xl bg-slate-900 text-white">00</span>
+                            <span class="text-slate-400">:</span>
+                            <span class="edu-cd-secs px-2.5 py-1.5 rounded-xl bg-blue-600 text-white">00</span>
+                        </div>
+                    </div>
+                @else
+                    <p class="text-sm sm:text-base text-slate-600 max-w-xl mx-auto leading-relaxed">
+                        Chương trình ưu đãi <strong>{{ $btsCampaign->name }}</strong> hiện {{ $campaignStatus === 'ended' ? 'đã kết thúc' : 'đang tạm đóng' }}.
+                        @if($btsCampaign->expires_at)
+                            (Thời gian kết thúc: <span class="font-mono font-semibold text-slate-800">{{ $btsCampaign->expires_at->timezone(config('app.timezone'))->format('H:i d/m/Y') }}</span>).
+                        @endif
+                        Bạn vẫn có thể khám phá hàng trăm sản phẩm giảm giá khác tại D&amp;D Store.
+                    </p>
+                @endif
+
+                <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+                    <a href="{{ route('shop.index') }}"
+                       class="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-extrabold shadow-md shadow-blue-600/20 transition-all">
+                        <i class="fa-solid fa-bag-shopping"></i>
+                        <span>Khám phá cửa hàng</span>
+                    </a>
+                    <a href="{{ route('home') }}"
+                       class="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-white hover:bg-slate-900 text-slate-900 hover:text-white border border-slate-300 text-xs sm:text-sm font-bold transition-all">
+                        <i class="fa-solid fa-house"></i>
+                        <span>Về trang chủ</span>
+                    </a>
+                </div>
+            </div>
+        </section>
+    @else
     <!-- ==================== 1. HERO BANNER CHÀO NĂM HỌC MỚI 2026 ==================== -->
     <section class="relative overflow-hidden bg-gradient-to-br from-sky-50 via-blue-50/80 to-indigo-100/80 border-b border-blue-200/70 edu-grid-bg">
         <div class="absolute -top-28 -right-24 w-96 h-96 rounded-full bg-blue-400/15 blur-3xl pointer-events-none"></div>
@@ -143,19 +207,38 @@
                 <div class="lg:col-span-7 space-y-4">
                     <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900 text-white text-[11px] font-extrabold tracking-wider uppercase shadow-xs">
                         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                        <span>CHÀO NĂM HỌC MỚI 2026 · D&amp;D STUDENT &amp; TEACHER</span>
+                        <span>{{ $btsCampaign?->badge_text ?: 'CHÀO NĂM HỌC MỚI 2026' }} · D&amp;D STUDENT &amp; TEACHER</span>
                     </div>
 
                     <h1 class="text-3xl sm:text-4xl lg:text-[42px] font-black text-slate-950 tracking-[-0.03em] leading-[1.12]">
-                        Back To School 2026
+                        {{ $btsCampaign?->name ?: 'Back To School 2026' }}
                         <span class="block text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-indigo-600 to-emerald-600 mt-1">
                             Deal HSSV Ngập Tràn — Giảm Thêm Đến 1 Triệu
                         </span>
                     </h1>
 
                     <p class="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
-                        Đặc quyền mua sắm công nghệ chính hãng dành riêng cho Học sinh, Sinh viên, Tân sinh viên và Giảng viên tại <strong class="text-slate-900">D&amp;D Store</strong>. Cộng dồn ưu đãi mã HSSV, trả góp 0% và thu cũ lên đời siêu tiết kiệm.
+                        {{ $btsCampaign?->subtitle ?: 'Đặc quyền mua sắm công nghệ chính hãng dành riêng cho Học sinh, Sinh viên, Tân sinh viên và Giảng viên tại D&D Store. Cộng dồn ưu đãi mã HSSV và thu cũ lên đời siêu tiết kiệm.' }}
                     </p>
+
+                    @if($btsCampaign?->expires_at)
+                        <div class="inline-flex flex-wrap items-center gap-2.5 bg-white/90 backdrop-blur-xs px-4 py-2.5 rounded-2xl border border-blue-200/90 shadow-xs"
+                             data-edu-countdown-end="{{ $btsCampaign->expires_at->timezone(config('app.timezone'))->toIso8601String() }}">
+                            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                                <i class="fa-regular fa-clock text-blue-600"></i>
+                                <span>Ưu đãi kết thúc sau:</span>
+                            </span>
+                            <div class="flex items-center gap-1 font-mono text-xs font-black tabular-nums">
+                                <span class="edu-cd-days px-2 py-1 rounded-lg bg-slate-900 text-white">00</span>
+                                <span class="text-slate-400">:</span>
+                                <span class="edu-cd-hours px-2 py-1 rounded-lg bg-slate-900 text-white">00</span>
+                                <span class="text-slate-400">:</span>
+                                <span class="edu-cd-mins px-2 py-1 rounded-lg bg-slate-900 text-white">00</span>
+                                <span class="text-slate-400">:</span>
+                                <span class="edu-cd-secs px-2 py-1 rounded-lg bg-blue-600 text-white">00</span>
+                            </div>
+                        </div>
+                    @endif
 
                     <div class="flex flex-wrap items-center gap-3 pt-1">
                         <a href="#block-laptop"
@@ -218,11 +301,11 @@
 
                             <div class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-slate-900 text-white shadow-xs">
                                 <span class="w-8 h-8 rounded-lg bg-amber-400/20 text-amber-300 flex items-center justify-center text-sm shrink-0">
-                                    <i class="fa-solid fa-credit-card"></i>
+                                    <i class="fa-solid fa-shield-halved"></i>
                                 </span>
                                 <div class="min-w-0">
-                                    <p class="text-xs font-extrabold leading-tight">Trả góp 0% · Trả trước 0đ · Phụ phí 0đ</p>
-                                    <p class="text-[11px] text-slate-300">Kỳ hạn linh hoạt 6 - 12 tháng cho sinh viên</p>
+                                    <p class="text-xs font-extrabold leading-tight">Bảo hành chính hãng · Đổi mới 30 ngày</p>
+                                    <p class="text-[11px] text-slate-300">Hỗ trợ kỹ thuật trọn đời tại hệ thống D&amp;D Store</p>
                                 </div>
                             </div>
                         </div>
@@ -246,7 +329,7 @@
                         ['id' => 'block-mobile-tablet', 'label' => 'Điện thoại & Tablet', 'icon' => 'fa-solid fa-tablet-screen-button'],
                         ['id' => 'block-audio', 'label' => 'Âm thanh', 'icon' => 'fa-solid fa-headphones'],
                         ['id' => 'block-accessories', 'label' => 'Phụ kiện', 'icon' => 'fa-solid fa-keyboard'],
-                        ['id' => 'edu-financing', 'label' => 'Trả góp & Thu cũ', 'icon' => 'fa-solid fa-arrows-rotate'],
+                        ['id' => 'edu-tradein', 'label' => 'Thu cũ lên đời', 'icon' => 'fa-solid fa-arrows-rotate'],
                         ['id' => 'edu-faq', 'label' => 'Thể lệ & FAQ', 'icon' => 'fa-solid fa-circle-question'],
                     ];
                 @endphp
@@ -735,9 +818,6 @@
                                                             Giảm {{ $product['discount_percent'] }}%
                                                         </span>
                                                     @endif
-                                                    <span class="absolute top-1.5 right-1.5 z-10 px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/80 text-[9px] font-extrabold">
-                                                        Trả góp 0%
-                                                    </span>
                                                     <img src="{{ $product['image_url'] }}"
                                                          alt="{{ $product['name'] }}"
                                                          loading="lazy"
@@ -825,61 +905,9 @@
             </section>
         @endforeach
 
-        <!-- ==================== 7. TRẢ GÓP SINH VIÊN & THU CŨ LÊN ĐỜI ==================== -->
-        <section id="edu-financing" class="scroll-mt-36 space-y-5">
-            <!-- Banner 1: Trả góp sinh viên (D&D Edu Financing) -->
-            <div class="rounded-3xl bg-gradient-to-r from-sky-100 via-blue-50 to-emerald-100/80 border border-blue-200/80 p-6 sm:p-8 shadow-xs relative overflow-hidden">
-                <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-                    <div class="lg:col-span-6 space-y-2.5">
-                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-600 text-white text-[10px] font-extrabold uppercase tracking-wider">
-                            <i class="fa-solid fa-credit-card"></i>
-                            <span>D&amp;D EDU FINANCING</span>
-                        </span>
-                        <h2 class="text-2xl sm:text-3xl font-black text-slate-950 tracking-tight">
-                            Trả Góp Sinh Viên — Duyệt Dễ · Mua Nhanh
-                        </h2>
-                        <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
-                            Sở hữu ngay Laptop, Tablet học tập mà không lo áp lực tài chính. Hỗ trợ trả góp 0% lãi suất với thủ tục tinh gọn dành riêng cho sinh viên.
-                        </p>
-                        <div class="pt-1 flex flex-wrap gap-2.5">
-                            <a href="/shop?category=laptop"
-                               class="px-5 py-2.5 rounded-full bg-slate-900 hover:bg-blue-600 text-white text-xs font-extrabold transition-colors">
-                                Chọn máy trả góp 0% →
-                            </a>
-                            <button type="button"
-                                    onclick="if (window.DndAI) { window.DndAI.openChat(); }"
-                                    class="px-4 py-2.5 rounded-full bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-xs font-bold transition-colors cursor-pointer">
-                                Hỏi AI tính kỳ góp
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="lg:col-span-6 grid grid-cols-2 gap-3">
-                        <div class="rounded-2xl bg-white/90 border border-blue-200/70 p-4 shadow-2xs">
-                            <p class="text-xs font-bold text-blue-600 uppercase">Hạn mức lên đến</p>
-                            <p class="text-xl font-black text-slate-950 mt-0.5 tabular-nums">20 Triệu</p>
-                            <p class="text-[11px] text-slate-500 mt-1">Đáp ứng trọn vẹn mọi dòng laptop học tập</p>
-                        </div>
-                        <div class="rounded-2xl bg-white/90 border border-emerald-200/70 p-4 shadow-2xs">
-                            <p class="text-xs font-bold text-emerald-600 uppercase">Thời gian xét duyệt</p>
-                            <p class="text-xl font-black text-slate-950 mt-0.5">Nhanh 15 Phút</p>
-                            <p class="text-[11px] text-slate-500 mt-1">Chỉ cần CCCD + Thẻ sinh viên</p>
-                        </div>
-                        <div class="rounded-2xl bg-white/90 border border-indigo-200/70 p-4 shadow-2xs">
-                            <p class="text-xs font-bold text-indigo-600 uppercase">Lãi suất ưu đãi</p>
-                            <p class="text-xl font-black text-slate-950 mt-0.5">Trả góp 0%</p>
-                            <p class="text-[11px] text-slate-500 mt-1">Không phát sinh phụ phí ẩn</p>
-                        </div>
-                        <div class="rounded-2xl bg-white/90 border border-amber-200/70 p-4 shadow-2xs">
-                            <p class="text-xs font-bold text-amber-600 uppercase">Trả trước linh hoạt</p>
-                            <p class="text-xl font-black text-slate-950 mt-0.5">Từ 0 Đồng</p>
-                            <p class="text-[11px] text-slate-500 mt-1">Chia nhỏ kỳ hạn 6 - 12 tháng</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Banner 2: Thu Cũ Lên Đời (Inspired by CellphoneS "Thu Bất Chấp - 3 Bước") -->
+        <!-- ==================== 7. THU CŨ LÊN ĐỜI CHO HSSV ==================== -->
+        <section id="edu-tradein" class="scroll-mt-36 space-y-5">
+            <!-- Banner: Thu Cũ Lên Đời (Inspired by CellphoneS "Thu Bất Chấp - 3 Bước") -->
             <div class="rounded-3xl bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900 text-white p-6 sm:p-8 border border-slate-800 shadow-lg space-y-6">
                 <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
                     <div class="space-y-2 max-w-2xl">
@@ -1055,5 +1083,45 @@
         </section>
 
     </div>
+    @endif
 </div>
+
+@push('scripts')
+<script>
+(function initEduCampaignCountdown() {
+    const boxes = document.querySelectorAll('[data-edu-countdown-end]');
+    if (boxes.length === 0) return;
+
+    function pad(n) {
+        return String(Math.max(0, n)).padStart(2, '0');
+    }
+
+    function tick() {
+        const now = Date.now();
+        boxes.forEach((box) => {
+            const target = Date.parse(box.getAttribute('data-edu-countdown-end') || '');
+            if (Number.isNaN(target)) return;
+            const diff = Math.max(0, Math.floor((target - now) / 1000));
+            const days = Math.floor(diff / 86400);
+            const hours = Math.floor((diff % 86400) / 3600);
+            const mins = Math.floor((diff % 3600) / 60);
+            const secs = diff % 60;
+
+            const dEl = box.querySelector('.edu-cd-days');
+            const hEl = box.querySelector('.edu-cd-hours');
+            const mEl = box.querySelector('.edu-cd-mins');
+            const sEl = box.querySelector('.edu-cd-secs');
+
+            if (dEl) dEl.textContent = pad(days);
+            if (hEl) hEl.textContent = pad(hours);
+            if (mEl) mEl.textContent = pad(mins);
+            if (sEl) sEl.textContent = pad(secs);
+        });
+    }
+
+    tick();
+    setInterval(tick, 1000);
+})();
+</script>
+@endpush
 @endsection

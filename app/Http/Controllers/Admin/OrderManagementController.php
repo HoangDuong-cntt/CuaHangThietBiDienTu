@@ -366,7 +366,7 @@ class OrderManagementController extends Controller
 
                 if (
                     ($nextStatus === OrderStatusFlow::STATUS_DELIVERED || ($nextStatus === OrderStatusFlow::STATUS_COMPLETED && OrderStatusFlow::isStorePickup($order)))
-                    && in_array($order->payment_method, ['cod', 'installment_0'], true)
+                    && $order->payment_method === 'cod'
                     && $order->payment_status !== 'paid'
                 ) {
                     $order->payment_status = 'paid';
