@@ -100,15 +100,7 @@ class HomepageMarketingService
             Cache::put(self::SHORTCUTS_CACHE_KEY, $cached, now()->addMinutes(30));
         }
 
-        $shortcuts = MarketingShortcut::hydrate($cached);
-
-        if (! $this->isBackToSchoolActive()) {
-            $shortcuts = $shortcuts
-                ->reject(static fn (MarketingShortcut $shortcut): bool => str_starts_with(trim((string) $shortcut->link_url), '/uu-dai-hssv'))
-                ->values();
-        }
-
-        return $shortcuts;
+        return MarketingShortcut::hydrate($cached);
     }
 
     /**
@@ -175,7 +167,7 @@ class HomepageMarketingService
                 ->where('campaign_type', MarketingCampaign::TYPE_HOT_SALE)
                 ->orderBy('sort_order')
                 ->orderBy('id')
-                ->get(['id', 'campaign_type', 'schedule_mode', 'is_active', 'starts_at', 'expires_at'])
+                ->get(['id', 'campaign_type', 'schedule_mode', 'is_annual_recurring', 'is_active', 'starts_at', 'expires_at'])
                 ->map(static fn (MarketingCampaign $c): array => $c->getAttributes())
                 ->all();
 

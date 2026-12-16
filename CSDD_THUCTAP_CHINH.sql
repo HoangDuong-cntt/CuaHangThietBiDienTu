@@ -275,10 +275,14 @@ CREATE TABLE `coupons` (
   `expires_at` TIMESTAMP NULL DEFAULT NULL,
   `is_active` TINYINT(1) NOT NULL DEFAULT 1,
   `is_student_only` TINYINT(1) NOT NULL DEFAULT 0,
+  `student_tier` VARCHAR(20) NOT NULL DEFAULT 'all_students',
+  `campaign_id` BIGINT UNSIGNED NULL DEFAULT NULL,
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `coupons_code_unique` (`code`)
+  UNIQUE KEY `coupons_code_unique` (`code`),
+  KEY `coupons_student_tier_index` (`student_tier`),
+  KEY `coupons_campaign_id_foreign` (`campaign_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `shipping_rules` (
@@ -342,6 +346,7 @@ CREATE TABLE `marketing_campaigns` (
   `expires_at` TIMESTAMP NULL DEFAULT NULL,
   `is_active` TINYINT(1) NOT NULL DEFAULT 1,
   `schedule_mode` VARCHAR(16) NOT NULL DEFAULT 'auto',
+  `is_annual_recurring` TINYINT(1) NOT NULL DEFAULT 0,
   `sort_order` INT NOT NULL DEFAULT 0,
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -4610,6 +4615,8 @@ CREATE TABLE `student_verifications` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `user_id` bigint unsigned NOT NULL,
   `verification_method` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'edu_email',
+  `student_type` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'regular',
+  `admission_year` smallint unsigned DEFAULT NULL,
   `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pending',
   `school_name` varchar(180) COLLATE utf8mb4_unicode_ci NOT NULL,
   `student_code` varchar(60) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -4628,6 +4635,7 @@ CREATE TABLE `student_verifications` (
   KEY `student_verifications_reviewed_by_foreign` (`reviewed_by`),
   KEY `student_verifications_user_id_status_index` (`user_id`,`status`),
   KEY `student_verifications_status_index` (`status`),
+  KEY `student_verifications_student_type_index` (`student_type`),
   KEY `student_verifications_edu_email_index` (`edu_email`),
   CONSTRAINT `student_verifications_reviewed_by_foreign` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   CONSTRAINT `student_verifications_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE

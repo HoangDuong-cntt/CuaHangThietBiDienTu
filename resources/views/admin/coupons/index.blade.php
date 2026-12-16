@@ -19,7 +19,9 @@
         starts_at: '',
         expires_at: '',
         is_active: true,
-        is_student_only: false
+        is_student_only: false,
+        student_tier: 'all_students',
+        campaign_id: ''
     },
     openCreate() {
         this.isEdit = false;
@@ -36,7 +38,9 @@
             starts_at: '{{ now()->format('Y-m-d\TH:i') }}',
             expires_at: '{{ now()->addMonth()->format('Y-m-d\TH:i') }}',
             is_active: true,
-            is_student_only: false
+            is_student_only: false,
+            student_tier: 'all_students',
+            campaign_id: ''
         };
         this.modalOpen = true;
     },
@@ -55,7 +59,9 @@
             starts_at: coupon.starts_at ? coupon.starts_at.substring(0, 16) : '',
             expires_at: coupon.expires_at ? coupon.expires_at.substring(0, 16) : '',
             is_active: Boolean(coupon.is_active),
-            is_student_only: Boolean(coupon.is_student_only)
+            is_student_only: Boolean(coupon.is_student_only),
+            student_tier: coupon.student_tier || 'all_students',
+            campaign_id: coupon.campaign_id ? String(coupon.campaign_id) : ''
         };
         this.modalOpen = true;
     },
@@ -229,8 +235,19 @@
                                         {{ $coupon->code }}
                                     </span>
                                     @if($coupon->is_student_only)
-                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                            HSSV ONLY
+                                        @if($coupon->isFreshmanOnly())
+                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                                TÂN SINH VIÊN
+                                            </span>
+                                        @else
+                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                HSSV QUANH NĂM
+                                            </span>
+                                        @endif
+                                    @endif
+                                    @if($coupon->campaign)
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                                            {{ $coupon->campaign->name }}
                                         </span>
                                     @endif
                                 </div>
@@ -573,6 +590,33 @@
                                     <label for="is_student_only" class="text-xs text-emerald-800 select-none cursor-pointer font-semibold">
                                         Chỉ dành cho tài khoản đã xác minh HSSV (D&amp;D Student)
                                     </label>
+                                </div>
+
+                                <div x-show="formData.is_student_only" x-cloak class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-emerald-900 uppercase tracking-wider mb-1">
+                                            Phạm vi HSSV
+                                        </label>
+                                        <select name="student_tier" x-model="formData.student_tier"
+                                                class="w-full px-3 py-2 rounded-lg bg-white border border-emerald-300 text-slate-800 text-xs focus:outline-none focus:border-emerald-500">
+                                            @foreach(($studentTiers ?? \App\Models\Coupon::STUDENT_TIERS) as $tierKey => $tierLabel)
+                                                <option value="{{ $tierKey }}">{{ $tierLabel }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-emerald-900 uppercase tracking-wider mb-1">
+                                            Gắn chiến dịch (tùy chọn)
+                                        </label>
+                                        <select name="campaign_id" x-model="formData.campaign_id"
+                                                class="w-full px-3 py-2 rounded-lg bg-white border border-emerald-300 text-slate-800 text-xs focus:outline-none focus:border-emerald-500">
+                                            <option value="">-- Không gắn chiến dịch (Quanh năm) --</option>
+                                            @foreach(($campaigns ?? collect()) as $camp)
+                                                <option value="{{ $camp->id }}">{{ $camp->name }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
                                 </div>
                             </div>
 

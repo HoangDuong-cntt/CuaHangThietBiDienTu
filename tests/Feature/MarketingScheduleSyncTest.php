@@ -10,8 +10,11 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\BannerService;
 use App\Services\HomepageMarketingService;
+use Database\Seeders\CouponSeeder;
 use Database\Seeders\HomepageMarketingSeeder;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Console\Scheduling\Event as ScheduledEvent;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -159,17 +162,20 @@ class MarketingScheduleSyncTest extends TestCase
     public function test_seeder_creates_both_hot_sale_and_back_to_school_and_storefront_respects_schedule_modes(): void
     {
         $this->seed(HomepageMarketingSeeder::class);
+        $this->seed(CouponSeeder::class);
 
         $this->assertDatabaseHas('marketing_campaigns', [
             'slug' => 'hot-sale-cuoi-tuan',
             'campaign_type' => MarketingCampaign::TYPE_HOT_SALE,
             'schedule_mode' => MarketingCampaign::MODE_AUTO,
+            'is_annual_recurring' => false,
         ]);
 
         $this->assertDatabaseHas('marketing_campaigns', [
             'slug' => 'back-to-school',
             'campaign_type' => MarketingCampaign::TYPE_BACK_TO_SCHOOL,
             'schedule_mode' => MarketingCampaign::MODE_AUTO,
+            'is_annual_recurring' => true,
             'link_url' => '/uu-dai-hssv',
         ]);
 
@@ -195,28 +201,43 @@ class MarketingScheduleSyncTest extends TestCase
         $hotSale->campaignProducts()->create(['product_id' => $product->id, 'sort_order' => 1]);
 
         $backToSchool = MarketingCampaign::where('slug', 'back-to-school')->firstOrFail();
+        $backToSchool->update([
+            'starts_at' => now()->subDay(),
+            'expires_at' => now()->addDays(15),
+            'schedule_mode' => MarketingCampaign::MODE_AUTO,
+            'is_active' => true,
+        ]);
 
         Banner::factory()->topBar()->create([
-            'title' => 'Topbar HSSV Back To School Test',
+            'title' => 'Topbar Back To School Tân Sinh Viên Test',
             'link_url' => '/uu-dai-hssv',
             'is_active' => true,
         ]);
 
-        // 1. Khi đang chạy: trang chủ hiện Hot Sale + shortcut HSSV + topbar HSSV; /uu-dai-hssv hiện countdown
+        Banner::factory()->heroSide()->create([
+            'title' => 'Ưu Đãi Học Sinh Sinh Viên Quanh Năm',
+            'link_url' => '/uu-dai-hssv',
+            'is_active' => true,
+        ]);
+
+        // 1. Khi Back to School đang chạy: trang chủ hiện Hot Sale + shortcut HSSV + cả 2 banner; /uu-dai-hssv hiện sự kiện Back to School & countdown
         $this->get(route('home'))
             ->assertOk()
             ->assertSee('HOT SALE CUỐI TUẦN')
             ->assertSee('MacBook Pro M4 Hot Sale Test')
             ->assertSee('href="/uu-dai-hssv"', false)
-            ->assertSee('Topbar HSSV Back To School Test');
+            ->assertSee('Topbar Back To School Tân Sinh Viên Test')
+            ->assertSee('Ưu Đãi Học Sinh Sinh Viên Quanh Năm');
 
         $this->get(route('student-deals.index'))
             ->assertOk()
-            ->assertSee('Ưu đãi kết thúc sau:')
+            ->assertSee('bts-event', false)
+            ->assertSee('bts-vouchers', false)
+            ->assertSee('Sự kiện Back to School kết thúc sau:')
             ->assertSee('data-edu-countdown-end="'.$backToSchool->expires_at->toIso8601String().'"', false)
-            ->assertSee('Nhóm Hàng Ưu Đãi Back To School');
+            ->assertSee('Kho Voucher HSSV Quanh Năm');
 
-        // 2. Admin chuyển Back to School sang force_off -> trang /uu-dai-hssv báo tạm đóng, shortcut & banner HSSV ẩn trên trang chủ
+        // 2. Admin chuyển Back to School sang force_off -> trang /uu-dai-hssv VẪN MỞ phần HSSV quanh năm, chỉ ẩn khối & banner thời vụ Back to School; shortcut HSSV vẫn hiện trên trang chủ
         $this->actingAs($this->adminUser)
             ->patch(route('admin.marketing.campaigns.schedule-mode', $backToSchool), [
                 'schedule_mode' => MarketingCampaign::MODE_FORCE_OFF,
@@ -228,28 +249,36 @@ class MarketingScheduleSyncTest extends TestCase
 
         $this->get(route('student-deals.index'))
             ->assertOk()
-            ->assertSee('Đang tắt thủ công')
-            ->assertDontSee('Nhóm Hàng Ưu Đãi Back To School');
+            ->assertSee('Đặc Quyền Học Sinh – Sinh Viên D&amp;D Edu', false)
+            ->assertSee('edu-verify', false)
+            ->assertSee('Kho Voucher HSSV Quanh Năm')
+            ->assertSee('block-laptop', false)
+            ->assertDontSee('id="bts-event"', false)
+            ->assertDontSee('id="bts-vouchers"', false);
 
         $this->get(route('home'))
             ->assertOk()
-            ->assertDontSee('Topbar HSSV Back To School Test');
+            ->assertSee('href="/uu-dai-hssv"', false)
+            ->assertSee('Ưu Đãi Học Sinh Sinh Viên Quanh Năm')
+            ->assertDontSee('Topbar Back To School Tân Sinh Viên Test');
 
-        // 3. Đặt Back to School sắp diễn ra (upcoming) -> hiển thị countdown đếm tới giờ mở bán
-        $futureStart = now()->addDays(2)->startOfHour();
+        // 3. Đặt Back to School sắp diễn ra (upcoming trong <= 60 ngày) -> hiển thị khối thông báo gọn + vẫn mở phần HSSV quanh năm
+        $futureStart = now()->addDays(10)->startOfHour();
         $backToSchool->refresh();
         $backToSchool->update([
             'schedule_mode' => MarketingCampaign::MODE_AUTO,
             'starts_at' => $futureStart,
-            'expires_at' => $futureStart->copy()->addDays(14),
+            'expires_at' => $futureStart->copy()->addDays(60),
             'is_active' => false,
         ]);
 
         $this->get(route('student-deals.index'))
             ->assertOk()
-            ->assertSee('Sắp diễn ra')
-            ->assertSee('Mở bán sau:')
-            ->assertSee('data-edu-countdown-end="'.$futureStart->toIso8601String().'"', false);
+            ->assertSee('id="bts-upcoming-notice"', false)
+            ->assertSee('Mùa Back to School dành cho Tân sinh viên sẽ mở từ 01/08 đến 31/10')
+            ->assertSee('data-edu-countdown-end="'.$futureStart->toIso8601String().'"', false)
+            ->assertSee('Kho Voucher HSSV Quanh Năm')
+            ->assertDontSee('id="bts-vouchers"', false);
 
         // 4. Ép tắt Hot Sale -> biến mất khỏi trang chủ; Ép bật lại dù lịch đã hết hạn -> xuất hiện lại ngay
         $hotSale->update([
@@ -283,7 +312,8 @@ class MarketingScheduleSyncTest extends TestCase
             ->get(route('admin.marketing.campaigns.index'))
             ->assertOk()
             ->assertSee('HOT SALE CUỐI TUẦN')
-            ->assertSee('Back To School 2026')
+            ->assertSee('Back To School — Độc Quyền Tân Sinh Viên')
+            ->assertSee('Lặp lại hàng năm')
             ->assertSee('Đồng bộ lịch ngay')
             ->assertSee('Tự động')
             ->assertSee('Ép bật')
@@ -293,5 +323,319 @@ class MarketingScheduleSyncTest extends TestCase
             ->post(route('admin.marketing.campaigns.sync-schedules'))
             ->assertRedirect(route('admin.marketing.campaigns.index'))
             ->assertSessionHas('success');
+    }
+
+    public function test_console_schedule_registers_all_cron_jobs_every_minute_without_overlapping(): void
+    {
+        $events = collect(app(Schedule::class)->events());
+
+        $marketingSync = $events->first(
+            static fn (ScheduledEvent $event): bool => str_contains((string) $event->command, 'marketing:sync-schedules')
+        );
+        $expireOrders = $events->first(
+            static fn (ScheduledEvent $event): bool => str_contains((string) $event->command, 'orders:expire-unpaid')
+        );
+        $loyaltyMaintenance = $events->first(
+            static fn (ScheduledEvent $event): bool => $event->description === 'loyalty-points-maintenance'
+        );
+
+        $this->assertNotNull($marketingSync, 'marketing:sync-schedules phải được đăng ký trong routes/console.php');
+        $this->assertSame('* * * * *', $marketingSync->expression);
+        $this->assertTrue($marketingSync->withoutOverlapping);
+
+        $this->assertNotNull($expireOrders, 'orders:expire-unpaid phải được đăng ký trong routes/console.php');
+        $this->assertSame('* * * * *', $expireOrders->expression);
+        $this->assertTrue($expireOrders->withoutOverlapping);
+
+        $this->assertNotNull($loyaltyMaintenance, 'loyalty-points-maintenance phải được đăng ký trong routes/console.php');
+        $this->assertSame('* * * * *', $loyaltyMaintenance->expression);
+        $this->assertTrue($loyaltyMaintenance->withoutOverlapping);
+    }
+
+    public function test_cron_time_travel_lifecycle_auto_activates_and_deactivates_hot_sale_and_back_to_school(): void
+    {
+        $this->seed(HomepageMarketingSeeder::class);
+
+        $category = Category::create([
+            'name' => 'Điện thoại',
+            'slug' => 'dien-thoai',
+            'is_visible' => true,
+            'sort_order' => 1,
+        ]);
+
+        $product = Product::create([
+            'category_id' => $category->id,
+            'name' => 'iPhone 17 Pro Cron Test',
+            'slug' => 'iphone-17-pro-cron-test',
+            'sku_master' => 'IP17-CRON-01',
+            'base_price' => 35000000,
+            'sale_price' => 31990000,
+            'warranty_months' => 12,
+            'is_active' => true,
+        ]);
+
+        $startsAt = Carbon::parse('2026-12-25 09:00:00', 'Asia/Ho_Chi_Minh');
+        $expiresAt = Carbon::parse('2026-12-25 21:00:00', 'Asia/Ho_Chi_Minh');
+
+        $hotSale = MarketingCampaign::where('slug', 'hot-sale-cuoi-tuan')->firstOrFail();
+        $hotSale->update([
+            'starts_at' => $startsAt,
+            'expires_at' => $expiresAt,
+            'schedule_mode' => MarketingCampaign::MODE_AUTO,
+            'is_active' => true,
+        ]);
+        $hotSale->campaignProducts()->create(['product_id' => $product->id, 'sort_order' => 1]);
+
+        $backToSchool = MarketingCampaign::where('slug', 'back-to-school')->firstOrFail();
+        $backToSchool->update([
+            'starts_at' => $startsAt,
+            'expires_at' => $expiresAt,
+            'schedule_mode' => MarketingCampaign::MODE_AUTO,
+            'is_annual_recurring' => false,
+            'is_active' => true,
+        ]);
+
+        // Mốc 1: Trước giờ mở (08:59) -> Cron tự chuyển cả 2 sang tắt (upcoming); /uu-dai-hssv vẫn mở phần HSSV quanh năm + thông báo sắp diễn ra
+        $this->travelTo(Carbon::parse('2026-12-25 08:59:00', 'Asia/Ho_Chi_Minh'));
+        $this->artisan('marketing:sync-schedules')->assertExitCode(0);
+
+        $this->assertFalse($hotSale->fresh()->is_active);
+        $this->assertFalse($backToSchool->fresh()->is_active);
+        $this->assertSame(MarketingCampaign::STATUS_UPCOMING, $hotSale->fresh()->scheduleStatus());
+        $this->assertSame(MarketingCampaign::STATUS_UPCOMING, $backToSchool->fresh()->scheduleStatus());
+
+        $this->get(route('home'))->assertOk()->assertDontSee('hot-sale-campaign-'.$hotSale->id, false);
+        $this->get(route('student-deals.index'))
+            ->assertOk()
+            ->assertSee('id="bts-upcoming-notice"', false)
+            ->assertSee('edu-verify', false)
+            ->assertDontSee('id="bts-event"', false);
+
+        // Mốc 2: Đúng giờ mở (09:00) -> Cron tự chuyển cả 2 sang bật (running) & xóa cache
+        $this->travelTo(Carbon::parse('2026-12-25 09:00:00', 'Asia/Ho_Chi_Minh'));
+        $this->artisan('marketing:sync-schedules')->assertExitCode(0);
+
+        $this->assertTrue($hotSale->fresh()->is_active);
+        $this->assertTrue($backToSchool->fresh()->is_active);
+        $this->assertSame(MarketingCampaign::STATUS_RUNNING, $hotSale->fresh()->scheduleStatus());
+        $this->assertSame(MarketingCampaign::STATUS_RUNNING, $backToSchool->fresh()->scheduleStatus());
+
+        $this->get(route('home'))->assertOk()->assertSee('hot-sale-campaign-'.$hotSale->id, false);
+        $this->get(route('student-deals.index'))
+            ->assertOk()
+            ->assertSee('id="bts-event"', false)
+            ->assertSee('Sự kiện Back to School kết thúc sau:');
+
+        // Mốc 3: Sau giờ kết thúc (21:01) -> Cron tự chuyển cả 2 sang tắt (ended) & xóa cache; /uu-dai-hssv ẩn Back to School, giữ HSSV quanh năm
+        $this->travelTo(Carbon::parse('2026-12-25 21:01:00', 'Asia/Ho_Chi_Minh'));
+        $this->artisan('marketing:sync-schedules')->assertExitCode(0);
+
+        $this->assertFalse($hotSale->fresh()->is_active);
+        $this->assertFalse($backToSchool->fresh()->is_active);
+        $this->assertSame(MarketingCampaign::STATUS_ENDED, $hotSale->fresh()->scheduleStatus());
+        $this->assertSame(MarketingCampaign::STATUS_ENDED, $backToSchool->fresh()->scheduleStatus());
+
+        $this->get(route('home'))->assertOk()->assertDontSee('hot-sale-campaign-'.$hotSale->id, false);
+        $this->get(route('student-deals.index'))
+            ->assertOk()
+            ->assertSee('Đặc Quyền Học Sinh – Sinh Viên D&amp;D Edu', false)
+            ->assertDontSee('id="bts-event"', false)
+            ->assertDontSee('id="bts-upcoming-notice"', false);
+
+        $this->travelBack();
+    }
+
+    public function test_cron_annual_recurring_rolls_over_back_to_school_to_next_year_and_auto_activates_in_august(): void
+    {
+        $tz = 'Asia/Ho_Chi_Minh';
+
+        // 1. Giả lập đang ở giữa mùa Back to School 2026 (15/09/2026)
+        $this->travelTo(Carbon::parse('2026-09-15 10:00:00', $tz));
+        $this->seed(HomepageMarketingSeeder::class);
+
+        $bts = MarketingCampaign::where('slug', 'back-to-school')->firstOrFail();
+        $this->assertTrue($bts->is_annual_recurring);
+        $this->assertTrue($bts->is_active);
+        $this->assertSame('2026-08-01 00:00:00', $bts->starts_at->timezone($tz)->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-10-31 23:59:59', $bts->expires_at->timezone($tz)->format('Y-m-d H:i:s'));
+
+        // 2. Sang ngày 01/11/2026 00:01 -> Cron tắt chiến dịch VÀ tự động dời sang chu kỳ 01/08/2027 - 31/10/2027
+        $this->travelTo(Carbon::parse('2026-11-01 00:01:00', $tz));
+        $this->artisan('marketing:sync-schedules')->assertExitCode(0);
+
+        $bts->refresh();
+        $this->assertFalse($bts->is_active);
+        $this->assertSame('2027-08-01 00:00:00', $bts->starts_at->timezone($tz)->format('Y-m-d H:i:s'));
+        $this->assertSame('2027-10-31 23:59:59', $bts->expires_at->timezone($tz)->format('Y-m-d H:i:s'));
+        $this->assertSame(MarketingCampaign::STATUS_UPCOMING, $bts->scheduleStatus());
+
+        // 3. Tới ngày 15/08/2027 -> Cron tự động kích hoạt lại cho mùa tựu trường 2027
+        $this->travelTo(Carbon::parse('2027-08-15 09:00:00', $tz));
+        $this->artisan('marketing:sync-schedules')->assertExitCode(0);
+
+        $bts->refresh();
+        $this->assertTrue($bts->is_active);
+        $this->assertSame(MarketingCampaign::STATUS_RUNNING, $bts->scheduleStatus());
+
+        $this->travelBack();
+    }
+
+    public function test_cron_respects_force_on_and_force_off_overrides_across_time_boundaries(): void
+    {
+        $startsAt = Carbon::parse('2026-12-26 10:00:00', 'Asia/Ho_Chi_Minh');
+        $expiresAt = Carbon::parse('2026-12-26 12:00:00', 'Asia/Ho_Chi_Minh');
+
+        $forceOnCampaign = MarketingCampaign::create([
+            'name' => 'HOT SALE FORCE ON TEST',
+            'slug' => 'hot-sale-force-on-test',
+            'campaign_type' => MarketingCampaign::TYPE_HOT_SALE,
+            'theme_color' => 'rose',
+            'starts_at' => $startsAt,
+            'expires_at' => $expiresAt,
+            'schedule_mode' => MarketingCampaign::MODE_FORCE_ON,
+            'is_active' => false,
+        ]);
+
+        $forceOffCampaign = MarketingCampaign::create([
+            'name' => 'BACK TO SCHOOL FORCE OFF TEST',
+            'slug' => 'back-to-school-force-off-test',
+            'campaign_type' => MarketingCampaign::TYPE_BACK_TO_SCHOOL,
+            'theme_color' => 'blue',
+            'starts_at' => $startsAt,
+            'expires_at' => $expiresAt,
+            'schedule_mode' => MarketingCampaign::MODE_FORCE_OFF,
+            'is_active' => true,
+        ]);
+
+        // Trong khung giờ chạy (11:00): force_on vẫn bật, force_off vẫn bị ép tắt
+        $this->travelTo(Carbon::parse('2026-12-26 11:00:00', 'Asia/Ho_Chi_Minh'));
+        $this->artisan('marketing:sync-schedules')->assertExitCode(0);
+
+        $this->assertTrue($forceOnCampaign->fresh()->is_active);
+        $this->assertFalse($forceOffCampaign->fresh()->is_active);
+
+        // Sau giờ hết hạn (15:00): force_on vẫn giữ bật (không bị Cron tắt)
+        $this->travelTo(Carbon::parse('2026-12-26 15:00:00', 'Asia/Ho_Chi_Minh'));
+        $this->artisan('marketing:sync-schedules')->assertExitCode(0);
+
+        $this->assertTrue($forceOnCampaign->fresh()->is_active);
+        $this->assertFalse($forceOffCampaign->fresh()->is_active);
+
+        $this->travelBack();
+    }
+
+    public function test_cron_refreshes_banner_cache_on_boundary_without_mutating_banner_active_flag(): void
+    {
+        $now = Carbon::parse('2026-12-27 14:00:00', 'Asia/Ho_Chi_Minh');
+        $this->travelTo($now);
+
+        $boundaryBanner = Banner::factory()->create([
+            'title' => 'Banner Cham Moc 14h',
+            'is_active' => true,
+            'starts_at' => $now->copy()->subSeconds(30),
+            'expires_at' => $now->copy()->addHours(2),
+        ]);
+
+        Cache::put(BannerService::CACHE_KEY, ['stale-banner-cache'], 300);
+
+        $this->artisan('marketing:sync-schedules')->assertExitCode(0);
+
+        $this->assertNull(Cache::get(BannerService::CACHE_KEY));
+        $this->assertTrue($boundaryBanner->fresh()->is_active);
+
+        $this->travelBack();
+    }
+
+    public function test_admin_can_customize_and_toggle_annual_recurring_for_any_campaign(): void
+    {
+        $tz = 'Asia/Ho_Chi_Minh';
+        $this->travelTo(Carbon::parse('2026-11-10 10:00:00', $tz));
+
+        $this->seed(HomepageMarketingSeeder::class);
+
+        // 1. Giao diện Admin hiển thị nút bật/tắt nhanh "Lặp năm" và khung tùy chỉnh chu kỳ lặp mỗi năm
+        $this->actingAs($this->adminUser)
+            ->get(route('admin.marketing.campaigns.index'))
+            ->assertOk()
+            ->assertSee('Lặp năm: Bật')
+            ->assertSee('Lặp năm: Tắt')
+            ->assertSee('Tùy chỉnh chu kỳ lặp mỗi năm');
+
+        // 2. Bật lặp hàng năm nhưng bỏ trống starts_at/expires_at -> validation từ chối
+        $this->actingAs($this->adminUser)
+            ->from(route('admin.marketing.campaigns.index'))
+            ->post(route('admin.marketing.campaigns.store'), [
+                'name' => 'SALE THIEU NGAY',
+                'campaign_type' => MarketingCampaign::TYPE_HOT_SALE,
+                'theme_color' => 'rose',
+                'schedule_mode' => MarketingCampaign::MODE_AUTO,
+                'is_annual_recurring' => '1',
+                'sort_order' => 5,
+            ])
+            ->assertRedirect(route('admin.marketing.campaigns.index'))
+            ->assertSessionHasErrors(['starts_at', 'expires_at']);
+
+        // 3. Admin tạo mới 1 chiến dịch Hot Sale bất kỳ (Black Friday) có lịch lặp hàng năm tùy chỉnh
+        $this->actingAs($this->adminUser)
+            ->post(route('admin.marketing.campaigns.store'), [
+                'name' => 'BLACK FRIDAY HÀNG NĂM',
+                'campaign_type' => MarketingCampaign::TYPE_HOT_SALE,
+                'theme_color' => 'slate',
+                'schedule_mode' => MarketingCampaign::MODE_AUTO,
+                'starts_at' => '2026-11-20T00:00',
+                'expires_at' => '2026-11-30T23:59',
+                'is_annual_recurring' => '1',
+                'sort_order' => 3,
+            ])
+            ->assertRedirect(route('admin.marketing.campaigns.index'))
+            ->assertSessionHas('success');
+
+        $blackFriday = MarketingCampaign::where('name', 'BLACK FRIDAY HÀNG NĂM')->firstOrFail();
+        $this->assertTrue($blackFriday->is_annual_recurring);
+        $this->assertFalse($blackFriday->is_active);
+
+        // 4. Khi qua 01/12/2026, Cron tự động dời Black Friday sang 20/11/2027 - 30/11/2027 (không phụ thuộc cứng Back to School)
+        $this->travelTo(Carbon::parse('2026-12-01 00:05:00', $tz));
+        $this->artisan('marketing:sync-schedules')->assertExitCode(0);
+
+        $blackFriday->refresh();
+        $this->assertFalse($blackFriday->is_active);
+        $this->assertSame('2027-11-20 00:00', $blackFriday->starts_at->timezone($tz)->format('Y-m-d H:i'));
+        $this->assertSame('2027-11-30 23:59', $blackFriday->expires_at->timezone($tz)->format('Y-m-d H:i'));
+
+        // 5. Admin bấm nút bật/tắt nhanh "Lặp năm" ngay trên thẻ chiến dịch
+        $this->actingAs($this->adminUser)
+            ->patch(route('admin.marketing.campaigns.toggle-annual', $blackFriday))
+            ->assertRedirect(route('admin.marketing.campaigns.index'))
+            ->assertSessionHas('success');
+
+        $this->assertFalse($blackFriday->fresh()->is_annual_recurring);
+
+        $this->actingAs($this->adminUser)
+            ->patch(route('admin.marketing.campaigns.toggle-annual', $blackFriday))
+            ->assertRedirect(route('admin.marketing.campaigns.index'))
+            ->assertSessionHas('success');
+
+        $this->assertTrue($blackFriday->fresh()->is_annual_recurring);
+
+        // 6. Chiến dịch chưa có starts_at/expires_at -> nút bật "Lặp năm" trả thông báo lỗi rõ ràng
+        $noDateCampaign = MarketingCampaign::create([
+            'name' => 'FLASH SALE CHƯA CÓ LỊCH',
+            'slug' => 'flash-sale-chua-co-lich',
+            'campaign_type' => MarketingCampaign::TYPE_HOT_SALE,
+            'theme_color' => 'amber',
+            'schedule_mode' => MarketingCampaign::MODE_AUTO,
+            'is_active' => true,
+            'is_annual_recurring' => false,
+        ]);
+
+        $this->actingAs($this->adminUser)
+            ->patch(route('admin.marketing.campaigns.toggle-annual', $noDateCampaign))
+            ->assertRedirect(route('admin.marketing.campaigns.index'))
+            ->assertSessionHas('error');
+
+        $this->assertFalse($noDateCampaign->fresh()->is_annual_recurring);
+
+        $this->travelBack();
     }
 }

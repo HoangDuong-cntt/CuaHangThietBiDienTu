@@ -109,6 +109,7 @@ class MarketingCampaignController extends Controller
             'starts_at' => $startsAt,
             'expires_at' => $expiresAt,
             'schedule_mode' => $scheduleMode,
+            'is_annual_recurring' => $request->boolean('is_annual_recurring', false),
             'sort_order' => $sortOrder,
         ]);
         $campaign->is_active = $campaign->shouldBeActiveAt(now());
@@ -159,6 +160,9 @@ class MarketingCampaignController extends Controller
             'starts_at' => $startsAt,
             'expires_at' => $expiresAt,
             'schedule_mode' => $scheduleMode,
+            'is_annual_recurring' => $request->has('is_annual_recurring')
+                ? $request->boolean('is_annual_recurring')
+                : (bool) $campaign->is_annual_recurring,
             'sort_order' => isset($validated['sort_order']) ? (int) $validated['sort_order'] : $campaign->sort_order,
         ]);
         $campaign->is_active = $campaign->shouldBeActiveAt(now());
@@ -193,6 +197,42 @@ class MarketingCampaignController extends Controller
 
         return redirect()->route('admin.marketing.campaigns.index')
             ->with('success', "Chiến dịch [{$campaign->name}] đã chuyển sang [{$modeLabel}] — Trạng thái hiện tại: {$campaign->scheduleStatusLabel()}.");
+    }
+
+    /**
+     * Bật / Tắt nhanh chế độ lặp lại hàng năm trực tiếp trên thẻ chiến dịch.
+     */
+    public function toggleAnnualRecurring(MarketingCampaign $campaign): RedirectResponse
+    {
+        $nextValue = ! (bool) $campaign->is_annual_recurring;
+
+        if ($nextValue && ($campaign->starts_at === null || $campaign->expires_at === null)) {
+            return redirect()->route('admin.marketing.campaigns.index')
+                ->with('error', "Chiến dịch [{$campaign->name}] cần có đủ ngày Bắt đầu và Kết thúc trước khi bật Lặp lại hàng năm. Hãy bấm \"Sửa lịch\" để cấu hình.");
+        }
+
+        $campaign->is_annual_recurring = $nextValue;
+
+        if ($nextValue && $campaign->resolvedScheduleMode() === MarketingCampaign::MODE_AUTO) {
+            $campaign->rolloverToNextAnnualWindow(now());
+            $campaign->is_active = $campaign->shouldBeActiveAt(now());
+        }
+
+        $campaign->save();
+        $this->flushMarketingCaches();
+
+        $tz = (string) config('app.timezone', 'Asia/Ho_Chi_Minh');
+        $message = $nextValue
+            ? sprintf(
+                'Đã BẬT lặp lại hàng năm cho [%s] (%s → %s mỗi năm).',
+                $campaign->name,
+                $campaign->starts_at->timezone($tz)->format('d/m H:i'),
+                $campaign->expires_at->timezone($tz)->format('d/m H:i'),
+            )
+            : "Đã TẮT lặp lại hàng năm cho chiến dịch [{$campaign->name}].";
+
+        return redirect()->route('admin.marketing.campaigns.index')
+            ->with('success', $message);
     }
 
     /**

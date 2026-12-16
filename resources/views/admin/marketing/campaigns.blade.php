@@ -94,6 +94,7 @@
                     'expires_at_local' => $campaign->expires_at?->timezone(config('app.timezone'))->format('Y-m-d\TH:i') ?? '',
                     'is_active' => (bool) $campaign->is_active,
                     'schedule_mode' => $scheduleMode,
+                    'is_annual_recurring' => (bool) $campaign->is_annual_recurring,
                     'sort_order' => $campaign->sort_order,
                 ];
                 $productItemsPayload = $campaign->campaignProducts->map(static fn ($item): array => [
@@ -131,6 +132,13 @@
                             <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-white text-slate-600 border border-slate-200">
                                 Chế độ: {{ $scheduleModes[$scheduleMode] ?? $scheduleMode }}
                             </span>
+
+                            @if($campaign->is_annual_recurring)
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                    <i class="fa-solid fa-repeat text-[9px]"></i>
+                                    <span>Lặp lại hàng năm ({{ $campaign->starts_at?->timezone(config('app.timezone'))->format('d/m') }} – {{ $campaign->expires_at?->timezone(config('app.timezone'))->format('d/m') }})</span>
+                                </span>
+                            @endif
 
                             @if($campaign->badge_text)
                                 <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
@@ -185,6 +193,18 @@
                             @endforeach
                         </div>
 
+                        <!-- Quick Toggle Annual Recurring -->
+                        <form action="{{ route('admin.marketing.campaigns.toggle-annual', $campaign) }}" method="POST" class="inline">
+                            @csrf
+                            @method('PATCH')
+                            <button type="submit"
+                                    title="Bật hoặc tắt chế độ tự động lặp lại mỗi năm"
+                                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer {{ $campaign->is_annual_recurring ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200' : 'bg-white hover:bg-slate-50 text-slate-600 border-slate-200' }}">
+                                <i class="fa-solid fa-repeat text-[10px]"></i>
+                                <span>{{ $campaign->is_annual_recurring ? 'Lặp năm: Bật' : 'Lặp năm: Tắt' }}</span>
+                            </button>
+                        </form>
+
                         @if(! $isBackToSchool)
                             <button type="button"
                                     @click='openProducts(@json($campaignPayload), @json($productItemsPayload))'
@@ -219,7 +239,7 @@
                     <div class="px-5 py-3.5 bg-blue-50/40 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
                         <span>
                             <i class="fa-solid fa-circle-info text-blue-600 mr-1.5"></i>
-                            Chiến dịch này điều khiển tự động trang <strong class="font-mono text-blue-700">/uu-dai-hssv</strong>, đồng hồ đếm ngược, lối tắt <strong>Đặc Quyền HSSV</strong> và banner HSSV trên trang chủ.
+                            Chiến dịch này điều khiển tự động khối sự kiện <strong>Back to School</strong>, đồng hồ đếm ngược và <strong>Kho Voucher Tân sinh viên</strong> trên <strong class="font-mono text-blue-700">/uu-dai-hssv</strong> (phần Ưu đãi HSSV quanh năm luôn mở 24/7).
                         </span>
                         <span class="font-mono text-[11px] font-semibold {{ $campaign->shouldBeActiveAt(now()) ? 'text-emerald-700' : 'text-rose-700' }}">
                             Trạng thái hiển thị: {{ $campaign->shouldBeActiveAt(now()) ? 'ĐANG MỞ' : 'ĐANG ĐÓNG' }}
@@ -373,20 +393,106 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-4 p-3.5 rounded-xl bg-blue-50/50 border border-blue-200/70">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Bắt đầu (Asia/Ho_Chi_Minh)</label>
-                        <input type="datetime-local" name="starts_at" x-model="formData.starts_at"
-                               class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-mono text-slate-800">
+                <div class="space-y-3 p-3.5 rounded-xl bg-blue-50/50 border border-blue-200/70">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Bắt đầu (Asia/Ho_Chi_Minh)</label>
+                            <input type="datetime-local" name="starts_at" x-model="formData.starts_at" @change="syncAnnualFromDates()"
+                                   class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-mono text-slate-800">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Kết thúc / Đếm ngược tới</label>
+                            <input type="datetime-local" name="expires_at" x-model="formData.expires_at" @change="syncAnnualFromDates()"
+                                   class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-mono text-slate-800">
+                        </div>
                     </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Kết thúc / Đếm ngược tới</label>
-                        <input type="datetime-local" name="expires_at" x-model="formData.expires_at"
-                               class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-mono text-slate-800">
+
+                    <!-- Tùy chỉnh Lặp lại theo năm (dùng cho mọi chiến dịch) -->
+                    <div class="pt-2.5 border-t border-blue-200/70 space-y-3">
+                        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                            <input type="hidden" name="is_annual_recurring" value="0">
+                            <input type="checkbox" name="is_annual_recurring" value="1"
+                                   x-model="formData.is_annual_recurring"
+                                   @change="onAnnualToggle()"
+                                   class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                            <span class="text-xs font-bold text-slate-900">
+                                <i class="fa-solid fa-repeat text-indigo-600 mr-1"></i>
+                                Lặp đi lặp lại hàng năm (tùy chỉnh ngày/tháng)
+                            </span>
+                        </label>
+
+                        <div x-show="formData.is_annual_recurring" x-cloak class="rounded-xl bg-white border border-indigo-200/90 p-3 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-[11px] font-bold text-indigo-900 uppercase tracking-wider">Tùy chỉnh chu kỳ lặp mỗi năm</span>
+                                <div class="flex flex-wrap gap-1">
+                                    <button type="button" @click="applyAnnualPreset(8, 1, '00:00', 10, 31, '23:59')"
+                                            class="px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[10px] font-bold cursor-pointer">
+                                        Back to School (01/08–31/10)
+                                    </button>
+                                    <button type="button" @click="applyAnnualPreset(11, 20, '00:00', 11, 30, '23:59')"
+                                            class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold cursor-pointer">
+                                        Black Friday (20/11–30/11)
+                                    </button>
+                                    <button type="button" @click="applyAnnualPreset(6, 1, '00:00', 6, 30, '23:59')"
+                                            class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold cursor-pointer">
+                                        Chào Hè (01/06–30/06)
+                                    </button>
+                                    <button type="button" @click="applyAnnualPreset(1, 15, '00:00', 2, 15, '23:59')"
+                                            class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold cursor-pointer">
+                                        Sale Tết (15/01–15/02)
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5">
+                                    <span class="block text-[10px] font-bold text-slate-600 uppercase">Mở bán mỗi năm từ</span>
+                                    <div class="grid grid-cols-3 gap-1.5">
+                                        <select x-model.number="annual.startDay" @change="applyAnnualWindowToDates()"
+                                                class="px-2 py-1.5 rounded-md border border-slate-300 bg-white text-xs font-mono">
+                                            <template x-for="d in 31" :key="'sd-'+d">
+                                                <option :value="d" x-text="'Ngày ' + String(d).padStart(2, '0')"></option>
+                                            </template>
+                                        </select>
+                                        <select x-model.number="annual.startMonth" @change="applyAnnualWindowToDates()"
+                                                class="px-2 py-1.5 rounded-md border border-slate-300 bg-white text-xs font-mono">
+                                            <template x-for="m in 12" :key="'sm-'+m">
+                                                <option :value="m" x-text="'Tháng ' + String(m).padStart(2, '0')"></option>
+                                            </template>
+                                        </select>
+                                        <input type="time" x-model="annual.startTime" @change="applyAnnualWindowToDates()"
+                                               class="px-2 py-1.5 rounded-md border border-slate-300 bg-white text-xs font-mono">
+                                    </div>
+                                </div>
+
+                                <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5">
+                                    <span class="block text-[10px] font-bold text-slate-600 uppercase">Kết thúc mỗi năm vào</span>
+                                    <div class="grid grid-cols-3 gap-1.5">
+                                        <select x-model.number="annual.endDay" @change="applyAnnualWindowToDates()"
+                                                class="px-2 py-1.5 rounded-md border border-slate-300 bg-white text-xs font-mono">
+                                            <template x-for="d in 31" :key="'ed-'+d">
+                                                <option :value="d" x-text="'Ngày ' + String(d).padStart(2, '0')"></option>
+                                            </template>
+                                        </select>
+                                        <select x-model.number="annual.endMonth" @change="applyAnnualWindowToDates()"
+                                                class="px-2 py-1.5 rounded-md border border-slate-300 bg-white text-xs font-mono">
+                                            <template x-for="m in 12" :key="'em-'+m">
+                                                <option :value="m" x-text="'Tháng ' + String(m).padStart(2, '0')"></option>
+                                            </template>
+                                        </select>
+                                        <input type="time" x-model="annual.endTime" @change="applyAnnualWindowToDates()"
+                                               class="px-2 py-1.5 rounded-md border border-slate-300 bg-white text-xs font-mono">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <p class="text-[11px] text-indigo-800 bg-indigo-50/70 rounded-lg px-3 py-1.5 font-medium" x-text="annualPreviewText()"></p>
+                        </div>
                     </div>
-                    <p class="col-span-2 text-[11px] text-slate-600">
+
+                    <p class="text-[11px] text-slate-600">
                         <i class="fa-solid fa-robot text-blue-600 mr-1"></i>
-                        Khi chọn <strong>Tự động theo lịch (Cron)</strong>, hệ thống tự động bật/tắt mỗi phút theo 2 mốc giờ trên. Chọn <strong>Ép bật</strong> hoặc <strong>Ép tắt</strong> để ghi đè ngay lập tức.
+                        Khi chọn <strong>Tự động theo lịch (Cron)</strong>, hệ thống tự bật/tắt mỗi phút theo khung giờ trên và tự dời sang năm sau nếu bật <strong>Lặp lại hàng năm</strong>.
                     </p>
                 </div>
 
@@ -532,6 +638,7 @@ function campaignManager(config) {
             name: '',
             campaign_type: 'hot_sale',
             schedule_mode: 'auto',
+            is_annual_recurring: false,
             badge_text: 'HOT SALE',
             subtitle: '',
             theme_color: 'rose',
@@ -543,20 +650,117 @@ function campaignManager(config) {
             sort_order: 1,
         },
 
+        annual: {
+            startMonth: 8,
+            startDay: 1,
+            startTime: '00:00',
+            endMonth: 10,
+            endDay: 31,
+            endTime: '23:59',
+        },
+
+        clampDay(year, month, day) {
+            const maxDay = new Date(year, month, 0).getDate();
+            return Math.min(Math.max(1, Number(day) || 1), maxDay);
+        },
+
+        formatDateTimeLocal(year, month, day, timeStr) {
+            const safeDay = this.clampDay(year, month, day);
+            const [hh = '00', mm = '00'] = String(timeStr || '00:00').split(':');
+            return `${year}-${String(month).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+        },
+
+        applyAnnualWindowToDates() {
+            const now = new Date();
+            let startYear = now.getFullYear();
+            const sm = Number(this.annual.startMonth) || 1;
+            const sd = Number(this.annual.startDay) || 1;
+            const em = Number(this.annual.endMonth) || 12;
+            const ed = Number(this.annual.endDay) || 31;
+
+            const crossesYear = em < sm || (em === sm && ed < sd);
+            let endYear = crossesYear ? startYear + 1 : startYear;
+
+            const [eh = 23, emin = 59] = String(this.annual.endTime || '23:59').split(':').map(Number);
+            const endCheck = new Date(endYear, em - 1, this.clampDay(endYear, em, ed), eh, emin, 59);
+            if (now > endCheck) {
+                startYear += 1;
+                endYear += 1;
+            }
+
+            this.formData.starts_at = this.formatDateTimeLocal(startYear, sm, sd, this.annual.startTime);
+            this.formData.expires_at = this.formatDateTimeLocal(endYear, em, ed, this.annual.endTime);
+        },
+
+        syncAnnualFromDates() {
+            const parseLocal = (val) => {
+                if (!val || typeof val !== 'string' || !val.includes('T')) return null;
+                const [datePart, timePart] = val.split('T');
+                const [y, m, d] = datePart.split('-').map(Number);
+                if (!y || !m || !d) return null;
+                return { month: m, day: d, time: (timePart || '00:00').slice(0, 5) };
+            };
+
+            const s = parseLocal(this.formData.starts_at);
+            const e = parseLocal(this.formData.expires_at);
+            if (s) {
+                this.annual.startMonth = s.month;
+                this.annual.startDay = s.day;
+                this.annual.startTime = s.time;
+            }
+            if (e) {
+                this.annual.endMonth = e.month;
+                this.annual.endDay = e.day;
+                this.annual.endTime = e.time;
+            }
+        },
+
+        onAnnualToggle() {
+            if (this.formData.is_annual_recurring) {
+                if (this.formData.starts_at && this.formData.expires_at) {
+                    this.syncAnnualFromDates();
+                } else {
+                    this.applyAnnualWindowToDates();
+                }
+            }
+        },
+
+        applyAnnualPreset(sm, sd, st, em, ed, et) {
+            this.annual.startMonth = sm;
+            this.annual.startDay = sd;
+            this.annual.startTime = st;
+            this.annual.endMonth = em;
+            this.annual.endDay = ed;
+            this.annual.endTime = et;
+            this.formData.schedule_mode = 'auto';
+            this.formData.is_annual_recurring = true;
+            this.applyAnnualWindowToDates();
+        },
+
+        annualPreviewText() {
+            const pad = (n) => String(n).padStart(2, '0');
+            const sLabel = `${pad(this.annual.startDay)}/${pad(this.annual.startMonth)} ${this.annual.startTime || '00:00'}`;
+            const eLabel = `${pad(this.annual.endDay)}/${pad(this.annual.endMonth)} ${this.annual.endTime || '23:59'}`;
+            const currentCycle = this.formData.starts_at && this.formData.expires_at
+                ? `${this.formData.starts_at.replace('T', ' ')} → ${this.formData.expires_at.replace('T', ' ')}`
+                : 'Chưa đặt ngày';
+            return `Lặp hằng năm: ${sLabel} → ${eLabel} • Chu kỳ kế tiếp: ${currentCycle}`;
+        },
+
         onTypeChanged() {
             if (!this.isEdit) {
                 if (this.formData.campaign_type === 'back_to_school') {
                     this.formData.theme_color = 'blue';
                     this.formData.link_url = '/uu-dai-hssv';
                     if (!this.formData.badge_text || this.formData.badge_text === 'HOT SALE') {
-                        this.formData.badge_text = 'CHÀO NĂM HỌC MỚI 2026';
+                        this.formData.badge_text = 'CHÀO TÂN SINH VIÊN';
                     }
                 } else {
                     this.formData.theme_color = 'rose';
                     if (!this.formData.link_url || this.formData.link_url === '/uu-dai-hssv') {
                         this.formData.link_url = '/shop?sort=sale';
                     }
-                    if (!this.formData.badge_text || this.formData.badge_text === 'CHÀO NĂM HỌC MỚI 2026') {
+                    if (!this.formData.badge_text || this.formData.badge_text.includes('TÂN SINH VIÊN')) {
                         this.formData.badge_text = 'HOT SALE';
                     }
                 }
@@ -571,6 +775,7 @@ function campaignManager(config) {
                 name: '',
                 campaign_type: 'hot_sale',
                 schedule_mode: 'auto',
+                is_annual_recurring: false,
                 badge_text: 'HOT SALE',
                 subtitle: 'Số lượng có hạn • Săn deal chính hãng mỗi ngày',
                 theme_color: 'rose',
@@ -581,6 +786,7 @@ function campaignManager(config) {
                 is_active: true,
                 sort_order: 1,
             };
+            this.annual = { startMonth: 8, startDay: 1, startTime: '00:00', endMonth: 10, endDay: 31, endTime: '23:59' };
             this.modalOpen = true;
         },
 
@@ -592,6 +798,7 @@ function campaignManager(config) {
                 name: campaign.name || '',
                 campaign_type: campaign.campaign_type || 'hot_sale',
                 schedule_mode: campaign.schedule_mode || 'auto',
+                is_annual_recurring: Boolean(campaign.is_annual_recurring),
                 badge_text: campaign.badge_text || '',
                 subtitle: campaign.subtitle || '',
                 theme_color: campaign.theme_color || 'rose',
@@ -602,6 +809,7 @@ function campaignManager(config) {
                 is_active: Boolean(campaign.is_active),
                 sort_order: campaign.sort_order ?? 1,
             };
+            this.syncAnnualFromDates();
             this.modalOpen = true;
         },
 

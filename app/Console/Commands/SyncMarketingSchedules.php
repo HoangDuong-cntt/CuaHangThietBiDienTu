@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 #[Signature('marketing:sync-schedules')]
-#[Description('Đồng bộ trạng thái bật/tắt tự động của các chiến dịch khuyến mãi (Hot Sale, Back to School) theo lịch hẹn.')]
+#[Description('Đồng bộ trạng thái bật/tắt tự động và tịnh tiến lịch hàng năm cho các chiến dịch khuyến mãi (Hot Sale, Back to School).')]
 class SyncMarketingSchedules extends Command
 {
     public function handle(
@@ -35,18 +35,31 @@ class SyncMarketingSchedules extends Command
             ->get();
 
         foreach ($campaigns as $campaign) {
-            $expectedActive = $campaign->shouldBeActiveAt($now);
+            $rolledOver = false;
+            if ($campaign->resolvedScheduleMode() === MarketingCampaign::MODE_AUTO && (bool) $campaign->is_annual_recurring) {
+                $rolledOver = $campaign->rolloverToNextAnnualWindow($now);
+            }
 
-            if ((bool) $campaign->is_active === $expectedActive) {
+            $expectedActive = $campaign->shouldBeActiveAt($now);
+            $activeChanged = (bool) $campaign->is_active !== $expectedActive;
+
+            if (! $rolledOver && ! $activeChanged) {
                 continue;
+            }
+
+            $updatePayload = [
+                'is_active' => $expectedActive,
+                'updated_at' => $now,
+            ];
+
+            if ($rolledOver) {
+                $updatePayload['starts_at'] = $campaign->starts_at;
+                $updatePayload['expires_at'] = $campaign->expires_at;
             }
 
             MarketingCampaign::query()
                 ->whereKey($campaign->id)
-                ->update([
-                    'is_active' => $expectedActive,
-                    'updated_at' => $now,
-                ]);
+                ->update($updatePayload);
 
             $changed = true;
             $changedCampaigns[] = [
@@ -57,12 +70,12 @@ class SyncMarketingSchedules extends Command
                 'schedule_mode' => $campaign->resolvedScheduleMode(),
                 'schedule_status' => $campaign->scheduleStatus($now),
                 'is_active' => $expectedActive,
+                'rolled_over' => $rolledOver,
+                'starts_at' => $campaign->starts_at?->toIso8601String(),
+                'expires_at' => $campaign->expires_at?->toIso8601String(),
             ];
         }
 
-        // Đồng bộ nhất quán banner có liên kết trực tiếp tới /uu-dai-hssv nếu có chiến dịch Back to School
-        // (Không ghi đè banners.is_active của banner đặt lịch thủ công để giữ nguyên bộ lọc scheduled/expired của Admin Banner;
-        // BannerService đã kiểm tra starts_at/expires_at và trạng thái Back to School động, chỉ cần dọn cache khi có thay đổi.)
         $bannerBoundaryReached = false;
         if (Schema::hasTable('banners')) {
             $windowStart = $now->copy()->subMinute();
@@ -91,12 +104,14 @@ class SyncMarketingSchedules extends Command
 
         if ($changed) {
             $summary = collect($changedCampaigns)
-                ->map(static fn (array $item): string => sprintf(
-                    '%s (%s -> %s)',
-                    $item['name'],
-                    $item['is_active'] ? 'TẮT -> BẬT' : 'BẬT -> TẮT',
-                    $item['schedule_status']
-                ))
+                ->map(static function (array $item): string {
+                    $detail = $item['is_active'] ? 'BẬT' : 'TẮT';
+                    if (! empty($item['rolled_over'])) {
+                        $detail .= ' + dời chu kỳ năm mới';
+                    }
+
+                    return sprintf('%s (%s · %s)', $item['name'], $detail, $item['schedule_status']);
+                })
                 ->implode('; ');
 
             $this->info('Đã đồng bộ '.count($changedCampaigns).' chiến dịch: '.$summary);

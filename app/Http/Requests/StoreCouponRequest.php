@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Coupon;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -57,6 +58,8 @@ class StoreCouponRequest extends FormRequest
             'expires_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
             'is_active' => ['nullable', 'boolean'],
             'is_student_only' => ['nullable', 'boolean'],
+            'student_tier' => ['nullable', 'string', Rule::in(array_keys(Coupon::STUDENT_TIERS))],
+            'campaign_id' => ['nullable', 'integer', 'exists:marketing_campaigns,id'],
         ];
     }
 
@@ -74,6 +77,8 @@ class StoreCouponRequest extends FormRequest
             'discount_value.min' => 'Giá trị giảm giá phải lớn hơn 0.',
             'usage_limit_per_user.required' => 'Vui lòng nhập giới hạn lượt dùng mỗi khách hàng.',
             'expires_at.after_or_equal' => 'Ngày hết hạn phải diễn ra sau hoặc cùng ngày bắt đầu.',
+            'student_tier.in' => 'Phạm vi đối tượng HSSV không hợp lệ.',
+            'campaign_id.exists' => 'Chiến dịch khuyến mãi gắn kèm không tồn tại.',
         ];
     }
 }

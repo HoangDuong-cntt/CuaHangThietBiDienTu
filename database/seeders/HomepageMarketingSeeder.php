@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Coupon;
 use App\Models\HomepageSection;
 use App\Models\MarketingCampaign;
 use App\Models\MarketingCampaignProduct;
@@ -109,22 +110,39 @@ class HomepageMarketingSeeder extends Seeder
             ]
         );
 
-        MarketingCampaign::updateOrCreate(
+        [$btsStartsAt, $btsExpiresAt] = MarketingCampaign::defaultBackToSchoolWindow(now());
+        $btsPreview = new MarketingCampaign([
+            'schedule_mode' => MarketingCampaign::MODE_AUTO,
+            'starts_at' => $btsStartsAt,
+            'expires_at' => $btsExpiresAt,
+        ]);
+
+        $btsCampaign = MarketingCampaign::updateOrCreate(
             ['slug' => 'back-to-school'],
             [
-                'name' => 'Back To School 2026',
+                'name' => 'Back To School — Độc Quyền Tân Sinh Viên',
                 'campaign_type' => MarketingCampaign::TYPE_BACK_TO_SCHOOL,
-                'badge_text' => 'CHÀO NĂM HỌC MỚI 2026',
-                'subtitle' => 'Đặc quyền ưu đãi Học sinh - Sinh viên giảm thêm đến 1 Triệu & mở khóa kho Voucher D&D Student.',
+                'badge_text' => 'CHÀO TÂN SINH VIÊN · 01/08 – 31/10',
+                'subtitle' => 'Sự kiện mùa tựu trường dành riêng Tân sinh viên năm nhất: giảm thêm 10% tối đa 1,5 Triệu & voucher giảm thẳng 1 Triệu.',
                 'theme_color' => 'blue',
                 'link_url' => '/uu-dai-hssv',
-                'starts_at' => now()->subDay(),
-                'expires_at' => now()->addDays(30),
-                'is_active' => true,
+                'starts_at' => $btsStartsAt,
+                'expires_at' => $btsExpiresAt,
+                'is_active' => $btsPreview->shouldBeActiveAt(now()),
                 'schedule_mode' => MarketingCampaign::MODE_AUTO,
+                'is_annual_recurring' => true,
                 'sort_order' => 2,
             ]
         );
+
+        Coupon::query()
+            ->whereIn('code', ['BACKTOSCHOOL10', 'TANSINHVIEN1TR'])
+            ->whereNull('campaign_id')
+            ->update([
+                'campaign_id' => $btsCampaign->id,
+                'student_tier' => Coupon::TIER_FRESHMAN_ONLY,
+                'is_student_only' => true,
+            ]);
 
         $saleProducts = Product::query()
             ->where('is_active', true)

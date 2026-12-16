@@ -30,17 +30,19 @@ class StudentDealsController extends Controller
     public function index(Request $request): View
     {
         $backToSchoolCampaign = $this->homepageMarketingService->getBackToSchoolCampaign();
-        $isCampaignOpen = $backToSchoolCampaign !== null
+        $isBackToSchoolOpen = $backToSchoolCampaign !== null
             ? $backToSchoolCampaign->shouldBeActiveAt(now())
-            : true;
-        $campaignScheduleStatus = $backToSchoolCampaign?->scheduleStatus() ?? MarketingCampaign::STATUS_RUNNING;
+            : false;
+        $campaignScheduleStatus = $backToSchoolCampaign?->scheduleStatus() ?? MarketingCampaign::STATUS_ENDED;
+        $daysUntilBackToSchool = ($backToSchoolCampaign?->starts_at && $backToSchoolCampaign->starts_at->isFuture())
+            ? (int) now()->diffInDays($backToSchoolCampaign->starts_at)
+            : null;
 
         $user = $request->user();
         $isVerifiedStudent = $user?->isVerifiedStudent() ?? false;
+        $isFreshmanStudent = $user?->isFreshmanStudent() ?? false;
         $latestVerification = $user?->latestStudentVerification;
-        $activeVerification = $user
-            ? $user->studentVerifications()->currentlyActive()->latest('verified_at')->first()
-            : null;
+        $activeVerification = $user?->activeStudentVerification();
 
         $pendingEduOtp = $user
             ? $user->studentVerifications()
@@ -52,7 +54,10 @@ class StudentDealsController extends Controller
                 ->first()
             : null;
 
-        $eduCoupons = $this->loadStudentCoupons($isVerifiedStudent);
+        $eduCoupons = $this->loadRegularStudentCoupons($isVerifiedStudent);
+        $backToSchoolCoupons = $isBackToSchoolOpen
+            ? $this->loadBackToSchoolCoupons($isFreshmanStudent, $isVerifiedStudent, $backToSchoolCampaign?->id)
+            : collect();
 
         $laptopProducts = $this->loadProductsByCategorySlugs(
             ['laptop-van-phong', 'laptop-gaming', 'laptop-do-hoa', 'laptop'],
@@ -169,14 +174,17 @@ class StudentDealsController extends Controller
 
         return view('client.student-deals.index', [
             'eduCoupons' => $eduCoupons,
+            'backToSchoolCoupons' => $backToSchoolCoupons,
             'showcaseBlocks' => $showcaseBlocks,
             'isVerifiedStudent' => $isVerifiedStudent,
+            'isFreshmanStudent' => $isFreshmanStudent,
             'activeVerification' => $activeVerification,
             'latestVerification' => $latestVerification,
             'pendingEduOtp' => $pendingEduOtp,
             'backToSchoolCampaign' => $backToSchoolCampaign,
-            'isCampaignOpen' => $isCampaignOpen,
+            'isBackToSchoolOpen' => $isBackToSchoolOpen,
             'campaignScheduleStatus' => $campaignScheduleStatus,
+            'daysUntilBackToSchool' => $daysUntilBackToSchool,
         ]);
     }
 
@@ -192,7 +200,10 @@ class StudentDealsController extends Controller
                 ->with('success', 'Tài khoản của bạn đã xác minh D&D Student và đã mở khóa toàn bộ Voucher HSSV!');
         }
 
+        $currentYear = (int) now()->year;
         $validated = $request->validate([
+            'student_type' => ['nullable', 'string', 'in:'.implode(',', array_keys(StudentVerification::STUDENT_TYPES))],
+            'admission_year' => ['nullable', 'integer', 'min:2015', 'max:'.($currentYear + 1)],
             'school_name' => ['required', 'string', 'max:180'],
             'edu_email' => [
                 'required',
@@ -209,11 +220,18 @@ class StudentDealsController extends Controller
                 },
             ],
         ], [
+            'student_type.in' => 'Loại đối tượng Học sinh - Sinh viên không hợp lệ.',
+            'admission_year.integer' => 'Năm nhập học không hợp lệ.',
             'school_name.required' => 'Vui lòng nhập tên trường học / cơ sở đào tạo.',
             'edu_email.required' => 'Vui lòng nhập địa chỉ email trường học.',
             'edu_email.email' => 'Địa chỉ email trường học không hợp lệ.',
             'edu_email.regex' => 'Email trường học phải có tên trường hợp lệ và kết thúc bằng .edu.vn hoặc .edu (ví dụ: mssv@ntu.edu.vn).',
         ]);
+
+        $studentType = $validated['student_type'] ?? StudentVerification::TYPE_REGULAR;
+        $admissionYear = $studentType === StudentVerification::TYPE_FRESHMAN
+            ? (int) ($validated['admission_year'] ?? $currentYear)
+            : (isset($validated['admission_year']) ? (int) $validated['admission_year'] : null);
 
         $eduEmail = strtolower(trim((string) $validated['edu_email']));
         $schoolName = trim((string) $validated['school_name']);
@@ -241,6 +259,8 @@ class StudentDealsController extends Controller
                 'status' => StudentVerification::STATUS_PENDING,
             ],
             [
+                'student_type' => $studentType,
+                'admission_year' => $admissionYear,
                 'school_name' => $schoolName,
                 'edu_email' => $eduEmail,
                 'otp_code_hash' => Hash::make($otpCode),
@@ -321,12 +341,17 @@ class StudentDealsController extends Controller
                 ->with('success', 'Tài khoản của bạn đã xác minh D&D Student thành công trước đó.');
         }
 
+        $currentYear = (int) now()->year;
         $validated = $request->validate([
+            'student_type' => ['nullable', 'string', 'in:'.implode(',', array_keys(StudentVerification::STUDENT_TYPES))],
+            'admission_year' => ['nullable', 'integer', 'min:2015', 'max:'.($currentYear + 1)],
             'card_school_name' => ['required', 'string', 'max:180'],
             'student_code' => ['required', 'string', 'max:60'],
             'card_image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'note' => ['nullable', 'string', 'max:500'],
         ], [
+            'student_type.in' => 'Loại đối tượng Học sinh - Sinh viên không hợp lệ.',
+            'admission_year.integer' => 'Năm nhập học không hợp lệ.',
             'card_school_name.required' => 'Vui lòng nhập tên trường học.',
             'student_code.required' => 'Vui lòng nhập mã số học sinh / sinh viên (hoặc số báo danh).',
             'card_image.required' => 'Vui lòng tải ảnh chụp Thẻ HSSV hoặc Giấy báo trúng tuyển.',
@@ -334,11 +359,18 @@ class StudentDealsController extends Controller
             'card_image.max' => 'Ảnh thẻ HSSV không được vượt quá 4MB.',
         ]);
 
+        $studentType = $validated['student_type'] ?? StudentVerification::TYPE_REGULAR;
+        $admissionYear = $studentType === StudentVerification::TYPE_FRESHMAN
+            ? (int) ($validated['admission_year'] ?? $currentYear)
+            : (isset($validated['admission_year']) ? (int) $validated['admission_year'] : null);
+
         $storedPath = $request->file('card_image')->store('student-verifications', 'public');
 
         StudentVerification::create([
             'user_id' => $user->id,
             'verification_method' => StudentVerification::METHOD_ID_CARD,
+            'student_type' => $studentType,
+            'admission_year' => $admissionYear,
             'status' => StudentVerification::STATUS_PENDING,
             'school_name' => trim((string) $validated['card_school_name']),
             'student_code' => trim((string) $validated['student_code']),
@@ -353,24 +385,23 @@ class StudentDealsController extends Controller
     }
 
     /**
-     * Tải danh sách mã ưu đãi dành riêng cho Học sinh - Sinh viên (is_student_only = true).
+     * Tải danh sách mã ưu đãi HSSV quanh năm (student_tier = all_students, campaign_id = null).
      * CHỈ trả về mã code thật khi người dùng đã xác minh HSSV thành công.
      *
      * @return Collection<int, array<string, mixed>>
      */
-    private function loadStudentCoupons(bool $isVerifiedStudent): Collection
+    private function loadRegularStudentCoupons(bool $isVerifiedStudent): Collection
     {
         $priorityOrder = [
-            'BACKTOSCHOOL10' => 1,
-            'HSSVLAPTOP500' => 2,
-            'HSSVLAPTOP1TR' => 3,
-            'HSSVPHUKIEN100' => 4,
+            'HSSVLAPTOP500' => 1,
+            'HSSVLAPTOP1TR' => 2,
+            'HSSVPHUKIEN100' => 3,
         ];
 
         $coupons = Coupon::query()
             ->active()
             ->validTime()
-            ->studentOnly()
+            ->forRegularStudents()
             ->where('code', 'not like', 'TI-%')
             ->where(function (Builder $query): void {
                 $query->whereNull('usage_limit')
@@ -381,32 +412,92 @@ class StudentDealsController extends Controller
             ->take(4)
             ->values();
 
-        return $coupons->map(function (Coupon $coupon) use ($isVerifiedStudent): array {
-            $valueLabel = $coupon->discount_type === 'percentage'
-                ? 'Giảm '.rtrim(rtrim((string) $coupon->discount_value, '0'), '.').'%'
-                : 'Giảm '.number_format((float) $coupon->discount_value, 0, ',', '.').'đ';
+        return $coupons->map(fn (Coupon $coupon): array => $this->formatStudentCouponCard(
+            coupon: $coupon,
+            isUnlocked: $isVerifiedStudent,
+            maskedCode: 'HSSV-••••••',
+            requiresFreshman: false,
+            isVerifiedStudent: $isVerifiedStudent,
+        ));
+    }
 
-            $maxNote = $coupon->discount_type === 'percentage' && $coupon->max_discount_amount
-                ? 'Tối đa '.number_format((float) $coupon->max_discount_amount, 0, ',', '.').'đ'
-                : 'Áp dụng trực tiếp tại giỏ hàng';
+    /**
+     * Tải danh sách mã ưu đãi Back to School dành riêng Tân sinh viên năm nhất.
+     * CHỈ trả về mã code thật khi người dùng đã xác minh là Tân sinh viên (student_type = freshman).
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function loadBackToSchoolCoupons(bool $isFreshmanStudent, bool $isVerifiedStudent, ?int $campaignId): Collection
+    {
+        $priorityOrder = [
+            'BACKTOSCHOOL10' => 1,
+            'TANSINHVIEN1TR' => 2,
+        ];
 
-            $minOrder = (float) $coupon->min_order_amount > 0
-                ? 'Đơn từ '.number_format((float) $coupon->min_order_amount, 0, ',', '.').'đ'
-                : 'Áp dụng mọi đơn hàng';
+        $coupons = Coupon::query()
+            ->active()
+            ->validTime()
+            ->forBackToSchool($campaignId)
+            ->where('code', 'not like', 'TI-%')
+            ->where(function (Builder $query): void {
+                $query->whereNull('usage_limit')
+                    ->orWhereColumn('used_count', '<', 'usage_limit');
+            })
+            ->get()
+            ->sortBy(fn (Coupon $coupon): int => $priorityOrder[strtoupper($coupon->code)] ?? 99)
+            ->take(4)
+            ->values();
 
-            return [
-                'code' => $isVerifiedStudent ? $coupon->code : null,
-                'masked_code' => 'HSSV-••••••',
-                'is_unlocked' => $isVerifiedStudent,
-                'value_label' => $valueLabel,
-                'max_note' => $maxNote,
-                'min_order' => $minOrder,
-                'expires_at' => $coupon->expires_at?->format('d/m/Y'),
-                'remaining' => $coupon->usage_limit !== null
-                    ? max(0, $coupon->usage_limit - $coupon->used_count)
-                    : null,
-            ];
+        return $coupons->map(function (Coupon $coupon) use ($isFreshmanStudent, $isVerifiedStudent): array {
+            $requiresFreshman = $coupon->isFreshmanOnly();
+            $isUnlocked = $requiresFreshman ? $isFreshmanStudent : $isVerifiedStudent;
+
+            return $this->formatStudentCouponCard(
+                coupon: $coupon,
+                isUnlocked: $isUnlocked,
+                maskedCode: 'BTS-••••••',
+                requiresFreshman: $requiresFreshman,
+                isVerifiedStudent: $isVerifiedStudent,
+            );
         });
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formatStudentCouponCard(
+        Coupon $coupon,
+        bool $isUnlocked,
+        string $maskedCode,
+        bool $requiresFreshman,
+        bool $isVerifiedStudent,
+    ): array {
+        $valueLabel = $coupon->discount_type === 'percentage'
+            ? 'Giảm '.rtrim(rtrim((string) $coupon->discount_value, '0'), '.').'%'
+            : 'Giảm '.number_format((float) $coupon->discount_value, 0, ',', '.').'đ';
+
+        $maxNote = $coupon->discount_type === 'percentage' && $coupon->max_discount_amount
+            ? 'Tối đa '.number_format((float) $coupon->max_discount_amount, 0, ',', '.').'đ'
+            : 'Áp dụng trực tiếp tại giỏ hàng';
+
+        $minOrder = (float) $coupon->min_order_amount > 0
+            ? 'Đơn từ '.number_format((float) $coupon->min_order_amount, 0, ',', '.').'đ'
+            : 'Áp dụng mọi đơn hàng';
+
+        return [
+            'code' => $isUnlocked ? $coupon->code : null,
+            'masked_code' => $maskedCode,
+            'is_unlocked' => $isUnlocked,
+            'requires_freshman' => $requiresFreshman,
+            'is_regular_student_blocked' => $requiresFreshman && $isVerifiedStudent && ! $isUnlocked,
+            'value_label' => $valueLabel,
+            'max_note' => $maxNote,
+            'min_order' => $minOrder,
+            'expires_at' => $coupon->expires_at?->format('d/m/Y'),
+            'remaining' => $coupon->usage_limit !== null
+                ? max(0, $coupon->usage_limit - $coupon->used_count)
+                : null,
+        ];
     }
 
     /**

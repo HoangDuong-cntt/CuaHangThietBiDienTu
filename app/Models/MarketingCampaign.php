@@ -76,6 +76,7 @@ class MarketingCampaign extends Model
         'expires_at',
         'is_active',
         'schedule_mode',
+        'is_annual_recurring',
         'sort_order',
     ];
 
@@ -88,6 +89,7 @@ class MarketingCampaign extends Model
             'starts_at' => 'datetime',
             'expires_at' => 'datetime',
             'is_active' => 'boolean',
+            'is_annual_recurring' => 'boolean',
             'sort_order' => 'integer',
         ];
     }
@@ -122,6 +124,62 @@ class MarketingCampaign extends Model
             ->withPivot(['promo_badge', 'stock_limit', 'sold_count', 'sort_order'])
             ->withTimestamps()
             ->orderByPivot('sort_order');
+    }
+
+    /**
+     * Khung giờ mặc định hàng năm cho Back to School: 01/08 00:00:00 -> 31/10 23:59:59 (Asia/Ho_Chi_Minh).
+     * Nếu hiện tại đã qua 31/10 năm nay thì tự động trả về chu kỳ 01/08 - 31/10 năm sau.
+     *
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    public static function defaultBackToSchoolWindow(?Carbon $at = null): array
+    {
+        $tz = (string) config('app.timezone', 'Asia/Ho_Chi_Minh');
+        $now = ($at ?? now())->copy()->timezone($tz);
+        $year = (int) $now->year;
+
+        $startsAt = Carbon::create($year, 8, 1, 0, 0, 0, $tz);
+        $expiresAt = Carbon::create($year, 10, 31, 23, 59, 59, $tz);
+
+        if ($now->greaterThan($expiresAt)) {
+            $startsAt = $startsAt->addYear();
+            $expiresAt = $expiresAt->addYear();
+        }
+
+        return [$startsAt, $expiresAt];
+    }
+
+    /**
+     * Tự động tịnh tiến starts_at và expires_at sang chu kỳ năm kế tiếp khi chiến dịch lặp hàng năm đã hết hạn.
+     */
+    public function rolloverToNextAnnualWindow(Carbon $now): bool
+    {
+        if (
+            ! $this->is_annual_recurring
+            || $this->resolvedScheduleMode() !== self::MODE_AUTO
+            || $this->starts_at === null
+            || $this->expires_at === null
+        ) {
+            return false;
+        }
+
+        if (! $now->greaterThan($this->expires_at)) {
+            return false;
+        }
+
+        $tz = (string) config('app.timezone', 'Asia/Ho_Chi_Minh');
+        $startsAt = $this->starts_at->copy()->timezone($tz);
+        $expiresAt = $this->expires_at->copy()->timezone($tz);
+
+        while ($now->greaterThan($expiresAt)) {
+            $startsAt = $startsAt->addYear();
+            $expiresAt = $expiresAt->addYear();
+        }
+
+        $this->starts_at = $startsAt;
+        $this->expires_at = $expiresAt;
+
+        return true;
     }
 
     /**

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Mail\StudentVerificationOtpMail;
 use App\Models\Coupon;
+use App\Models\MarketingCampaign;
 use App\Models\MarketingShortcut;
 use App\Models\Role;
 use App\Models\StudentVerification;
@@ -27,22 +28,26 @@ class StudentDealsTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function createStudentOnlyCoupon(string $code = 'BACKTOSCHOOL10'): Coupon
+    private function createStudentOnlyCoupon(string $code = 'HSSVTEST10'): Coupon
     {
-        return Coupon::create([
-            'code' => $code,
-            'discount_type' => 'percentage',
-            'discount_value' => 10,
-            'min_order_amount' => 15000000,
-            'max_discount_amount' => 2000000,
-            'usage_limit' => 100,
-            'usage_limit_per_user' => 1,
-            'used_count' => 10,
-            'starts_at' => now()->subDay(),
-            'expires_at' => now()->addMonth(),
-            'is_active' => true,
-            'is_student_only' => true,
-        ]);
+        return Coupon::updateOrCreate(
+            ['code' => $code],
+            [
+                'discount_type' => 'percentage',
+                'discount_value' => 10,
+                'min_order_amount' => 15000000,
+                'max_discount_amount' => 2000000,
+                'usage_limit' => 100,
+                'usage_limit_per_user' => 1,
+                'used_count' => 10,
+                'starts_at' => now()->subDay(),
+                'expires_at' => now()->addMonth(),
+                'is_active' => true,
+                'is_student_only' => true,
+                'student_tier' => Coupon::TIER_ALL_STUDENTS,
+                'campaign_id' => null,
+            ]
+        );
     }
 
     private function createCustomer(string $email = 'student@example.com'): User
@@ -72,8 +77,8 @@ class StudentDealsTest extends TestCase
         // 1. Guest không nhìn thấy mã thật trong HTML và không thể áp dụng qua API
         $guestPage = $this->get(route('student-deals.index'));
         $guestPage->assertOk();
-        $guestPage->assertSee('Back To School 2026');
-        $guestPage->assertSee('Nhóm Hàng Ưu Đãi Back To School');
+        $guestPage->assertSee('Đặc Quyền Học Sinh – Sinh Viên D&amp;D Edu', false);
+        $guestPage->assertSee('Nhóm Hàng Ưu Đãi Học Sinh – Sinh Viên');
         $guestPage->assertSee('HSSV-••••••');
         $guestPage->assertDontSee('BACKTOSCHOOL10');
         $guestPage->assertSee('block-laptop', false);
@@ -335,5 +340,149 @@ class StudentDealsTest extends TestCase
                 'is_active' => 1,
             ])
             ->assertSessionHasErrors('link_url');
+    }
+
+    public function test_freshman_verification_and_two_tier_coupon_enforcement(): void
+    {
+        Mail::fake();
+        Storage::fake('public');
+        Notification::fake();
+
+        $this->seed([
+            RolePermissionSeeder::class,
+            HomepageMarketingSeeder::class,
+            CouponSeeder::class,
+        ]);
+
+        $bts = MarketingCampaign::where('slug', 'back-to-school')->firstOrFail();
+        $bts->update([
+            'starts_at' => now()->subDay(),
+            'expires_at' => now()->addDays(20),
+            'schedule_mode' => MarketingCampaign::MODE_AUTO,
+            'is_active' => true,
+        ]);
+
+        $adminRole = Role::where('name', 'admin')->firstOrFail();
+        $admin = User::create([
+            'name' => 'Admin Student Tier',
+            'email' => 'admin_tier@smarttech.vn',
+            'phone' => '0908111222',
+            'password' => Hash::make('Password123!'),
+            'role' => 'admin',
+            'role_id' => $adminRole->id,
+            'is_active' => true,
+            'email_verified_at' => now(),
+        ]);
+
+        // 1. Tân sinh viên xác minh qua email .edu (chọn student_type = freshman, admission_year = 2026)
+        $freshman = $this->createCustomer('tansinhvien@example.com');
+
+        $this->actingAs($freshman)
+            ->post(route('student-deals.verify.edu-email.send'), [
+                'student_type' => StudentVerification::TYPE_FRESHMAN,
+                'admission_year' => 2026,
+                'school_name' => 'ĐH Nha Trang',
+                'edu_email' => '68130001@ntu.edu.vn',
+            ])
+            ->assertRedirect(route('student-deals.index').'#edu-verify');
+
+        $sentOtp = null;
+        Mail::assertSent(StudentVerificationOtpMail::class, function (StudentVerificationOtpMail $mail) use (&$sentOtp): bool {
+            $sentOtp = $mail->otpCode;
+
+            return $mail->hasTo('68130001@ntu.edu.vn');
+        });
+
+        $this->actingAs($freshman)
+            ->post(route('student-deals.verify.edu-email.confirm'), ['otp_code' => $sentOtp])
+            ->assertRedirect(route('student-deals.index').'#edu-vouchers');
+
+        $this->assertTrue($freshman->fresh()->isVerifiedStudent());
+        $this->assertTrue($freshman->fresh()->isFreshmanStudent());
+        $this->assertSame(2026, $freshman->fresh()->activeStudentVerification()?->admission_year);
+
+        // 2. Sinh viên thường nộp ảnh thẻ nhưng chọn nhầm freshman -> Admin điều chỉnh về regular khi duyệt
+        $regularStudent = $this->createCustomer('svthuong@example.com');
+
+        $this->actingAs($regularStudent)
+            ->post(route('student-deals.verify.id-card'), [
+                'student_type' => StudentVerification::TYPE_FRESHMAN,
+                'admission_year' => 2026,
+                'card_school_name' => 'ĐH Bách Khoa',
+                'student_code' => '22100099',
+                'card_image' => UploadedFile::fake()->image('the-sv-nam-3.jpg', 500, 350),
+            ])
+            ->assertRedirect(route('student-deals.index').'#edu-verify');
+
+        $regVerification = StudentVerification::where('user_id', $regularStudent->id)->firstOrFail();
+
+        $this->actingAs($admin)
+            ->patch(route('admin.student-verifications.approve', $regVerification), [
+                'student_type' => StudentVerification::TYPE_REGULAR,
+                'admission_year' => null,
+            ])
+            ->assertRedirect(route('admin.student-verifications.index'));
+
+        $this->assertTrue($regularStudent->fresh()->isVerifiedStudent());
+        $this->assertFalse($regularStudent->fresh()->isFreshmanStudent());
+
+        // 3. Khi Back to School đang mở:
+        // - Sinh viên thường dùng được HSSVLAPTOP500 nhưng bị chặn FRESHMAN_VERIFICATION_REQUIRED với BACKTOSCHOOL10
+        $this->actingAs($regularStudent->fresh())
+            ->postJson(route('api.coupons.apply'), ['code' => 'HSSVLAPTOP500', 'subtotal' => 15000000])
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $this->actingAs($regularStudent->fresh())
+            ->postJson(route('api.coupons.apply'), ['code' => 'BACKTOSCHOOL10', 'subtotal' => 15000000])
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'FRESHMAN_VERIFICATION_REQUIRED');
+
+        $this->actingAs($regularStudent->fresh())
+            ->get(route('student-deals.index'))
+            ->assertOk()
+            ->assertSee('HSSVLAPTOP500')
+            ->assertSee('Chỉ dành cho Tân sinh viên năm nhất')
+            ->assertDontSee('BACKTOSCHOOL10');
+
+        // - Tân sinh viên dùng được cả HSSVLAPTOP500 lẫn BACKTOSCHOOL10 và thấy cả 2 mã mở khóa trên trang
+        $this->actingAs($freshman->fresh())
+            ->postJson(route('api.coupons.apply'), ['code' => 'HSSVLAPTOP500', 'subtotal' => 15000000])
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $this->actingAs($freshman->fresh())
+            ->postJson(route('api.coupons.apply'), ['code' => 'BACKTOSCHOOL10', 'subtotal' => 15000000])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.discount_amount', 1500000);
+
+        $this->actingAs($freshman->fresh())
+            ->get(route('student-deals.index'))
+            ->assertOk()
+            ->assertSee('BACKTOSCHOOL10')
+            ->assertSee('TANSINHVIEN1TR')
+            ->assertSee('HSSVLAPTOP500');
+
+        // 4. Khi Back to School đóng: Tân sinh viên bị chặn CAMPAIGN_INACTIVE với BACKTOSCHOOL10 nhưng vẫn dùng được HSSVLAPTOP500 quanh năm
+        $bts->update([
+            'schedule_mode' => MarketingCampaign::MODE_FORCE_OFF,
+            'is_active' => false,
+        ]);
+
+        $this->actingAs($freshman->fresh())
+            ->postJson(route('api.coupons.apply'), ['code' => 'BACKTOSCHOOL10', 'subtotal' => 15000000])
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'CAMPAIGN_INACTIVE');
+
+        $this->actingAs($freshman->fresh())
+            ->postJson(route('api.coupons.apply'), ['code' => 'HSSVLAPTOP500', 'subtotal' => 15000000])
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $this->actingAs($regularStudent->fresh())
+            ->postJson(route('api.coupons.apply'), ['code' => 'HSSVLAPTOP500', 'subtotal' => 15000000])
+            ->assertOk()
+            ->assertJsonPath('success', true);
     }
 }
