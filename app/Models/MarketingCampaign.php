@@ -15,6 +15,12 @@ class MarketingCampaign extends Model
 {
     use HasFactory;
 
+    public const DISCOUNT_PERCENT = 'percent';
+
+    public const DISCOUNT_FIXED_AMOUNT = 'fixed_amount';
+
+    public const DISCOUNT_FIXED_PRICE = 'fixed_price';
+
     public const TYPE_HOT_SALE = 'hot_sale';
 
     public const TYPE_BACK_TO_SCHOOL = 'back_to_school';
