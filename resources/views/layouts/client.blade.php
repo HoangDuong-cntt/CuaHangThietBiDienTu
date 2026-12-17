@@ -458,44 +458,44 @@
         @yield('content')
     </main>
 
-    <!-- FOOTER matching mockup clean aesthetic -->
-    <footer class="bg-white text-slate-600 text-sm mt-16 border-t border-slate-200">
+    <!-- FOOTER matching Zalo blue aesthetic -->
+    <footer class="bg-[#0068FF] text-white/90 text-sm mt-16 border-t border-[#0057D9]">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
             <div class="grid grid-cols-1 md:grid-cols-4 gap-10">
                 <!-- Brand Column -->
                 <div class="space-y-3">
                     <div class="flex items-center gap-1">
-                        <span class="text-2xl font-black tracking-tight text-slate-900">D&D<span class="text-blue-600 font-extrabold text-3xl leading-none">.</span></span>
+                        <span class="text-2xl font-black tracking-tight text-white">D&D<span class="text-sky-200 font-extrabold text-3xl leading-none">.</span></span>
                     </div>
-                    <p class="text-xs text-slate-600 leading-relaxed font-medium">
+                    <p class="text-xs text-white/90 leading-relaxed font-medium">
                         Tinh chọn công nghệ.<br>Trọn vẹn trải nghiệm.
                     </p>
-                    <p class="text-xs text-slate-500">
+                    <p class="text-xs text-blue-100/90">
                         Cùng bạn chọn đúng thiết bị mình cần.
                     </p>
                 </div>
 
                 <!-- Column: Khám phá D&D -->
                 <div>
-                    <h4 class="text-slate-900 text-xs font-bold uppercase tracking-wider mb-4">Khám phá D&D</h4>
-                    <ul class="space-y-2.5 text-xs text-slate-600">
-                        <li><a href="{{ route('shop.index') }}" class="hover:text-blue-600 transition-colors">Cửa hàng thiết bị</a></li>
-                        <li><a href="{{ route('shop.index', ['sort' => 'sale']) }}" class="hover:text-blue-600 transition-colors">Ưu đãi hôm nay</a></li>
-                        <li><a href="{{ route('tech-corner.index') }}" class="hover:text-blue-600 transition-colors">Góc công nghệ</a></li>
-                        <li><a href="{{ route('compare.index') }}" class="hover:text-blue-600 transition-colors">So sánh đối chiếu</a></li>
+                    <h4 class="text-white text-xs font-bold uppercase tracking-wider mb-4">Khám phá D&D</h4>
+                    <ul class="space-y-2.5 text-xs text-blue-100">
+                        <li><a href="{{ route('shop.index') }}" class="hover:text-white transition-colors">Cửa hàng thiết bị</a></li>
+                        <li><a href="{{ route('shop.index', ['sort' => 'sale']) }}" class="hover:text-white transition-colors">Ưu đãi hôm nay</a></li>
+                        <li><a href="{{ route('tech-corner.index') }}" class="hover:text-white transition-colors">Góc công nghệ</a></li>
+                        <li><a href="{{ route('compare.index') }}" class="hover:text-white transition-colors">So sánh đối chiếu</a></li>
                     </ul>
                 </div>
 
                 <!-- Column: Hỗ trợ khách hàng -->
                 <div>
-                    <h4 class="text-slate-900 text-xs font-bold uppercase tracking-wider mb-4">Hỗ trợ khách hàng</h4>
-                    <ul class="space-y-2.5 text-xs text-slate-600">
-                        <li><a href="{{ route('orders.track.form') }}" class="hover:text-blue-600 transition-colors">Tra cứu đơn hàng</a></li>
-                        <li><a href="{{ route('warranty.form') }}" class="hover:text-blue-600 transition-colors">Đổi trả &amp; bảo hành</a></li>
-                        <li><a href="{{ auth()->check() ? route('loyalty.show') : route('login') }}" class="hover:text-blue-600 transition-colors">Hội viên tích điểm</a></li>
-                        <li><a href="{{ route('trade-in.index') }}" class="hover:text-blue-600 transition-colors">Thu cũ đổi mới</a></li>
+                    <h4 class="text-white text-xs font-bold uppercase tracking-wider mb-4">Hỗ trợ khách hàng</h4>
+                    <ul class="space-y-2.5 text-xs text-blue-100">
+                        <li><a href="{{ route('orders.track.form') }}" class="hover:text-white transition-colors">Tra cứu đơn hàng</a></li>
+                        <li><a href="{{ route('warranty.form') }}" class="hover:text-white transition-colors">Đổi trả &amp; bảo hành</a></li>
+                        <li><a href="{{ auth()->check() ? route('loyalty.show') : route('login') }}" class="hover:text-white transition-colors">Hội viên tích điểm</a></li>
+                        <li><a href="{{ route('trade-in.index') }}" class="hover:text-white transition-colors">Thu cũ đổi mới</a></li>
                         <li>
-                            <button type="button" onclick="window.SmartTechAI && window.SmartTechAI.openChat()" class="hover:text-blue-600 transition-colors cursor-pointer text-left">
+                            <button type="button" onclick="window.SmartTechAI && window.SmartTechAI.openChat()" class="hover:text-white transition-colors cursor-pointer text-left">
                                 Trợ lý tư vấn cấu hình
                             </button>
                         </li>
@@ -504,12 +504,12 @@
 
                 <!-- Column: Luôn ở đây vì bạn -->
                 <div>
-                    <h4 class="text-slate-900 text-xs font-bold uppercase tracking-wider mb-4">Luôn ở đây vì bạn</h4>
-                    <ul class="space-y-2 text-xs text-slate-600">
-                        <li>Liên hệ cửa hàng: <span class="font-bold text-slate-900 tabular-nums">{{ $storePhone }}</span></li>
-                        <li class="text-slate-500">08:00 - 21:00, mỗi ngày</li>
+                    <h4 class="text-white text-xs font-bold uppercase tracking-wider mb-4">Luôn ở đây vì bạn</h4>
+                    <ul class="space-y-2 text-xs text-blue-100">
+                        <li>Liên hệ cửa hàng: <span class="font-bold text-white tabular-nums">{{ $storePhone }}</span></li>
+                        <li class="text-blue-100/85">08:00 - 21:00, mỗi ngày</li>
                         <li class="pt-1">
-                            <button type="button" onclick="window.SmartTechAI && window.SmartTechAI.openChat()" class="text-xs text-blue-600 hover:text-blue-700 font-semibold flex items-center gap-1 cursor-pointer">
+                            <button type="button" onclick="window.SmartTechAI && window.SmartTechAI.openChat()" class="text-xs text-white hover:text-blue-100 font-semibold flex items-center gap-1 cursor-pointer">
                                 <span>Kết nối với D&amp;D</span>
                                 <span>&nearr;</span>
                             </button>
@@ -519,10 +519,10 @@
             </div>
 
             <!-- Bottom Bar with Copyright & Payment Methods -->
-            <div class="border-t border-slate-200/80 mt-12 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
+            <div class="border-t border-white/20 mt-12 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-blue-100 gap-4">
                 <div>&copy; 2026 D&amp;D Studio. Công nghệ cho cuộc sống hiện đại.</div>
-                <div class="flex items-center gap-6 text-[11px] text-slate-500">
-                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-lock text-slate-400"></i> Thanh toán an toàn</span>
+                <div class="flex items-center gap-6 text-[11px] text-blue-100">
+                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-lock text-white/80"></i> Thanh toán an toàn</span>
                     <span>Thẻ ngân hàng</span>
                     <span>Chuyển khoản</span>
                 </div>
