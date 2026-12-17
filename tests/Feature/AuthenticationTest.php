@@ -113,6 +113,27 @@ class AuthenticationTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
+    public function test_user_can_authenticate_when_remember_checkbox_sends_on_value(): void
+    {
+        $this->fakeValidTurnstile();
+
+        $user = User::factory()->create([
+            'email' => 'remember_test@smarttech.test',
+            'password' => Hash::make('Secret123!'),
+            'is_active' => true,
+        ]);
+
+        $response = $this->post(route('login.post'), [
+            'email' => 'remember_test@smarttech.test',
+            'password' => 'Secret123!',
+            'remember' => 'on',
+            'cf-turnstile-response' => 'XXXX.DUMMY.TOKEN.XXXX',
+        ]);
+
+        $response->assertRedirect('/');
+        $this->assertAuthenticatedAs($user);
+    }
+
     public function test_user_cannot_authenticate_with_invalid_password(): void
     {
         $this->fakeValidTurnstile();

@@ -48,9 +48,23 @@
 
             <!-- Form -->
             <x-antispam-alert />
+            @php
+                $unhandledLoginErrors = collect($errors->getMessages())
+                    ->except(['email', 'password', 'cf-turnstile-response', 'spam'])
+                    ->flatten();
+            @endphp
+            @if($unhandledLoginErrors->isNotEmpty())
+                <div class="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs space-y-1" role="alert">
+                    @foreach($unhandledLoginErrors as $unhandledError)
+                        <div class="flex items-start gap-2">
+                            <i class="fa-solid fa-circle-exclamation text-rose-500 mt-0.5 shrink-0"></i>
+                            <span>{{ $unhandledError }}</span>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
             <form action="{{ route('login.post') }}" method="POST" class="space-y-3.5">
                 @csrf
-                <x-honeypot suffix="login" />
 
                 <!-- Email Field -->
                 <div>
@@ -106,7 +120,7 @@
                 <!-- Remember Me -->
                 <div class="flex items-center justify-between pt-0.5">
                     <label class="flex items-center gap-2 cursor-pointer select-none">
-                        <input type="checkbox" name="remember" @checked(old('remember')) class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
+                        <input type="checkbox" name="remember" value="1" @checked(old('remember')) class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
                         <span class="text-xs text-slate-600">Ghi nhớ đăng nhập</span>
                     </label>
                 </div>
@@ -134,6 +148,7 @@
                 <button type="submit" class="w-full py-3 px-5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold tracking-wide transition-all shadow-md shadow-blue-600/20 active:scale-[0.99] cursor-pointer mt-1">
                     Đăng nhập tài khoản
                 </button>
+                <x-honeypot suffix="login" />
             </form>
 
             <!-- Bottom Footnote -->

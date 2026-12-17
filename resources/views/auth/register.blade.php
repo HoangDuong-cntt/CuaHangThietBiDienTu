@@ -43,7 +43,6 @@
             <x-antispam-alert />
             <form action="{{ route('register.post') }}" method="POST" class="space-y-3">
                 @csrf
-                <x-honeypot suffix="register" />
 
                 <!-- Họ và tên -->
                 <div>
@@ -183,6 +182,7 @@
                 <button type="submit" class="w-full py-3 px-5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold tracking-wide transition-all shadow-md shadow-blue-600/20 active:scale-[0.99] cursor-pointer mt-1">
                     Đăng ký tài khoản
                 </button>
+                <x-honeypot suffix="register" />
             </form>
 
             <!-- Bottom Footnote -->
