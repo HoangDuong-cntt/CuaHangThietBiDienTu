@@ -378,6 +378,16 @@
                 @enderror
             </section>
 
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+                <p class="font-bold text-slate-900">Chính sách đổi trả và hoàn tiền</p>
+                <ul class="mt-1 list-inside list-disc space-y-1">
+                    <li>Đổi ý trong 7 ngày từ khi nhận hàng nếu sản phẩm chưa qua sử dụng và còn đầy đủ phụ kiện.</li>
+                    <li>Hàng lỗi hoặc giao sai được tiếp nhận kiểm tra theo luồng riêng; thời hạn đổi ý 7 ngày không áp dụng cho các yêu cầu này.</li>
+                    <li>Khách chịu phí gửi trả nếu đổi ý; cửa hàng chịu phí khi xác nhận hàng lỗi hoặc giao sai.</li>
+                    <li>Tiền hoàn tính theo số tiền thực trả sau giảm giá; điểm đã dùng được cộng lại theo tỷ lệ. Phí giao hàng được hoàn khi trả toàn bộ đơn do lỗi cửa hàng.</li>
+                    <li>Ưu tiên hoàn về phương thức thanh toán ban đầu; nếu chưa hỗ trợ, cửa hàng hoàn thủ công qua chuyển khoản.</li>
+                </ul>
+            </div>
             <button class="button button-primary button-full" type="submit">Đặt hàng</button>
         </form>
 
