@@ -24,7 +24,7 @@ class BannerFactory extends Factory
             'title' => fake()->sentence(5),
             'alt_text' => null,
             'tab_label' => fake()->words(3, true),
-            'badge_text' => fake()->randomElement(['ƯU ĐÃI HOT', 'FLASH SALE', 'TRẢ GÓP 0%', 'MỚI RA MẮT']),
+            'badge_text' => fake()->randomElement(['ƯU ĐÃI HOT', 'FLASH SALE', 'FLAGSHIP 2026', 'MỚI RA MẮT']),
             'subtitle' => fake()->sentence(10),
             'image_url' => '/images/banners/hero-laptop-ai.jpg',
             'mobile_image_url' => null,

@@ -123,11 +123,34 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Lấy hồ sơ xác minh HSSV đang còn hiệu lực mới nhất của tài khoản.
+     */
+    public function activeStudentVerification(): ?StudentVerification
+    {
+        return $this->studentVerifications()
+            ->currentlyActive()
+            ->latest('verified_at')
+            ->latest('id')
+            ->first();
+    }
+
+    /**
      * Kiểm tra tài khoản đã được xác minh Học sinh - Sinh viên và còn hiệu lực hay chưa.
      */
     public function isVerifiedStudent(): bool
     {
         return $this->studentVerifications()->currentlyActive()->exists();
+    }
+
+    /**
+     * Kiểm tra tài khoản có phải Tân sinh viên (Năm nhất) đã được xác minh và còn hiệu lực hay không.
+     */
+    public function isFreshmanStudent(): bool
+    {
+        return $this->studentVerifications()
+            ->currentlyActive()
+            ->where('student_type', StudentVerification::TYPE_FRESHMAN)
+            ->exists();
     }
 
     /**

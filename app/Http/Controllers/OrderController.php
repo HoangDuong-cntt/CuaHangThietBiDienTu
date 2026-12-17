@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Mail\OrderStatusUpdatedMail;
 use App\Models\Device;
 use App\Models\Order;
+use App\Models\OrderReturnRequest;
 use App\Models\OrderStatusHistory;
 use App\Models\StoreSetting;
 use App\Services\AtomicStockService;
@@ -44,7 +45,7 @@ class OrderController extends Controller
         OrderPaymentMethodService $orderPaymentMethodService,
     ): View {
         $order = Order::query()
-            ->with(['branch', 'pickupBranch', 'items.variant.product', 'items.review', 'items.devices', 'statusHistories', 'loyaltyPointTransactions', 'user'])
+            ->with(['branch', 'pickupBranch', 'items.variant.product', 'items.review', 'items.devices', 'statusHistories', 'loyaltyPointTransactions', 'user', 'returnRequests.items.orderItem', 'returnRequests.histories.actor'])
             ->where('order_code', $orderCode)
             ->where('user_id', $request->user()->getKey())
             ->firstOrFail();
@@ -65,6 +66,15 @@ class OrderController extends Controller
         $changeablePaymentMethods = $canChangePaymentMethod
             ? $orderPaymentMethodService->availableMethodsFor($order)
             : [];
+        $fulfilledAt = $order->delivered_at ?? $order->completed_at;
+        $returnRequestDeadline = in_array($order->status, ['delivered', 'completed'], true)
+            ? $fulfilledAt?->copy()->addDays(OrderReturnRequest::RETURN_WINDOW_DAYS)
+            : null;
+        $canRequestReturn = in_array($order->status, ['delivered', 'completed'], true)
+            && in_array($order->payment_status, ['paid', 'partially_refunded'], true)
+            && ! $order->returnRequests->contains(
+                static fn (OrderReturnRequest $returnRequest): bool => $returnRequest->status !== OrderReturnRequest::STATUS_REJECTED,
+            );
 
         return view('store.orders.show', [
             'order' => $order,
@@ -81,6 +91,8 @@ class OrderController extends Controller
             'estimatedPoints' => $estimatedPoints,
             'canChangePaymentMethod' => $canChangePaymentMethod,
             'changeablePaymentMethods' => $changeablePaymentMethods,
+            'canRequestReturn' => $canRequestReturn,
+            'returnRequestDeadline' => $returnRequestDeadline,
         ]);
     }
 

@@ -274,7 +274,7 @@ class CheckoutController extends Controller
             'street_address' => [$isStorePickup ? 'nullable' : 'required_without:address_id', 'nullable', 'string', 'max:255'],
             'note' => ['nullable', 'string', 'max:2000'],
             'shipping_method' => [$isStorePickup ? 'nullable' : 'required', 'string', Rule::in(array_keys(config('store.shipping_methods', [])))],
-            'payment_method' => ['required', Rule::in(['cod', 'vnpay', 'bank_transfer', 'momo', 'paypal', 'installment_0'])],
+            'payment_method' => ['required', Rule::in(['cod', 'vnpay', 'bank_transfer', 'momo', 'paypal'])],
             'points_to_use' => ['nullable', 'integer', 'min:0'],
         ], [
             'address_id.integer' => 'Địa chỉ nhận hàng đã chọn không hợp lệ.',

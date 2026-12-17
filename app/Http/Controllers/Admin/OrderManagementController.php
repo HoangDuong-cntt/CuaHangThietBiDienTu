@@ -366,7 +366,7 @@ class OrderManagementController extends Controller
 
                 if (
                     ($nextStatus === OrderStatusFlow::STATUS_DELIVERED || ($nextStatus === OrderStatusFlow::STATUS_COMPLETED && OrderStatusFlow::isStorePickup($order)))
-                    && in_array($order->payment_method, ['cod', 'installment_0'], true)
+                    && $order->payment_method === 'cod'
                     && $order->payment_status !== 'paid'
                 ) {
                     $order->payment_status = 'paid';
@@ -376,7 +376,7 @@ class OrderManagementController extends Controller
             $order->version = ((int) $order->version) + 1;
             $order->save();
 
-            if ($nextStatus === OrderStatusFlow::STATUS_COMPLETED) {
+            if (in_array($nextStatus, [OrderStatusFlow::STATUS_CONFIRMED, OrderStatusFlow::STATUS_COMPLETED], true)) {
                 app(OrderLoyaltyService::class)->awardCompletedOrder($order);
             }
 
@@ -464,6 +464,8 @@ class OrderManagementController extends Controller
                 $order->status = 'confirmed';
                 $order->version = ((int) $order->version) + 1;
                 $order->save();
+
+                app(OrderLoyaltyService::class)->awardCompletedOrder($order);
 
                 OrderStatusHistory::query()->create([
                     'order_id' => $order->id,

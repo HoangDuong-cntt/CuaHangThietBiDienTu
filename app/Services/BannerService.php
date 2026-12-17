@@ -43,8 +43,14 @@ class BannerService
         }
 
         $now = now();
-        $validRows = array_values(array_filter($cached, static function (mixed $row) use ($now): bool {
+        $isBackToSchoolOpen = app(HomepageMarketingService::class)->isBackToSchoolActive($now);
+
+        $validRows = array_values(array_filter($cached, static function (mixed $row) use ($now, $isBackToSchoolOpen): bool {
             if (! is_array($row)) {
+                return false;
+            }
+
+            if (! $isBackToSchoolOpen && self::isSeasonalBackToSchoolBanner($row)) {
                 return false;
             }
 
@@ -60,6 +66,28 @@ class BannerService
         }));
 
         return Banner::hydrate($validRows);
+    }
+
+    /**
+     * Chỉ nhận diện banner thời vụ Back to School (không ẩn các banner Ưu đãi HSSV chung quanh năm).
+     *
+     * @param  array<string, mixed>  $row
+     */
+    private static function isSeasonalBackToSchoolBanner(array $row): bool
+    {
+        $haystack = mb_strtolower(implode(' ', [
+            (string) ($row['title'] ?? ''),
+            (string) ($row['badge_text'] ?? ''),
+            (string) ($row['subtitle'] ?? ''),
+        ]));
+
+        foreach (['back to school', 'chào năm học', 'mùa tựu trường', 'tân sinh viên'] as $keyword) {
+            if (str_contains($haystack, $keyword)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

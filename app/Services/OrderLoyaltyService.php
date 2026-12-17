@@ -16,6 +16,10 @@ class OrderLoyaltyService
 
     public function awardCompletedOrder(Order $order): int
     {
+        if ($order->user === null) {
+            return 0;
+        }
+
         $completedAt = $order->completed_at ?? now();
         $eligibleAmountVnd = $this->eligibleAmountVnd($order);
         $rollingSpendVnd = $this->rollingSpendVnd($order->user, $completedAt);

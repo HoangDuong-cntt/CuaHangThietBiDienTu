@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Services\BannerService;
 use App\Services\HomepageMarketingService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 class MarketingCampaign extends Model
 {
@@ -18,6 +20,43 @@ class MarketingCampaign extends Model
     public const DISCOUNT_FIXED_AMOUNT = 'fixed_amount';
 
     public const DISCOUNT_FIXED_PRICE = 'fixed_price';
+
+    public const TYPE_HOT_SALE = 'hot_sale';
+
+    public const TYPE_BACK_TO_SCHOOL = 'back_to_school';
+
+    public const MODE_AUTO = 'auto';
+
+    public const MODE_FORCE_ON = 'force_on';
+
+    public const MODE_FORCE_OFF = 'force_off';
+
+    public const STATUS_UPCOMING = 'upcoming';
+
+    public const STATUS_RUNNING = 'running';
+
+    public const STATUS_ENDED = 'ended';
+
+    public const STATUS_FORCED_ON = 'forced_on';
+
+    public const STATUS_FORCED_OFF = 'forced_off';
+
+    /**
+     * @var array<string, string>
+     */
+    public const CAMPAIGN_TYPES = [
+        self::TYPE_HOT_SALE => 'Hot Sale / Flash Sale Trang chủ',
+        self::TYPE_BACK_TO_SCHOOL => 'Back to School (/uu-dai-hssv)',
+    ];
+
+    /**
+     * @var array<string, string>
+     */
+    public const SCHEDULE_MODES = [
+        self::MODE_AUTO => 'Tự động theo lịch (Cron)',
+        self::MODE_FORCE_ON => 'Ép bật ngay (bỏ qua lịch)',
+        self::MODE_FORCE_OFF => 'Ép tắt ngay (bỏ qua lịch)',
+    ];
 
     /**
      * @var array<string, string>
@@ -33,6 +72,7 @@ class MarketingCampaign extends Model
     protected $fillable = [
         'name',
         'slug',
+        'campaign_type',
         'badge_text',
         'subtitle',
         'theme_color',
@@ -43,6 +83,8 @@ class MarketingCampaign extends Model
         'starts_at',
         'expires_at',
         'is_active',
+        'schedule_mode',
+        'is_annual_recurring',
         'sort_order',
     ];
 
@@ -56,6 +98,7 @@ class MarketingCampaign extends Model
             'starts_at' => 'datetime',
             'expires_at' => 'datetime',
             'is_active' => 'boolean',
+            'is_annual_recurring' => 'boolean',
             'sort_order' => 'integer',
         ];
     }
@@ -64,6 +107,7 @@ class MarketingCampaign extends Model
     {
         $clearCache = static function (): void {
             app(HomepageMarketingService::class)->clearCache();
+            app(BannerService::class)->clearCache();
         };
 
         static::saved($clearCache);
@@ -92,41 +136,221 @@ class MarketingCampaign extends Model
     }
 
     /**
-     * Scope lọc các chiến dịch đang hiệu lực theo lịch chạy.
+     * Khung giờ mặc định hàng năm cho Back to School: 01/08 00:00:00 -> 31/10 23:59:59 (Asia/Ho_Chi_Minh).
+     * Nếu hiện tại đã qua 31/10 năm nay thì tự động trả về chu kỳ 01/08 - 31/10 năm sau.
+     *
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    public static function defaultBackToSchoolWindow(?Carbon $at = null): array
+    {
+        $tz = (string) config('app.timezone', 'Asia/Ho_Chi_Minh');
+        $now = ($at ?? now())->copy()->timezone($tz);
+        $year = (int) $now->year;
+
+        $startsAt = Carbon::create($year, 8, 1, 0, 0, 0, $tz);
+        $expiresAt = Carbon::create($year, 10, 31, 23, 59, 59, $tz);
+
+        if ($now->greaterThan($expiresAt)) {
+            $startsAt = $startsAt->addYear();
+            $expiresAt = $expiresAt->addYear();
+        }
+
+        return [$startsAt, $expiresAt];
+    }
+
+    /**
+     * Tự động tịnh tiến starts_at và expires_at sang chu kỳ năm kế tiếp khi chiến dịch lặp hàng năm đã hết hạn.
+     */
+    public function rolloverToNextAnnualWindow(Carbon $now): bool
+    {
+        if (
+            ! $this->is_annual_recurring
+            || $this->resolvedScheduleMode() !== self::MODE_AUTO
+            || $this->starts_at === null
+            || $this->expires_at === null
+        ) {
+            return false;
+        }
+
+        if (! $now->greaterThan($this->expires_at)) {
+            return false;
+        }
+
+        $tz = (string) config('app.timezone', 'Asia/Ho_Chi_Minh');
+        $startsAt = $this->starts_at->copy()->timezone($tz);
+        $expiresAt = $this->expires_at->copy()->timezone($tz);
+
+        while ($now->greaterThan($expiresAt)) {
+            $startsAt = $startsAt->addYear();
+            $expiresAt = $expiresAt->addYear();
+        }
+
+        $this->starts_at = $startsAt;
+        $this->expires_at = $expiresAt;
+
+        return true;
+    }
+
+    /**
+     * Xác định chiến dịch có nên ở trạng thái đang bật tại thời điểm $at hay không.
+     */
+    public function shouldBeActiveAt(Carbon $at): bool
+    {
+        $mode = $this->resolvedScheduleMode();
+
+        if ($mode === self::MODE_FORCE_ON) {
+            return true;
+        }
+
+        if ($mode === self::MODE_FORCE_OFF) {
+            return false;
+        }
+
+        if ($this->starts_at !== null && $this->starts_at->isAfter($at)) {
+            return false;
+        }
+
+        if ($this->expires_at !== null && $this->expires_at->isBefore($at)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Trạng thái lịch chạy chi tiết dùng để hiển thị trên Admin & Storefront.
+     *
+     * @return 'upcoming'|'running'|'ended'|'forced_on'|'forced_off'
+     */
+    public function scheduleStatus(?Carbon $at = null): string
+    {
+        $mode = $this->resolvedScheduleMode();
+
+        if ($mode === self::MODE_FORCE_ON) {
+            return self::STATUS_FORCED_ON;
+        }
+
+        if ($mode === self::MODE_FORCE_OFF) {
+            return self::STATUS_FORCED_OFF;
+        }
+
+        $now = $at ?? now();
+
+        if ($this->starts_at !== null && $this->starts_at->isAfter($now)) {
+            return self::STATUS_UPCOMING;
+        }
+
+        if ($this->expires_at !== null && $this->expires_at->isBefore($now)) {
+            return self::STATUS_ENDED;
+        }
+
+        return self::STATUS_RUNNING;
+    }
+
+    /**
+     * Nhãn tiếng Việt tương ứng với scheduleStatus().
+     */
+    public function scheduleStatusLabel(?Carbon $at = null): string
+    {
+        return match ($this->scheduleStatus($at)) {
+            self::STATUS_UPCOMING => 'Sắp diễn ra',
+            self::STATUS_RUNNING => 'Đang diễn ra',
+            self::STATUS_ENDED => 'Đã kết thúc',
+            self::STATUS_FORCED_ON => 'Đang bật thủ công',
+            self::STATUS_FORCED_OFF => 'Đang tắt thủ công',
+        };
+    }
+
+    /**
+     * Lớp CSS badge Tailwind tương ứng với scheduleStatus().
+     */
+    public function scheduleStatusBadgeClasses(?Carbon $at = null): string
+    {
+        return match ($this->scheduleStatus($at)) {
+            self::STATUS_RUNNING => 'bg-emerald-50 text-emerald-700 border-emerald-200',
+            self::STATUS_UPCOMING => 'bg-amber-50 text-amber-700 border-amber-200',
+            self::STATUS_ENDED => 'bg-slate-100 text-slate-600 border-slate-200',
+            self::STATUS_FORCED_ON => 'bg-blue-50 text-blue-700 border-blue-200',
+            self::STATUS_FORCED_OFF => 'bg-rose-50 text-rose-700 border-rose-200',
+        };
+    }
+
+    /**
+     * Loại chương trình đã chuẩn hóa.
+     */
+    public function resolvedCampaignType(): string
+    {
+        $type = (string) ($this->campaign_type ?? '');
+
+        return array_key_exists($type, self::CAMPAIGN_TYPES)
+            ? $type
+            : self::TYPE_HOT_SALE;
+    }
+
+    /**
+     * Chế độ lịch đã chuẩn hóa.
+     */
+    public function resolvedScheduleMode(): string
+    {
+        $mode = (string) ($this->schedule_mode ?? '');
+
+        return array_key_exists($mode, self::SCHEDULE_MODES)
+            ? $mode
+            : self::MODE_AUTO;
+    }
+
+    public function isBackToSchool(): bool
+    {
+        return $this->resolvedCampaignType() === self::TYPE_BACK_TO_SCHOOL;
+    }
+
+    /**
+     * Scope lọc theo loại chiến dịch.
+     */
+    public function scopeOfType(Builder $query, string $type): Builder
+    {
+        return $query->where('campaign_type', $type);
+    }
+
+    /**
+     * Scope lọc các chiến dịch đang hiệu lực theo chế độ và lịch chạy.
      */
     public function scopeLive(Builder $query): Builder
     {
         $now = now();
 
-        return $query->where('is_active', true)
-            ->where(function (Builder $q) use ($now): void {
-                $q->whereNull('starts_at')->orWhere('starts_at', '<=', $now);
-            })
-            ->where(function (Builder $q) use ($now): void {
-                $q->whereNull('expires_at')->orWhere('expires_at', '>=', $now);
+        return $query
+            ->where(function (Builder $outer) use ($now): void {
+                $outer->where('schedule_mode', self::MODE_FORCE_ON)
+                    ->orWhere(function (Builder $autoQuery) use ($now): void {
+                        $autoQuery
+                            ->where(function (Builder $modeQuery): void {
+                                $modeQuery->where('schedule_mode', self::MODE_AUTO)
+                                    ->orWhereNull('schedule_mode');
+                            })
+                            ->where('is_active', true)
+                            ->where(function (Builder $q) use ($now): void {
+                                $q->whereNull('starts_at')->orWhere('starts_at', '<=', $now);
+                            })
+                            ->where(function (Builder $q) use ($now): void {
+                                $q->whereNull('expires_at')->orWhere('expires_at', '>=', $now);
+                            });
+                    });
             })
             ->orderBy('sort_order')
             ->orderBy('id');
     }
 
     /**
-     * Trạng thái lịch chạy hiện tại của chiến dịch.
+     * Alias tương thích ngược cho trạng thái lịch chạy cũ.
      */
     public function scheduleState(): string
     {
-        if (! $this->is_active) {
-            return 'inactive';
-        }
-
-        $now = now();
-        if ($this->starts_at !== null && $this->starts_at->isAfter($now)) {
-            return 'scheduled';
-        }
-
-        if ($this->expires_at !== null && $this->expires_at->isBefore($now)) {
-            return 'expired';
-        }
-
-        return 'live';
+        return match ($this->scheduleStatus()) {
+            self::STATUS_RUNNING, self::STATUS_FORCED_ON => 'live',
+            self::STATUS_UPCOMING => 'scheduled',
+            self::STATUS_ENDED => 'expired',
+            self::STATUS_FORCED_OFF => 'inactive',
+        };
     }
 }

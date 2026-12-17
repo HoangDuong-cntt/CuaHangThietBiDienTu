@@ -1,0 +1,41 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class OrderReturnRequestItem extends Model
+{
+    protected $fillable = [
+        'order_return_request_id',
+        'order_item_id',
+        'quantity',
+        'inspection_disposition',
+        'inspection_note',
+        'inspection_photos',
+        'inspected_by',
+        'inspected_at',
+        'restocked_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'quantity' => 'integer',
+            'inspection_photos' => 'array',
+            'inspected_at' => 'datetime',
+            'restocked_at' => 'datetime',
+        ];
+    }
+
+    public function returnRequest(): BelongsTo
+    {
+        return $this->belongsTo(OrderReturnRequest::class, 'order_return_request_id');
+    }
+
+    public function orderItem(): BelongsTo
+    {
+        return $this->belongsTo(OrderItem::class);
+    }
+}

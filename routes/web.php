@@ -17,6 +17,7 @@ use App\Http\Controllers\Admin\MarketingCampaignController;
 use App\Http\Controllers\Admin\MarketingVideoController;
 use App\Http\Controllers\Admin\NotificationController as AdminNotificationController;
 use App\Http\Controllers\Admin\OrderManagementController;
+use App\Http\Controllers\Admin\OrderReturnRequestController as AdminOrderReturnRequestController;
 use App\Http\Controllers\Admin\ProductDataHealthController;
 use App\Http\Controllers\Admin\ProductImportController;
 use App\Http\Controllers\Admin\ProductManagementController;
@@ -31,6 +32,7 @@ use App\Http\Controllers\Admin\TradeInDeviceController as AdminTradeInDeviceCont
 use App\Http\Controllers\Admin\TradeInRequestController as AdminTradeInRequestController;
 use App\Http\Controllers\Admin\TradeInSettingController as AdminTradeInSettingController;
 use App\Http\Controllers\Admin\UsedDeviceUnitController as AdminUsedDeviceUnitController;
+use App\Http\Controllers\Admin\WarrantyClaimController as AdminWarrantyClaimController;
 use App\Http\Controllers\Admin\WarrantyPolicyController as AdminWarrantyPolicyController;
 use App\Http\Controllers\AiAssistantController;
 use App\Http\Controllers\Api\CouponApiController;
@@ -49,10 +51,12 @@ use App\Http\Controllers\Customer\DeviceController;
 use App\Http\Controllers\Customer\LoyaltyController;
 use App\Http\Controllers\Customer\NotificationController as CustomerNotificationController;
 use App\Http\Controllers\Customer\ProfileController;
+use App\Http\Controllers\Customer\WarrantyClaimController;
 use App\Http\Controllers\LikeNewController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\MarketingVideoTrackingController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\OrderReturnRequestController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProductComparisonController;
 use App\Http\Controllers\ProductController;
@@ -284,8 +288,13 @@ Route::middleware('auth')->group(function () {
         ->name('checkout.store');
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{orderCode}/payment-status', [OrderController::class, 'paymentStatus'])->name('orders.payment-status');
+    Route::post('/orders/{orderCode}/returns', [OrderReturnRequestController::class, 'store'])->name('orders.returns.store');
 
     Route::get('/my-devices', [DeviceController::class, 'index'])->name('devices.index');
+    Route::get('/warranty-claims', [WarrantyClaimController::class, 'index'])->name('warranty-claims.index');
+    Route::get('/warranty-claims/create', [WarrantyClaimController::class, 'create'])->name('warranty-claims.create');
+    Route::post('/warranty-claims', [WarrantyClaimController::class, 'store'])->name('warranty-claims.store');
+    Route::get('/warranty-claims/{serviceRequest:ticket_code}', [WarrantyClaimController::class, 'show'])->name('warranty-claims.show');
 
     Route::get('/orders/{orderCode}', [OrderController::class, 'show'])->name('orders.show');
     Route::post('/orders/{orderCode}/cancel', [OrderController::class, 'cancel'])
@@ -395,6 +404,13 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
     // Quản lý Đơn hàng & Vận chuyển
     Route::middleware('permission:manage_orders')->group(function () {
+        Route::get('/order-returns', [AdminOrderReturnRequestController::class, 'index'])->name('order-returns.index');
+        Route::patch('/order-returns/{returnRequestId}/status', [AdminOrderReturnRequestController::class, 'updateStatus'])->name('order-returns.status');
+        Route::post('/order-returns/{returnRequestId}/inspect', [AdminOrderReturnRequestController::class, 'inspect'])->name('order-returns.inspect');
+        Route::get('/order-returns/{returnRequestId}/items/{returnItemId}/photos/{photoIndex}', [AdminOrderReturnRequestController::class, 'inspectionPhoto'])
+            ->whereNumber(['returnRequestId', 'returnItemId', 'photoIndex'])
+            ->name('order-returns.photos');
+        Route::post('/order-returns/{returnRequestId}/refund', [AdminOrderReturnRequestController::class, 'refund'])->name('order-returns.refund');
         Route::get('/orders', [OrderManagementController::class, 'index'])->name('orders.index');
         Route::get('/orders/{orderCode}/invoice', [OrderManagementController::class, 'invoice'])->name('orders.invoice');
         Route::get('/orders/{orderCode}/edit', [OrderManagementController::class, 'edit'])->name('orders.edit');
@@ -413,6 +429,11 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::patch('/devices/{device}/return', [DeviceManagementController::class, 'markReturned'])->name('devices.return');
         Route::post('/devices/{device}/replacement', [DeviceManagementController::class, 'replace'])->name('devices.replace');
         Route::post('/devices/{device}/service-histories', [DeviceManagementController::class, 'storeServiceHistory'])->name('devices.histories.store');
+
+        Route::get('/warranty-claims', [AdminWarrantyClaimController::class, 'index'])->name('warranty-claims.index');
+        Route::get('/warranty-claims/{serviceRequest}', [AdminWarrantyClaimController::class, 'show'])->name('warranty-claims.show');
+        Route::post('/warranty-claims/{serviceRequest}/approve', [AdminWarrantyClaimController::class, 'approve'])->name('warranty-claims.approve');
+        Route::post('/warranty-claims/{serviceRequest}/reject', [AdminWarrantyClaimController::class, 'reject'])->name('warranty-claims.reject');
     });
 
     // Bảo hành & Hậu mãi: Chính sách bảo hành sản phẩm
@@ -549,13 +570,16 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         });
     });
 
-    // Chiến dịch Hot Sale / Flash Sale trang chủ
+    // Chiến dịch Hot Sale / Back to School & Lịch chạy Cron
     Route::middleware('permission:manage_campaigns')->prefix('marketing/campaigns')->name('marketing.campaigns.')->group(function () {
         Route::get('/', [MarketingCampaignController::class, 'index'])->name('index');
         Route::post('/', [MarketingCampaignController::class, 'store'])->name('store');
+        Route::post('/sync-schedules', [MarketingCampaignController::class, 'syncSchedules'])->name('sync-schedules');
         Route::get('/products/search', [MarketingCampaignController::class, 'searchProducts'])->name('products.search');
         Route::put('/{campaign}', [MarketingCampaignController::class, 'update'])->name('update');
         Route::post('/{campaign}/toggle-status', [MarketingCampaignController::class, 'toggleStatus'])->name('toggle-status');
+        Route::patch('/{campaign}/schedule-mode', [MarketingCampaignController::class, 'updateScheduleMode'])->name('schedule-mode');
+        Route::patch('/{campaign}/annual-recurring', [MarketingCampaignController::class, 'toggleAnnualRecurring'])->name('toggle-annual');
         Route::put('/{campaign}/products', [MarketingCampaignController::class, 'syncProducts'])->name('products.sync');
         Route::delete('/{campaign}', [MarketingCampaignController::class, 'destroy'])->name('destroy');
     });

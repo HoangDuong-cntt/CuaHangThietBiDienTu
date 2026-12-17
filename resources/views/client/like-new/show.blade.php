@@ -291,7 +291,7 @@
                     <!-- STEP 3: Purchase & Hold Actions -->
                     <div class="space-y-2.5 pt-2">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            <!-- Buy Now (Delivery / Installment / Online) -->
+                            <!-- Buy Now (Delivery / Online) -->
                             <form method="POST" action="{{ route('cart.add') }}">
                                 @csrf
                                 <input type="hidden" name="variant_id" :value="activeUnit.variant_id">
@@ -303,7 +303,7 @@
                                 <button type="submit"
                                         class="w-full py-3.5 px-4 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm shadow-sm transition-colors cursor-pointer">
                                     <span class="block">MUA NGAY CHIẾC NÀY</span>
-                                    <span class="block text-[11px] font-medium text-blue-100">Giao tận nơi · COD · VNPay · Trả góp 0%</span>
+                                    <span class="block text-[11px] font-medium text-blue-100">Giao tận nơi · COD · VNPay · Chuyển khoản QR</span>
                                 </button>
                             </form>
 

@@ -268,7 +268,105 @@
         @elseif ($order->payment_status === 'refunded')
             <p class="mt-3 text-xs font-semibold text-emerald-700">Khoản thanh toán đã được hoàn tiền.</p>
         @endif
-    </section>
+
+
+        @if ($order->returnRequests->isNotEmpty())
+            <div class="mt-6 space-y-3">
+                <h2 class="text-base font-bold">Yêu cầu trả hàng</h2>
+                @foreach ($order->returnRequests->sortByDesc('id') as $returnRequest)
+                    <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <strong>{{ $returnRequest->statusLabel() }}</strong>
+                            <span class="text-xs text-slate-500">{{ $returnRequest->created_at?->format('d/m/Y H:i') }}</span>
+                        </div>
+                        <p class="mt-2 text-sm"><strong>Loại:</strong> {{ $returnRequest->requestTypeLabel() }}</p>
+                        <p class="mt-2 text-sm"><strong>Lý do:</strong> {{ $returnRequest->reason }}</p>
+                        <ul class="mt-2 list-inside list-disc text-sm text-slate-700">
+                            @foreach ($returnRequest->items as $returnItem)
+                                <li>{{ $returnItem->orderItem->product_name }} × {{ $returnItem->quantity }}</li>
+                            @endforeach
+                        </ul>
+                        @if ($returnRequest->admin_note)
+                            <p class="mt-2 text-sm text-slate-600"><strong>Ghi chú cửa hàng:</strong> {{ $returnRequest->admin_note }}</p>
+                        @endif
+                        @if ($returnRequest->status === \App\Models\OrderReturnRequest::STATUS_REFUNDED)
+                            <p class="mt-2 text-sm font-semibold text-emerald-700">
+                                Đã ghi nhận hoàn {{ number_format($returnRequest->refund_amount, 0, ',', '.') }} ₫
+                                @if ((float) $returnRequest->refund_shipping_fee > 0)
+                                    (gồm {{ number_format($returnRequest->refund_shipping_fee, 0, ',', '.') }} ₫ phí giao hàng)
+                                @endif
+                                @if ((int) $returnRequest->loyalty_points_refunded > 0)
+                                    · Đã cộng lại {{ number_format($returnRequest->loyalty_points_refunded) }} điểm
+                                @endif
+                                @if ($returnRequest->refund_reference)
+                                    · Mã giao dịch {{ $returnRequest->refund_reference }}
+                                @endif
+                            </p>
+                        @endif
+                        @if ($returnRequest->histories->isNotEmpty())
+                            <details class="mt-3 text-sm">
+                                <summary class="cursor-pointer font-semibold text-slate-700">Lịch sử xử lý</summary>
+                                <ol class="mt-2 space-y-2 border-l border-slate-200 pl-4">
+                                    @foreach ($returnRequest->histories as $history)
+                                        <li>
+                                            <p class="font-medium">{{ $history->eventLabel() }}</p>
+                                            <p class="text-xs text-slate-500">{{ $history->created_at?->format('d/m/Y H:i') }}</p>
+                                            @if ($history->note)
+                                                <p class="text-xs text-slate-600">{{ $history->note }}</p>
+                                            @endif
+                                        </li>
+                                    @endforeach
+                                </ol>
+                            </details>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        @endif
+
+        @if ($canRequestReturn)
+            <form action="{{ route('orders.returns.store', $order->order_code) }}" method="POST" class="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                @csrf
+                <h2 class="font-bold text-slate-900">Yêu cầu trả hàng</h2>
+                <p class="mt-1 text-xs text-slate-600">
+                    Đổi ý: gửi trong 7 ngày, đến {{ $returnRequestDeadline?->format('d/m/Y H:i') }}; hàng lỗi hoặc giao sai được tiếp nhận theo luồng riêng.
+                    Phí gửi trả do khách chịu nếu đổi ý, cửa hàng chịu nếu xác nhận lỗi hoặc giao sai. Cửa hàng kiểm tra hàng trước khi hoàn tiền.
+                </p>
+                @if ($errors->any())
+                    <div class="mt-3 text-sm text-rose-700" role="alert">
+                        @foreach ($errors->all() as $error)
+                            <p>{{ $error }}</p>
+                        @endforeach
+                    </div>
+                @endif
+                <label class="mt-3 block text-sm font-semibold">
+                    Lý do yêu cầu
+                    <select class="mt-1 w-full" name="request_type" required>
+                        <option value="change_of_mind" @selected(old('request_type') === 'change_of_mind')>Đổi ý (trong 7 ngày, hàng chưa qua sử dụng)</option>
+                        <option value="defective" @selected(old('request_type') === 'defective')>Sản phẩm bị lỗi</option>
+                        <option value="wrong_item" @selected(old('request_type') === 'wrong_item')>Cửa hàng giao sai sản phẩm</option>
+                    </select>
+                </label>
+                <div class="mt-3 space-y-2">
+                    @foreach ($order->items as $index => $item)
+                        <label class="flex flex-wrap items-center gap-3 rounded-lg border border-amber-100 bg-white p-3 text-sm">
+                            <input type="checkbox" name="items[{{ $index }}][selected]" value="1" @checked(old('items.'.$index.'.selected'))>
+                            <input type="hidden" name="items[{{ $index }}][order_item_id]" value="{{ $item->id }}">
+                            <span class="min-w-0 flex-1">{{ $item->product_name }} · Đã mua {{ $item->quantity }}</span>
+                            <span class="inline-flex items-center gap-2">
+                                <span class="text-xs text-slate-500">SL trả</span>
+                                <input class="w-20" type="number" name="items[{{ $index }}][quantity]" min="1" max="{{ $item->quantity }}" value="{{ old('items.'.$index.'.quantity', 1) }}">
+                            </span>
+                        </label>
+                    @endforeach
+                </div>
+                <label class="mt-3 block text-sm font-semibold">
+                    Lý do trả hàng
+                    <textarea class="mt-1 w-full" name="reason" rows="3" minlength="5" maxlength="1000" required>{{ old('reason') }}</textarea>
+                </label>
+                <button class="button button-primary mt-3" type="submit">Gửi yêu cầu trả hàng</button>
+            </form>
+        @endif</section>
 </div>
 @endsection
 

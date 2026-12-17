@@ -763,7 +763,7 @@
                                name="badge_text"
                                x-model="formData.badge_text"
                                maxlength="80"
-                               placeholder="Ví dụ: HOT DEAL, FLASH SALE, TRẢ GÓP 0%"
+                               placeholder="Ví dụ: HOT DEAL, FLASH SALE, FLAGSHIP 2026"
                                class="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-xs text-slate-800 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
                     </div>
 

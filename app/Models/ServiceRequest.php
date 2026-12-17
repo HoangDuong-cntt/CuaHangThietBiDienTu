@@ -22,9 +22,30 @@ class ServiceRequest extends Model
     ];
 
     public const SERVICE_TYPES = [
+        'warranty' => 'Bảo hành',
         'repair' => 'Sửa chữa',
         'cleaning' => 'Vệ sinh',
         'maintenance' => 'Bảo dưỡng',
+    ];
+
+    public const ISSUE_CATEGORIES = [
+        'power_no_boot' => 'Không lên nguồn / sập nguồn đột ngột',
+        'screen_display' => 'Lỗi màn hình (sọc, điểm chết, không hiển thị, liệt cảm ứng)',
+        'battery_charging' => 'Lỗi pin / sạc không vào / tụt pin nhanh',
+        'keyboard_audio_ports' => 'Lỗi bàn phím, loa, micro hoặc cổng kết nối',
+        'overheating_performance' => 'Quá nhiệt, treo máy hoặc lỗi phần mềm hệ thống',
+        'other' => 'Lỗi kỹ thuật khác',
+    ];
+
+    public const WARRANTY_METHODS = [
+        'branch_dropoff' => 'Mang đến chi nhánh',
+        'ship_in' => 'Gửi máy qua đơn vị vận chuyển',
+    ];
+
+    public const WARRANTY_APPROVAL_STATUSES = [
+        'pending' => 'Chờ admin duyệt',
+        'approved' => 'Đã duyệt bảo hành',
+        'rejected' => 'Từ chối bảo hành',
     ];
 
     protected $fillable = [
@@ -35,8 +56,13 @@ class ServiceRequest extends Model
         'branch_id',
         'assigned_technician_id',
         'service_type',
+        'issue_category',
         'service_method',
         'status',
+        'warranty_approval_status',
+        'rejection_reason',
+        'reviewed_by',
+        'reviewed_at',
         'device_name',
         'serial_number',
         'imei',
@@ -68,6 +94,7 @@ class ServiceRequest extends Model
             'quote_sent_at' => 'datetime',
             'customer_approved_at' => 'datetime',
             'customer_rejected_at' => 'datetime',
+            'reviewed_at' => 'datetime',
             'completed_at' => 'datetime',
         ];
     }
@@ -97,6 +124,11 @@ class ServiceRequest extends Model
         return $this->belongsTo(User::class, 'assigned_technician_id');
     }
 
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
     public function histories(): HasMany
     {
         return $this->hasMany(ServiceRequestHistory::class)->orderBy('created_at');
@@ -119,6 +151,18 @@ class ServiceRequest extends Model
 
     public function getServiceMethodLabelAttribute(): string
     {
-        return ServiceAppointmentSlot::METHODS[$this->service_method] ?? $this->service_method;
+        return self::WARRANTY_METHODS[$this->service_method]
+            ?? ServiceAppointmentSlot::METHODS[$this->service_method]
+            ?? $this->service_method;
+    }
+
+    public function getIssueCategoryLabelAttribute(): string
+    {
+        return self::ISSUE_CATEGORIES[$this->issue_category] ?? (string) $this->issue_category;
+    }
+
+    public function getWarrantyApprovalLabelAttribute(): string
+    {
+        return self::WARRANTY_APPROVAL_STATUSES[$this->warranty_approval_status] ?? (string) $this->warranty_approval_status;
     }
 }
