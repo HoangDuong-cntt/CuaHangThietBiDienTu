@@ -292,7 +292,7 @@ class LikeNewImeiCommerceTest extends TestCase
         $buyer1 = User::factory()->create(['role' => 'customer']);
         $buyer2 = User::factory()->create(['role' => 'customer']);
 
-        // Buyer 1 thêm máy IMEI + gói bảo hành mở rộng VIP (+6 tháng, 790k) và Đặt giữ tại cửa hàng (Trả góp 0%)
+        // Buyer 1 thêm máy IMEI + gói bảo hành mở rộng VIP (+6 tháng, 790k) và Đặt giữ tại cửa hàng (COD)
         $this->actingAs($buyer1)
             ->post(route('cart.add'), [
                 'variant_id' => $this->variant->id,
@@ -308,7 +308,7 @@ class LikeNewImeiCommerceTest extends TestCase
                 'pickup_branch_id' => $this->branchA->id,
                 'receiver_name' => 'Khách Mua 1',
                 'receiver_phone' => '0901112223',
-                'payment_method' => 'installment_0',
+                'payment_method' => 'cod',
             ])
             ->assertRedirect();
 

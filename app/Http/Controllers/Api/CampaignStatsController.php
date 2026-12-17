@@ -14,6 +14,7 @@ class CampaignStatsController extends Controller
     public function index(): JsonResponse
     {
         $campaigns = MarketingCampaign::query()
+            ->ofType(MarketingCampaign::TYPE_HOT_SALE)
             ->live()
             ->with(['campaignProducts' => function ($query) {
                 $query->select(['id', 'campaign_id', 'product_id', 'stock_limit', 'sold_count']);

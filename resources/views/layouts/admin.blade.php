@@ -224,7 +224,7 @@
                     'dot' => 'bg-rose-500',
                     'items' => [
                         [
-                            'label' => 'Chiến dịch Hot Sale',
+                            'label' => 'Chiến dịch & Lịch Sale',
                             'route' => 'admin.marketing.campaigns.index',
                             'active' => request()->routeIs('admin.marketing.campaigns.*'),
                             'permission' => 'manage_campaigns',

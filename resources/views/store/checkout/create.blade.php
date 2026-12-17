@@ -338,7 +338,7 @@
                     <input type="radio" name="payment_method" value="momo" @checked(old('payment_method') === 'momo') @disabled(! $momoEnabled)>
                     <span>
                         <strong>Ví MoMo</strong>
-                        <small>{{ $momoEnabled ? 'Thanh toán nhanh qua ứng dụng ví MoMo (hỗ trợ ví trả sau nếu tài khoản đủ điều kiện).' : 'Cổng thanh toán MoMo hiện chưa được cấu hình.' }}</small>
+                        <small>{{ $momoEnabled ? 'Thanh toán nhanh qua ứng dụng ví MoMo.' : 'Cổng thanh toán MoMo hiện chưa được cấu hình.' }}</small>
                     </span>
                 </label>
                 <label class="payment-option">
@@ -346,13 +346,6 @@
                     <span>
                         <strong>Thanh toán quốc tế PayPal</strong>
                         <small>{{ $paypalEnabled ? ($paypalMode === 'production' ? 'Thanh toán trực tuyến qua tài khoản PayPal (tự động quy đổi USD).' : 'Thanh toán trực tuyến qua PayPal Sandbox (tự động quy đổi USD).') : 'Cổng thanh toán PayPal hiện chưa được cấu hình.' }}</small>
-                    </span>
-                </label>
-                <label class="payment-option">
-                    <input type="radio" name="payment_method" value="installment_0" @checked(old('payment_method') === 'installment_0')>
-                    <span>
-                        <strong>Trả góp 0% lãi suất (Thẻ tín dụng / Công ty tài chính)</strong>
-                        <small>Ước tính chỉ từ <strong class="text-blue-700" data-installment-monthly>—</strong>/tháng (kỳ hạn 12 tháng, duyệt hồ sơ nhanh tại cửa hàng hoặc online).</small>
                     </span>
                 </label>
             </section>
@@ -735,13 +728,6 @@
         });
     }
 
-    function syncInstallmentEstimate() {
-        const monthlyEl = document.querySelector('[data-installment-monthly]');
-        if (!monthlyEl || !checkoutTotalEl) return;
-        const total = parseFloat(checkoutTotalEl.dataset.total || '0') || 0;
-        monthlyEl.textContent = formatVnd(Math.ceil(total / 12));
-    }
-
     function updateSummaryTotals() {
         const isPickup = form.querySelector('input[name="fulfillment_type"]:checked')?.value === 'store_pickup';
         const selectedRadio = shippingRadios.find((r) => r.checked) || shippingRadios.find((r) => !r.disabled);
@@ -774,7 +760,6 @@
                 loyaltyDiscountRowEl.classList.toggle('hidden', loyaltyDiscount <= 0);
                 loyaltyDiscountEl.textContent = '-' + formatVnd(loyaltyDiscount);
             }
-            syncInstallmentEstimate();
         }
 
         syncCardActiveStyles();

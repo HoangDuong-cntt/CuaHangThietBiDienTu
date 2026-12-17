@@ -1,6 +1,7 @@
 <?php
 
 use App\Console\Commands\ExpireUnpaidOrders;
+use App\Console\Commands\SyncMarketingSchedules;
 use App\Services\LoyaltyLedgerService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -11,6 +12,10 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command(ExpireUnpaidOrders::class)
+    ->everyMinute()
+    ->withoutOverlapping();
+
+Schedule::command(SyncMarketingSchedules::class)
     ->everyMinute()
     ->withoutOverlapping();
 

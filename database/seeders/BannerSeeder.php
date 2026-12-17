@@ -66,9 +66,9 @@ class BannerSeeder extends Seeder
             ],
             [
                 'placement' => Banner::PLACEMENT_HERO_MAIN,
-                'title' => 'Flagship Smartphone 2026 - Trả Góp 0% Lãi Suất',
-                'tab_label' => 'Flagship 2026 • Trả góp 0%',
-                'badge_text' => 'TRẢ GÓP 0%',
+                'title' => 'Flagship Smartphone 2026 - Ưu Đãi Độc Quyền',
+                'tab_label' => 'Flagship 2026 • Ưu đãi lớn',
+                'badge_text' => 'FLAGSHIP 2026',
                 'subtitle' => 'Thu cũ đổi mới trợ giá cao, bảo hành chính hãng 12 tháng toàn quốc.',
                 'image_url' => '/images/banners/hero-flagship-phone.jpg',
                 'link_url' => '/shop?category=dien-thoai',
@@ -200,7 +200,7 @@ class BannerSeeder extends Seeder
             [
                 'placement' => Banner::PLACEMENT_CATEGORY_BANNER,
                 'category_id' => $phoneCatId,
-                'title' => 'Thế Giới Smartphone 5G — Camera Pro, Trả Góp 0%',
+                'title' => 'Thế Giới Smartphone 5G — Camera Pro Chính Hãng',
                 'badge_text' => 'CHUYÊN TRANG ĐIỆN THOẠI',
                 'subtitle' => 'Hỗ trợ thu cũ đổi mới nhanh chóng, bảo hành chính hãng 12 tháng.',
                 'image_url' => '/images/catalog/iphone-18-pro-max-hero.jpg',

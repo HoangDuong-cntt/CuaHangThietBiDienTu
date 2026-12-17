@@ -790,10 +790,9 @@ textarea:focus {
 }
 
 .status-management {
-    display: grid;
-    grid-template-columns: minmax(180px, .7fr) minmax(240px, 1fr) minmax(240px, 1fr);
-    align-items: start;
-    gap: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
 }
 
 .status-form {
@@ -824,8 +823,7 @@ textarea:focus {
         order: -1;
     }
 
-    .admin-order-grid,
-    .status-management {
+    .admin-order-grid {
         grid-template-columns: 1fr;
     }
 

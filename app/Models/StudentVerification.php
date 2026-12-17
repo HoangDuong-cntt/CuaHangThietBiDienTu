@@ -21,12 +21,26 @@ class StudentVerification extends Model
 
     public const STATUS_REJECTED = 'rejected';
 
+    public const TYPE_REGULAR = 'regular';
+
+    public const TYPE_FRESHMAN = 'freshman';
+
+    /**
+     * @var array<string, string>
+     */
+    public const STUDENT_TYPES = [
+        self::TYPE_REGULAR => 'Học sinh – Sinh viên',
+        self::TYPE_FRESHMAN => 'Tân sinh viên (Năm nhất)',
+    ];
+
     /**
      * @var list<string>
      */
     protected $fillable = [
         'user_id',
         'verification_method',
+        'student_type',
+        'admission_year',
         'status',
         'school_name',
         'student_code',
@@ -54,6 +68,7 @@ class StudentVerification extends Model
     protected function casts(): array
     {
         return [
+            'admission_year' => 'integer',
             'otp_expires_at' => 'datetime',
             'verified_at' => 'datetime',
             'expires_at' => 'datetime',
@@ -98,6 +113,18 @@ class StudentVerification extends Model
         }
 
         return true;
+    }
+
+    public function isFreshman(): bool
+    {
+        return ($this->student_type ?? self::TYPE_REGULAR) === self::TYPE_FRESHMAN;
+    }
+
+    public function studentTypeLabel(): string
+    {
+        return $this->isFreshman()
+            ? self::STUDENT_TYPES[self::TYPE_FRESHMAN]
+            : self::STUDENT_TYPES[self::TYPE_REGULAR];
     }
 
     public function statusLabel(): string

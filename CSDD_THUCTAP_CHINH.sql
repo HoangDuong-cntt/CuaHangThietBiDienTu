@@ -291,10 +291,14 @@ CREATE TABLE `coupons` (
   `expires_at` TIMESTAMP NULL DEFAULT NULL,
   `is_active` TINYINT(1) NOT NULL DEFAULT 1,
   `is_student_only` TINYINT(1) NOT NULL DEFAULT 0,
+  `student_tier` VARCHAR(20) NOT NULL DEFAULT 'all_students',
+  `campaign_id` BIGINT UNSIGNED NULL DEFAULT NULL,
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `coupons_code_unique` (`code`)
+  UNIQUE KEY `coupons_code_unique` (`code`),
+  KEY `coupons_student_tier_index` (`student_tier`),
+  KEY `coupons_campaign_id_foreign` (`campaign_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `shipping_rules` (
@@ -348,6 +352,7 @@ CREATE TABLE `marketing_campaigns` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `name` VARCHAR(180) NOT NULL,
   `slug` VARCHAR(180) NOT NULL,
+  `campaign_type` VARCHAR(32) NOT NULL DEFAULT 'hot_sale',
   `badge_text` VARCHAR(60) NULL DEFAULT NULL,
   `subtitle` VARCHAR(255) NULL DEFAULT NULL,
   `theme_color` VARCHAR(32) NOT NULL DEFAULT 'rose',
@@ -358,12 +363,16 @@ CREATE TABLE `marketing_campaigns` (
   `starts_at` TIMESTAMP NULL DEFAULT NULL,
   `expires_at` TIMESTAMP NULL DEFAULT NULL,
   `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `schedule_mode` VARCHAR(16) NOT NULL DEFAULT 'auto',
+  `is_annual_recurring` TINYINT(1) NOT NULL DEFAULT 0,
   `sort_order` INT NOT NULL DEFAULT 0,
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_marketing_campaigns_slug` (`slug`),
-  KEY `idx_campaigns_active_sort` (`is_active`, `sort_order`)
+  KEY `idx_campaigns_active_sort` (`is_active`, `sort_order`),
+  KEY `marketing_campaigns_campaign_type_index` (`campaign_type`),
+  KEY `marketing_campaigns_schedule_mode_index` (`schedule_mode`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `marketing_campaign_products` (
@@ -3855,19 +3864,19 @@ INSERT INTO `shipping_rules` (`id`, `name`, `base_fee`, `free_shipping_threshold
 
 INSERT INTO `banners` (`id`, `placement`, `category_id`, `coupon_id`, `title`, `tab_label`, `badge_text`, `subtitle`, `image_url`, `mobile_image_url`, `link_url`, `cta_text`, `sort_order`, `show_overlay`, `theme_preset`, `is_active`, `display_delay_seconds`, `popup_frequency`) VALUES
 (1, 'top_bar', NULL, NULL, 'Siêu Hội Công Nghệ D&D 2026 — Thu cũ đổi mới trợ giá đến 3.000.000đ • Freeship đơn từ 2TR', NULL, 'HOT SALE', NULL, '/images/banners/hero-laptop-ai.jpg', NULL, '/shop?sort=bestseller', 'Săn deal ngay', 1, 0, 'crimson', 1, 2, 'once_per_day'),
-(2, 'top_bar', NULL, NULL, 'Đặc quyền Học sinh - Sinh viên: Giảm thêm đến 500K cho Laptop & Tablet chính hãng', NULL, 'EDU DEAL', NULL, '/images/banners/side-edu-deal.jpg', NULL, '/shop?category=laptop', 'Xem ưu đãi', 2, 0, 'ocean', 1, 2, 'once_per_day'),
+(2, 'top_bar', NULL, NULL, 'Đặc quyền Học sinh - Sinh viên: Giảm thêm đến 500K cho Laptop & Tablet chính hãng', NULL, 'EDU DEAL', NULL, '/images/banners/side-edu-deal.jpg', NULL, '/uu-dai-hssv', 'Xem ưu đãi', 2, 0, 'ocean', 1, 2, 'once_per_day'),
 (3, 'hero_main', NULL, 1, 'Siêu Hội Laptop AI 2026 - Hiệu Năng Vượt Bậc', 'Laptop AI 2026 • Giảm 3TR', 'HOT DEAL', 'Giảm ngay đến 3 triệu đồng cho dòng Ultrabook và Laptop AI thế hệ mới.', '/images/banners/hero-laptop-ai.jpg', '/images/banners/popup-weekend-sale.jpg', '/shop?category=laptop', 'Săn deal Laptop', 1, 1, 'ocean', 1, 2, 'once_per_day'),
-(4, 'hero_main', NULL, NULL, 'Flagship Smartphone 2026 - Trả Góp 0% Lãi Suất', 'Flagship 2026 • Trả góp 0%', 'TRẢ GÓP 0%', 'Thu cũ đổi mới trợ giá cao, bảo hành chính hãng 12 tháng toàn quốc.', '/images/banners/hero-flagship-phone.jpg', NULL, '/shop?category=dien-thoai', 'Mua ngay', 2, 1, 'default', 1, 2, 'once_per_day'),
+(4, 'hero_main', NULL, NULL, 'Flagship Smartphone 2026 - Ưu Đãi Độc Quyền', 'Flagship 2026 • Ưu đãi lớn', 'FLAGSHIP 2026', 'Thu cũ đổi mới trợ giá cao, bảo hành chính hãng 12 tháng toàn quốc.', '/images/banners/hero-flagship-phone.jpg', NULL, '/shop?category=dien-thoai', 'Mua ngay', 2, 1, 'default', 1, 2, 'once_per_day'),
 (5, 'hero_main', NULL, NULL, 'Đại Tiệc Laptop Gaming RTX - Chiến Game Đỉnh Cao', 'Gaming RTX • Tặng Gear', 'GAMING WEEK', 'Màn hình 165Hz chuẩn màu, tản nhiệt buồng hơi, tặng kèm chuột Gaming.', '/images/banners/hero-gaming-rtx.jpg', NULL, '/shop?category=laptop-do-hoa', 'Khám phá Gaming', 3, 1, 'crimson', 1, 2, 'once_per_day'),
 (6, 'hero_main', NULL, NULL, 'Bàn Phím Cơ & Phụ Kiện Studio - Giảm Sốc Đến 50%', 'Phụ kiện Studio • Giảm 50%', 'FLASH SALE', 'Khung nhôm nguyên khối, kết nối đa thiết bị, giao nhanh trong 2 giờ.', '/images/catalog/accessories-kit.jpg', NULL, '/shop?category=phu-kien', 'Khám phá ngay', 4, 1, 'dark', 1, 2, 'once_per_day'),
-(7, 'hero_side', NULL, NULL, 'Đặc Quyền HSSV - Giảm Thêm 500K', NULL, 'EDU DEAL', 'Áp dụng cho Laptop & Tablet chính hãng.', '/images/banners/side-edu-deal.jpg', NULL, '/shop?category=laptop', 'Xem ưu đãi', 1, 1, 'default', 1, 2, 'once_per_day'),
+(7, 'hero_side', NULL, NULL, 'Đặc Quyền HSSV - Giảm Thêm 500K', NULL, 'EDU DEAL', 'Áp dụng cho Laptop & Tablet chính hãng.', '/images/banners/side-edu-deal.jpg', NULL, '/uu-dai-hssv', 'Xem ưu đãi', 1, 1, 'default', 1, 2, 'once_per_day'),
 (8, 'hero_side', NULL, NULL, 'Thu Cũ Đổi Mới - Trợ Giá Đến 3 Triệu', NULL, 'THU CŨ', 'Định giá nhanh 5 phút, lên đời Flagship mới.', '/images/catalog/phone-flagship.jpg', NULL, '/thu-cu-doi-moi', 'Lên đời ngay', 2, 1, 'default', 1, 2, 'once_per_day'),
 (9, 'hero_side', NULL, NULL, 'Âm Thanh Hi-Res - Giảm Đến 40%', NULL, 'AUDIO SALE', 'Tai nghe chống ồn & loa di động chính hãng.', '/images/catalog/audio-headphones.jpg', NULL, '/shop?category=am-thanh', 'Nghe thử ngay', 3, 1, 'default', 1, 2, 'once_per_day'),
 (10, 'mid_strip', NULL, NULL, 'Laptop Đồ Họa & Gaming Hiệu Năng Đỉnh', NULL, 'CHUYÊN TRANG GAMING', 'Card RTX thế hệ mới, màn hình 165Hz chuẩn màu.', '/images/banners/hero-gaming-rtx.jpg', NULL, '/shop?category=laptop-do-hoa', 'Khám phá ngay', 1, 1, 'default', 1, 2, 'once_per_day'),
 (11, 'mid_strip', NULL, NULL, 'Thanh Toán VNPay / QR - Giảm Thêm Đến 500K', NULL, 'ƯU ĐÃI THANH TOÁN', 'Áp dụng đơn hàng online qua cổng VNPay & VietQR.', '/images/blog-workspace.jpg', NULL, '/shop?sort=bestseller', 'Mua sắm ngay', 2, 1, 'default', 1, 2, 'once_per_day'),
 (12, 'mid_strip', NULL, NULL, 'Bảo Hành Chính Hãng - Đổi Mới 30 Ngày', NULL, 'AN TÂM MUA SẮM', 'Tra cứu bảo hành điện tử nhanh chóng theo mã đơn.', '/images/blog-first-laptop.jpg', NULL, '/warranty', 'Tra cứu bảo hành', 3, 1, 'default', 1, 2, 'once_per_day'),
 (13, 'category_banner', 1, NULL, 'Tuần Lễ Laptop AI & Doanh Nhân — Nhẹ Tênh, Pin Cả Ngày', NULL, 'CHUYÊN TRANG LAPTOP', 'Ưu đãi riêng cho dòng Ultrabook mỏng nhẹ, tặng kèm balo & chuột không dây.', '/images/hero-macbook-2026.jpg', NULL, '/shop?category=laptop', 'Xem Laptop ngay', 1, 1, 'default', 1, 2, 'once_per_day'),
-(14, 'category_banner', 5, NULL, 'Thế Giới Smartphone 5G — Camera Pro, Trả Góp 0%', NULL, 'CHUYÊN TRANG ĐIỆN THOẠI', 'Hỗ trợ thu cũ đổi mới nhanh chóng, bảo hành chính hãng 12 tháng.', '/images/catalog/iphone-18-pro-max-hero.jpg', NULL, '/shop?category=dien-thoai', 'Xem Điện thoại', 2, 1, 'default', 1, 2, 'once_per_day'),
+(14, 'category_banner', 5, NULL, 'Thế Giới Smartphone 5G — Camera Pro Chính Hãng', NULL, 'CHUYÊN TRANG ĐIỆN THOẠI', 'Hỗ trợ thu cũ đổi mới nhanh chóng, bảo hành chính hãng 12 tháng.', '/images/catalog/iphone-18-pro-max-hero.jpg', NULL, '/shop?category=dien-thoai', 'Xem Điện thoại', 2, 1, 'default', 1, 2, 'once_per_day'),
 (15, 'brand_spotlight', NULL, NULL, 'Apple Authorized Store', NULL, 'APPLE CHÍNH HÃNG', 'MacBook, iPhone, iPad VN/A nguyên seal.', '/images/catalog/laptop-silver.jpg', NULL, '/shop?brands=1', 'Gian hàng Apple', 1, 1, 'default', 1, 2, 'once_per_day'),
 (16, 'brand_spotlight', NULL, NULL, 'Samsung Galaxy AI Store', NULL, 'GALAXY AI', 'Flagship S-Series, Z-Fold & Tablet AMOLED.', '/images/banners/hero-flagship-phone.jpg', NULL, '/shop?brands=7', 'Gian hàng Samsung', 2, 1, 'default', 1, 2, 'once_per_day'),
 (17, 'brand_spotlight', NULL, NULL, 'ASUS ROG & Zenbook AI', NULL, 'ASUS GAMING', 'Hiệu năng đồ họa vượt chuẩn, tản nhiệt mát lạnh.', '/images/banners/hero-gaming-rtx.jpg', NULL, '/shop?brands=2', 'Gian hàng ASUS', 3, 1, 'default', 1, 2, 'once_per_day'),
@@ -3893,13 +3902,14 @@ INSERT INTO `homepage_sections` (`id`, `key`, `title`, `subtitle`, `is_visible`,
 INSERT INTO `marketing_shortcuts` (`id`, `title`, `icon_class`, `badge_text`, `badge_color`, `link_url`, `sort_order`, `is_active`) VALUES
 (1, 'Hot Sale Cuối Tuần', 'fa-solid fa-bolt', 'HOT', 'rose', '/shop?sort=bestseller', 1, 1),
 (2, 'Thu Cũ Đổi Mới', 'fa-solid fa-arrows-rotate', 'TRỢ GIÁ 3TR', 'amber', '/thu-cu-doi-moi', 2, 1),
-(3, 'Trả Góp 0%', 'fa-solid fa-credit-card', '0% LÃI', 'blue', '/shop?category=laptop', 3, 1),
-(4, 'Đặc Quyền HSSV', 'fa-solid fa-graduation-cap', '-500K', 'emerald', '/shop?category=laptop', 4, 1),
-(5, 'Tư Vấn AI 2026', 'fa-solid fa-wand-magic-sparkles', 'AI', 'violet', '/compare', 5, 1),
+(3, 'Máy Cũ Like New', 'fa-solid fa-mobile-screen-button', 'QC 8/8', 'blue', '/may-cu', 3, 1),
+(4, 'Đặc Quyền HSSV', 'fa-solid fa-graduation-cap', '-500K', 'emerald', '/uu-dai-hssv', 4, 1),
+(5, 'Tư Vấn AI 2026', 'fa-solid fa-wand-magic-sparkles', 'AI', 'violet', '#ai-chat', 5, 1),
 (6, 'Tra Cứu Bảo Hành', 'fa-solid fa-shield-halved', '30 NGÀY', 'blue', '/warranty', 6, 1);
 
-INSERT INTO `marketing_campaigns` (`id`, `name`, `slug`, `badge_text`, `subtitle`, `theme_color`, `link_url`, `starts_at`, `expires_at`, `is_active`, `sort_order`) VALUES
-(1, 'HOT SALE CUỐI TUẦN', 'hot-sale-cuoi-tuan', 'GIỜ VÀNG GIÁ SỐC', 'Giảm giá trực tiếp trên các thiết bị công nghệ bán chạy nhất tại D&D.', 'rose', '/shop?sort=bestseller', '2026-01-01 00:00:00', '2027-12-31 23:59:59', 1, 1);
+INSERT INTO `marketing_campaigns` (`id`, `name`, `slug`, `campaign_type`, `badge_text`, `subtitle`, `theme_color`, `link_url`, `starts_at`, `expires_at`, `is_active`, `schedule_mode`, `sort_order`) VALUES
+(1, 'HOT SALE CUỐI TUẦN', 'hot-sale-cuoi-tuan', 'hot_sale', 'GIỜ VÀNG GIÁ SỐC', 'Giảm giá trực tiếp trên các thiết bị công nghệ bán chạy nhất tại D&D.', 'rose', '/shop?sort=bestseller', '2026-01-01 00:00:00', '2027-12-31 23:59:59', 1, 'auto', 1),
+(2, 'Back To School 2026', 'back-to-school', 'back_to_school', 'CHÀO NĂM HỌC MỚI 2026', 'Đặc quyền ưu đãi Học sinh - Sinh viên giảm thêm đến 1 Triệu & mở khóa kho Voucher D&D Student.', 'blue', '/uu-dai-hssv', '2026-01-01 00:00:00', '2027-12-31 23:59:59', 1, 'auto', 2);
 
 INSERT INTO `marketing_campaign_products` (`campaign_id`, `product_id`, `promo_badge`, `stock_limit`, `sold_count`, `sort_order`) VALUES
 (1, 1, 'GIÁ SỐC', 20, 8, 1),
@@ -4632,6 +4642,8 @@ CREATE TABLE `student_verifications` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `user_id` bigint unsigned NOT NULL,
   `verification_method` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'edu_email',
+  `student_type` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'regular',
+  `admission_year` smallint unsigned DEFAULT NULL,
   `status` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pending',
   `school_name` varchar(180) COLLATE utf8mb4_unicode_ci NOT NULL,
   `student_code` varchar(60) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -4650,6 +4662,7 @@ CREATE TABLE `student_verifications` (
   KEY `student_verifications_reviewed_by_foreign` (`reviewed_by`),
   KEY `student_verifications_user_id_status_index` (`user_id`,`status`),
   KEY `student_verifications_status_index` (`status`),
+  KEY `student_verifications_student_type_index` (`student_type`),
   KEY `student_verifications_edu_email_index` (`edu_email`),
   CONSTRAINT `student_verifications_reviewed_by_foreign` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   CONSTRAINT `student_verifications_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE

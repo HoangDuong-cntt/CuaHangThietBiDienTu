@@ -7,6 +7,11 @@
      x-data="{
         previewImage: '',
         previewTitle: '',
+        approveModalOpen: false,
+        approveAction: '',
+        approveStudentName: '',
+        approveStudentType: 'regular',
+        approveAdmissionYear: '{{ now()->year }}',
         rejectModalOpen: false,
         rejectAction: '',
         rejectStudentName: '',
@@ -14,6 +19,13 @@
         openPreview(url, title) {
             this.previewImage = url;
             this.previewTitle = title;
+        },
+        openApprove(action, name, studentType, admissionYear) {
+            this.approveAction = action;
+            this.approveStudentName = name;
+            this.approveStudentType = studentType || 'regular';
+            this.approveAdmissionYear = admissionYear ? String(admissionYear) : '{{ now()->year }}';
+            this.approveModalOpen = true;
         },
         openReject(action, name) {
             this.rejectAction = action;
@@ -80,8 +92,19 @@
                        class="w-full !min-h-[38px] !pl-9 !pr-3 !py-2 rounded-lg bg-white border border-slate-300 text-slate-800 text-xs placeholder:text-slate-400 focus:outline-none focus:border-blue-500">
             </div>
 
-            <!-- Method Filter -->
+            <!-- Student Type Filter -->
             <div class="w-full lg:w-52 shrink-0">
+                <select name="student_type"
+                        onchange="this.form.submit()"
+                        class="w-full !min-h-[38px] !px-3 !py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs focus:outline-none focus:border-blue-500">
+                    <option value="all" @selected(($studentTypeFilter ?? 'all') === 'all')>-- Tất cả đối tượng --</option>
+                    <option value="regular" @selected(($studentTypeFilter ?? 'all') === 'regular')>Học sinh – Sinh viên</option>
+                    <option value="freshman" @selected(($studentTypeFilter ?? 'all') === 'freshman')>Tân sinh viên (Năm nhất)</option>
+                </select>
+            </div>
+
+            <!-- Method Filter -->
+            <div class="w-full lg:w-48 shrink-0">
                 <select name="method"
                         onchange="this.form.submit()"
                         class="w-full !min-h-[38px] !px-3 !py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs focus:outline-none focus:border-blue-500">
@@ -92,7 +115,7 @@
             </div>
 
             <!-- Status Filter -->
-            <div class="w-full lg:w-48 shrink-0">
+            <div class="w-full lg:w-44 shrink-0">
                 <select name="status"
                         onchange="this.form.submit()"
                         class="w-full !min-h-[38px] !px-3 !py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs focus:outline-none focus:border-blue-500">
@@ -109,7 +132,7 @@
                         class="w-full lg:w-auto h-[38px] px-4 rounded-lg bg-slate-900 hover:bg-blue-600 text-white text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer">
                     Lọc hồ sơ
                 </button>
-                @if($search !== '' || $statusFilter !== 'all' || ($methodFilter ?? 'all') !== 'all')
+                @if($search !== '' || $statusFilter !== 'all' || ($methodFilter ?? 'all') !== 'all' || ($studentTypeFilter ?? 'all') !== 'all')
                     <a href="{{ route('admin.student-verifications.index') }}"
                        class="h-[38px] px-3 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 hover:text-slate-900 text-xs font-semibold inline-flex items-center whitespace-nowrap">
                         Đặt lại
@@ -126,6 +149,7 @@
                 <thead>
                     <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
                         <th class="py-3 px-4">Khách hàng</th>
+                        <th class="py-3 px-4">Đối tượng</th>
                         <th class="py-3 px-4">Trường &amp; Thông tin</th>
                         <th class="py-3 px-4">Hình thức / Minh chứng</th>
                         <th class="py-3 px-4 text-center">Trạng thái</th>
@@ -140,6 +164,17 @@
                                 <p class="text-[11px] text-slate-500">{{ $item->user?->email }}</p>
                                 @if($item->user?->phone)
                                     <p class="text-[11px] text-slate-400 font-mono">{{ $item->user->phone }}</p>
+                                @endif
+                            </td>
+                            <td class="py-3.5 px-4">
+                                @if($item->isFreshman())
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 text-[11px] font-bold whitespace-nowrap">
+                                        Tân sinh viên{{ $item->admission_year ? ' - Khóa '.$item->admission_year : '' }}
+                                    </span>
+                                @else
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-semibold whitespace-nowrap">
+                                        HSSV thường
+                                    </span>
                                 @endif
                             </td>
                             <td class="py-3.5 px-4 space-y-0.5">
@@ -185,14 +220,11 @@
                             <td class="py-3.5 px-4 text-right">
                                 <div class="inline-flex items-center justify-end gap-1.5 flex-wrap">
                                     @if($item->status === \App\Models\StudentVerification::STATUS_PENDING)
-                                        <form method="POST" action="{{ route('admin.student-verifications.approve', $item) }}">
-                                            @csrf
-                                            @method('PATCH')
-                                            <button type="submit"
-                                                    class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">
-                                                Phê duyệt
-                                            </button>
-                                        </form>
+                                        <button type="button"
+                                                @click="openApprove(@js(route('admin.student-verifications.approve', $item)), @js($item->user?->name ?? 'Khách hàng'), @js($item->student_type ?? 'regular'), @js($item->admission_year))"
+                                                class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">
+                                            Phê duyệt
+                                        </button>
                                         <button type="button"
                                                 @click="openReject(@js(route('admin.student-verifications.reject', $item)), @js($item->user?->name ?? 'Khách hàng'))"
                                                 class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold cursor-pointer">
@@ -200,19 +232,21 @@
                                         </button>
                                     @elseif($item->status === \App\Models\StudentVerification::STATUS_APPROVED)
                                         <button type="button"
+                                                @click="openApprove(@js(route('admin.student-verifications.approve', $item)), @js($item->user?->name ?? 'Khách hàng'), @js($item->student_type ?? 'regular'), @js($item->admission_year))"
+                                                class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[11px] font-bold cursor-pointer">
+                                            Đổi đối tượng
+                                        </button>
+                                        <button type="button"
                                                 @click="openReject(@js(route('admin.student-verifications.reject', $item)), @js($item->user?->name ?? 'Khách hàng'))"
                                                 class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold cursor-pointer">
                                             Thu hồi
                                         </button>
                                     @else
-                                        <form method="POST" action="{{ route('admin.student-verifications.approve', $item) }}">
-                                            @csrf
-                                            @method('PATCH')
-                                            <button type="submit"
-                                                    class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 hover:border-emerald-200 text-[11px] font-semibold cursor-pointer">
-                                                Duyệt lại
-                                            </button>
-                                        </form>
+                                        <button type="button"
+                                                @click="openApprove(@js(route('admin.student-verifications.approve', $item)), @js($item->user?->name ?? 'Khách hàng'), @js($item->student_type ?? 'regular'), @js($item->admission_year))"
+                                                class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 hover:border-emerald-200 text-[11px] font-semibold cursor-pointer">
+                                            Duyệt lại
+                                        </button>
                                     @endif
 
                                     <form method="POST"
@@ -233,7 +267,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="py-10 text-center text-slate-400">
+                            <td colspan="6" class="py-10 text-center text-slate-400">
                                 Chưa có hồ sơ xác minh Học sinh - Sinh viên nào.
                             </td>
                         </tr>
@@ -247,6 +281,44 @@
                 {{ $verifications->links() }}
             </div>
         @endif
+    </div>
+
+    <!-- Modal Phê Duyệt & Điều Chỉnh Đối Tượng HSSV -->
+    <div x-show="approveModalOpen" x-cloak
+         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+         @click.self="approveModalOpen = false">
+        <div class="max-w-md w-full rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <h3 class="text-sm font-bold text-slate-900">Xác nhận phê duyệt hồ sơ HSSV</h3>
+                <button type="button" @click="approveModalOpen = false" class="text-slate-400 hover:text-slate-700 cursor-pointer">✕</button>
+            </div>
+            <form :action="approveAction" method="POST" class="p-5 space-y-4">
+                @csrf
+                @method('PATCH')
+                <p class="text-xs text-slate-600">
+                    Xác nhận đối tượng ưu đãi cho tài khoản <strong class="text-slate-900" x-text="approveStudentName"></strong> (Admin có thể điều chỉnh lại nếu sinh viên chọn nhầm):
+                </p>
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Phân loại đối tượng</label>
+                        <select name="student_type" x-model="approveStudentType"
+                                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800">
+                            <option value="regular">Học sinh – Sinh viên (Ưu đãi quanh năm)</option>
+                            <option value="freshman">Tân sinh viên (Năm nhất · Dùng cả Back to School)</option>
+                        </select>
+                    </div>
+                    <div x-show="approveStudentType === 'freshman'">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Năm nhập học (Khóa)</label>
+                        <input type="number" name="admission_year" x-model="approveAdmissionYear" min="2015" max="{{ now()->year + 1 }}"
+                               class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs font-mono text-slate-800">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" @click="approveModalOpen = false" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold cursor-pointer">Hủy</button>
+                    <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">Xác nhận phê duyệt</button>
+                </div>
+            </form>
+        </div>
     </div>
 
     <!-- Modal Xem Ảnh Thẻ HSSV -->

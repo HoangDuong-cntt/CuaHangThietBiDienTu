@@ -16,7 +16,7 @@ class MarketingCampaignRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $this->merge([
+        $payload = [
             'name' => trim((string) $this->input('name', '')),
             'badge_text' => $this->nullableTrim('badge_text'),
             'subtitle' => $this->nullableTrim('subtitle'),
@@ -27,7 +27,17 @@ class MarketingCampaignRequest extends FormRequest
             'link_url' => $this->nullableTrim('link_url'),
             'starts_at' => $this->nullableTrim('starts_at'),
             'expires_at' => $this->nullableTrim('expires_at'),
-        ]);
+        ];
+
+        if ($this->has('campaign_type')) {
+            $payload['campaign_type'] = trim((string) $this->input('campaign_type', MarketingCampaign::TYPE_HOT_SALE));
+        }
+
+        if ($this->has('schedule_mode')) {
+            $payload['schedule_mode'] = trim((string) $this->input('schedule_mode', MarketingCampaign::MODE_AUTO));
+        }
+
+        $this->merge($payload);
     }
 
     /**
@@ -46,6 +56,7 @@ class MarketingCampaignRequest extends FormRequest
 
         return [
             'name' => ['required', 'string', 'max:180'],
+            'campaign_type' => ['nullable', 'string', Rule::in(array_keys(MarketingCampaign::CAMPAIGN_TYPES))],
             'badge_text' => ['nullable', 'string', 'max:60'],
             'subtitle' => ['nullable', 'string', 'max:255'],
             'theme_color' => ['required', 'string', Rule::in(array_keys(MarketingCampaign::THEME_COLORS))],
@@ -55,9 +66,11 @@ class MarketingCampaignRequest extends FormRequest
             'banner_image_url' => ['nullable', 'string', 'max:2048', $safeUrlRule('Ảnh chiến dịch')],
             'remove_banner_image' => ['nullable', 'boolean'],
             'link_url' => ['nullable', 'string', 'max:2048', $safeUrlRule('Liên kết chiến dịch')],
-            'starts_at' => ['nullable', 'date'],
-            'expires_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
+            'starts_at' => ['nullable', 'required_if:is_annual_recurring,1,true', 'date'],
+            'expires_at' => ['nullable', 'required_if:is_annual_recurring,1,true', 'date', 'after_or_equal:starts_at'],
             'is_active' => ['nullable', 'boolean'],
+            'schedule_mode' => ['nullable', 'string', Rule::in(array_keys(MarketingCampaign::SCHEDULE_MODES))],
+            'is_annual_recurring' => ['nullable', 'boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
         ];
     }
@@ -70,10 +83,14 @@ class MarketingCampaignRequest extends FormRequest
         return [
             'name.required' => 'Vui lòng nhập tên chiến dịch khuyến mãi.',
             'name.max' => 'Tên chiến dịch không được vượt quá 180 ký tự.',
+            'campaign_type.in' => 'Loại chương trình khuyến mãi không hợp lệ.',
+            'schedule_mode.in' => 'Chế độ chạy lịch không hợp lệ.',
             'theme_color.in' => 'Màu chủ đề chiến dịch không hợp lệ.',
             'banner_image.image' => 'Tệp ảnh chiến dịch phải là hình ảnh hợp lệ.',
             'banner_image.mimes' => 'Ảnh chiến dịch chỉ hỗ trợ JPG, JPEG, PNG, WEBP hoặc GIF.',
             'banner_image.max' => 'Dung lượng ảnh chiến dịch tối đa là 4MB.',
+            'starts_at.required_if' => 'Vui lòng chọn ngày giờ bắt đầu khi bật chế độ lặp lại hàng năm.',
+            'expires_at.required_if' => 'Vui lòng chọn ngày giờ kết thúc khi bật chế độ lặp lại hàng năm.',
             'expires_at.after_or_equal' => 'Thời gian kết thúc chiến dịch phải sau hoặc bằng thời gian bắt đầu.',
         ];
     }

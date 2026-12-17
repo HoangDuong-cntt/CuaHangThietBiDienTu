@@ -560,13 +560,16 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         });
     });
 
-    // Chiến dịch Hot Sale / Flash Sale trang chủ
+    // Chiến dịch Hot Sale / Back to School & Lịch chạy Cron
     Route::middleware('permission:manage_campaigns')->prefix('marketing/campaigns')->name('marketing.campaigns.')->group(function () {
         Route::get('/', [MarketingCampaignController::class, 'index'])->name('index');
         Route::post('/', [MarketingCampaignController::class, 'store'])->name('store');
+        Route::post('/sync-schedules', [MarketingCampaignController::class, 'syncSchedules'])->name('sync-schedules');
         Route::get('/products/search', [MarketingCampaignController::class, 'searchProducts'])->name('products.search');
         Route::put('/{campaign}', [MarketingCampaignController::class, 'update'])->name('update');
         Route::post('/{campaign}/toggle-status', [MarketingCampaignController::class, 'toggleStatus'])->name('toggle-status');
+        Route::patch('/{campaign}/schedule-mode', [MarketingCampaignController::class, 'updateScheduleMode'])->name('schedule-mode');
+        Route::patch('/{campaign}/annual-recurring', [MarketingCampaignController::class, 'toggleAnnualRecurring'])->name('toggle-annual');
         Route::put('/{campaign}/products', [MarketingCampaignController::class, 'syncProducts'])->name('products.sync');
         Route::delete('/{campaign}', [MarketingCampaignController::class, 'destroy'])->name('destroy');
     });

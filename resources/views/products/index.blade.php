@@ -22,7 +22,7 @@
                     <i class="fa-solid fa-award text-amber-500 text-xs"></i> 100% Chính Hãng
                 </div>
                 <div class="flex items-center gap-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 px-3 py-1.5 rounded-lg shadow-2xs">
-                    <i class="fa-solid fa-bolt-lightning text-blue-500 text-xs"></i> Trả Góp 0% Lãi Suất
+                    <i class="fa-solid fa-truck-fast text-blue-500 text-xs"></i> Giao Nhanh Toàn Quốc
                 </div>
                 <div class="flex items-center gap-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 px-3 py-1.5 rounded-lg shadow-2xs">
                     <i class="fa-solid fa-repeat text-emerald-500 text-xs"></i> Đổi Mới 30 Ngày

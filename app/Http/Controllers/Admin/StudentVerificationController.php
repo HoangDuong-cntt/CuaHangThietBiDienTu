@@ -19,6 +19,7 @@ class StudentVerificationController extends Controller
     {
         $status = (string) $request->query('status', 'all');
         $method = (string) $request->query('method', 'all');
+        $studentType = (string) $request->query('student_type', 'all');
         $search = trim((string) $request->query('search', ''));
 
         $query = StudentVerification::query()
@@ -37,6 +38,13 @@ class StudentVerificationController extends Controller
             StudentVerification::METHOD_ID_CARD,
         ], true)) {
             $query->where('verification_method', $method);
+        }
+
+        if (in_array($studentType, [
+            StudentVerification::TYPE_REGULAR,
+            StudentVerification::TYPE_FRESHMAN,
+        ], true)) {
+            $query->where('student_type', $studentType);
         }
 
         if ($search !== '') {
@@ -71,16 +79,38 @@ class StudentVerificationController extends Controller
             'stats' => $stats,
             'statusFilter' => $status,
             'methodFilter' => $method,
+            'studentTypeFilter' => $studentType,
+            'studentTypes' => StudentVerification::STUDENT_TYPES,
             'search' => $search,
         ]);
     }
 
     /**
-     * Phê duyệt hồ sơ HSSV (hiệu lực 12 tháng) và thông báo cho khách hàng.
+     * Phê duyệt hồ sơ HSSV (hiệu lực 12 tháng, hỗ trợ xác nhận/điều chỉnh đối tượng & năm nhập học) và thông báo cho khách hàng.
      */
     public function approve(Request $request, StudentVerification $verification): RedirectResponse
     {
+        $currentYear = (int) now()->year;
+        $validated = $request->validate([
+            'student_type' => ['nullable', 'string', 'in:'.implode(',', array_keys(StudentVerification::STUDENT_TYPES))],
+            'admission_year' => ['nullable', 'integer', 'min:2015', 'max:'.($currentYear + 1)],
+        ]);
+
+        $resolvedStudentType = $validated['student_type']
+            ?? $verification->student_type
+            ?? StudentVerification::TYPE_REGULAR;
+
+        $resolvedAdmissionYear = $resolvedStudentType === StudentVerification::TYPE_FRESHMAN
+            ? (isset($validated['admission_year']) && $validated['admission_year'] !== ''
+                ? (int) $validated['admission_year']
+                : ($verification->admission_year ?? $currentYear))
+            : ($request->has('admission_year')
+                ? ($validated['admission_year'] !== null ? (int) $validated['admission_year'] : null)
+                : $verification->admission_year);
+
         $verification->update([
+            'student_type' => $resolvedStudentType,
+            'admission_year' => $resolvedAdmissionYear,
             'status' => StudentVerification::STATUS_APPROVED,
             'reviewed_by' => $request->user()?->id,
             'verified_at' => now(),
@@ -90,16 +120,20 @@ class StudentVerificationController extends Controller
             'otp_expires_at' => null,
         ]);
 
+        $typeSummary = $verification->isFreshman()
+            ? 'Tân sinh viên năm nhất'.($verification->admission_year ? " (Khóa {$verification->admission_year})" : '')
+            : 'Học sinh – Sinh viên';
+
         if ($verification->user) {
             $verification->user->notify(new StudentVerificationStatusNotification(
                 verification: $verification,
                 headline: 'Xác minh D&D Student (HSSV) thành công!',
-                body: "Hồ sơ HSSV trường {$verification->school_name} của bạn đã được phê duyệt. Kho Voucher ưu đãi HSSV đã mở khóa và có hiệu lực đến {$verification->expires_at->format('d/m/Y')}."
+                body: "Hồ sơ {$typeSummary} trường {$verification->school_name} của bạn đã được phê duyệt. Kho Voucher ưu đãi đã mở khóa và có hiệu lực đến {$verification->expires_at->format('d/m/Y')}."
             ));
         }
 
         return redirect()->route('admin.student-verifications.index')
-            ->with('success', "Đã phê duyệt hồ sơ HSSV cho tài khoản [{$verification->user?->name}]!");
+            ->with('success', "Đã phê duyệt hồ sơ {$typeSummary} cho tài khoản [{$verification->user?->name}]!");
     }
 
     /**

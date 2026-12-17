@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Services\TurnstileService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -13,6 +14,10 @@ use Illuminate\View\View;
 
 class LoginController extends Controller
 {
+    public function __construct(
+        private readonly TurnstileService $turnstileService
+    ) {}
+
     /**
      * Hiển thị giao diện đăng nhập.
      */
@@ -22,7 +27,10 @@ class LoginController extends Controller
             return redirect()->intended('/');
         }
 
-        return view('auth.login', ['title' => 'Đăng nhập tài khoản']);
+        return view('auth.login', [
+            'title' => 'Đăng nhập tài khoản',
+            'turnstileSiteKey' => $this->turnstileService->siteKey(),
+        ]);
     }
 
     /**
@@ -37,6 +45,19 @@ class LoginController extends Controller
 
             return back()->withInput($request->only('email'))
                 ->withErrors(['email' => "Bạn đã đăng nhập sai quá nhiều lần. Vui lòng thử lại sau {$seconds} giây."]);
+        }
+
+        $verification = $this->turnstileService->verify(
+            (string) $request->input('cf-turnstile-response', ''),
+            $request->ip()
+        );
+
+        if (! $verification['success']) {
+            return back()
+                ->withInput($request->only('email', 'remember'))
+                ->withErrors([
+                    'cf-turnstile-response' => $verification['message'] ?? 'Xác minh chống bot thất bại. Vui lòng thử lại.',
+                ]);
         }
 
         $credentials = $request->only('email', 'password');
