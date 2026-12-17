@@ -4,6 +4,9 @@ SET FOREIGN_KEY_CHECKS = 0;
 -- =========================================================================
 -- XÓA CÁC BẢNG CŨ NẾU ĐÃ TỒN TẠI
 -- =========================================================================
+DROP TABLE IF EXISTS `order_return_request_histories`;
+DROP TABLE IF EXISTS `order_return_request_items`;
+DROP TABLE IF EXISTS `order_return_requests`;
 DROP TABLE IF EXISTS `stock_alert_subscriptions`;
 DROP TABLE IF EXISTS `branch_transfers`;
 DROP TABLE IF EXISTS `used_device_qc_reports`;
@@ -4908,4 +4911,73 @@ INSERT INTO `used_device_qc_reports` (`id`, `used_device_unit_id`, `inspector_id
 (10, 10, 1, '{"audio":true,"screen":true,"cameras":true,"biometrics":true,"connectivity":true,"buttons_frame":true,"original_parts":true,"charging_battery":true}', 'passed', 'Đã hoàn tất quy trình kiểm định kỹ thuật 8 bước tại D&D Lab. Ngoại hình xuất sắc, pin cao.', '2026-12-10 22:03:21'),
 (11, 11, 1, '{"audio":true,"screen":true,"cameras":true,"biometrics":true,"connectivity":true,"buttons_frame":true,"original_parts":true,"charging_battery":true}', 'passed', 'Đã hoàn tất quy trình kiểm định kỹ thuật 8 bước tại D&D Lab. Mọi chức năng phần cứng hoạt động ổn định 100%.', '2026-12-11 22:03:21');
 
+CREATE TABLE `order_return_requests` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `order_id` BIGINT UNSIGNED NOT NULL,
+  `user_id` BIGINT UNSIGNED NOT NULL,
+  `status` VARCHAR(30) NOT NULL DEFAULT 'requested',
+  `request_type` VARCHAR(30) NOT NULL DEFAULT 'change_of_mind',
+  `reason` TEXT NOT NULL,
+  `admin_note` TEXT NULL,
+  `reviewed_by` BIGINT UNSIGNED NULL,
+  `reviewed_at` TIMESTAMP NULL,
+  `received_by` BIGINT UNSIGNED NULL,
+  `received_at` TIMESTAMP NULL,
+  `received_branch_id` BIGINT UNSIGNED NULL,
+  `refund_amount` DECIMAL(15, 2) NULL,
+  `refund_shipping_fee` DECIMAL(15, 2) NOT NULL DEFAULT 0,
+  `loyalty_points_refunded` INT UNSIGNED NOT NULL DEFAULT 0,
+  `refund_method` VARCHAR(30) NULL,
+  `refund_reference` VARCHAR(100) NULL,
+  `refunded_by` BIGINT UNSIGNED NULL,
+  `refunded_at` TIMESTAMP NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `order_return_requests_status_index` (`status`),
+  KEY `order_return_requests_order_id_status_index` (`order_id`, `status`),
+  CONSTRAINT `order_return_requests_order_id_foreign` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `order_return_requests_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `order_return_requests_reviewed_by_foreign` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `order_return_requests_received_by_foreign` FOREIGN KEY (`received_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `order_return_requests_received_branch_id_foreign` FOREIGN KEY (`received_branch_id`) REFERENCES `branches` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `order_return_requests_refunded_by_foreign` FOREIGN KEY (`refunded_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `order_return_request_items` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `order_return_request_id` BIGINT UNSIGNED NOT NULL,
+  `order_item_id` BIGINT UNSIGNED NOT NULL,
+  `quantity` INT UNSIGNED NOT NULL,
+  `inspection_disposition` VARCHAR(30) NULL,
+  `inspection_note` TEXT NULL,
+  `inspection_photos` JSON NULL,
+  `inspected_by` BIGINT UNSIGNED NULL,
+  `inspected_at` TIMESTAMP NULL,
+  `restocked_at` TIMESTAMP NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `return_request_item_unique` (`order_return_request_id`, `order_item_id`),
+  CONSTRAINT `order_return_request_items_order_return_request_id_foreign` FOREIGN KEY (`order_return_request_id`) REFERENCES `order_return_requests` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `order_return_request_items_order_item_id_foreign` FOREIGN KEY (`order_item_id`) REFERENCES `order_items` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `order_return_request_items_inspected_by_foreign` FOREIGN KEY (`inspected_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `order_return_request_histories` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `order_return_request_id` BIGINT UNSIGNED NOT NULL,
+  `actor_id` BIGINT UNSIGNED NULL,
+  `event` VARCHAR(30) NOT NULL,
+  `from_status` VARCHAR(30) NULL,
+  `to_status` VARCHAR(30) NULL,
+  `note` TEXT NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `order_return_request_histories_event_index` (`event`),
+  KEY `return_request_history_timeline_index` (`order_return_request_id`, `created_at`),
+  CONSTRAINT `order_return_request_histories_order_return_request_id_foreign` FOREIGN KEY (`order_return_request_id`) REFERENCES `order_return_requests` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `order_return_request_histories_actor_id_foreign` FOREIGN KEY (`actor_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SET FOREIGN_KEY_CHECKS = 1;
