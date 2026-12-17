@@ -302,6 +302,73 @@ class DashboardReportService
     }
 
     /**
+     * Lấy danh sách chi tiết toàn bộ đơn hàng trong kỳ phục vụ xuất báo cáo Excel (CSV).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return list<array<string, mixed>>
+     */
+    public function getDetailedOrdersForExport(array $filters): array
+    {
+        /** @var Carbon $from */
+        $from = $filters['from'];
+        /** @var Carbon $to */
+        $to = $filters['to'];
+        /** @var ?int $branchId */
+        $branchId = $filters['branch_id'];
+
+        return Order::query()
+            ->with(['branch:id,name', 'pickupBranch:id,name'])
+            ->select([
+                'id',
+                'order_code',
+                'branch_id',
+                'pickup_branch_id',
+                'receiver_name',
+                'subtotal',
+                'discount_amount',
+                'loyalty_discount_amount',
+                'shipping_fee',
+                'total_amount',
+                'status',
+                'payment_method',
+                'payment_status',
+                'created_at',
+            ])
+            ->whereBetween('created_at', [$from, $to])
+            ->when($branchId !== null, function (Builder $query) use ($branchId): void {
+                $query->where(static function (Builder $sub) use ($branchId): void {
+                    $sub->where('branch_id', $branchId)->orWhere('pickup_branch_id', $branchId);
+                });
+            })
+            ->latest('created_at')
+            ->get()
+            ->map(static function (Order $order): array {
+                $statusKey = (string) $order->status;
+                $statusLabel = self::ORDER_STATUS_META[$statusKey]['label'] ?? ucfirst($statusKey);
+                $methodKey = strtolower((string) ($order->payment_method ?: 'cod'));
+                $methodLabel = self::PAYMENT_METHOD_LABELS[$methodKey] ?? strtoupper($methodKey);
+                $branchName = $order->branch?->name
+                    ?? $order->pickupBranch?->name
+                    ?? 'Kênh Online / Kho trung tâm';
+
+                return [
+                    'order_code' => $order->order_code,
+                    'receiver_name' => $order->receiver_name,
+                    'created_at' => $order->created_at?->format('d/m/Y H:i') ?? '',
+                    'branch_name' => $branchName,
+                    'payment_method' => $methodLabel,
+                    'payment_status' => (string) $order->payment_status === 'paid' ? 'Đã thanh toán' : 'Chưa thanh toán',
+                    'status' => $statusLabel,
+                    'subtotal' => round((float) $order->subtotal, 2),
+                    'discount_amount' => round((float) $order->discount_amount, 2),
+                    'loyalty_discount_amount' => round((float) $order->loyalty_discount_amount, 2),
+                    'total_amount' => round((float) $order->total_amount, 2),
+                ];
+            })
+            ->all();
+    }
+
+    /**
      * @return Collection<int, Order>
      */
     private function fetchOrdersInRange(Carbon $from, Carbon $to, ?int $branchId): Collection

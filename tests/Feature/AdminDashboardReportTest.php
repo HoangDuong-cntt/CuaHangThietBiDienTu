@@ -162,6 +162,24 @@ class AdminDashboardReportTest extends TestCase
     public function test_admin_can_export_dashboard_report_as_csv_and_pdf(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
+        $customer = User::factory()->create(['role' => 'customer']);
+
+        Order::query()->create([
+            'order_code' => 'ORD-CSV-EXPORT-01',
+            'user_id' => $customer->id,
+            'receiver_name' => 'Khách Xuất CSV',
+            'receiver_phone' => '0955555555',
+            'shipping_address' => 'Hà Nội',
+            'subtotal' => 15500000,
+            'discount_amount' => 500000,
+            'loyalty_discount_amount' => 100000,
+            'shipping_fee' => 0,
+            'total_amount' => 14900000,
+            'status' => 'completed',
+            'payment_method' => 'vnpay',
+            'payment_status' => 'paid',
+            'fulfillment_type' => 'delivery',
+        ]);
 
         $csvResponse = $this->actingAs($admin)->get(route('admin.dashboard.export-csv', ['preset' => '7d']));
         $csvResponse->assertOk();
@@ -169,6 +187,9 @@ class AdminDashboardReportTest extends TestCase
         $csvContent = $csvResponse->streamedContent();
         $this->assertStringStartsWith("\xEF\xBB\xBF", $csvContent);
         $this->assertStringContainsString('BÁO CÁO TỔNG KẾT KINH DOANH', $csvContent);
+        $this->assertStringContainsString('5. DANH SÁCH CHI TIẾT ĐƠN HÀNG TRONG KỲ', $csvContent);
+        $this->assertStringContainsString('ORD-CSV-EXPORT-01', $csvContent);
+        $this->assertStringContainsString('Khách Xuất CSV', $csvContent);
 
         $pdfResponse = $this->actingAs($admin)->get(route('admin.dashboard.export-pdf', ['preset' => '7d']));
         $pdfResponse->assertOk();
