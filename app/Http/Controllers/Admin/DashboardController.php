@@ -48,9 +48,10 @@ class DashboardController extends Controller
     {
         $filters = $this->reportService->resolveFilters($request);
         $report = $this->reportService->buildReport($filters);
+        $detailedOrders = $this->reportService->getDetailedOrdersForExport($filters);
         $filename = 'bao-cao-tong-ket-'.$filters['date_from'].'-den-'.$filters['date_to'].'.csv';
 
-        return response()->streamDownload(static function () use ($report, $filters): void {
+        return response()->streamDownload(static function () use ($report, $filters, $detailedOrders): void {
             $out = fopen('php://output', 'w');
             if ($out === false) {
                 return;
@@ -117,6 +118,37 @@ class DashboardController extends Controller
                     $branch['revenue'],
                     $branch['like_new_available'],
                     $branch['low_stock_skus'],
+                ]);
+            }
+            fputcsv($out, []);
+
+            fputcsv($out, ['5. DANH SÁCH CHI TIẾT ĐƠN HÀNG TRONG KỲ']);
+            fputcsv($out, [
+                'Mã đơn',
+                'Khách hàng',
+                'Ngày đặt',
+                'Chi nhánh',
+                'Phương thức thanh toán',
+                'Trạng thái thanh toán',
+                'Trạng thái đơn',
+                'Tiền hàng (VNĐ)',
+                'Giảm giá Voucher (VNĐ)',
+                'Giảm giá Điểm (VNĐ)',
+                'Doanh thu thực nhận (VNĐ)',
+            ]);
+            foreach ($detailedOrders as $orderRow) {
+                fputcsv($out, [
+                    $orderRow['order_code'],
+                    $orderRow['receiver_name'],
+                    $orderRow['created_at'],
+                    $orderRow['branch_name'],
+                    $orderRow['payment_method'],
+                    $orderRow['payment_status'],
+                    $orderRow['status'],
+                    $orderRow['subtotal'],
+                    $orderRow['discount_amount'],
+                    $orderRow['loyalty_discount_amount'],
+                    $orderRow['total_amount'],
                 ]);
             }
 
