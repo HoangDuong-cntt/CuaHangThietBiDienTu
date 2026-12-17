@@ -56,7 +56,7 @@
         <div class="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/70">
             <div>
                 <h2 class="text-sm font-bold text-slate-900">1. Lối tắt Đặc quyền &amp; Khuyến mãi (Quick Promo Shortcuts)</h2>
-                <p class="text-[11px] text-slate-500">Hiển thị ngay dưới khối Hero (VD: Hot Sale, Thu cũ đổi mới, Trả góp 0%, HSSV, Bảo hành...).</p>
+                <p class="text-[11px] text-slate-500">Hiển thị ngay dưới khối Hero (VD: Hot Sale, Thu cũ đổi mới, Máy cũ Like New, HSSV, Bảo hành...).</p>
             </div>
             <div class="flex items-center gap-2">
                 <span x-show="shortcutMessage" x-cloak class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold" x-text="shortcutMessage"></span>

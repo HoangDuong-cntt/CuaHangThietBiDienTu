@@ -272,6 +272,7 @@ class ExternalPaymentTest extends TestCase
             ->assertOk()
             ->assertSee('value="paypal"', false)
             ->assertDontSee('value="installment"', false)
+            ->assertDontSee('value="installment_0"', false)
             ->assertDontSee('value="zalopay"', false)
             ->assertSee('value="momo"', false)
             ->assertSee('Chuyển khoản ngân hàng bằng QR');
@@ -287,7 +288,7 @@ class ExternalPaymentTest extends TestCase
             'quantity' => 1,
         ]);
 
-        foreach (['zalopay', 'installment'] as $removedPaymentMethod) {
+        foreach (['zalopay', 'installment', 'installment_0'] as $removedPaymentMethod) {
             $this->actingAs($user)
                 ->from(route('checkout.create'))
                 ->post(route('checkout.store'), [

@@ -106,9 +106,28 @@
                 <!-- Remember Me -->
                 <div class="flex items-center justify-between pt-0.5">
                     <label class="flex items-center gap-2 cursor-pointer select-none">
-                        <input type="checkbox" name="remember" class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
+                        <input type="checkbox" name="remember" @checked(old('remember')) class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
                         <span class="text-xs text-slate-600">Ghi nhớ đăng nhập</span>
                     </label>
+                </div>
+
+                <!-- Cloudflare Turnstile Verification -->
+                @php
+                    $resolvedTurnstileSiteKey = $turnstileSiteKey ?? config('services.turnstile.site_key');
+                @endphp
+                <div class="pt-1">
+                    <div class="flex justify-center rounded-2xl border p-2.5 bg-slate-50/70 {{ $errors->has('cf-turnstile-response') ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200/80' }}">
+                        <div class="cf-turnstile"
+                             data-sitekey="{{ $resolvedTurnstileSiteKey }}"
+                             data-theme="light"
+                             data-language="vi"></div>
+                    </div>
+                    @error('cf-turnstile-response')
+                        <p class="text-[11px] text-rose-600 font-medium mt-1.5 flex items-center gap-1.5" role="alert">
+                            <i class="fa-solid fa-circle-exclamation shrink-0"></i>
+                            <span>{{ $message }}</span>
+                        </p>
+                    @enderror
                 </div>
 
                 <!-- Submit Button -->
@@ -132,6 +151,10 @@
 
     </div>
 </div>
+
+@push('scripts')
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+@endpush
 
 <script>
 function togglePasswordVisibility(inputId, btn) {

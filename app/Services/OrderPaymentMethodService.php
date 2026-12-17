@@ -25,7 +25,6 @@ class OrderPaymentMethodService
         'bank_transfer',
         'momo',
         'paypal',
-        'installment_0',
     ];
 
     /**
@@ -120,14 +119,6 @@ class OrderPaymentMethodService
                 'enabled' => $paypalConfigured,
                 'disabled_reason' => $paypalConfigured ? null : 'Cổng PayPal chưa được cấu hình.',
                 'is_redirect_gateway' => true,
-            ],
-            [
-                'value' => 'installment_0',
-                'label' => 'Trả góp 0% lãi suất',
-                'description' => 'Duyệt hồ sơ trả góp 0% qua thẻ tín dụng hoặc công ty tài chính.',
-                'enabled' => true,
-                'disabled_reason' => null,
-                'is_redirect_gateway' => false,
             ],
         ];
 

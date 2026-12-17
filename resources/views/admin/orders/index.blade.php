@@ -5,6 +5,7 @@
 
 @section('admin-navigation')
     <a href="{{ route('admin.orders.index') }}">Đơn hàng</a>
+    <a href="{{ route('admin.order-returns.index') }}">Trả hàng / hoàn tiền</a>
     <a href="{{ route('admin.inventory.low-stock') }}">Cảnh báo tồn kho</a>
 @endsection
 

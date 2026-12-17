@@ -348,6 +348,57 @@ class LoyaltyLedgerService
         }, attempts: 3);
     }
 
+    public function refundOrderRedemptionsForReturn(Order $order, int $returnRequestId, int $points): int
+    {
+        if ($points <= 0) {
+            return 0;
+        }
+
+        return DB::transaction(function () use ($order, $returnRequestId, $points): int {
+            $membership = LoyaltyMembership::query()
+                ->where('user_id', $order->user_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+            $redemptions = $membership->transactions()
+                ->where('order_id', $order->id)
+                ->where('type', 'redeem')
+                ->where('points', '<', 0)
+                ->with('allocations.creditTransaction')
+                ->get();
+            $remainingPoints = min($points, abs((int) $redemptions->sum('points')));
+            $refundedPoints = 0;
+
+            foreach ($redemptions as $redemption) {
+                foreach ($redemption->allocations as $allocation) {
+                    if ($remainingPoints === 0) {
+                        break 2;
+                    }
+
+                    $idempotencyKey = 'return:'.$returnRequestId.':refund:'.$redemption->id.':'.$allocation->credit_transaction_id;
+                    if ($membership->transactions()->where('idempotency_key', $idempotencyKey)->exists()) {
+                        continue;
+                    }
+
+                    $pointsFromAllocation = min((int) $allocation->points, $remainingPoints);
+                    $membership->transactions()->create([
+                        'order_id' => $order->id,
+                        'source_transaction_id' => $allocation->credit_transaction_id,
+                        'type' => 'refund',
+                        'bucket' => 'available',
+                        'points' => $pointsFromAllocation,
+                        'idempotency_key' => $idempotencyKey,
+                        'reason' => 'Hoàn điểm theo yêu cầu trả hàng #'.$returnRequestId,
+                    ]);
+                    $membership->increment('available_points', $pointsFromAllocation);
+                    $remainingPoints -= $pointsFromAllocation;
+                    $refundedPoints += $pointsFromAllocation;
+                }
+            }
+
+            return $refundedPoints;
+        }, attempts: 3);
+    }
+
     private function lockedMembership(User $user): LoyaltyMembership
     {
         $user->loyaltyMembership()->firstOrCreate([], [

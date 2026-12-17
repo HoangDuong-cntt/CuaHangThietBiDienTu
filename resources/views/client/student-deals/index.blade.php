@@ -1,6 +1,6 @@
 @extends('layouts.client')
 
-@section('title', 'Chào Năm Học Mới 2026 — Đặc Quyền Ưu Đãi Học Sinh - Sinh Viên (HSSV) | D&D Store')
+@section('title', 'Đặc Quyền Ưu Đãi Học Sinh – Sinh Viên D&D Edu & Back To School | D&D Store')
 
 @push('styles')
 <style>
@@ -115,7 +115,7 @@
             }, 2500);
         },
         initScrollSpy() {
-            const ids = ['edu-perks', 'edu-verify', 'edu-vouchers', 'block-laptop', 'block-mobile-tablet', 'block-audio', 'block-accessories', 'edu-financing', 'edu-faq'];
+            const ids = ['edu-perks', 'edu-verify', 'edu-vouchers', 'block-laptop', 'block-mobile-tablet', 'block-audio', 'block-accessories', 'edu-tradein', 'edu-faq'];
             const els = ids.map(id => document.getElementById(id)).filter(Boolean);
             if (!('IntersectionObserver' in window) || els.length === 0) return;
 
@@ -132,105 +132,213 @@
      }"
      x-init="initScrollSpy()">
 
-    <!-- ==================== 1. HERO BANNER CHÀO NĂM HỌC MỚI 2026 ==================== -->
-    <section class="relative overflow-hidden bg-gradient-to-br from-sky-50 via-blue-50/80 to-indigo-100/80 border-b border-blue-200/70 edu-grid-bg">
-        <div class="absolute -top-28 -right-24 w-96 h-96 rounded-full bg-blue-400/15 blur-3xl pointer-events-none"></div>
-        <div class="absolute -bottom-28 -left-20 w-80 h-80 rounded-full bg-emerald-400/15 blur-3xl pointer-events-none"></div>
+    @php
+        $btsOpen = $isBackToSchoolOpen ?? false;
+        $campaignStatus = $campaignScheduleStatus ?? \App\Models\MarketingCampaign::STATUS_ENDED;
+        $btsCampaign = $backToSchoolCampaign ?? null;
+        $btsCoupons = $backToSchoolCoupons ?? collect();
+        $daysUntilBts = $daysUntilBackToSchool ?? null;
+        $isFreshman = $isFreshmanStudent ?? false;
+    @endphp
 
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 lg:py-12 relative z-10">
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-                <!-- Left Campaign Headline -->
-                <div class="lg:col-span-7 space-y-4">
-                    <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900 text-white text-[11px] font-extrabold tracking-wider uppercase shadow-xs">
-                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                        <span>CHÀO NĂM HỌC MỚI 2026 · D&amp;D STUDENT &amp; TEACHER</span>
-                    </div>
+    @if($btsOpen && $btsCampaign)
+        <!-- ==================== 1A. HERO SỰ KIỆN BACK TO SCHOOL (01/08 – 31/10 • CHỈ TÂN SINH VIÊN) ==================== -->
+        <section id="bts-event" class="relative overflow-hidden bg-gradient-to-br from-blue-950 via-indigo-900 to-blue-800 text-white border-b border-indigo-700/60">
+            <div class="absolute -top-28 -right-24 w-96 h-96 rounded-full bg-cyan-400/20 blur-3xl pointer-events-none"></div>
+            <div class="absolute -bottom-28 -left-20 w-80 h-80 rounded-full bg-emerald-400/20 blur-3xl pointer-events-none"></div>
 
-                    <h1 class="text-3xl sm:text-4xl lg:text-[42px] font-black text-slate-950 tracking-[-0.03em] leading-[1.12]">
-                        Back To School 2026
-                        <span class="block text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-indigo-600 to-emerald-600 mt-1">
-                            Deal HSSV Ngập Tràn — Giảm Thêm Đến 1 Triệu
-                        </span>
-                    </h1>
-
-                    <p class="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
-                        Đặc quyền mua sắm công nghệ chính hãng dành riêng cho Học sinh, Sinh viên, Tân sinh viên và Giảng viên tại <strong class="text-slate-900">D&amp;D Store</strong>. Cộng dồn ưu đãi mã HSSV, trả góp 0% và thu cũ lên đời siêu tiết kiệm.
-                    </p>
-
-                    <div class="flex flex-wrap items-center gap-3 pt-1">
-                        <a href="#block-laptop"
-                           class="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-extrabold shadow-md shadow-blue-600/20 transition-all">
-                            <i class="fa-solid fa-bolt"></i>
-                            <span>Săn Deal HSSV Ngay</span>
-                        </a>
-                        <button type="button"
-                                onclick="if (window.DndAI) { window.DndAI.openChat(); }"
-                                class="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-white hover:bg-slate-900 text-slate-900 hover:text-white border border-slate-300 hover:border-slate-900 text-xs sm:text-sm font-bold shadow-2xs transition-all cursor-pointer">
-                            <i class="fa-solid fa-wand-magic-sparkles text-blue-600"></i>
-                            <span>Nhờ AI tư vấn máy theo ngành</span>
-                        </button>
-                        <a href="#edu-faq"
-                           class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-slate-700 hover:text-blue-600 transition-colors">
-                            <span>Xem thể lệ</span>
-                            <i class="fa-solid fa-chevron-right text-[10px]"></i>
-                        </a>
-                    </div>
-                </div>
-
-                <!-- Right 3 Campaign Perk Ribbons + Edu Visual Card -->
-                <div class="lg:col-span-5 space-y-3">
-                    <div class="rounded-3xl bg-white/90 backdrop-blur-md border border-blue-200/80 p-4 sm:p-5 shadow-lg shadow-blue-950/5 space-y-3">
-                        <div class="relative rounded-2xl overflow-hidden aspect-[16/8] bg-slate-900">
-                            <img src="/images/banners/side-edu-deal.jpg"
-                                 alt="Đặc quyền Học sinh - Sinh viên D&D Store"
-                                 class="w-full h-full object-cover object-center">
-                            <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-900/30 to-transparent"></div>
-                            <div class="absolute bottom-3 left-3.5 right-3.5 flex items-end justify-between gap-2">
-                                <div>
-                                    <span class="inline-block px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-black uppercase">D&amp;D EDU PASS</span>
-                                    <p class="text-sm font-extrabold text-white mt-1">Ưu đãi dành riêng cho HSSV &amp; Giảng viên</p>
-                                </div>
-                                <i class="fa-solid fa-graduation-cap text-2xl text-emerald-300/90 shrink-0"></i>
-                            </div>
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 lg:py-12 relative z-10">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                    <div class="lg:col-span-7 space-y-4">
+                        <div class="inline-flex flex-wrap items-center gap-2">
+                            <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-300 text-slate-950 text-[11px] font-black tracking-wider uppercase shadow-xs">
+                                <span class="w-2 h-2 rounded-full bg-rose-600 animate-pulse"></span>
+                                <span>{{ $btsCampaign->badge_text ?: 'BACK TO SCHOOL · 01/08 – 31/10' }}</span>
+                            </span>
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/15 border border-white/25 text-[11px] font-bold text-blue-50">
+                                <i class="fa-solid fa-star text-amber-300 text-[10px]"></i>
+                                <span>Dành riêng Tân sinh viên năm nhất</span>
+                            </span>
                         </div>
 
-                        <!-- 3 Campaign Ribbons (inspired by CellphoneS tilted perk tags) -->
-                        <div class="space-y-2">
-                            <div class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs">
-                                <span class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center text-sm shrink-0">
-                                    <i class="fa-solid fa-arrows-rotate"></i>
+                        <h1 class="text-3xl sm:text-4xl lg:text-[42px] font-black text-white tracking-[-0.03em] leading-[1.12]">
+                            {{ $btsCampaign->name }}
+                            <span class="block text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-cyan-200 to-emerald-300 mt-1">
+                                Đặc Quyền Mùa Tựu Trường (01/08 – 31/10)
+                            </span>
+                        </h1>
+
+                        <p class="text-sm sm:text-base text-blue-100 leading-relaxed max-w-2xl">
+                            {{ $btsCampaign->subtitle ?: 'Ưu đãi bùng nổ dành riêng cho Tân sinh viên năm nhất nhân dịp nhập học — kết hợp cùng kho ưu đãi Học sinh – Sinh viên D&D Edu mở quanh năm.' }}
+                        </p>
+
+                        @if($btsCampaign->expires_at)
+                            <div class="inline-flex flex-wrap items-center gap-2.5 bg-black/25 backdrop-blur-xs px-4 py-2.5 rounded-2xl border border-white/20 shadow-xs"
+                                 data-edu-countdown-end="{{ $btsCampaign->expires_at->timezone(config('app.timezone'))->toIso8601String() }}">
+                                <span class="inline-flex items-center gap-1.5 text-xs font-bold text-blue-100">
+                                    <i class="fa-regular fa-clock text-amber-300"></i>
+                                    <span>Sự kiện Back to School kết thúc sau:</span>
                                 </span>
-                                <div class="min-w-0">
-                                    <p class="text-xs font-extrabold leading-tight">Trợ giá thu cũ lên đời đến 3 Triệu</p>
-                                    <p class="text-[11px] text-blue-100">Định giá máy cũ nhanh online trong 30 giây</p>
+                                <div class="flex items-center gap-1 font-mono text-xs font-black tabular-nums">
+                                    <span class="edu-cd-days px-2 py-1 rounded-lg bg-white text-slate-900">00</span>
+                                    <span class="text-blue-200">:</span>
+                                    <span class="edu-cd-hours px-2 py-1 rounded-lg bg-white text-slate-900">00</span>
+                                    <span class="text-blue-200">:</span>
+                                    <span class="edu-cd-mins px-2 py-1 rounded-lg bg-white text-slate-900">00</span>
+                                    <span class="text-blue-200">:</span>
+                                    <span class="edu-cd-secs px-2 py-1 rounded-lg bg-amber-300 text-slate-950">00</span>
                                 </div>
                             </div>
+                        @endif
 
-                            <div class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-xs">
-                                <span class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center text-sm shrink-0">
-                                    <i class="fa-solid fa-percent"></i>
-                                </span>
-                                <div class="min-w-0">
-                                    <p class="text-xs font-extrabold leading-tight">Giảm thêm lên đến 10% (tối đa 2 Triệu)</p>
-                                    <p class="text-[11px] text-emerald-100">Mở khóa Kho Voucher độc quyền sau khi xác minh HSSV</p>
+                        <div class="flex flex-wrap items-center gap-3 pt-1">
+                            <a href="#bts-vouchers"
+                               class="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-amber-300 hover:bg-amber-200 text-slate-950 text-xs sm:text-sm font-black shadow-md transition-all">
+                                <i class="fa-solid fa-ticket"></i>
+                                <span>Lấy Voucher Tân Sinh Viên</span>
+                            </a>
+                            <a href="#edu-vouchers"
+                               class="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-white/15 hover:bg-white text-white hover:text-slate-900 border border-white/30 text-xs sm:text-sm font-bold transition-all">
+                                <i class="fa-solid fa-graduation-cap"></i>
+                                <span>Voucher HSSV quanh năm</span>
+                            </a>
+                            <button type="button"
+                                    onclick="if (window.DndAI) { window.DndAI.openChat(); }"
+                                    class="inline-flex items-center gap-2 px-4 py-3 rounded-full bg-slate-900/60 hover:bg-slate-900 text-white border border-white/20 text-xs sm:text-sm font-bold transition-all cursor-pointer">
+                                <i class="fa-solid fa-wand-magic-sparkles text-cyan-300"></i>
+                                <span>Nhờ AI tư vấn theo ngành</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-5 space-y-3">
+                        <div class="rounded-3xl bg-white/10 backdrop-blur-md border border-white/20 p-4 sm:p-5 shadow-lg space-y-3">
+                            <div class="relative rounded-2xl overflow-hidden aspect-[16/8] bg-slate-900">
+                                <img src="/images/banners/side-edu-deal.jpg"
+                                     alt="Back To School — Đặc quyền Tân sinh viên D&D Store"
+                                     class="w-full h-full object-cover object-center">
+                                <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-900/30 to-transparent"></div>
+                                <div class="absolute bottom-3 left-3.5 right-3.5 flex items-end justify-between gap-2">
+                                    <div>
+                                        <span class="inline-block px-2 py-0.5 rounded-full bg-amber-300 text-slate-950 text-[10px] font-black uppercase">FRESHMAN PASS</span>
+                                        <p class="text-sm font-extrabold text-white mt-1">Ưu đãi kép cho Tân sinh viên năm nhất</p>
+                                    </div>
+                                    <i class="fa-solid fa-graduation-cap text-2xl text-amber-300 shrink-0"></i>
                                 </div>
                             </div>
-
-                            <div class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-slate-900 text-white shadow-xs">
-                                <span class="w-8 h-8 rounded-lg bg-amber-400/20 text-amber-300 flex items-center justify-center text-sm shrink-0">
-                                    <i class="fa-solid fa-credit-card"></i>
-                                </span>
-                                <div class="min-w-0">
-                                    <p class="text-xs font-extrabold leading-tight">Trả góp 0% · Trả trước 0đ · Phụ phí 0đ</p>
-                                    <p class="text-[11px] text-slate-300">Kỳ hạn linh hoạt 6 - 12 tháng cho sinh viên</p>
+                            <div class="space-y-2 text-xs">
+                                <div class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/15">
+                                    <i class="fa-solid fa-percent text-amber-300"></i>
+                                    <span><strong>Back to School (01/08 – 31/10):</strong> Giảm thêm 10% (tối đa 1,5TR) chỉ cho Tân sinh viên năm nhất.</span>
+                                </div>
+                                <div class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/15">
+                                    <i class="fa-solid fa-infinity text-emerald-300"></i>
+                                    <span><strong>D&amp;D Edu (Quanh năm 24/7):</strong> Voucher giảm đến 1 Triệu cho toàn bộ Học sinh – Sinh viên.</span>
                                 </div>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
-        </div>
-    </section>
+        </section>
+    @else
+        <!-- ==================== 1B. HERO CHÍNH: ĐẶC QUYỀN HSSV QUANH NĂM (24/7) ==================== -->
+        <section class="relative overflow-hidden bg-gradient-to-br from-sky-50 via-blue-50/80 to-indigo-100/80 border-b border-blue-200/70 edu-grid-bg">
+            <div class="absolute -top-28 -right-24 w-96 h-96 rounded-full bg-blue-400/15 blur-3xl pointer-events-none"></div>
+            <div class="absolute -bottom-28 -left-20 w-80 h-80 rounded-full bg-emerald-400/15 blur-3xl pointer-events-none"></div>
+
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 lg:py-12 relative z-10">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                    <div class="lg:col-span-7 space-y-4">
+                        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900 text-white text-[11px] font-extrabold tracking-wider uppercase shadow-xs">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                            <span>D&amp;D EDU · ÁP DỤNG QUANH NĂM 24/7</span>
+                        </div>
+
+                        <h1 class="text-3xl sm:text-4xl lg:text-[42px] font-black text-slate-950 tracking-[-0.03em] leading-[1.12]">
+                            Đặc Quyền Học Sinh – Sinh Viên D&amp;D Edu
+                            <span class="block text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-indigo-600 to-emerald-600 mt-1">
+                                Ưu Đãi Quanh Năm — Giảm Thêm Đến 1 Triệu
+                            </span>
+                        </h1>
+
+                        <p class="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
+                            Chương trình ưu đãi công nghệ chính hãng mở xuyên suốt cả năm dành cho Học sinh THPT, Sinh viên Đại học/Cao đẳng và Tân sinh viên tại <strong class="text-slate-900">D&amp;D Store</strong>. Xác minh 1 lần, mở khóa kho Voucher dùng trọn 12 tháng.
+                        </p>
+
+                        <div class="flex flex-wrap items-center gap-3 pt-1">
+                            <a href="#block-laptop"
+                               class="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-extrabold shadow-md shadow-blue-600/20 transition-all">
+                                <i class="fa-solid fa-bolt"></i>
+                                <span>Săn Deal HSSV Ngay</span>
+                            </a>
+                            <button type="button"
+                                    onclick="if (window.DndAI) { window.DndAI.openChat(); }"
+                                    class="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-white hover:bg-slate-900 text-slate-900 hover:text-white border border-slate-300 hover:border-slate-900 text-xs sm:text-sm font-bold shadow-2xs transition-all cursor-pointer">
+                                <i class="fa-solid fa-wand-magic-sparkles text-blue-600"></i>
+                                <span>Nhờ AI tư vấn máy theo ngành</span>
+                            </button>
+                            <a href="#edu-faq"
+                               class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-slate-700 hover:text-blue-600 transition-colors">
+                                <span>Xem thể lệ</span>
+                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            </a>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-5 space-y-3">
+                        <div class="rounded-3xl bg-white/90 backdrop-blur-md border border-blue-200/80 p-4 sm:p-5 shadow-lg shadow-blue-950/5 space-y-3">
+                            <div class="relative rounded-2xl overflow-hidden aspect-[16/8] bg-slate-900">
+                                <img src="/images/banners/side-edu-deal.jpg"
+                                     alt="Đặc quyền Học sinh - Sinh viên D&D Store"
+                                     class="w-full h-full object-cover object-center">
+                                <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-900/30 to-transparent"></div>
+                                <div class="absolute bottom-3 left-3.5 right-3.5 flex items-end justify-between gap-2">
+                                    <div>
+                                        <span class="inline-block px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-black uppercase">D&amp;D EDU PASS</span>
+                                        <p class="text-sm font-extrabold text-white mt-1">Ưu đãi quanh năm cho HSSV &amp; Tân sinh viên</p>
+                                    </div>
+                                    <i class="fa-solid fa-graduation-cap text-2xl text-emerald-300/90 shrink-0"></i>
+                                </div>
+                            </div>
+
+                            <div class="space-y-2">
+                                <div class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs">
+                                    <span class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center text-sm shrink-0">
+                                        <i class="fa-solid fa-arrows-rotate"></i>
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="text-xs font-extrabold leading-tight">Trợ giá thu cũ lên đời đến 3 Triệu</p>
+                                        <p class="text-[11px] text-blue-100">Định giá máy cũ nhanh online trong 30 giây</p>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-xs">
+                                    <span class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center text-sm shrink-0">
+                                        <i class="fa-solid fa-ticket"></i>
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="text-xs font-extrabold leading-tight">Kho Voucher HSSV giảm thêm đến 1 Triệu</p>
+                                        <p class="text-[11px] text-emerald-100">Áp dụng quanh năm sau khi xác minh D&amp;D Student</p>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-slate-900 text-white shadow-xs">
+                                    <span class="w-8 h-8 rounded-lg bg-amber-400/20 text-amber-300 flex items-center justify-center text-sm shrink-0">
+                                        <i class="fa-solid fa-shield-halved"></i>
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="text-xs font-extrabold leading-tight">Bảo hành chính hãng · Đổi mới 30 ngày</p>
+                                        <p class="text-[11px] text-slate-300">Hỗ trợ kỹ thuật trọn đời tại hệ thống D&amp;D Store</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    @endif
 
     <!-- ==================== 2. STICKY CONTEXTUAL SUB-NAV (PINNED BELOW MAIN HEADER) ==================== -->
     <nav aria-label="Điều hướng nhanh ưu đãi HSSV"
@@ -238,17 +346,21 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex items-center gap-1.5 overflow-x-auto py-2.5 no-scrollbar">
                 @php
-                    $navItems = [
+                    $navItems = [];
+                    if ($btsOpen && $btsCoupons->isNotEmpty()) {
+                        $navItems[] = ['id' => 'bts-vouchers', 'label' => 'Back to School (Tân SV)', 'icon' => 'fa-solid fa-fire'];
+                    }
+                    $navItems = array_merge($navItems, [
                         ['id' => 'edu-perks', 'label' => 'Nhóm hàng ưu đãi', 'icon' => 'fa-solid fa-layer-group'],
                         ['id' => 'edu-verify', 'label' => 'Xác minh HSSV', 'icon' => 'fa-solid fa-id-card'],
-                        ['id' => 'edu-vouchers', 'label' => 'Voucher HSSV', 'icon' => 'fa-solid fa-ticket'],
+                        ['id' => 'edu-vouchers', 'label' => 'Voucher HSSV quanh năm', 'icon' => 'fa-solid fa-ticket'],
                         ['id' => 'block-laptop', 'label' => 'Laptop', 'icon' => 'fa-solid fa-laptop'],
                         ['id' => 'block-mobile-tablet', 'label' => 'Điện thoại & Tablet', 'icon' => 'fa-solid fa-tablet-screen-button'],
                         ['id' => 'block-audio', 'label' => 'Âm thanh', 'icon' => 'fa-solid fa-headphones'],
                         ['id' => 'block-accessories', 'label' => 'Phụ kiện', 'icon' => 'fa-solid fa-keyboard'],
-                        ['id' => 'edu-financing', 'label' => 'Trả góp & Thu cũ', 'icon' => 'fa-solid fa-arrows-rotate'],
+                        ['id' => 'edu-tradein', 'label' => 'Thu cũ lên đời', 'icon' => 'fa-solid fa-arrows-rotate'],
                         ['id' => 'edu-faq', 'label' => 'Thể lệ & FAQ', 'icon' => 'fa-solid fa-circle-question'],
-                    ];
+                    ]);
                 @endphp
                 @foreach($navItems as $item)
                     <a href="#{{ $item['id'] }}"
@@ -267,12 +379,149 @@
 
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-10">
 
+        @if($btsOpen && $btsCoupons->isNotEmpty())
+            <!-- ==================== KHO VOUCHER BACK TO SCHOOL (CHỈ TÂN SINH VIÊN NĂM NHẤT • 01/08 – 31/10) ==================== -->
+            <section id="bts-vouchers" class="scroll-mt-36 rounded-3xl bg-gradient-to-br from-indigo-50 via-blue-50/70 to-amber-50/60 border border-indigo-200/90 p-5 sm:p-6 shadow-xs space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-indigo-700">
+                            <i class="fa-solid fa-fire text-amber-500"></i>
+                            <span>Sự kiện Back to School (01/08 – 31/10) · Độc quyền Tân sinh viên năm nhất</span>
+                        </span>
+                        <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-[-0.02em] flex flex-wrap items-center gap-2.5 mt-0.5">
+                            <span>Kho Voucher Back To School</span>
+                            @if($isFreshman)
+                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-extrabold">
+                                    <i class="fa-solid fa-lock-open text-[10px]"></i>
+                                    <span>Đã mở khóa Tân sinh viên</span>
+                                </span>
+                            @elseif($isVerifiedStudent)
+                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200 text-[11px] font-extrabold">
+                                    <i class="fa-solid fa-user-lock text-[10px]"></i>
+                                    <span>Chỉ dành cho Tân sinh viên năm nhất</span>
+                                </span>
+                            @else
+                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-900 border border-indigo-200 text-[11px] font-extrabold">
+                                    <i class="fa-solid fa-lock text-[10px]"></i>
+                                    <span>Yêu cầu xác minh Tân sinh viên</span>
+                                </span>
+                            @endif
+                        </h2>
+                    </div>
+                    <p class="text-xs text-slate-600">
+                        @if($isFreshman)
+                            Bạn đã xác minh Tân sinh viên — sao chép mã và áp dụng ngay tại Giỏ hàng / Thanh toán!
+                        @elseif($isVerifiedStudent)
+                            Tài khoản HSSV thường vẫn sử dụng đầy đủ <a href="#edu-vouchers" class="font-bold text-blue-600 hover:underline">Kho Voucher HSSV quanh năm</a> bên dưới.
+                        @else
+                            Chọn đối tượng <strong>Tân sinh viên (Năm nhất)</strong> tại mục xác minh để mở khóa.
+                        @endif
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    @foreach($btsCoupons as $coupon)
+                        <div class="rounded-2xl bg-white border {{ $coupon['is_unlocked'] ? 'border-indigo-300 hover:border-indigo-500' : 'border-indigo-200/80' }} p-4 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between gap-3">
+                            <div class="space-y-1.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="px-2.5 py-0.5 rounded-full {{ $coupon['is_unlocked'] ? 'bg-indigo-100 text-indigo-800 border-indigo-200' : 'bg-amber-50 text-amber-800 border-amber-200' }} border text-[10px] font-extrabold uppercase inline-flex items-center gap-1">
+                                        <i class="fa-solid {{ $coupon['is_unlocked'] ? 'fa-star' : 'fa-lock' }} text-[9px]"></i>
+                                        <span>TÂN SINH VIÊN</span>
+                                    </span>
+                                    @if($coupon['remaining'] !== null)
+                                        <span class="text-[10px] font-semibold text-slate-500 tabular-nums">
+                                            Còn {{ $coupon['remaining'] }} lượt
+                                        </span>
+                                    @endif
+                                </div>
+
+                                <p class="text-lg font-black text-slate-900 tabular-nums">{{ $coupon['value_label'] }}</p>
+                                <p class="text-xs text-slate-600">{{ $coupon['min_order'] }}</p>
+                                <p class="text-[11px] text-slate-500">{{ $coupon['max_note'] }}</p>
+                            </div>
+
+                            <div class="pt-3 border-t border-dashed border-slate-200 flex items-center justify-between gap-2">
+                                @if($coupon['is_unlocked'] && $coupon['code'])
+                                    <code class="px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-xs font-extrabold text-indigo-900 tracking-wide">
+                                        {{ $coupon['code'] }}
+                                    </code>
+                                    <button type="button"
+                                            @click="copyCoupon(@js($coupon['code']))"
+                                            class="px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer shrink-0"
+                                            :class="copiedCode === @js($coupon['code']) ? 'bg-emerald-600 text-white' : 'bg-indigo-600 hover:bg-indigo-700 text-white'">
+                                        <span x-show="copiedCode !== @js($coupon['code'])">Sao chép</span>
+                                        <span x-show="copiedCode === @js($coupon['code'])" x-cloak>Đã chép ✓</span>
+                                    </button>
+                                @elseif($coupon['is_regular_student_blocked'])
+                                    <span class="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 w-full text-center">
+                                        Chỉ dành cho Tân sinh viên năm nhất
+                                    </span>
+                                @else
+                                    <span class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-xs font-mono font-bold text-slate-400 select-none inline-flex items-center gap-1.5">
+                                        <i class="fa-solid fa-lock text-[10px]"></i>
+                                        <span>{{ $coupon['masked_code'] }}</span>
+                                    </span>
+                                    @auth
+                                        <a href="#edu-verify"
+                                           class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition-colors shrink-0">
+                                            Xác minh
+                                        </a>
+                                    @else
+                                        <a href="{{ route('login') }}"
+                                           class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-indigo-600 text-white text-[11px] font-bold transition-colors shrink-0">
+                                            Đăng nhập
+                                        </a>
+                                    @endauth
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </section>
+        @elseif(! $btsOpen && $campaignStatus === \App\Models\MarketingCampaign::STATUS_UPCOMING && $btsCampaign?->starts_at)
+            <!-- ==================== THÔNG BÁO MÙA BACK TO SCHOOL SẮP MỞ (01/08 – 31/10) ==================== -->
+            <section id="bts-upcoming-notice" class="rounded-2xl bg-gradient-to-r from-indigo-50 via-blue-50 to-sky-50 border border-indigo-200/80 px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-2xs">
+                <div class="flex items-start gap-3">
+                    <span class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 text-base shadow-xs">
+                        <i class="fa-solid fa-calendar-star fa-calendar-day"></i>
+                    </span>
+                    <div class="space-y-0.5">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-extrabold uppercase">Sắp diễn ra</span>
+                            <h2 class="text-sm font-black text-slate-900">Mùa Back to School dành cho Tân sinh viên sẽ mở từ 01/08 đến 31/10</h2>
+                        </div>
+                        <p class="text-xs text-slate-600">
+                            Dự kiến mở bán lúc <strong class="font-mono text-indigo-700">{{ $btsCampaign->starts_at->timezone(config('app.timezone'))->format('H:i d/m/Y') }}</strong>. Trong lúc chờ, bạn vẫn được hưởng đầy đủ <strong>Ưu đãi HSSV quanh năm</strong> và có thể xác minh Tân sinh viên trước!
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3 shrink-0">
+                    @if($daysUntilBts !== null && $daysUntilBts <= 60)
+                        <div class="inline-flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-xl border border-indigo-200 font-mono text-xs font-black tabular-nums"
+                             data-edu-countdown-end="{{ $btsCampaign->starts_at->timezone(config('app.timezone'))->toIso8601String() }}">
+                            <span class="text-[10px] font-sans font-bold text-slate-500 mr-1">Còn:</span>
+                            <span class="edu-cd-days px-1.5 py-0.5 rounded bg-slate-900 text-white">00</span><span>d</span>
+                            <span class="edu-cd-hours px-1.5 py-0.5 rounded bg-slate-900 text-white">00</span><span>:</span>
+                            <span class="edu-cd-mins px-1.5 py-0.5 rounded bg-slate-900 text-white">00</span><span>:</span>
+                            <span class="edu-cd-secs px-1.5 py-0.5 rounded bg-indigo-600 text-white">00</span>
+                        </div>
+                    @endif
+                    <a href="#edu-verify"
+                       class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold transition-colors shadow-xs">
+                        <i class="fa-solid fa-id-card"></i>
+                        <span>Xác minh Tân sinh viên trước</span>
+                    </a>
+                </div>
+            </section>
+        @endif
+
         <!-- ==================== 3. NHÓM HÀNG ƯU ĐÃI (4 ILLUSTRATED QUICK-JUMP CARDS) ==================== -->
         <section id="edu-perks" class="scroll-mt-36 space-y-6">
             <div class="text-center space-y-1">
-                <span class="text-[11px] font-extrabold uppercase tracking-widest text-blue-600">Chọn nhanh theo danh mục</span>
+                <span class="text-[11px] font-extrabold uppercase tracking-widest text-blue-600">Ưu đãi Học sinh – Sinh viên D&amp;D Edu (Áp dụng quanh năm)</span>
                 <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-[-0.02em]">
-                    Nhóm Hàng Ưu Đãi Back To School
+                    Nhóm Hàng Ưu Đãi Học Sinh – Sinh Viên
                 </h2>
             </div>
 
@@ -303,7 +552,9 @@
             <div id="edu-verify"
                  class="scroll-mt-36 rounded-3xl overflow-hidden border border-slate-200/90 shadow-sm bg-white grid grid-cols-1 lg:grid-cols-12"
                  x-data="{
-                    verifyTab: @js(($errors->has('card_school_name') || $errors->has('student_code') || $errors->has('card_image')) ? 'id_card' : 'edu_email')
+                    verifyTab: @js(($errors->has('card_school_name') || $errors->has('student_code') || $errors->has('card_image')) ? 'id_card' : 'edu_email'),
+                    studentType: @js(old('student_type', $pendingEduOtp?->student_type ?? \App\Models\StudentVerification::TYPE_REGULAR)),
+                    admissionYear: @js(old('admission_year', $pendingEduOtp?->admission_year ?? now()->year))
                  }">
                 <!-- Left Wing: Giới thiệu & Quyền lợi -->
                 <div class="lg:col-span-5 bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-700 text-white p-6 flex flex-col justify-between gap-5">
@@ -388,19 +639,29 @@
                                         <i class="fa-solid fa-graduation-cap"></i>
                                     </span>
                                     <div>
-                                        <span class="inline-flex items-center gap-1 text-[11px] font-extrabold text-emerald-700 uppercase">
+                                        <span class="inline-flex items-center gap-1 text-[11px] font-extrabold {{ $activeVerification->isFreshman() ? 'text-indigo-700' : 'text-emerald-700' }} uppercase">
                                             <i class="fa-solid fa-circle-check"></i>
-                                            <span>Đã xác minh D&amp;D Student</span>
+                                            @if($activeVerification->isFreshman())
+                                                <span>Đã xác minh: Tân sinh viên năm nhất{{ $activeVerification->admission_year ? ' (Khóa '.$activeVerification->admission_year.')' : '' }}</span>
+                                            @else
+                                                <span>Đã xác minh: Học sinh – Sinh viên</span>
+                                            @endif
                                         </span>
                                         <h4 class="text-base font-black text-slate-900">{{ $activeVerification->school_name }}</h4>
                                     </div>
                                 </div>
-                                <span class="px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold shrink-0">
-                                    ĐÃ MỞ KHÓA
+                                <span class="px-2.5 py-1 rounded-full {{ $activeVerification->isFreshman() ? 'bg-indigo-600' : 'bg-emerald-600' }} text-white text-[10px] font-extrabold shrink-0">
+                                    {{ $activeVerification->isFreshman() ? 'TÂN SINH VIÊN' : 'ĐÃ MỞ KHÓA' }}
                                 </span>
                             </div>
 
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-700 pt-2 border-t border-emerald-200/70">
+                                <div>
+                                    <span class="text-slate-500">Đối tượng:</span>
+                                    <strong class="text-slate-900">
+                                        {{ $activeVerification->studentTypeLabel() }}{{ $activeVerification->admission_year ? ' · Khóa '.$activeVerification->admission_year : '' }}
+                                    </strong>
+                                </div>
                                 <div>
                                     <span class="text-slate-500">Hình thức:</span>
                                     <strong class="text-slate-900">{{ $activeVerification->methodLabel() }}</strong>
@@ -410,12 +671,12 @@
                                     <strong class="text-emerald-700">{{ $activeVerification->expires_at?->format('d/m/Y') ?? 'Không giới hạn' }}</strong>
                                 </div>
                                 @if($activeVerification->edu_email)
-                                    <div class="sm:col-span-2">
+                                    <div>
                                         <span class="text-slate-500">Email xác minh:</span>
                                         <strong class="font-mono text-slate-900">{{ $activeVerification->edu_email }}</strong>
                                     </div>
                                 @elseif($activeVerification->student_code)
-                                    <div class="sm:col-span-2">
+                                    <div>
                                         <span class="text-slate-500">Mã HSSV:</span>
                                         <strong class="font-mono text-slate-900">{{ $activeVerification->student_code }}</strong>
                                     </div>
@@ -471,10 +732,47 @@
                             </button>
                         </div>
 
+                        <!-- Chọn đối tượng HSSV (dùng chung cho cả 2 tab) -->
+                        <div class="rounded-2xl bg-slate-50 border border-slate-200/90 p-3.5 space-y-2.5">
+                            <p class="text-[11px] font-extrabold text-slate-700 uppercase tracking-wider">Chọn đối tượng của bạn</p>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <label class="flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-all"
+                                       :class="studentType === 'regular' ? 'bg-white border-blue-500 ring-2 ring-blue-500/15' : 'bg-white/60 border-slate-200 hover:border-slate-300'">
+                                    <input type="radio" x-model="studentType" value="regular" class="mt-0.5 text-blue-600">
+                                    <div class="text-xs">
+                                        <p class="font-bold text-slate-900">Học sinh – Sinh viên</p>
+                                        <p class="text-[10px] text-slate-500">Mở khóa Kho Voucher HSSV quanh năm 24/7</p>
+                                    </div>
+                                </label>
+                                <label class="flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-all"
+                                       :class="studentType === 'freshman' ? 'bg-indigo-50/70 border-indigo-500 ring-2 ring-indigo-500/15' : 'bg-white/60 border-slate-200 hover:border-slate-300'">
+                                    <input type="radio" x-model="studentType" value="freshman" class="mt-0.5 text-indigo-600">
+                                    <div class="text-xs">
+                                        <p class="font-bold text-indigo-950">Tân sinh viên (Năm nhất)</p>
+                                        <p class="text-[10px] text-indigo-700">Dùng cả Voucher HSSV quanh năm + Back to School (01/08–31/10)</p>
+                                    </div>
+                                </label>
+                            </div>
+
+                            <div x-show="studentType === 'freshman'" x-cloak class="pt-1 flex flex-col sm:flex-row sm:items-center gap-2.5">
+                                <div class="w-full sm:w-44 shrink-0">
+                                    <label class="block text-[11px] font-bold text-indigo-900 mb-1">Năm nhập học <span class="text-rose-500">*</span></label>
+                                    <input type="number" x-model="admissionYear" min="2015" max="{{ now()->year + 1 }}"
+                                           class="w-full h-9 px-3 rounded-xl border border-indigo-300 bg-white text-xs font-mono font-bold text-slate-900 focus:border-indigo-500 focus:outline-none">
+                                </div>
+                                <p class="text-[11px] text-indigo-800 leading-snug">
+                                    <i class="fa-solid fa-circle-info mr-1"></i>
+                                    Với Tân sinh viên, hãy tải <strong>Giấy báo trúng tuyển / Giấy báo nhập học / Thẻ sinh viên khóa mới</strong> (hoặc email trường mới cấp).
+                                </p>
+                            </div>
+                        </div>
+
                         <!-- TAB 1: EDU EMAIL OTP -->
                         <div x-show="verifyTab === 'edu_email'" class="space-y-4">
                             <form action="{{ route('student-deals.verify.edu-email.send') }}" method="POST" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
                                 @csrf
+                                <input type="hidden" name="student_type" :value="studentType">
+                                <input type="hidden" name="admission_year" :value="studentType === 'freshman' ? admissionYear : ''">
                                 <div class="sm:col-span-5">
                                     <label class="block text-[11px] font-bold text-slate-700 mb-1">Tên trường học <span class="text-rose-500">*</span></label>
                                     <input type="text" name="school_name" required maxlength="180"
@@ -521,6 +819,8 @@
                         <div x-show="verifyTab === 'id_card'" x-cloak>
                             <form action="{{ route('student-deals.verify.id-card') }}" method="POST" enctype="multipart/form-data" class="space-y-3">
                                 @csrf
+                                <input type="hidden" name="student_type" :value="studentType">
+                                <input type="hidden" name="admission_year" :value="studentType === 'freshman' ? admissionYear : ''">
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                     <div>
                                         <label class="block text-[11px] font-bold text-slate-700 mb-1">Tên trường học <span class="text-rose-500">*</span></label>
@@ -539,7 +839,10 @@
                                 </div>
 
                                 <div>
-                                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Ảnh chụp Thẻ HSSV hoặc Giấy báo trúng tuyển <span class="text-rose-500">*</span></label>
+                                    <label class="block text-[11px] font-bold text-slate-700 mb-1">
+                                        <span x-text="studentType === 'freshman' ? 'Ảnh chụp Giấy báo trúng tuyển / Giấy báo nhập học / Thẻ SV khóa mới' : 'Ảnh chụp Thẻ HSSV hoặc Giấy báo trúng tuyển'"></span>
+                                        <span class="text-rose-500">*</span>
+                                    </label>
                                     <input type="file" name="card_image" required accept="image/jpeg,image/png,image/webp"
                                            class="w-full px-3 py-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 text-xs text-slate-700 file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:bg-blue-600 file:text-white file:text-xs file:font-bold">
                                     <p class="text-[10px] text-slate-500 mt-1">Hỗ trợ JPG, PNG, WEBP tối đa 4MB. Thông tin ảnh chỉ dùng để nhân viên D&amp;D xác minh.</p>
@@ -563,9 +866,9 @@
             <section id="edu-vouchers" class="scroll-mt-36 space-y-4">
                 <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
                     <div>
-                        <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">Đặc quyền dành riêng cho D&amp;D Student</span>
+                        <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">Áp dụng quanh năm 24/7 · Mọi Học sinh – Sinh viên &amp; Tân sinh viên</span>
                         <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-[-0.02em] flex flex-wrap items-center gap-2.5">
-                            <span>Kho Voucher Học Sinh - Sinh Viên</span>
+                            <span>Kho Voucher HSSV Quanh Năm</span>
                             @if($isVerifiedStudent)
                                 <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-extrabold">
                                     <i class="fa-solid fa-lock-open text-[10px]"></i>
@@ -735,9 +1038,6 @@
                                                             Giảm {{ $product['discount_percent'] }}%
                                                         </span>
                                                     @endif
-                                                    <span class="absolute top-1.5 right-1.5 z-10 px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/80 text-[9px] font-extrabold">
-                                                        Trả góp 0%
-                                                    </span>
                                                     <img src="{{ $product['image_url'] }}"
                                                          alt="{{ $product['name'] }}"
                                                          loading="lazy"
@@ -825,61 +1125,9 @@
             </section>
         @endforeach
 
-        <!-- ==================== 7. TRẢ GÓP SINH VIÊN & THU CŨ LÊN ĐỜI ==================== -->
-        <section id="edu-financing" class="scroll-mt-36 space-y-5">
-            <!-- Banner 1: Trả góp sinh viên (D&D Edu Financing) -->
-            <div class="rounded-3xl bg-gradient-to-r from-sky-100 via-blue-50 to-emerald-100/80 border border-blue-200/80 p-6 sm:p-8 shadow-xs relative overflow-hidden">
-                <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-                    <div class="lg:col-span-6 space-y-2.5">
-                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-600 text-white text-[10px] font-extrabold uppercase tracking-wider">
-                            <i class="fa-solid fa-credit-card"></i>
-                            <span>D&amp;D EDU FINANCING</span>
-                        </span>
-                        <h2 class="text-2xl sm:text-3xl font-black text-slate-950 tracking-tight">
-                            Trả Góp Sinh Viên — Duyệt Dễ · Mua Nhanh
-                        </h2>
-                        <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
-                            Sở hữu ngay Laptop, Tablet học tập mà không lo áp lực tài chính. Hỗ trợ trả góp 0% lãi suất với thủ tục tinh gọn dành riêng cho sinh viên.
-                        </p>
-                        <div class="pt-1 flex flex-wrap gap-2.5">
-                            <a href="/shop?category=laptop"
-                               class="px-5 py-2.5 rounded-full bg-slate-900 hover:bg-blue-600 text-white text-xs font-extrabold transition-colors">
-                                Chọn máy trả góp 0% →
-                            </a>
-                            <button type="button"
-                                    onclick="if (window.DndAI) { window.DndAI.openChat(); }"
-                                    class="px-4 py-2.5 rounded-full bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-xs font-bold transition-colors cursor-pointer">
-                                Hỏi AI tính kỳ góp
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="lg:col-span-6 grid grid-cols-2 gap-3">
-                        <div class="rounded-2xl bg-white/90 border border-blue-200/70 p-4 shadow-2xs">
-                            <p class="text-xs font-bold text-blue-600 uppercase">Hạn mức lên đến</p>
-                            <p class="text-xl font-black text-slate-950 mt-0.5 tabular-nums">20 Triệu</p>
-                            <p class="text-[11px] text-slate-500 mt-1">Đáp ứng trọn vẹn mọi dòng laptop học tập</p>
-                        </div>
-                        <div class="rounded-2xl bg-white/90 border border-emerald-200/70 p-4 shadow-2xs">
-                            <p class="text-xs font-bold text-emerald-600 uppercase">Thời gian xét duyệt</p>
-                            <p class="text-xl font-black text-slate-950 mt-0.5">Nhanh 15 Phút</p>
-                            <p class="text-[11px] text-slate-500 mt-1">Chỉ cần CCCD + Thẻ sinh viên</p>
-                        </div>
-                        <div class="rounded-2xl bg-white/90 border border-indigo-200/70 p-4 shadow-2xs">
-                            <p class="text-xs font-bold text-indigo-600 uppercase">Lãi suất ưu đãi</p>
-                            <p class="text-xl font-black text-slate-950 mt-0.5">Trả góp 0%</p>
-                            <p class="text-[11px] text-slate-500 mt-1">Không phát sinh phụ phí ẩn</p>
-                        </div>
-                        <div class="rounded-2xl bg-white/90 border border-amber-200/70 p-4 shadow-2xs">
-                            <p class="text-xs font-bold text-amber-600 uppercase">Trả trước linh hoạt</p>
-                            <p class="text-xl font-black text-slate-950 mt-0.5">Từ 0 Đồng</p>
-                            <p class="text-[11px] text-slate-500 mt-1">Chia nhỏ kỳ hạn 6 - 12 tháng</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Banner 2: Thu Cũ Lên Đời (Inspired by CellphoneS "Thu Bất Chấp - 3 Bước") -->
+        <!-- ==================== 7. THU CŨ LÊN ĐỜI CHO HSSV ==================== -->
+        <section id="edu-tradein" class="scroll-mt-36 space-y-5">
+            <!-- Banner: Thu Cũ Lên Đời (Inspired by CellphoneS "Thu Bất Chấp - 3 Bước") -->
             <div class="rounded-3xl bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900 text-white p-6 sm:p-8 border border-slate-800 shadow-lg space-y-6">
                 <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
                     <div class="space-y-2 max-w-2xl">
@@ -938,24 +1186,24 @@
                     <div>
                         <span class="text-[11px] font-extrabold uppercase tracking-wider text-blue-600">Thông tin chương trình</span>
                         <h2 class="text-lg sm:text-xl font-black text-slate-900 mt-0.5">
-                            Back To School 2026 Tại D&amp;D Store — Điều Kiện &amp; Cách Nhận Ưu Đãi
+                            Thể Lệ Ưu Đãi HSSV Quanh Năm &amp; Sự Kiện Back To School
                         </h2>
                     </div>
                 </div>
 
                 <div class="space-y-3 text-xs sm:text-sm text-slate-600 leading-relaxed">
                     <p>
-                        <strong>Back To School 2026</strong> là chương trình đồng hành cùng mùa tựu trường do <strong>D&amp;D Store</strong> triển khai dành riêng cho học sinh THPT, sinh viên Đại học/Cao đẳng, tân sinh viên và đội ngũ giảng viên trên toàn quốc.
+                        Tại <strong>D&amp;D Store</strong>, quyền lợi giáo dục được tách thành <strong>2 tầng rõ ràng</strong>: (1) <strong>Ưu đãi HSSV D&amp;D Edu</strong> mở xuyên suốt <strong>quanh năm 24/7</strong> cho mọi Học sinh THPT, Sinh viên ĐH/CĐ đã xác minh; và (2) <strong>Sự kiện Back to School</strong> tự động diễn ra từ <strong>01/08 đến 31/10 hàng năm</strong> dành riêng cho <strong>Tân sinh viên (Năm nhất)</strong>.
                     </p>
 
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                         <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5">
-                            <p class="text-xs font-extrabold text-slate-900 mb-1">1. Đối tượng áp dụng</p>
-                            <p class="text-[11px] text-slate-600">Học sinh, sinh viên, tân sinh viên và giảng viên đang công tác/học tập tại trường.</p>
+                            <p class="text-xs font-extrabold text-slate-900 mb-1">1. Ưu đãi HSSV quanh năm</p>
+                            <p class="text-[11px] text-slate-600">Áp dụng 24/7 cho mọi Học sinh – Sinh viên và Tân sinh viên đã xác minh D&amp;D Student.</p>
                         </div>
-                        <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5">
-                            <p class="text-xs font-extrabold text-slate-900 mb-1">2. Giấy tờ cần có</p>
-                            <p class="text-[11px] text-slate-600">Thẻ HSSV còn hạn, giấy báo trúng tuyển, biên lai học phí hoặc email .edu.vn kèm CCCD.</p>
+                        <div class="rounded-xl bg-indigo-50/70 border border-indigo-200/80 p-3.5">
+                            <p class="text-xs font-extrabold text-indigo-950 mb-1">2. Back to School (01/08 – 31/10)</p>
+                            <p class="text-[11px] text-indigo-800">Độc quyền Tân sinh viên năm nhất (có giấy báo trúng tuyển / thẻ SV khóa mới).</p>
                         </div>
                         <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5">
                             <p class="text-xs font-extrabold text-slate-900 mb-1">3. Đặc quyền bảo hành</p>
@@ -1056,4 +1304,43 @@
 
     </div>
 </div>
+
+@push('scripts')
+<script>
+(function initEduCampaignCountdown() {
+    const boxes = document.querySelectorAll('[data-edu-countdown-end]');
+    if (boxes.length === 0) return;
+
+    function pad(n) {
+        return String(Math.max(0, n)).padStart(2, '0');
+    }
+
+    function tick() {
+        const now = Date.now();
+        boxes.forEach((box) => {
+            const target = Date.parse(box.getAttribute('data-edu-countdown-end') || '');
+            if (Number.isNaN(target)) return;
+            const diff = Math.max(0, Math.floor((target - now) / 1000));
+            const days = Math.floor(diff / 86400);
+            const hours = Math.floor((diff % 86400) / 3600);
+            const mins = Math.floor((diff % 3600) / 60);
+            const secs = diff % 60;
+
+            const dEl = box.querySelector('.edu-cd-days');
+            const hEl = box.querySelector('.edu-cd-hours');
+            const mEl = box.querySelector('.edu-cd-mins');
+            const sEl = box.querySelector('.edu-cd-secs');
+
+            if (dEl) dEl.textContent = pad(days);
+            if (hEl) hEl.textContent = pad(hours);
+            if (mEl) mEl.textContent = pad(mins);
+            if (sEl) sEl.textContent = pad(secs);
+        });
+    }
+
+    tick();
+    setInterval(tick, 1000);
+})();
+</script>
+@endpush
 @endsection

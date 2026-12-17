@@ -219,6 +219,7 @@
                                             $targetUrl = (string) ($data['url'] ?? (isset($data['reminder_type']) ? route('service-requests.create') : route('notifications.index')));
                                             $iconBg = match (true) {
                                                 $notifType === 'order' => 'bg-emerald-100 text-emerald-700',
+                                                $notifType === 'order_return' => 'bg-amber-100 text-amber-700',
                                                 $notifType === 'trade_in' => 'bg-blue-100 text-blue-600',
                                                 $notifType === 'student_verification' => 'bg-indigo-100 text-indigo-600',
                                                 isset($data['reminder_type']) => 'bg-amber-100 text-amber-600',
@@ -226,6 +227,7 @@
                                             };
                                             $iconClass = match (true) {
                                                 $notifType === 'order' => 'fa-solid fa-box-open',
+                                                $notifType === 'order_return' => 'fa-solid fa-rotate-left',
                                                 $notifType === 'trade_in' => 'fa-solid fa-arrows-rotate',
                                                 $notifType === 'student_verification' => 'fa-solid fa-graduation-cap',
                                                 isset($data['reminder_type']) => 'fa-solid fa-screwdriver-wrench',
@@ -357,6 +359,14 @@
                                 <a href="{{ route('customer.trade-in.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
                                     <i class="fa-solid fa-arrows-rotate text-blue-600 w-4"></i>
                                     <span>Phiếu Thu cũ đổi mới</span>
+                                </a>
+                                <a href="{{ route('devices.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
+                                    <i class="fa-solid fa-laptop text-cyan-600 w-4"></i>
+                                    <span>Thiết bị của tôi</span>
+                                </a>
+                                <a href="{{ route('warranty-claims.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
+                                    <i class="fa-solid fa-file-shield text-emerald-600 w-4"></i>
+                                    <span>Phiếu bảo hành</span>
                                 </a>
                                 <a href="{{ route('warranty.form') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
                                     <i class="fa-solid fa-shield-halved text-amber-500 w-4"></i>

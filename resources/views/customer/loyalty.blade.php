@@ -26,7 +26,7 @@
         <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
             <p class="text-xs uppercase tracking-wider text-slate-500">Điểm đang chờ</p>
             <p class="text-3xl font-black text-amber-600 mt-2">{{ number_format($membership->pending_points, 0, ',', '.') }}</p>
-            <p class="text-xs text-slate-500 mt-2">Điểm được cộng ngay khi đơn hàng hoàn tất</p>
+            <p class="text-xs text-slate-500 mt-2">Điểm được cộng ngay khi đơn hàng được duyệt</p>
         </div>
     </section>
 

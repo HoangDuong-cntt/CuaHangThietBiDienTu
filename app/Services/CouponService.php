@@ -30,7 +30,7 @@ class CouponService
         }
 
         // TẦNG 1: Kiểm tra tồn tại & trạng thái hoạt động
-        $coupon = Coupon::where('code', $normalizedCode)->first();
+        $coupon = Coupon::with('campaign')->where('code', $normalizedCode)->first();
 
         if (! $coupon) {
             return new CouponCalculationResult(
@@ -54,7 +54,26 @@ class CouponService
             );
         }
 
-        // TẦNG 1.5: Kiểm tra điều kiện đối tượng Học sinh - Sinh viên (D&D Student)
+        // TẦNG 1.25: Kiểm tra chiến dịch gắn kèm (VD: Back to School chỉ chạy 01/08 – 31/10)
+        if ($coupon->campaign_id !== null) {
+            $campaign = $coupon->campaign;
+
+            if (! $campaign || ! $campaign->shouldBeActiveAt(now())) {
+                $campaignName = $campaign?->name ?? 'khuyến mãi đặc biệt';
+
+                return new CouponCalculationResult(
+                    isValid: false,
+                    message: "Mã ưu đãi này chỉ có hiệu lực trong thời gian diễn ra chương trình {$campaignName}.",
+                    couponId: $coupon->id,
+                    code: $coupon->code,
+                    errorCode: 'CAMPAIGN_INACTIVE',
+                    subtotal: $subtotal,
+                    finalTotal: $subtotal,
+                );
+            }
+        }
+
+        // TẦNG 1.5: Kiểm tra điều kiện đối tượng Học sinh - Sinh viên (D&D Student) & Phân tầng Tân sinh viên
         if ($coupon->is_student_only) {
             if (! $userId) {
                 return new CouponCalculationResult(
@@ -77,6 +96,18 @@ class CouponService
                     couponId: $coupon->id,
                     code: $coupon->code,
                     errorCode: 'STUDENT_VERIFICATION_REQUIRED',
+                    subtotal: $subtotal,
+                    finalTotal: $subtotal,
+                );
+            }
+
+            if ($coupon->isFreshmanOnly() && ! $user->isFreshmanStudent()) {
+                return new CouponCalculationResult(
+                    isValid: false,
+                    message: 'Mã ưu đãi này chỉ áp dụng cho Tân sinh viên (Năm nhất) đã xác minh.',
+                    couponId: $coupon->id,
+                    code: $coupon->code,
+                    errorCode: 'FRESHMAN_VERIFICATION_REQUIRED',
                     subtotal: $subtotal,
                     finalTotal: $subtotal,
                 );
@@ -201,12 +232,24 @@ class CouponService
     public function consumeCoupon(int $couponId, int $userId, ?int $orderId = null): void
     {
         DB::transaction(function () use ($couponId, $userId, $orderId): void {
-            $coupon = Coupon::query()->lockForUpdate()->findOrFail($couponId);
+            $coupon = Coupon::query()->with('campaign')->lockForUpdate()->findOrFail($couponId);
 
             if (! $coupon->is_active || ! $coupon->isValidTime()) {
                 throw ValidationException::withMessages([
                     'coupon_code' => 'Mã giảm giá không còn hiệu lực.',
                 ]);
+            }
+
+            if ($coupon->campaign_id !== null) {
+                $campaign = $coupon->campaign;
+
+                if (! $campaign || ! $campaign->shouldBeActiveAt(now())) {
+                    $campaignName = $campaign?->name ?? 'khuyến mãi đặc biệt';
+
+                    throw ValidationException::withMessages([
+                        'coupon_code' => "Mã ưu đãi này chỉ có hiệu lực trong thời gian diễn ra chương trình {$campaignName}.",
+                    ]);
+                }
             }
 
             if ($coupon->is_student_only) {
@@ -215,6 +258,12 @@ class CouponService
                 if (! $user || ! $user->isVerifiedStudent()) {
                     throw ValidationException::withMessages([
                         'coupon_code' => "Mã [{$coupon->code}] chỉ dành riêng cho tài khoản đã xác minh Học sinh - Sinh viên.",
+                    ]);
+                }
+
+                if ($coupon->isFreshmanOnly() && ! $user->isFreshmanStudent()) {
+                    throw ValidationException::withMessages([
+                        'coupon_code' => 'Mã ưu đãi này chỉ áp dụng cho Tân sinh viên (Năm nhất) đã xác minh.',
                     ]);
                 }
             }

@@ -17,6 +17,7 @@ class LoginRequest extends FormRequest
             'email' => ['required', 'string', 'email'],
             'password' => ['required', 'string'],
             'remember' => ['nullable', 'boolean'],
+            'cf-turnstile-response' => ['required', 'string'],
         ];
     }
 
@@ -26,6 +27,8 @@ class LoginRequest extends FormRequest
             'email.required' => 'Vui lòng nhập địa chỉ email.',
             'email.email' => 'Địa chỉ email không đúng định dạng.',
             'password.required' => 'Vui lòng nhập mật khẩu.',
+            'cf-turnstile-response.required' => 'Vui lòng hoàn tất xác minh "Tôi không phải là người máy" trước khi đăng nhập.',
+            'cf-turnstile-response.string' => 'Dữ liệu xác minh chống bot không hợp lệ. Vui lòng thử lại.',
         ];
     }
 }

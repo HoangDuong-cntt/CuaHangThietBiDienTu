@@ -4,12 +4,16 @@ namespace Tests\Feature;
 
 use App\Models\Coupon;
 use App\Models\CouponUsage;
+use App\Models\MarketingCampaign;
 use App\Models\Role;
+use App\Models\StudentVerification;
 use App\Models\User;
+use App\Services\CouponService;
 use Database\Seeders\CouponSeeder;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class CouponEngineTest extends TestCase
@@ -327,5 +331,93 @@ class CouponEngineTest extends TestCase
         // Warehouse staff không có quyền manage_coupons -> Bị chặn 403 Forbidden
         $warehouseResponse = $this->actingAs($this->warehouseStaffUser)->get(route('admin.coupons.index'));
         $warehouseResponse->assertStatus(403);
+    }
+
+    public function test_coupon_service_enforces_freshman_tier_and_campaign_window_in_both_validate_and_consume(): void
+    {
+        $campaign = MarketingCampaign::create([
+            'name' => 'Back To School — Độc Quyền Tân Sinh Viên',
+            'slug' => 'back-to-school-engine-test',
+            'campaign_type' => MarketingCampaign::TYPE_BACK_TO_SCHOOL,
+            'theme_color' => 'blue',
+            'starts_at' => now()->subDay(),
+            'expires_at' => now()->addDays(10),
+            'schedule_mode' => MarketingCampaign::MODE_AUTO,
+            'is_active' => true,
+        ]);
+
+        // Admin tạo mã dành riêng Tân sinh viên gắn chiến dịch Back to School
+        $this->actingAs($this->adminUser)
+            ->post(route('admin.coupons.store'), [
+                'code' => 'BTSFRESH500',
+                'discount_type' => 'fixed_amount',
+                'discount_value' => 500000,
+                'min_order_amount' => 5000000,
+                'usage_limit' => 50,
+                'usage_limit_per_user' => 1,
+                'is_active' => 1,
+                'is_student_only' => 1,
+                'student_tier' => Coupon::TIER_FRESHMAN_ONLY,
+                'campaign_id' => $campaign->id,
+            ])
+            ->assertRedirect(route('admin.coupons.index'));
+
+        $coupon = Coupon::where('code', 'BTSFRESH500')->firstOrFail();
+        $this->assertSame(Coupon::TIER_FRESHMAN_ONLY, $coupon->student_tier);
+        $this->assertSame($campaign->id, $coupon->campaign_id);
+
+        // Khách là HSSV thường -> bị chặn ở cả validateAndCalculate lẫn consumeCoupon
+        StudentVerification::create([
+            'user_id' => $this->customerUser->id,
+            'verification_method' => StudentVerification::METHOD_EDU_EMAIL,
+            'student_type' => StudentVerification::TYPE_REGULAR,
+            'status' => StudentVerification::STATUS_APPROVED,
+            'school_name' => 'ĐH Quốc Gia',
+            'edu_email' => 'regular@vnu.edu.vn',
+            'verified_at' => now(),
+            'expires_at' => now()->addYear(),
+        ]);
+
+        $couponService = app(CouponService::class);
+
+        $regularResult = $couponService->validateAndCalculate('BTSFRESH500', 10000000, $this->customerUser->id);
+        $this->assertFalse($regularResult->isValid);
+        $this->assertSame('FRESHMAN_VERIFICATION_REQUIRED', $regularResult->errorCode);
+
+        $consumeBlockedForRegular = false;
+        try {
+            $couponService->consumeCoupon($coupon->id, $this->customerUser->id);
+        } catch (ValidationException $e) {
+            $consumeBlockedForRegular = true;
+        }
+        $this->assertTrue($consumeBlockedForRegular);
+
+        // Nâng cấp lên Tân sinh viên năm nhất -> dùng thành công khi campaign đang chạy
+        $this->customerUser->studentVerifications()->update([
+            'student_type' => StudentVerification::TYPE_FRESHMAN,
+            'admission_year' => 2026,
+        ]);
+
+        $freshmanResult = $couponService->validateAndCalculate('BTSFRESH500', 10000000, $this->customerUser->id);
+        $this->assertTrue($freshmanResult->isValid);
+        $this->assertSame(500000.0, $freshmanResult->discountAmount);
+
+        // Khi campaign tắt -> bị chặn CAMPAIGN_INACTIVE ở cả validateAndCalculate lẫn consumeCoupon
+        $campaign->update([
+            'schedule_mode' => MarketingCampaign::MODE_FORCE_OFF,
+            'is_active' => false,
+        ]);
+
+        $closedResult = $couponService->validateAndCalculate('BTSFRESH500', 10000000, $this->customerUser->id);
+        $this->assertFalse($closedResult->isValid);
+        $this->assertSame('CAMPAIGN_INACTIVE', $closedResult->errorCode);
+
+        $consumeBlockedForClosed = false;
+        try {
+            $couponService->consumeCoupon($coupon->id, $this->customerUser->id);
+        } catch (ValidationException $e) {
+            $consumeBlockedForClosed = true;
+        }
+        $this->assertTrue($consumeBlockedForClosed);
     }
 }

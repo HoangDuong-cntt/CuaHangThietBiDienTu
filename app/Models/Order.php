@@ -92,6 +92,11 @@ class Order extends Model
         return $this->hasMany(PaymentTransaction::class);
     }
 
+    public function returnRequests(): HasMany
+    {
+        return $this->hasMany(OrderReturnRequest::class);
+    }
+
     public function isStorePickup(): bool
     {
         return OrderStatusFlow::isStorePickup($this);
@@ -133,9 +138,7 @@ class Order extends Model
             'bank_transfer' => 'Chuyển khoản QR',
             'paypal' => 'PayPal',
             'momo' => 'MoMo',
-            'installment_0' => 'Trả góp 0% lãi suất',
-            'installment' => 'Phương thức thanh toán cũ (đã ngừng hỗ trợ)',
-            'zalopay' => 'Phương thức thanh toán cũ (đã ngừng hỗ trợ)',
+            'installment_0', 'installment', 'zalopay' => 'Phương thức thanh toán cũ (đã ngừng hỗ trợ)',
             default => strtoupper($this->payment_method),
         };
     }
@@ -146,6 +149,7 @@ class Order extends Model
             'paid' => 'Đã thanh toán',
             'failed' => 'Thanh toán thất bại',
             'refund_pending' => 'Chờ hoàn tiền',
+            'partially_refunded' => 'Đã hoàn một phần',
             'refunded' => 'Đã hoàn tiền',
             'installment_approved' => 'Đã duyệt trả góp (đơn lịch sử)',
             default => 'Chưa thanh toán',
