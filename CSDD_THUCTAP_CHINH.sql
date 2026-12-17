@@ -7,6 +7,8 @@ SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS `order_return_request_histories`;
 DROP TABLE IF EXISTS `order_return_request_items`;
 DROP TABLE IF EXISTS `order_return_requests`;
+DROP TABLE IF EXISTS `stock_movements`;
+DROP TABLE IF EXISTS `personal_access_tokens`;
 DROP TABLE IF EXISTS `stock_alert_subscriptions`;
 DROP TABLE IF EXISTS `branch_transfers`;
 DROP TABLE IF EXISTS `used_device_qc_reports`;
@@ -3850,15 +3852,19 @@ INSERT INTO `product_images` (`product_id`, `variant_id`, `image_url`, `angle_ty
 (250, 500, '/uploads/products/tai-nghe-gaming-logitech-astro-a50-x-wireless-v2-main.jpg', 'main', 1);
 
 -- 8. KHUYẾN MÃI, BIỂU PHÍ VẬN CHUYỂN & BANNER QUẢNG CÁO
-INSERT INTO `coupons` (`id`, `code`, `discount_type`, `discount_value`, `min_order_amount`, `max_discount_amount`, `usage_limit`, `usage_limit_per_user`, `used_count`, `starts_at`, `expires_at`, `is_active`) VALUES
-(1, 'TECHWELCOME500', 'fixed_amount', 500000, 15000000, NULL, 200, 1, 45, '2026-01-01 00:00:00', '2026-12-31 23:59:59', 1),
-(2, 'BACKTOSCHOOL10', 'percentage', 10, 20000000, 2000000, 100, 1, 28, '2026-08-01 00:00:00', '2026-12-31 23:59:59', 1),
-(3, 'VIPTECH2TR', 'fixed_amount', 2000000, 40000000, NULL, 50, 1, 12, '2026-01-01 00:00:00', '2026-12-31 23:59:59', 1),
-(4, 'PHUKIEN100K', 'fixed_amount', 100000, 1500000, NULL, 500, 2, 110, '2026-01-01 00:00:00', '2026-12-31 23:59:59', 1),
-(5, 'SMARTLAPTOP1TR', 'fixed_amount', 1000000, 25000000, NULL, 150, 1, 35, '2026-01-01 00:00:00', '2026-12-31 23:59:59', 1),
-(6, 'FREESHIPMAX', 'fixed_amount', 35000, 2000000, NULL, 1000, 3, 240, '2026-01-01 00:00:00', '2026-12-31 23:59:59', 1),
-(7, 'GAMINGZONE5', 'percentage', 5, 30000000, 1500000, 80, 1, 19, '2026-01-01 00:00:00', '2026-12-31 23:59:59', 1),
-(8, 'NEWUSER50K', 'fixed_amount', 50000, 500000, NULL, 2000, 1, 520, '2026-01-01 00:00:00', '2026-12-31 23:59:59', 1);
+INSERT INTO `coupons` (`id`, `code`, `discount_type`, `discount_value`, `min_order_amount`, `max_discount_amount`, `usage_limit`, `usage_limit_per_user`, `used_count`, `starts_at`, `expires_at`, `is_active`, `is_student_only`, `student_tier`, `campaign_id`) VALUES
+(1, 'TECHWELCOME500', 'fixed_amount', 500000, 15000000, NULL, 200, 1, 45, '2026-01-01 00:00:00', '2027-12-31 23:59:59', 1, 0, 'all_students', NULL),
+(2, 'BACKTOSCHOOL10', 'percentage', 10, 10000000, 1500000, 200, 1, 28, '2026-08-01 00:00:00', '2028-12-31 23:59:59', 1, 1, 'freshman_only', 2),
+(3, 'VIPTECH2TR', 'fixed_amount', 2000000, 40000000, NULL, 50, 1, 12, '2026-01-01 00:00:00', '2027-12-31 23:59:59', 1, 0, 'all_students', NULL),
+(4, 'PHUKIEN100K', 'fixed_amount', 100000, 1500000, NULL, 500, 2, 110, '2026-01-01 00:00:00', '2027-12-31 23:59:59', 1, 0, 'all_students', NULL),
+(5, 'SMARTLAPTOP1TR', 'fixed_amount', 1000000, 25000000, NULL, 150, 1, 35, '2026-01-01 00:00:00', '2027-12-31 23:59:59', 1, 0, 'all_students', NULL),
+(6, 'FREESHIPMAX', 'fixed_amount', 35000, 2000000, NULL, 1000, 3, 240, '2026-01-01 00:00:00', '2027-12-31 23:59:59', 1, 0, 'all_students', NULL),
+(7, 'GAMINGZONE5', 'percentage', 5, 30000000, 1500000, 80, 1, 19, '2026-01-01 00:00:00', '2027-12-31 23:59:59', 1, 0, 'all_students', NULL),
+(8, 'NEWUSER50K', 'fixed_amount', 50000, 500000, NULL, 2000, 1, 520, '2026-01-01 00:00:00', '2027-12-31 23:59:59', 1, 0, 'all_students', NULL),
+(9, 'HSSVLAPTOP500', 'fixed_amount', 500000, 12000000, NULL, 300, 1, 0, '2026-01-01 00:00:00', '2027-12-31 23:59:59', 1, 1, 'all_students', NULL),
+(10, 'HSSVLAPTOP1TR', 'fixed_amount', 1000000, 22000000, NULL, 200, 1, 0, '2026-01-01 00:00:00', '2027-12-31 23:59:59', 1, 1, 'all_students', NULL),
+(11, 'HSSVPHUKIEN100', 'fixed_amount', 100000, 1000000, NULL, 500, 2, 0, '2026-01-01 00:00:00', '2027-12-31 23:59:59', 1, 1, 'all_students', NULL),
+(12, 'TANSINHVIEN1TR', 'fixed_amount', 1000000, 15000000, NULL, 200, 1, 0, '2026-08-01 00:00:00', '2028-12-31 23:59:59', 1, 1, 'freshman_only', 2);
 
 INSERT INTO `shipping_rules` (`id`, `name`, `base_fee`, `free_shipping_threshold`, `is_active`) VALUES
 (1, 'Giao hàng tiêu chuẩn toàn quốc (Miễn phí cho đơn từ 5.000.000đ)', 35000, 5000000, 1),
@@ -3910,9 +3916,9 @@ INSERT INTO `marketing_shortcuts` (`id`, `title`, `icon_class`, `badge_text`, `b
 (5, 'Tư Vấn AI 2026', 'fa-solid fa-wand-magic-sparkles', 'AI', 'violet', '#ai-chat', 5, 1),
 (6, 'Tra Cứu Bảo Hành', 'fa-solid fa-shield-halved', '30 NGÀY', 'blue', '/warranty', 6, 1);
 
-INSERT INTO `marketing_campaigns` (`id`, `name`, `slug`, `campaign_type`, `badge_text`, `subtitle`, `theme_color`, `link_url`, `starts_at`, `expires_at`, `is_active`, `schedule_mode`, `sort_order`) VALUES
-(1, 'HOT SALE CUỐI TUẦN', 'hot-sale-cuoi-tuan', 'hot_sale', 'GIỜ VÀNG GIÁ SỐC', 'Giảm giá trực tiếp trên các thiết bị công nghệ bán chạy nhất tại D&D.', 'rose', '/shop?sort=bestseller', '2026-01-01 00:00:00', '2027-12-31 23:59:59', 1, 'auto', 1),
-(2, 'Back To School 2026', 'back-to-school', 'back_to_school', 'CHÀO NĂM HỌC MỚI 2026', 'Đặc quyền ưu đãi Học sinh - Sinh viên giảm thêm đến 1 Triệu & mở khóa kho Voucher D&D Student.', 'blue', '/uu-dai-hssv', '2026-01-01 00:00:00', '2027-12-31 23:59:59', 1, 'auto', 2);
+INSERT INTO `marketing_campaigns` (`id`, `name`, `slug`, `campaign_type`, `badge_text`, `subtitle`, `theme_color`, `link_url`, `starts_at`, `expires_at`, `is_active`, `schedule_mode`, `is_annual_recurring`, `sort_order`) VALUES
+(1, 'HOT SALE CUỐI TUẦN', 'hot-sale-cuoi-tuan', 'hot_sale', 'GIỜ VÀNG GIÁ SỐC', 'Giảm giá trực tiếp trên các thiết bị công nghệ bán chạy nhất tại D&D.', 'rose', '/shop?sort=bestseller', '2026-01-01 00:00:00', '2027-12-31 23:59:59', 1, 'auto', 0, 1),
+(2, 'Back To School — Độc Quyền Tân Sinh Viên', 'back-to-school', 'back_to_school', 'CHÀO TÂN SINH VIÊN • 01/08 – 31/10', 'Sự kiện mùa tựu trường hằng năm dành riêng cho Tân sinh viên năm nhất — mở khóa kho voucher độc quyền giảm thêm đến 1.5 Triệu.', 'blue', '/uu-dai-hssv', '2027-08-01 00:00:00', '2027-10-31 23:59:59', 0, 'auto', 1, 2);
 
 INSERT INTO `marketing_campaign_products` (`campaign_id`, `product_id`, `promo_badge`, `stock_limit`, `sold_count`, `sort_order`) VALUES
 (1, 1, 'GIÁ SỐC', 20, 8, 1),
@@ -4911,73 +4917,125 @@ INSERT INTO `used_device_qc_reports` (`id`, `used_device_unit_id`, `inspector_id
 (10, 10, 1, '{"audio":true,"screen":true,"cameras":true,"biometrics":true,"connectivity":true,"buttons_frame":true,"original_parts":true,"charging_battery":true}', 'passed', 'Đã hoàn tất quy trình kiểm định kỹ thuật 8 bước tại D&D Lab. Ngoại hình xuất sắc, pin cao.', '2026-12-10 22:03:21'),
 (11, 11, 1, '{"audio":true,"screen":true,"cameras":true,"biometrics":true,"connectivity":true,"buttons_frame":true,"original_parts":true,"charging_battery":true}', 'passed', 'Đã hoàn tất quy trình kiểm định kỹ thuật 8 bước tại D&D Lab. Mọi chức năng phần cứng hoạt động ổn định 100%.', '2026-12-11 22:03:21');
 
-CREATE TABLE `order_return_requests` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `order_id` BIGINT UNSIGNED NOT NULL,
-  `user_id` BIGINT UNSIGNED NOT NULL,
-  `status` VARCHAR(30) NOT NULL DEFAULT 'requested',
-  `request_type` VARCHAR(30) NOT NULL DEFAULT 'change_of_mind',
-  `reason` TEXT NOT NULL,
-  `admin_note` TEXT NULL,
-  `reviewed_by` BIGINT UNSIGNED NULL,
-  `reviewed_at` TIMESTAMP NULL,
-  `received_by` BIGINT UNSIGNED NULL,
-  `received_at` TIMESTAMP NULL,
-  `received_branch_id` BIGINT UNSIGNED NULL,
-  `refund_amount` DECIMAL(15, 2) NULL,
-  `refund_shipping_fee` DECIMAL(15, 2) NOT NULL DEFAULT 0,
-  `loyalty_points_refunded` INT UNSIGNED NOT NULL DEFAULT 0,
-  `refund_method` VARCHAR(30) NULL,
-  `refund_reference` VARCHAR(100) NULL,
-  `refunded_by` BIGINT UNSIGNED NULL,
-  `refunded_at` TIMESTAMP NULL,
-  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+-- =========================================================================
+-- BỔ SUNG CÁC BẢNG CÒN THIẾU (SANCTUM, TỒN KHO & ĐỔI TRẢ ĐƠN HÀNG)
+-- =========================================================================
+SET FOREIGN_KEY_CHECKS = 0;
+
+CREATE TABLE `personal_access_tokens` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `tokenable_type` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tokenable_id` bigint unsigned NOT NULL,
+  `name` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `token` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `abilities` text COLLATE utf8mb4_unicode_ci,
+  `last_used_at` timestamp NULL DEFAULT NULL,
+  `expires_at` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `personal_access_tokens_token_unique` (`token`),
+  KEY `personal_access_tokens_tokenable_type_tokenable_id_index` (`tokenable_type`,`tokenable_id`),
+  KEY `personal_access_tokens_expires_at_index` (`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `stock_movements` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `branch_id` bigint unsigned DEFAULT NULL,
+  `product_variant_id` bigint unsigned NOT NULL,
+  `user_id` bigint unsigned DEFAULT NULL,
+  `type` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'restock',
+  `quantity_before` int NOT NULL DEFAULT '0',
+  `quantity_change` int NOT NULL DEFAULT '0',
+  `quantity_after` int NOT NULL DEFAULT '0',
+  `unit_cost` decimal(15,2) DEFAULT NULL,
+  `note` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `stock_movements_user_id_foreign` (`user_id`),
+  KEY `stock_movements_branch_id_created_at_index` (`branch_id`,`created_at`),
+  KEY `stock_movements_product_variant_id_created_at_index` (`product_variant_id`,`created_at`),
+  CONSTRAINT `stock_movements_branch_id_foreign` FOREIGN KEY (`branch_id`) REFERENCES `branches` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `stock_movements_product_variant_id_foreign` FOREIGN KEY (`product_variant_id`) REFERENCES `product_variants` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `stock_movements_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `order_return_requests` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `order_id` bigint unsigned NOT NULL,
+  `user_id` bigint unsigned NOT NULL,
+  `status` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'requested',
+  `request_type` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'change_of_mind',
+  `reason` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `admin_note` text COLLATE utf8mb4_unicode_ci,
+  `reviewed_by` bigint unsigned DEFAULT NULL,
+  `reviewed_at` timestamp NULL DEFAULT NULL,
+  `received_by` bigint unsigned DEFAULT NULL,
+  `received_at` timestamp NULL DEFAULT NULL,
+  `refund_amount` decimal(15,2) DEFAULT NULL,
+  `refund_shipping_fee` decimal(15,2) NOT NULL DEFAULT '0.00',
+  `loyalty_points_refunded` int unsigned NOT NULL DEFAULT '0',
+  `refund_method` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `refund_reference` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `refunded_by` bigint unsigned DEFAULT NULL,
+  `refunded_at` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `received_branch_id` bigint unsigned DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `order_return_requests_user_id_foreign` (`user_id`),
+  KEY `order_return_requests_reviewed_by_foreign` (`reviewed_by`),
+  KEY `order_return_requests_received_by_foreign` (`received_by`),
+  KEY `order_return_requests_refunded_by_foreign` (`refunded_by`),
+  KEY `order_return_requests_order_id_status_index` (`order_id`,`status`),
   KEY `order_return_requests_status_index` (`status`),
-  KEY `order_return_requests_order_id_status_index` (`order_id`, `status`),
+  KEY `order_return_requests_received_branch_id_foreign` (`received_branch_id`),
   CONSTRAINT `order_return_requests_order_id_foreign` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `order_return_requests_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `order_return_requests_reviewed_by_foreign` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `order_return_requests_received_by_foreign` FOREIGN KEY (`received_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   CONSTRAINT `order_return_requests_received_branch_id_foreign` FOREIGN KEY (`received_branch_id`) REFERENCES `branches` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `order_return_requests_refunded_by_foreign` FOREIGN KEY (`refunded_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+  CONSTRAINT `order_return_requests_received_by_foreign` FOREIGN KEY (`received_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `order_return_requests_refunded_by_foreign` FOREIGN KEY (`refunded_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `order_return_requests_reviewed_by_foreign` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `order_return_requests_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `order_return_request_items` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `order_return_request_id` BIGINT UNSIGNED NOT NULL,
-  `order_item_id` BIGINT UNSIGNED NOT NULL,
-  `quantity` INT UNSIGNED NOT NULL,
-  `inspection_disposition` VARCHAR(30) NULL,
-  `inspection_note` TEXT NULL,
-  `inspection_photos` JSON NULL,
-  `inspected_by` BIGINT UNSIGNED NULL,
-  `inspected_at` TIMESTAMP NULL,
-  `restocked_at` TIMESTAMP NULL,
-  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `order_return_request_id` bigint unsigned NOT NULL,
+  `order_item_id` bigint unsigned NOT NULL,
+  `quantity` int unsigned NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `inspection_disposition` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `inspection_note` text COLLATE utf8mb4_unicode_ci,
+  `inspection_photos` json DEFAULT NULL,
+  `inspected_by` bigint unsigned DEFAULT NULL,
+  `inspected_at` timestamp NULL DEFAULT NULL,
+  `restocked_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `return_request_item_unique` (`order_return_request_id`, `order_item_id`),
-  CONSTRAINT `order_return_request_items_order_return_request_id_foreign` FOREIGN KEY (`order_return_request_id`) REFERENCES `order_return_requests` (`id`) ON DELETE CASCADE,
+  UNIQUE KEY `return_request_item_unique` (`order_return_request_id`,`order_item_id`),
+  KEY `order_return_request_items_order_item_id_foreign` (`order_item_id`),
+  KEY `order_return_request_items_inspected_by_foreign` (`inspected_by`),
+  CONSTRAINT `order_return_request_items_inspected_by_foreign` FOREIGN KEY (`inspected_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   CONSTRAINT `order_return_request_items_order_item_id_foreign` FOREIGN KEY (`order_item_id`) REFERENCES `order_items` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `order_return_request_items_inspected_by_foreign` FOREIGN KEY (`inspected_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+  CONSTRAINT `order_return_request_items_order_return_request_id_foreign` FOREIGN KEY (`order_return_request_id`) REFERENCES `order_return_requests` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `order_return_request_histories` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `order_return_request_id` BIGINT UNSIGNED NOT NULL,
-  `actor_id` BIGINT UNSIGNED NULL,
-  `event` VARCHAR(30) NOT NULL,
-  `from_status` VARCHAR(30) NULL,
-  `to_status` VARCHAR(30) NULL,
-  `note` TEXT NULL,
-  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `order_return_request_id` bigint unsigned NOT NULL,
+  `actor_id` bigint unsigned DEFAULT NULL,
+  `event` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `from_status` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `to_status` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `note` text COLLATE utf8mb4_unicode_ci,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
+  KEY `order_return_request_histories_actor_id_foreign` (`actor_id`),
+  KEY `return_request_history_timeline_index` (`order_return_request_id`,`created_at`),
   KEY `order_return_request_histories_event_index` (`event`),
-  KEY `return_request_history_timeline_index` (`order_return_request_id`, `created_at`),
-  CONSTRAINT `order_return_request_histories_order_return_request_id_foreign` FOREIGN KEY (`order_return_request_id`) REFERENCES `order_return_requests` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `order_return_request_histories_actor_id_foreign` FOREIGN KEY (`actor_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+  CONSTRAINT `order_return_request_histories_actor_id_foreign` FOREIGN KEY (`actor_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `order_return_request_histories_order_return_request_id_foreign` FOREIGN KEY (`order_return_request_id`) REFERENCES `order_return_requests` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 SET FOREIGN_KEY_CHECKS = 1;
