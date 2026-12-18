@@ -57,8 +57,8 @@
                 </select>
                 @error('brand_id')<span class="mt-1 block text-xs font-normal text-red-600">{{ $message }}</span>@enderror
             </label>
-            <label class="text-xs font-semibold text-slate-700">Giá niêm yết (₫) <input type="number" id="base-price-input" name="base_price" required min="0" step="1" value="{{ old('base_price', $product->base_price !== null ? rtrim(rtrim((string) $product->base_price, '0'), '.') : '') }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
-            <label class="text-xs font-semibold text-slate-700">Giá khuyến mãi (₫) <input type="number" name="sale_price" min="0" step="1" value="{{ old('sale_price', $product->sale_price !== null ? rtrim(rtrim((string) $product->sale_price, '0'), '.') : '') }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
+            <label class="text-xs font-semibold text-slate-700">Giá niêm yết (₫) <input type="text" inputmode="numeric" data-vnd-input id="base-price-input" name="base_price" required placeholder="VD: 25.990.000" value="{{ \App\Support\MoneyFormat::input(old('base_price', $product->base_price)) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal font-mono"></label>
+            <label class="text-xs font-semibold text-slate-700">Giá khuyến mãi (₫) <input type="text" inputmode="numeric" data-vnd-input name="sale_price" placeholder="VD: 22.990.000" value="{{ \App\Support\MoneyFormat::input(old('sale_price', $product->sale_price)) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal font-mono"></label>
             <label class="text-xs font-semibold text-slate-700">Thời hạn bảo hành (tháng) <input type="number" name="warranty_months" required min="0" max="600" value="{{ old('warranty_months', $product->warranty_months ?? 12) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"><span class="mt-1 block text-[10px] font-normal text-slate-500">Nhập 0 nếu sản phẩm không có bảo hành.</span></label>
             <label class="flex items-start gap-2 text-sm font-semibold text-slate-700">
                 <input type="hidden" name="tracks_devices" value="0">
@@ -180,10 +180,10 @@
             </div>
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <label class="text-xs font-semibold text-slate-700">Giá bán mặc định (₫)
-                    <input type="number" id="mg-price" min="0" step="1" placeholder="Lấy theo giá niêm yết nếu trống" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-normal">
+                    <input type="text" inputmode="numeric" data-vnd-input id="mg-price" placeholder="Lấy theo giá niêm yết nếu trống" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-normal font-mono">
                 </label>
                 <label class="text-xs font-semibold text-slate-700">Giá khuyến mãi mặc định (₫)
-                    <input type="number" id="mg-sale-price" min="0" step="1" placeholder="Để trống nếu không giảm" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-normal">
+                    <input type="text" inputmode="numeric" data-vnd-input id="mg-sale-price" placeholder="Để trống nếu không giảm" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-normal font-mono">
                 </label>
                 <label class="text-xs font-semibold text-slate-700">Tồn kho mặc định
                     <input type="number" id="mg-stock" min="0" value="10" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-normal">
@@ -273,11 +273,11 @@
                         <label class="text-xs font-semibold text-slate-700">Dung lượng lưu trữ <input name="variants[{{ $index }}][storage]" value="{{ old("variants.{$index}.storage", $variant->storage) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
                         @php
                             $variantPriceValue = $variant->price ?: $product->base_price;
-                            $variantPriceFormatted = $variantPriceValue !== null ? rtrim(rtrim((string) $variantPriceValue, '0'), '.') : '';
-                            $variantSaleFormatted = $variant->sale_price !== null ? rtrim(rtrim((string) $variant->sale_price, '0'), '.') : '';
+                            $variantPriceFormatted = \App\Support\MoneyFormat::input($variantPriceValue);
+                            $variantSaleFormatted = \App\Support\MoneyFormat::input($variant->sale_price);
                         @endphp
-                        <label class="text-xs font-semibold text-slate-700">Giá bán (₫) <input type="number" name="variants[{{ $index }}][price]" min="0" step="1" required value="{{ old("variants.{$index}.price", $variantPriceFormatted) }}" data-auto-fill="{{ $variant->exists || old("variants.{$index}.price") ? 'false' : 'true' }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
-                        <label class="text-xs font-semibold text-slate-700">Giá khuyến mãi (₫) <input type="number" name="variants[{{ $index }}][sale_price]" min="0" step="1" value="{{ old("variants.{$index}.sale_price", $variantSaleFormatted) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
+                        <label class="text-xs font-semibold text-slate-700">Giá bán (₫) <input type="text" inputmode="numeric" data-vnd-input name="variants[{{ $index }}][price]" required value="{{ \App\Support\MoneyFormat::input(old("variants.{$index}.price", $variantPriceFormatted)) }}" data-auto-fill="{{ $variant->exists || old("variants.{$index}.price") ? 'false' : 'true' }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal font-mono"></label>
+                        <label class="text-xs font-semibold text-slate-700">Giá khuyến mãi (₫) <input type="text" inputmode="numeric" data-vnd-input name="variants[{{ $index }}][sale_price]" value="{{ \App\Support\MoneyFormat::input(old("variants.{$index}.sale_price", $variantSaleFormatted)) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal font-mono"></label>
                         <label class="text-xs font-semibold text-slate-700">Tồn kho <input type="number" name="variants[{{ $index }}][stock_quantity]" min="0" required value="{{ old("variants.{$index}.stock_quantity", $variant->stock_quantity ?? 0) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
                         <label class="text-xs font-semibold text-slate-700">Ngưỡng cảnh báo tồn <input type="number" name="variants[{{ $index }}][low_stock_threshold]" min="0" required value="{{ old("variants.{$index}.low_stock_threshold", $variant->low_stock_threshold ?? 5) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
                         <label class="flex items-center gap-2 self-end pb-2 text-xs font-semibold text-slate-700"><input type="checkbox" name="variants[{{ $index }}][is_active]" value="1" @checked(old("variants.{$index}.is_active", $variant->is_active ?? true)) class="rounded border-slate-300 text-blue-600"> Biến thể đang bán</label>
@@ -409,8 +409,8 @@
             </div>
             <label class="text-xs font-semibold text-slate-700">RAM <input name="variants[__INDEX__][ram]" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
             <label class="text-xs font-semibold text-slate-700">Dung lượng lưu trữ <input name="variants[__INDEX__][storage]" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
-            <label class="text-xs font-semibold text-slate-700">Giá bán (₫) <input type="number" name="variants[__INDEX__][price]" min="0" step="1" required data-auto-fill="true" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
-            <label class="text-xs font-semibold text-slate-700">Giá khuyến mãi (₫) <input type="number" name="variants[__INDEX__][sale_price]" min="0" step="1" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
+            <label class="text-xs font-semibold text-slate-700">Giá bán (₫) <input type="text" inputmode="numeric" data-vnd-input name="variants[__INDEX__][price]" required data-auto-fill="true" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal font-mono"></label>
+            <label class="text-xs font-semibold text-slate-700">Giá khuyến mãi (₫) <input type="text" inputmode="numeric" data-vnd-input name="variants[__INDEX__][sale_price]" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal font-mono"></label>
             <label class="text-xs font-semibold text-slate-700">Tồn kho <input type="number" name="variants[__INDEX__][stock_quantity]" min="0" value="0" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
             <label class="text-xs font-semibold text-slate-700">Ngưỡng cảnh báo tồn <input type="number" name="variants[__INDEX__][low_stock_threshold]" min="0" value="5" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
             <label class="flex items-center gap-2 self-end pb-2 text-xs font-semibold text-slate-700"><input type="checkbox" name="variants[__INDEX__][is_active]" value="1" checked class="rounded border-slate-300 text-blue-600"> Biến thể đang bán</label>
@@ -1136,9 +1136,11 @@
             const specs = {};
             if (categoryText) specs['Danh mục'] = categoryText;
 
-            const basePrice = document.querySelector('[name="base_price"]')?.value;
+            const basePriceRaw = document.querySelector('[name="base_price"]')?.value;
+            const basePrice = window.parseVndOrNull ? window.parseVndOrNull(basePriceRaw) : (basePriceRaw ? Number(String(basePriceRaw).replace(/\./g, '')) : null);
             if (basePrice) specs['Giá niêm yết'] = `${Number(basePrice).toLocaleString('vi-VN')} VNĐ`;
-            const salePrice = document.querySelector('[name="sale_price"]')?.value;
+            const salePriceRaw = document.querySelector('[name="sale_price"]')?.value;
+            const salePrice = window.parseVndOrNull ? window.parseVndOrNull(salePriceRaw) : (salePriceRaw ? Number(String(salePriceRaw).replace(/\./g, '')) : null);
             if (salePrice) specs['Giá khuyến mãi'] = `${Number(salePrice).toLocaleString('vi-VN')} VNĐ`;
             const weight = document.querySelector('[name="weight_grams"]')?.value;
             if (weight) specs['Trọng lượng'] = `${weight} g`;

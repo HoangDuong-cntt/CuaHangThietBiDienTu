@@ -12,11 +12,13 @@ use App\Models\MarketingCampaign;
 use App\Models\MarketingCampaignProduct;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\Role;
 use App\Models\User;
 use App\Services\CampaignPricingService;
 use App\Services\CartService;
 use App\Services\HomepageMarketingService;
 use App\Services\OrderService;
+use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Tests\TestCase;
@@ -51,13 +53,19 @@ class CampaignRealPricingTest extends TestCase
             'sort_order' => 1,
         ]);
 
-        // 1. Trang chủ formatCampaignProduct hiển thị giá 16.000.000 đ (giảm 20% từ 20.000.000 đ)
+        // 1. Trang chủ formatCampaignProduct hiển thị giá 16.000.000 đ (giảm 20% từ giá hiện tại 20.000.000 đ)
         $formatted = app(HomepageMarketingService::class)->formatCampaignProduct($campaignItem->fresh(['product.images', 'product.variants', 'product.brand', 'product.category', 'campaign']));
         $this->assertTrue($formatted['is_on_sale']);
         $this->assertTrue($formatted['has_campaign_deal']);
         $this->assertSame(20, $formatted['discount_percent']);
         $this->assertSame('16.000.000 đ', $formatted['price_formatted']);
         $this->assertSame('20.000.000 đ', $formatted['base_price_formatted']);
+
+        // 1b. Trang Cửa hàng (/shop) hiển thị đồng nhất giá Hot Sale 16.000.000 đ & badge HOT SALE -20%
+        $this->get(route('shop.index'))
+            ->assertOk()
+            ->assertSee('HOT SALE -20%')
+            ->assertSee('16.000.000 đ');
 
         // 2. Trang chi tiết sản phẩm hiển thị banner Hot Sale & giá 16.000.000₫
         $detailResponse = $this->get(route('products.show', $product->slug));
@@ -104,8 +112,9 @@ class CampaignRealPricingTest extends TestCase
         $this->assertSame(1, (int) $campaignItem->fresh()->sold_count);
     }
 
-    public function test_rule_1a_and_3a_never_exceeds_regular_price_and_preserves_variant_price_delta_for_fixed_price(): void
+    public function test_hot_sale_discounts_directly_on_current_price_and_preserves_variant_delta_for_fixed_price(): void
     {
+        // Sản phẩm đang có giá niêm yết 20tr, giá bán hiện tại 18tr
         [$product, $variant128] = $this->createProductWithVariant(basePrice: 20000000, salePrice: 18000000);
         $variant256 = ProductVariant::create([
             'product_id' => $product->id,
@@ -113,7 +122,7 @@ class CampaignRealPricingTest extends TestCase
             'color_name' => 'Đen',
             'storage' => '256GB',
             'price' => 23000000,
-            'sale_price' => null,
+            'sale_price' => 21000000, // giá bán hiện tại 21tr
             'stock_quantity' => 10,
             'is_active' => true,
         ]);
@@ -121,6 +130,7 @@ class CampaignRealPricingTest extends TestCase
         $campaign = MarketingCampaign::create([
             'name' => 'Giờ Vàng Giá Sốc',
             'slug' => 'gio-vang-gia-soc',
+            'campaign_type' => MarketingCampaign::TYPE_HOT_SALE,
             'theme_color' => 'rose',
             'starts_at' => now()->subHour(),
             'expires_at' => now()->addHour(),
@@ -128,33 +138,132 @@ class CampaignRealPricingTest extends TestCase
             'sort_order' => 1,
         ]);
 
-        // Đặt giá cố định 17tr trên sản phẩm gốc 20tr -> mức giảm delta = 3tr
+        // 1. Giảm 10% trực tiếp trên giá hiện tại 18tr -> 16.2tr (gạch ngang 18tr, không phải 20tr)
         $campaignItem = MarketingCampaignProduct::create([
             'campaign_id' => $campaign->id,
             'product_id' => $product->id,
-            'discount_type' => MarketingCampaign::DISCOUNT_FIXED_PRICE,
-            'discount_value' => 17000000,
+            'discount_type' => MarketingCampaign::DISCOUNT_PERCENT,
+            'discount_value' => 10,
             'stock_limit' => 10,
             'sold_count' => 0,
             'sort_order' => 1,
         ]);
 
         $pricingService = app(CampaignPricingService::class);
-        $deal128 = $pricingService->resolveForVariant($variant128, $campaignItem, false);
-        $deal256 = $pricingService->resolveForVariant($variant256, $campaignItem, false);
+        $productDeal = $pricingService->resolveForProduct($product, $campaignItem, false);
+        $this->assertTrue($productDeal['has_campaign_deal']);
+        $this->assertSame(18000000.0, $productDeal['original_price']);
+        $this->assertSame(16200000.0, $productDeal['final_price']);
+        $this->assertSame(10, $productDeal['discount_percent']);
 
-        // Bản 128GB: 20tr - 3tr = 17tr (< sale_price 18tr)
-        $this->assertSame(17000000.0, $deal128['final_price']);
-        // Bản 256GB (Quy tắc 3A): 23tr - 3tr = 20tr
-        $this->assertSame(20000000.0, $deal256['final_price']);
-
-        // Quy tắc 1A: Nếu đặt giảm 5% trên giá gốc 20tr (= 19tr > sale_price 18tr) -> không được đắt hơn 18tr
+        // Giảm 5% trên giá hiện tại 18tr -> 17.1tr (vẫn giảm thực sự từ giá hiện tại, khác quy tắc cũ)
         $campaignItem->update([
             'discount_type' => MarketingCampaign::DISCOUNT_PERCENT,
             'discount_value' => 5,
         ]);
         $dealSmall = $pricingService->resolveForVariant($variant128, $campaignItem->fresh('campaign'), false);
-        $this->assertSame(18000000.0, $dealSmall['final_price']);
+        $this->assertTrue($dealSmall['has_campaign_deal']);
+        $this->assertSame(18000000.0, $dealSmall['original_price']);
+        $this->assertSame(17100000.0, $dealSmall['final_price']);
+        $this->assertSame(5, $dealSmall['discount_percent']);
+
+        // 2. Quy tắc 3A (Giá cố định): đặt 16tr trên giá hiện tại sản phẩm 18tr -> delta = 2tr
+        $campaignItem->update([
+            'discount_type' => MarketingCampaign::DISCOUNT_FIXED_PRICE,
+            'discount_value' => 16000000,
+        ]);
+        $freshItem = $campaignItem->fresh('campaign');
+        $deal128 = $pricingService->resolveForVariant($variant128, $freshItem, false);
+        $deal256 = $pricingService->resolveForVariant($variant256, $freshItem, false);
+
+        // Bản 128GB: 18tr - 2tr = 16tr
+        $this->assertSame(16000000.0, $deal128['final_price']);
+        $this->assertSame(18000000.0, $deal128['original_price']);
+        // Bản 256GB (Quy tắc 3A giữ chênh lệch): 21tr - 2tr = 19tr
+        $this->assertSame(19000000.0, $deal256['final_price']);
+        $this->assertSame(21000000.0, $deal256['original_price']);
+
+        // Trang chi tiết sản phẩm hiển thị giá Hot Sale 16.000.000₫ và gạch ngang giá hiện tại 18.000.000₫
+        $this->get(route('products.show', $product->slug))
+            ->assertOk()
+            ->assertSee('16.000.000₫')
+            ->assertSee('18.000.000₫');
+    }
+
+    public function test_admin_sync_products_requires_real_discount_for_hot_sale_campaigns(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $adminRole = Role::where('name', 'admin')->firstOrFail();
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'role_id' => $adminRole->id,
+            'is_active' => true,
+        ]);
+
+        [$product] = $this->createProductWithVariant(basePrice: 20000000, salePrice: 18000000);
+
+        $campaign = MarketingCampaign::create([
+            'name' => 'Hot Sale Chưa Giảm',
+            'slug' => 'hot-sale-chua-giam',
+            'campaign_type' => MarketingCampaign::TYPE_HOT_SALE,
+            'theme_color' => 'rose',
+            'starts_at' => now()->subHour(),
+            'expires_at' => now()->addHour(),
+            'is_active' => true,
+            'sort_order' => 1,
+        ]);
+
+        // 1. Không có giảm mặc định chiến dịch & không có giảm riêng sản phẩm -> bị chặn (422 / session error)
+        $this->actingAs($admin)
+            ->from(route('admin.marketing.campaigns.index'))
+            ->put(route('admin.marketing.campaigns.products.sync', $campaign), [
+                'items' => [
+                    [
+                        'product_id' => $product->id,
+                        'promo_badge' => 'HOT DEAL',
+                        'stock_limit' => 10,
+                    ],
+                ],
+            ])
+            ->assertRedirect(route('admin.marketing.campaigns.index'))
+            ->assertSessionHasErrors('items');
+
+        // 2. Giá cố định >= giá hiện tại (18tr) -> bị chặn
+        $this->actingAs($admin)
+            ->from(route('admin.marketing.campaigns.index'))
+            ->put(route('admin.marketing.campaigns.products.sync', $campaign), [
+                'items' => [
+                    [
+                        'product_id' => $product->id,
+                        'discount_type' => MarketingCampaign::DISCOUNT_FIXED_PRICE,
+                        'discount_value' => 18500000,
+                        'stock_limit' => 10,
+                    ],
+                ],
+            ])
+            ->assertRedirect(route('admin.marketing.campaigns.index'))
+            ->assertSessionHasErrors('items');
+
+        // 3. Có mức giảm hợp lệ (giảm 10% trên giá hiện tại 18tr) -> lưu thành công
+        $this->actingAs($admin)
+            ->put(route('admin.marketing.campaigns.products.sync', $campaign), [
+                'items' => [
+                    [
+                        'product_id' => $product->id,
+                        'discount_type' => MarketingCampaign::DISCOUNT_PERCENT,
+                        'discount_value' => 10,
+                        'stock_limit' => 10,
+                    ],
+                ],
+            ])
+            ->assertRedirect(route('admin.marketing.campaigns.index'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('marketing_campaign_products', [
+            'campaign_id' => $campaign->id,
+            'product_id' => $product->id,
+            'discount_type' => MarketingCampaign::DISCOUNT_PERCENT,
+        ]);
     }
 
     public function test_rule_2a_mixed_pricing_when_quantity_exceeds_remaining_hot_sale_slots_and_reverts_when_sold_out(): void

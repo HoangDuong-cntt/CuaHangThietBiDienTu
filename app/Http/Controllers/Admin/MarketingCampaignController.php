@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class MarketingCampaignController extends Controller
@@ -60,6 +61,7 @@ class MarketingCampaignController extends Controller
             'themeColors' => MarketingCampaign::THEME_COLORS,
             'campaignTypes' => MarketingCampaign::CAMPAIGN_TYPES,
             'scheduleModes' => MarketingCampaign::SCHEDULE_MODES,
+            'recurrenceTypes' => MarketingCampaign::RECURRENCE_TYPES,
             'scheduleStats' => $scheduleStats,
             'candidateProducts' => $featuredCandidateProducts,
             'mediaPresets' => $this->bannerService->getAvailableMediaPresets(),
@@ -96,6 +98,7 @@ class MarketingCampaignController extends Controller
         );
         $startsAt = $this->parseScheduleDate($validated['starts_at'] ?? null);
         $expiresAt = $this->parseScheduleDate($validated['expires_at'] ?? null);
+        [$recurrenceType, $recurrenceMonths] = $this->resolveRecurrenceInput($request, null);
 
         $campaign = new MarketingCampaign([
             'name' => $validated['name'],
@@ -113,7 +116,9 @@ class MarketingCampaignController extends Controller
             'starts_at' => $startsAt,
             'expires_at' => $expiresAt,
             'schedule_mode' => $scheduleMode,
-            'is_annual_recurring' => $request->boolean('is_annual_recurring', false),
+            'recurrence_type' => $recurrenceType,
+            'recurrence_months' => $recurrenceMonths,
+            'is_annual_recurring' => $recurrenceType === MarketingCampaign::RECURRENCE_YEARLY,
             'sort_order' => $sortOrder,
         ]);
         $campaign->is_active = $campaign->shouldBeActiveAt(now());
@@ -152,6 +157,7 @@ class MarketingCampaignController extends Controller
 
         $startsAt = $this->parseScheduleDate($validated['starts_at'] ?? null);
         $expiresAt = $this->parseScheduleDate($validated['expires_at'] ?? null);
+        [$recurrenceType, $recurrenceMonths] = $this->resolveRecurrenceInput($request, $campaign);
 
         $campaign->fill([
             'name' => $validated['name'],
@@ -168,9 +174,9 @@ class MarketingCampaignController extends Controller
             'starts_at' => $startsAt,
             'expires_at' => $expiresAt,
             'schedule_mode' => $scheduleMode,
-            'is_annual_recurring' => $request->has('is_annual_recurring')
-                ? $request->boolean('is_annual_recurring')
-                : (bool) $campaign->is_annual_recurring,
+            'recurrence_type' => $recurrenceType,
+            'recurrence_months' => $recurrenceMonths,
+            'is_annual_recurring' => $recurrenceType === MarketingCampaign::RECURRENCE_YEARLY,
             'sort_order' => isset($validated['sort_order']) ? (int) $validated['sort_order'] : $campaign->sort_order,
         ]);
         $campaign->is_active = $campaign->shouldBeActiveAt(now());
@@ -208,21 +214,38 @@ class MarketingCampaignController extends Controller
     }
 
     /**
-     * Bật / Tắt nhanh chế độ lặp lại hàng năm trực tiếp trên thẻ chiến dịch.
+     * Bật / Tắt nhanh chế độ lặp lại (hàng tháng / hàng năm) trực tiếp trên thẻ chiến dịch.
      */
     public function toggleAnnualRecurring(MarketingCampaign $campaign): RedirectResponse
     {
-        $nextValue = ! (bool) $campaign->is_annual_recurring;
+        $currentType = $campaign->resolvedRecurrenceType();
+
+        if ($currentType === MarketingCampaign::RECURRENCE_MONTHLY) {
+            $campaign->recurrence_type = MarketingCampaign::RECURRENCE_NONE;
+            $campaign->recurrence_months = null;
+            $campaign->is_annual_recurring = false;
+            $campaign->save();
+            $this->flushMarketingCaches();
+
+            return redirect()->route('admin.marketing.campaigns.index')
+                ->with('success', "Đã TẮT lặp lại theo tháng cho chiến dịch [{$campaign->name}].");
+        }
+
+        $nextValue = $currentType !== MarketingCampaign::RECURRENCE_YEARLY;
 
         if ($nextValue && ($campaign->starts_at === null || $campaign->expires_at === null)) {
             return redirect()->route('admin.marketing.campaigns.index')
                 ->with('error', "Chiến dịch [{$campaign->name}] cần có đủ ngày Bắt đầu và Kết thúc trước khi bật Lặp lại hàng năm. Hãy bấm \"Sửa lịch\" để cấu hình.");
         }
 
+        $campaign->recurrence_type = $nextValue
+            ? MarketingCampaign::RECURRENCE_YEARLY
+            : MarketingCampaign::RECURRENCE_NONE;
+        $campaign->recurrence_months = null;
         $campaign->is_annual_recurring = $nextValue;
 
         if ($nextValue && $campaign->resolvedScheduleMode() === MarketingCampaign::MODE_AUTO) {
-            $campaign->rolloverToNextAnnualWindow(now());
+            $campaign->rolloverToNextWindow(now());
             $campaign->is_active = $campaign->shouldBeActiveAt(now());
         }
 
@@ -290,6 +313,35 @@ class MarketingCampaignController extends Controller
 
         return redirect()->route('admin.marketing.campaigns.index')
             ->with('success', "Đã xóa chiến dịch [{$name}] thành công!");
+    }
+
+    /**
+     * Chuẩn hóa input chu kỳ lặp (hỗ trợ cả form mới recurrence_type + recurrence_months và tương thích ngược is_annual_recurring).
+     *
+     * @return array{0: string, 1: array<int, int>|null}
+     */
+    private function resolveRecurrenceInput(MarketingCampaignRequest $request, ?MarketingCampaign $existing): array
+    {
+        if ($request->has('recurrence_type')) {
+            $type = trim((string) $request->input('recurrence_type', MarketingCampaign::RECURRENCE_NONE));
+            if (! array_key_exists($type, MarketingCampaign::RECURRENCE_TYPES)) {
+                $type = MarketingCampaign::RECURRENCE_NONE;
+            }
+        } elseif ($request->has('is_annual_recurring')) {
+            $type = $request->boolean('is_annual_recurring')
+                ? MarketingCampaign::RECURRENCE_YEARLY
+                : MarketingCampaign::RECURRENCE_NONE;
+        } else {
+            $type = $existing?->resolvedRecurrenceType() ?? MarketingCampaign::RECURRENCE_NONE;
+        }
+
+        if ($type === MarketingCampaign::RECURRENCE_MONTHLY) {
+            $months = MarketingCampaign::normalizeMonths($request->input('recurrence_months', $existing?->recurrence_months));
+
+            return [$type, $months !== [] ? $months : range(1, 12)];
+        }
+
+        return [$type, null];
     }
 
     private function parseScheduleDate(?string $value): ?Carbon
@@ -361,6 +413,48 @@ class MarketingCampaignController extends Controller
 
         $items = $validated['items'] ?? [];
 
+        if (! $campaign->isBackToSchool() && $items !== []) {
+            $productIds = array_map(static fn (array $row): int => (int) $row['product_id'], $items);
+            $productsById = Product::query()->whereIn('id', $productIds)->get()->keyBy('id');
+
+            $campaignDefaultType = is_string($campaign->default_discount_type) && $campaign->default_discount_type !== ''
+                ? $campaign->default_discount_type
+                : null;
+            $campaignDefaultValue = $campaignDefaultType !== null && $campaign->default_discount_value !== null
+                ? (float) $campaign->default_discount_value
+                : null;
+
+            foreach (array_values($items) as $row) {
+                $product = $productsById->get((int) $row['product_id']);
+                if ($product === null) {
+                    continue;
+                }
+
+                $itemType = isset($row['discount_type']) && trim((string) $row['discount_type']) !== ''
+                    ? trim((string) $row['discount_type'])
+                    : null;
+                $itemValue = $itemType !== null && isset($row['discount_value']) && $row['discount_value'] !== ''
+                    ? (float) $row['discount_value']
+                    : null;
+
+                $effectiveType = $itemType ?? $campaignDefaultType;
+                $effectiveValue = $itemType !== null ? $itemValue : $campaignDefaultValue;
+
+                if ($effectiveType === null || $effectiveValue === null || $effectiveValue <= 0) {
+                    throw ValidationException::withMessages([
+                        'items' => "Sản phẩm [{$product->name}] chưa có mức giảm giá Hot Sale. Vui lòng đặt mức giảm mặc định cho chiến dịch hoặc nhập mức giảm riêng cho sản phẩm này.",
+                    ]);
+                }
+
+                $currentPrice = (float) $product->current_price;
+                if ($effectiveType === MarketingCampaign::DISCOUNT_FIXED_PRICE && $currentPrice > 0 && $effectiveValue >= $currentPrice) {
+                    throw ValidationException::withMessages([
+                        'items' => "Giá cố định Hot Sale của [{$product->name}] phải nhỏ hơn giá bán hiện tại (".number_format($currentPrice, 0, ',', '.').' đ).',
+                    ]);
+                }
+            }
+        }
+
         DB::transaction(function () use ($campaign, $items): void {
             MarketingCampaignProduct::query()->where('campaign_id', $campaign->id)->delete();
 
@@ -399,6 +493,8 @@ class MarketingCampaignController extends Controller
                 ]);
             }
         });
+
+        $this->flushMarketingCaches();
 
         return redirect()->route('admin.marketing.campaigns.index')
             ->with('success', "Đã cập nhật danh sách sản phẩm cho chiến dịch [{$campaign->name}]!");

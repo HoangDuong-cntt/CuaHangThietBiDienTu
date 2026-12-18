@@ -41,6 +41,21 @@ class MarketingCampaign extends Model
 
     public const STATUS_FORCED_OFF = 'forced_off';
 
+    public const RECURRENCE_NONE = 'none';
+
+    public const RECURRENCE_MONTHLY = 'monthly';
+
+    public const RECURRENCE_YEARLY = 'yearly';
+
+    /**
+     * @var array<string, string>
+     */
+    public const RECURRENCE_TYPES = [
+        self::RECURRENCE_NONE => 'Không lặp (Chạy 1 lần)',
+        self::RECURRENCE_MONTHLY => 'Lặp lại theo tháng',
+        self::RECURRENCE_YEARLY => 'Lặp lại hàng năm',
+    ];
+
     /**
      * @var array<string, string>
      */
@@ -85,6 +100,8 @@ class MarketingCampaign extends Model
         'is_active',
         'schedule_mode',
         'is_annual_recurring',
+        'recurrence_type',
+        'recurrence_months',
         'sort_order',
     ];
 
@@ -99,12 +116,43 @@ class MarketingCampaign extends Model
             'expires_at' => 'datetime',
             'is_active' => 'boolean',
             'is_annual_recurring' => 'boolean',
+            'recurrence_months' => 'array',
             'sort_order' => 'integer',
         ];
     }
 
     protected static function booted(): void
     {
+        static::saving(static function (self $campaign): void {
+            $typeDirty = $campaign->isDirty('recurrence_type');
+            $annualDirty = $campaign->isDirty('is_annual_recurring');
+
+            if ($typeDirty) {
+                $normalized = array_key_exists((string) $campaign->recurrence_type, self::RECURRENCE_TYPES)
+                    ? (string) $campaign->recurrence_type
+                    : self::RECURRENCE_NONE;
+                $campaign->recurrence_type = $normalized;
+                $campaign->is_annual_recurring = $normalized === self::RECURRENCE_YEARLY;
+            } elseif ($annualDirty) {
+                if ((bool) $campaign->is_annual_recurring) {
+                    $campaign->recurrence_type = self::RECURRENCE_YEARLY;
+                } elseif ($campaign->recurrence_type === self::RECURRENCE_YEARLY || empty($campaign->recurrence_type)) {
+                    $campaign->recurrence_type = self::RECURRENCE_NONE;
+                }
+            } elseif (empty($campaign->recurrence_type)) {
+                $campaign->recurrence_type = (bool) $campaign->is_annual_recurring
+                    ? self::RECURRENCE_YEARLY
+                    : self::RECURRENCE_NONE;
+            }
+
+            if ($campaign->recurrence_type === self::RECURRENCE_MONTHLY) {
+                $months = self::normalizeMonths($campaign->recurrence_months);
+                $campaign->recurrence_months = $months === [] ? range(1, 12) : $months;
+            } else {
+                $campaign->recurrence_months = null;
+            }
+        });
+
         $clearCache = static function (): void {
             app(HomepageMarketingService::class)->clearCache();
             app(BannerService::class)->clearCache();
@@ -159,12 +207,110 @@ class MarketingCampaign extends Model
     }
 
     /**
-     * Tự động tịnh tiến starts_at và expires_at sang chu kỳ năm kế tiếp khi chiến dịch lặp hàng năm đã hết hạn.
+     * Chuẩn hóa danh sách tháng (1..12) đã chọn cho chế độ lặp hàng tháng.
+     *
+     * @return array<int, int>
      */
-    public function rolloverToNextAnnualWindow(Carbon $now): bool
+    public static function normalizeMonths(mixed $raw): array
     {
+        if (! is_array($raw)) {
+            return [];
+        }
+
+        $months = [];
+        foreach ($raw as $val) {
+            $num = (int) $val;
+            if ($num >= 1 && $num <= 12) {
+                $months[$num] = $num;
+            }
+        }
+
+        ksort($months);
+
+        return array_values($months);
+    }
+
+    /**
+     * Kiểu lặp lại đã chuẩn hóa ('none' | 'monthly' | 'yearly').
+     */
+    public function resolvedRecurrenceType(): string
+    {
+        $type = (string) ($this->recurrence_type ?? '');
+
+        if (array_key_exists($type, self::RECURRENCE_TYPES) && $type !== self::RECURRENCE_NONE) {
+            return $type;
+        }
+
+        if ((bool) $this->is_annual_recurring) {
+            return self::RECURRENCE_YEARLY;
+        }
+
+        return self::RECURRENCE_NONE;
+    }
+
+    /**
+     * Danh sách tháng lặp lại (1..12) khi ở chế độ lặp hàng tháng.
+     *
+     * @return array<int, int>
+     */
+    public function resolvedRecurrenceMonths(): array
+    {
+        $months = self::normalizeMonths($this->recurrence_months);
+
+        return $months !== [] ? $months : range(1, 12);
+    }
+
+    public function isRecurring(): bool
+    {
+        return $this->resolvedRecurrenceType() !== self::RECURRENCE_NONE;
+    }
+
+    public function isMonthlyRecurring(): bool
+    {
+        return $this->resolvedRecurrenceType() === self::RECURRENCE_MONTHLY;
+    }
+
+    /**
+     * Mô tả ngắn gọn chu kỳ lặp lại để hiển thị trên Admin badge.
+     */
+    public function recurrenceSummaryLabel(): ?string
+    {
+        $type = $this->resolvedRecurrenceType();
+        if ($type === self::RECURRENCE_NONE) {
+            return null;
+        }
+
+        $tz = (string) config('app.timezone', 'Asia/Ho_Chi_Minh');
+
+        if ($type === self::RECURRENCE_YEARLY) {
+            $range = ($this->starts_at !== null && $this->expires_at !== null)
+                ? sprintf(' (%s – %s)', $this->starts_at->timezone($tz)->format('d/m'), $this->expires_at->timezone($tz)->format('d/m'))
+                : '';
+
+            return 'Lặp lại hàng năm'.$range;
+        }
+
+        $months = $this->resolvedRecurrenceMonths();
+        $monthText = count($months) === 12
+            ? 'Mọi tháng'
+            : implode(', ', array_map(static fn (int $m): string => 'T'.$m, $months));
+
+        $dayText = ($this->starts_at !== null && $this->expires_at !== null)
+            ? sprintf('Ngày %s – %s • ', $this->starts_at->timezone($tz)->format('d'), $this->expires_at->timezone($tz)->format('d'))
+            : '';
+
+        return "Lặp theo tháng ({$dayText}{$monthText})";
+    }
+
+    /**
+     * Tự động tịnh tiến starts_at và expires_at sang chu kỳ kế tiếp (hàng tháng hoặc hàng năm) khi chiến dịch đã hết hạn.
+     */
+    public function rolloverToNextWindow(Carbon $now): bool
+    {
+        $type = $this->resolvedRecurrenceType();
+
         if (
-            ! $this->is_annual_recurring
+            $type === self::RECURRENCE_NONE
             || $this->resolvedScheduleMode() !== self::MODE_AUTO
             || $this->starts_at === null
             || $this->expires_at === null
@@ -180,15 +326,68 @@ class MarketingCampaign extends Model
         $startsAt = $this->starts_at->copy()->timezone($tz);
         $expiresAt = $this->expires_at->copy()->timezone($tz);
 
-        while ($now->greaterThan($expiresAt)) {
-            $startsAt = $startsAt->addYear();
-            $expiresAt = $expiresAt->addYear();
+        if ($type === self::RECURRENCE_YEARLY) {
+            while ($now->greaterThan($expiresAt)) {
+                $startsAt = $startsAt->addYear();
+                $expiresAt = $expiresAt->addYear();
+            }
+
+            $this->starts_at = $startsAt;
+            $this->expires_at = $expiresAt;
+
+            return true;
         }
 
-        $this->starts_at = $startsAt;
-        $this->expires_at = $expiresAt;
+        $allowedMonths = $this->resolvedRecurrenceMonths();
+        $startDay = (int) $startsAt->day;
+        $endDay = (int) $expiresAt->day;
+        $monthDiff = max(0, (($expiresAt->year - $startsAt->year) * 12) + ($expiresAt->month - $startsAt->month));
 
-        return true;
+        $startHour = (int) $startsAt->hour;
+        $startMin = (int) $startsAt->minute;
+        $startSec = (int) $startsAt->second;
+
+        $endHour = (int) $expiresAt->hour;
+        $endMin = (int) $expiresAt->minute;
+        $endSec = (int) $expiresAt->second;
+
+        $cursor = Carbon::create($startsAt->year, $startsAt->month, 1, 0, 0, 0, $tz)->addMonth();
+
+        for ($i = 0; $i < 120; $i++) {
+            if (in_array((int) $cursor->month, $allowedMonths, true)) {
+                $candidateStart = $cursor->copy()
+                    ->day(min($startDay, $cursor->daysInMonth))
+                    ->setTime($startHour, $startMin, $startSec);
+
+                $endMonthCursor = $cursor->copy()->addMonthsNoOverflow($monthDiff);
+                $candidateEnd = $endMonthCursor->copy()
+                    ->day(min($endDay, $endMonthCursor->daysInMonth))
+                    ->setTime($endHour, $endMin, $endSec);
+
+                if ($candidateEnd->lessThan($candidateStart)) {
+                    $candidateEnd = $candidateStart->copy()->endOfDay();
+                }
+
+                if (! $now->greaterThan($candidateEnd)) {
+                    $this->starts_at = $candidateStart;
+                    $this->expires_at = $candidateEnd;
+
+                    return true;
+                }
+            }
+
+            $cursor = $cursor->addMonth();
+        }
+
+        return false;
+    }
+
+    /**
+     * Alias tương thích ngược: tự động tịnh tiến starts_at và expires_at sang chu kỳ kế tiếp.
+     */
+    public function rolloverToNextAnnualWindow(Carbon $now): bool
+    {
+        return $this->rolloverToNextWindow($now);
     }
 
     /**

@@ -182,7 +182,7 @@
                             @csrf
                             <label class="text-sm font-semibold">
                                 Số tiền hoàn theo số tiền thực trả (kèm phí giao hàng nếu đủ điều kiện)
-                                <input class="mt-1 w-full" type="number" name="refund_amount" min="1" max="{{ $returnRequest->order->total_amount }}" step="0.01" required>
+                                <input class="mt-1 w-full font-mono" type="text" inputmode="numeric" data-vnd-input name="refund_amount" placeholder="Tối đa {{ \App\Support\MoneyFormat::input($returnRequest->order->total_amount) }}" required>
                             </label>
                             <label class="text-sm font-semibold">
                                 Cách hoàn

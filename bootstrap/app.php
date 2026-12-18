@@ -3,6 +3,7 @@
 use App\Http\Middleware\AdminMiddleware;
 use App\Http\Middleware\AntiSpamHoneypotMiddleware;
 use App\Http\Middleware\CheckPermissionMiddleware;
+use App\Http\Middleware\NormalizeMoneyInputsMiddleware;
 use App\Http\Middleware\SecurityHeadersMiddleware;
 use App\Http\Middleware\SetLocaleMiddleware;
 use Illuminate\Foundation\Application;
@@ -21,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*');
         $middleware->append(SecurityHeadersMiddleware::class);
         $middleware->web(append: [
+            NormalizeMoneyInputsMiddleware::class,
             SetLocaleMiddleware::class,
         ]);
 
