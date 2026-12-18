@@ -2,24 +2,97 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\OrderReturnStatusMail;
 use App\Models\Order;
 use App\Models\OrderReturnRequest;
 use App\Models\OrderReturnRequestHistory;
 use App\Notifications\OrderReturnStatusNotification;
 use App\Services\AdminNotificationService;
 use App\Services\OrderReturnService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 class OrderReturnRequestController extends Controller
 {
+    public function index(Request $request, OrderReturnService $orderReturnService): View
+    {
+        $statusFilter = trim((string) $request->query('status', ''));
+        $userId = $request->user()->getKey();
+
+        $returnRequests = OrderReturnRequest::query()
+            ->with(['order', 'receivedBranch', 'items.orderItem', 'histories.actor'])
+            ->where('user_id', $userId)
+            ->when($statusFilter !== '', static fn ($query) => $query->where('status', $statusFilter))
+            ->latest()
+            ->paginate(10)
+            ->withQueryString();
+
+        $statusCounts = [
+            'all' => OrderReturnRequest::query()->where('user_id', $userId)->count(),
+            'requested' => OrderReturnRequest::query()->where('user_id', $userId)->where('status', OrderReturnRequest::STATUS_REQUESTED)->count(),
+            'approved' => OrderReturnRequest::query()->where('user_id', $userId)->where('status', OrderReturnRequest::STATUS_APPROVED)->count(),
+            'received' => OrderReturnRequest::query()->where('user_id', $userId)->where('status', OrderReturnRequest::STATUS_RECEIVED)->count(),
+            'refunded' => OrderReturnRequest::query()->where('user_id', $userId)->where('status', OrderReturnRequest::STATUS_REFUNDED)->count(),
+        ];
+
+        $eligibleOrders = Order::query()
+            ->with(['items', 'returnRequests'])
+            ->where('user_id', $userId)
+            ->whereIn('status', ['delivered', 'completed'])
+            ->whereIn('payment_status', ['paid', 'partially_refunded'])
+            ->latest()
+            ->limit(25)
+            ->get()
+            ->filter(static fn (Order $order): bool => $orderReturnService->canCustomerRequestReturn($order))
+            ->map(static function (Order $order) use ($orderReturnService): array {
+                $remainingMap = $orderReturnService->remainingReturnableQuantities($order);
+                $fulfilledAt = $order->delivered_at ?? $order->completed_at;
+                $deadline = $fulfilledAt?->copy()->addDays(OrderReturnRequest::RETURN_WINDOW_DAYS);
+                $changeOfMindAllowed = $deadline !== null && ! $deadline->isPast();
+
+                return [
+                    'order_code' => $order->order_code,
+                    'created_at_label' => $order->created_at?->format('d/m/Y H:i') ?? '',
+                    'payment_method' => $order->payment_method,
+                    'total_label' => number_format((float) $order->total_amount, 0, ',', '.').' ₫',
+                    'change_of_mind_allowed' => $changeOfMindAllowed,
+                    'deadline_label' => $deadline?->format('d/m/Y H:i') ?? '',
+                    'store_url' => route('orders.returns.store', $order->order_code),
+                    'show_url' => route('orders.show', $order->order_code),
+                    'items' => $order->items
+                        ->filter(static fn ($item): bool => ($remainingMap[$item->id] ?? 0) > 0)
+                        ->values()
+                        ->map(static fn ($item): array => [
+                            'order_item_id' => $item->id,
+                            'product_name' => $item->product_name,
+                            'bought_quantity' => (int) $item->quantity,
+                            'remaining_quantity' => (int) ($remainingMap[$item->id] ?? 0),
+                        ])
+                        ->all(),
+                ];
+            })
+            ->values()
+            ->all();
+
+        return view('store.returns.index', [
+            'returnRequests' => $returnRequests,
+            'statusFilter' => $statusFilter,
+            'statusCounts' => $statusCounts,
+            'eligibleOrders' => $eligibleOrders,
+        ]);
+    }
+
     public function store(
         Request $request,
         string $orderCode,
@@ -32,8 +105,14 @@ class OrderReturnRequestController extends Controller
                 OrderReturnRequest::TYPE_WRONG_ITEM,
             ])],
             'reason' => ['required', 'string', 'min:5', 'max:1000'],
+            'preferred_refund_method' => ['nullable', Rule::in(['bank_transfer', 'cash'])],
+            'condition_check_required' => ['nullable', 'boolean'],
+            'condition_confirmed' => ['nullable', 'boolean'],
+            'refund_bank_name' => ['nullable', 'required_if:preferred_refund_method,bank_transfer', 'required_with:refund_bank_account_number,refund_bank_account_name', 'string', 'max:80'],
+            'refund_bank_account_number' => ['nullable', 'required_if:preferred_refund_method,bank_transfer', 'required_with:refund_bank_name,refund_bank_account_name', 'string', 'max:50'],
+            'refund_bank_account_name' => ['nullable', 'required_if:preferred_refund_method,bank_transfer', 'required_with:refund_bank_name,refund_bank_account_number', 'string', 'max:120'],
             'evidence_photos' => ['nullable', 'array', 'max:5'],
-            'evidence_photos.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'evidence_photos.*' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,mp4,mov,webm', 'max:20480'],
             'items' => ['required', 'array', 'min:1'],
             'items.*' => ['required', 'array'],
             'items.*.selected' => ['nullable', 'boolean'],
@@ -73,6 +152,23 @@ class OrderReturnRequestController extends Controller
                 if (! $isFulfilled || ! $isPaid || $isChangeOfMindOutsideWindow) {
                     throw ValidationException::withMessages([
                         'request_type' => 'Yêu cầu đổi ý chỉ được gửi trong 7 ngày từ khi nhận hàng. Báo hàng lỗi hoặc giao sai theo loại yêu cầu tương ứng.',
+                    ]);
+                }
+
+                if (
+                    $request->boolean('condition_check_required')
+                    && $validated['request_type'] === OrderReturnRequest::TYPE_CHANGE_OF_MIND
+                    && ! $request->boolean('condition_confirmed')
+                ) {
+                    throw ValidationException::withMessages([
+                        'condition_confirmed' => 'Vui lòng xác nhận sản phẩm còn nguyên hộp, đủ phụ kiện, không trầy xước và đã đăng xuất tài khoản cá nhân.',
+                    ]);
+                }
+
+                $preferredRefundMethod = $validated['preferred_refund_method'] ?? null;
+                if ($preferredRefundMethod === 'cash' && $order->payment_method !== 'cod') {
+                    throw ValidationException::withMessages([
+                        'preferred_refund_method' => 'Chỉ đơn thanh toán COD mới hỗ trợ nhận tiền mặt tại chi nhánh.',
                     ]);
                 }
 
@@ -124,6 +220,19 @@ class OrderReturnRequestController extends Controller
                     'status' => OrderReturnRequest::STATUS_REQUESTED,
                     'request_type' => $validated['request_type'],
                     'reason' => $validated['reason'],
+                    'preferred_refund_method' => $preferredRefundMethod ?? (
+                        filled($validated['refund_bank_name'] ?? null) ? 'bank_transfer' : null
+                    ),
+                    'condition_confirmed' => $request->boolean('condition_confirmed'),
+                    'refund_bank_name' => $preferredRefundMethod === 'cash'
+                        ? null
+                        : (filled($validated['refund_bank_name'] ?? null) ? trim((string) $validated['refund_bank_name']) : null),
+                    'refund_bank_account_number' => $preferredRefundMethod === 'cash'
+                        ? null
+                        : (filled($validated['refund_bank_account_number'] ?? null) ? trim((string) $validated['refund_bank_account_number']) : null),
+                    'refund_bank_account_name' => $preferredRefundMethod === 'cash'
+                        ? null
+                        : (filled($validated['refund_bank_account_name'] ?? null) ? trim((string) $validated['refund_bank_account_name']) : null),
                     'evidence_photos' => $storedEvidencePaths !== [] ? $storedEvidencePaths : null,
                 ]);
 
@@ -158,6 +267,13 @@ class OrderReturnRequestController extends Controller
 
         if ($createdReturnRequest instanceof OrderReturnRequest) {
             app(AdminNotificationService::class)->orderReturnSubmitted($createdReturnRequest);
+            if (filled($request->user()->email)) {
+                Mail::to($request->user()->email)->queue(new OrderReturnStatusMail(
+                    $createdReturnRequest,
+                    'Đã tiếp nhận yêu cầu trả hàng',
+                    'Cửa hàng đã nhận yêu cầu trả hàng cho đơn '.$orderCode.' và sẽ phản hồi sớm nhất.',
+                ));
+            }
         }
 
         return redirect()
@@ -278,5 +394,19 @@ class OrderReturnRequestController extends Controller
         abort_unless(is_string($photoPath) && Storage::disk('local')->exists($photoPath), 404);
 
         return Storage::disk('local')->response($photoPath);
+    }
+
+    public function receipt(Request $request, string $orderCode, int $returnRequestId): Response
+    {
+        $returnRequest = OrderReturnRequest::query()
+            ->with(['order.user', 'receivedBranch', 'items.orderItem'])
+            ->whereKey($returnRequestId)
+            ->where('user_id', $request->user()->getKey())
+            ->whereHas('order', static fn ($query) => $query->where('order_code', $orderCode))
+            ->firstOrFail();
+
+        return Pdf::loadView('pdf.return-receipt', ['returnRequest' => $returnRequest])
+            ->setPaper('a4')
+            ->download('return-receipt-'.$orderCode.'-'.$returnRequest->id.'.pdf');
     }
 }

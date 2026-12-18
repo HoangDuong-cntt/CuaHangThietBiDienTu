@@ -38,4 +38,15 @@ class OrderReturnRequestItem extends Model
     {
         return $this->belongsTo(OrderItem::class);
     }
+
+    public function dispositionLabel(): string
+    {
+        return match ($this->inspection_disposition) {
+            'restock' => 'Đạt QC - Nhập lại kho bán mới',
+            'used_device_qc' => 'Chuyển quy trình QC Like New',
+            'service' => 'Giữ lại sửa chữa / bảo hành',
+            'write_off' => 'Không đủ điều kiện bán lại (Hủy)',
+            default => $this->inspection_disposition ?? 'Chưa kiểm tra',
+        };
+    }
 }
