@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\Banner;
 use App\Models\Category;
 use App\Models\Order;
+use App\Models\OrderReturnRequest;
 use App\Models\ProductVariant;
 use App\Models\Review;
 use App\Models\StoreSetting;
@@ -19,6 +20,7 @@ use App\Services\CustomerCollectionService;
 use App\Services\HomepageMarketingService;
 use App\Services\InventoryAlertService;
 use App\Services\MarketingVideoService;
+use App\Services\OrderReturnService;
 use App\Support\PasswordPolicy;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
@@ -213,11 +215,18 @@ class AppServiceProvider extends ServiceProvider
             $adminUnreadNotificationsCount = 0;
             $sidebarLowStockCount = 0;
             $sidebarPendingOrdersCount = 0;
+            $sidebarPendingReturnsCount = 0;
 
             if ($user !== null && $user->isStaff()) {
                 $allowedCategories = [];
                 if ($user->hasPermission('manage_orders')) {
-                    $allowedCategories = ['orders', 'payments'];
+                    $allowedCategories = ['orders', 'order_returns', 'payments'];
+
+                    if (Schema::hasTable('order_return_requests')) {
+                        $sidebarPendingReturnsCount = OrderReturnRequest::query()
+                            ->whereIn('status', OrderReturnService::IN_PROGRESS_STATUSES)
+                            ->count();
+                    }
 
                     if (Schema::hasTable('orders')) {
                         $sidebarPendingOrdersCount = Order::query()->where('status', 'pending')->count();
@@ -291,6 +300,7 @@ class AppServiceProvider extends ServiceProvider
                 'adminUnreadNotificationsCount' => $adminUnreadNotificationsCount,
                 'sidebarLowStockCount' => $sidebarLowStockCount,
                 'sidebarPendingOrdersCount' => $sidebarPendingOrdersCount,
+                'sidebarPendingReturnsCount' => $sidebarPendingReturnsCount,
             ]);
         });
     }

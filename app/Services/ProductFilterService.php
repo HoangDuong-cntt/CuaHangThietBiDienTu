@@ -194,28 +194,37 @@ class ProductFilterService
                 ->get();
         }
 
-        return $products->map(fn (Product $p) => [
-            'id' => $p->id,
-            'default_variant_id' => $p->variants->first()?->id ?? $p->id,
-            'name' => $p->name,
-            'slug' => $p->slug,
-            'sku' => $p->sku_master,
-            'brand' => $p->brand?->name,
-            'category' => $p->category?->name,
-            'base_price' => (float) $p->base_price,
-            'sale_price' => $p->sale_price ? (float) $p->sale_price : null,
-            'current_price' => $p->current_price,
-            'price_formatted' => number_format($p->current_price, 0, ',', '.').'đ',
-            'base_price_formatted' => number_format($p->base_price, 0, ',', '.').'đ',
-            'is_on_sale' => $p->is_on_sale,
-            'weight_grams' => $p->weight_grams,
-            'battery_mah' => $p->battery_mah,
-            'screen_size' => $p->screen_size,
-            'warranty_months' => $p->warranty_months,
-            'average_rating' => $p->average_rating,
-            'reviews_count' => $p->reviews_count,
-            'image_url' => $p->images->first()?->image_url ?? '/images/placeholder.svg',
-        ])->all();
+        $campaignPricingMap = app(CampaignPricingService::class)->resolveMapForProducts($products);
+
+        return $products->map(static function (Product $p) use ($campaignPricingMap): array {
+            $deal = $campaignPricingMap[(int) $p->id] ?? null;
+            $finalPrice = $deal ? (float) $deal['final_price'] : (float) $p->current_price;
+            $comparePrice = $deal ? (float) $deal['original_price'] : (float) $p->base_price;
+
+            return [
+                'id' => $p->id,
+                'default_variant_id' => $p->variants->first()?->id ?? $p->id,
+                'name' => $p->name,
+                'slug' => $p->slug,
+                'sku' => $p->sku_master,
+                'brand' => $p->brand?->name,
+                'category' => $p->category?->name,
+                'base_price' => $comparePrice,
+                'sale_price' => $finalPrice < $comparePrice ? $finalPrice : ($p->sale_price ? (float) $p->sale_price : null),
+                'current_price' => $finalPrice,
+                'price_formatted' => number_format($finalPrice, 0, ',', '.').'đ',
+                'base_price_formatted' => number_format($comparePrice, 0, ',', '.').'đ',
+                'is_on_sale' => $finalPrice < $comparePrice,
+                'has_campaign_deal' => $deal !== null,
+                'weight_grams' => $p->weight_grams,
+                'battery_mah' => $p->battery_mah,
+                'screen_size' => $p->screen_size,
+                'warranty_months' => $p->warranty_months,
+                'average_rating' => $p->average_rating,
+                'reviews_count' => $p->reviews_count,
+                'image_url' => $p->images->first()?->image_url ?? '/images/placeholder.svg',
+            ];
+        })->all();
     }
 
     /**

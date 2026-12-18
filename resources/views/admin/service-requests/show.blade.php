@@ -67,10 +67,10 @@
                     @csrf
                     <div class="grid gap-3 sm:grid-cols-2">
                         <label class="text-sm font-semibold text-slate-700">Tiền công (VNĐ)
-                            <input name="labor_amount" type="number" min="0" step="1000" value="{{ old('labor_amount', 0) }}" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+                            <input name="labor_amount" type="text" inputmode="numeric" data-vnd-input value="{{ \App\Support\MoneyFormat::input(old('labor_amount', 0)) }}" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono">
                         </label>
                         <label class="text-sm font-semibold text-slate-700">Tiền linh kiện (VNĐ)
-                            <input name="parts_amount" type="number" min="0" step="1000" value="{{ old('parts_amount', 0) }}" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+                            <input name="parts_amount" type="text" inputmode="numeric" data-vnd-input value="{{ \App\Support\MoneyFormat::input(old('parts_amount', 0)) }}" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono">
                         </label>
                     </div>
                     <label class="flex items-center gap-2 text-sm text-slate-700">

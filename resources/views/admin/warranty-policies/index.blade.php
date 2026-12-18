@@ -144,7 +144,7 @@
                         <input required name="extended_plans[${index}][name]" class="mt-1 w-full rounded-lg border-slate-300 text-sm" maxlength="120">
                     </label>
                     <label class="text-xs font-semibold text-slate-700">Giá (VNĐ)
-                        <input required type="number" min="0" step="1" name="extended_plans[${index}][price]" class="mt-1 w-full rounded-lg border-slate-300 text-sm">
+                        <input required type="text" inputmode="numeric" data-vnd-input name="extended_plans[${index}][price]" class="mt-1 w-full rounded-lg border-slate-300 text-sm font-mono">
                     </label>
                     <label class="text-xs font-semibold text-slate-700">Thời hạn (tháng, nếu có)
                         <input type="number" min="1" max="600" name="extended_plans[${index}][duration_months]" class="mt-1 w-full rounded-lg border-slate-300 text-sm">
@@ -156,6 +156,7 @@
                 <button type="button" data-remove-plan class="mt-3 text-xs font-bold text-red-700 hover:text-red-900">Xóa gói này</button>
             `;
             list.append(row);
+            window.syncVndInputs?.(row);
         });
 
         form.addEventListener('click', (event) => {

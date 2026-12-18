@@ -88,12 +88,12 @@
                         <label class="mb-1.5 block text-xs font-bold text-slate-700" for="discount_amount">Giảm giá (₫)</label>
                         <input
                             id="discount_amount"
-                            type="number"
-                            step="0.01"
-                            min="0"
+                            type="text"
+                            inputmode="numeric"
+                            data-vnd-input
                             name="discount_amount"
-                            value="{{ old('discount_amount', $order->discount_amount) }}"
-                            class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-hidden"
+                            value="{{ \App\Support\MoneyFormat::input(old('discount_amount', $order->discount_amount)) }}"
+                            class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono text-slate-900 focus:border-blue-500 focus:outline-hidden"
                         >
                     </div>
 
@@ -101,12 +101,12 @@
                         <label class="mb-1.5 block text-xs font-bold text-slate-700" for="shipping_fee">Phí vận chuyển (₫)</label>
                         <input
                             id="shipping_fee"
-                            type="number"
-                            step="0.01"
-                            min="0"
+                            type="text"
+                            inputmode="numeric"
+                            data-vnd-input
                             name="shipping_fee"
-                            value="{{ old('shipping_fee', $order->shipping_fee) }}"
-                            class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-hidden"
+                            value="{{ \App\Support\MoneyFormat::input(old('shipping_fee', $order->shipping_fee)) }}"
+                            class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono text-slate-900 focus:border-blue-500 focus:outline-hidden"
                         >
                     </div>
                 </div>
@@ -142,12 +142,12 @@
                                     <label class="mb-1.5 block text-xs font-bold text-slate-700" for="item_unit_price_{{ $item->id }}">Đơn giá (₫)</label>
                                     <input
                                         id="item_unit_price_{{ $item->id }}"
-                                        type="number"
-                                        step="0.01"
-                                        min="0"
+                                        type="text"
+                                        inputmode="numeric"
+                                        data-vnd-input
                                         name="items[{{ $index }}][unit_price]"
-                                        value="{{ old("items.{$index}.unit_price", $item->unit_price) }}"
-                                        class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-hidden"
+                                        value="{{ \App\Support\MoneyFormat::input(old("items.{$index}.unit_price", $item->unit_price)) }}"
+                                        class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono text-slate-900 focus:border-blue-500 focus:outline-hidden"
                                         required
                                     >
                                 </div>

@@ -439,8 +439,8 @@
 
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Giá vốn nhập / cái (tùy chọn, VNĐ)</label>
-                        <input type="number" name="unit_cost" x-model="restockData.unit_cost" min="0" step="1000" placeholder="VD: 22500000"
-                               class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:border-blue-500 focus:outline-none">
+                        <input type="text" inputmode="numeric" data-vnd-input name="unit_cost" x-model="restockData.unit_cost" placeholder="VD: 22.500.000"
+                               class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono focus:border-blue-500 focus:outline-none">
                     </div>
 
                     <div>

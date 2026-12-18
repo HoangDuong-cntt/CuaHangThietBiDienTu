@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Mail\OrderStatusUpdatedMail;
+use App\Models\Branch;
 use App\Models\Device;
 use App\Models\Order;
 use App\Models\OrderReturnRequest;
@@ -15,6 +16,7 @@ use App\Services\LoyaltyLedgerService;
 use App\Services\OrderInventoryReservationService;
 use App\Services\OrderLoyaltyService;
 use App\Services\OrderPaymentMethodService;
+use App\Services\OrderReturnService;
 use App\Support\OrderStatusFlow;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -43,6 +45,7 @@ class OrderController extends Controller
         string $orderCode,
         OrderLoyaltyService $orderLoyaltyService,
         OrderPaymentMethodService $orderPaymentMethodService,
+        OrderReturnService $orderReturnService,
     ): View {
         $order = Order::query()
             ->with(['branch', 'pickupBranch', 'items.variant.product', 'items.review', 'items.devices', 'statusHistories', 'loyaltyPointTransactions', 'user', 'returnRequests.items.orderItem', 'returnRequests.histories.actor'])
@@ -70,11 +73,13 @@ class OrderController extends Controller
         $returnRequestDeadline = in_array($order->status, ['delivered', 'completed'], true)
             ? $fulfilledAt?->copy()->addDays(OrderReturnRequest::RETURN_WINDOW_DAYS)
             : null;
-        $canRequestReturn = in_array($order->status, ['delivered', 'completed'], true)
-            && in_array($order->payment_status, ['paid', 'partially_refunded'], true)
-            && ! $order->returnRequests->contains(
-                static fn (OrderReturnRequest $returnRequest): bool => $returnRequest->status !== OrderReturnRequest::STATUS_REJECTED,
-            );
+        $remainingReturnableQuantities = $orderReturnService->remainingReturnableQuantities($order);
+        $canRequestReturn = $orderReturnService->canCustomerRequestReturn($order);
+        $activeReturnBranches = $order->returnRequests->contains(
+            static fn (OrderReturnRequest $returnRequest): bool => $returnRequest->status === OrderReturnRequest::STATUS_APPROVED,
+        )
+            ? Branch::query()->where('is_active', true)->orderBy('name')->get()
+            : collect();
 
         return view('store.orders.show', [
             'order' => $order,
@@ -92,7 +97,9 @@ class OrderController extends Controller
             'canChangePaymentMethod' => $canChangePaymentMethod,
             'changeablePaymentMethods' => $changeablePaymentMethods,
             'canRequestReturn' => $canRequestReturn,
+            'remainingReturnableQuantities' => $remainingReturnableQuantities,
             'returnRequestDeadline' => $returnRequestDeadline,
+            'activeReturnBranches' => $activeReturnBranches,
         ]);
     }
 

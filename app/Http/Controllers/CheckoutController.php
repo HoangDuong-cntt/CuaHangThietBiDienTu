@@ -133,11 +133,17 @@ class CheckoutController extends Controller
         ]);
         $loyaltyRules = $this->loyaltySettings->all();
         $pointValueVnd = $loyaltyRules['point_value_vnd'];
-        $maximumRedeemablePoints = $this->loyaltyPointCalculator->maximumRedeemablePoints(
-            max(0, (int) round($subtotal - ($coupon?->discountAmount ?? 0))),
+        $itemAmountsVnd = $items
+            ->map(static fn (array $item): int => max(0, (int) round((float) $item['lineTotal'])))
+            ->values()
+            ->all();
+        $couponDiscountVnd = max(0, (int) round((float) ($coupon?->discountAmount ?? 0)));
+        $maximumRedeemablePoints = $this->loyaltyPointCalculator->maximumRedeemablePointsForItems(
+            $itemAmountsVnd,
             $membership->available_points,
             $loyaltyRules['maximum_redemption_percent'],
             $pointValueVnd,
+            $couponDiscountVnd,
         );
         $pointsToUse = max(0, (int) old('points_to_use', 0));
         $previewPoints = min($pointsToUse, $maximumRedeemablePoints);

@@ -36,8 +36,8 @@ class SyncMarketingSchedules extends Command
 
         foreach ($campaigns as $campaign) {
             $rolledOver = false;
-            if ($campaign->resolvedScheduleMode() === MarketingCampaign::MODE_AUTO && (bool) $campaign->is_annual_recurring) {
-                $rolledOver = $campaign->rolloverToNextAnnualWindow($now);
+            if ($campaign->resolvedScheduleMode() === MarketingCampaign::MODE_AUTO && $campaign->isRecurring()) {
+                $rolledOver = $campaign->rolloverToNextWindow($now);
             }
 
             $expectedActive = $campaign->shouldBeActiveAt($now);
@@ -68,6 +68,7 @@ class SyncMarketingSchedules extends Command
                 'slug' => $campaign->slug,
                 'campaign_type' => $campaign->resolvedCampaignType(),
                 'schedule_mode' => $campaign->resolvedScheduleMode(),
+                'recurrence_type' => $campaign->resolvedRecurrenceType(),
                 'schedule_status' => $campaign->scheduleStatus($now),
                 'is_active' => $expectedActive,
                 'rolled_over' => $rolledOver,
@@ -107,7 +108,9 @@ class SyncMarketingSchedules extends Command
                 ->map(static function (array $item): string {
                     $detail = $item['is_active'] ? 'BẬT' : 'TẮT';
                     if (! empty($item['rolled_over'])) {
-                        $detail .= ' + dời chu kỳ năm mới';
+                        $detail .= ($item['recurrence_type'] ?? null) === MarketingCampaign::RECURRENCE_MONTHLY
+                            ? ' + dời chu kỳ tháng mới'
+                            : ' + dời chu kỳ năm mới';
                     }
 
                     return sprintf('%s (%s · %s)', $item['name'], $detail, $item['schedule_status']);

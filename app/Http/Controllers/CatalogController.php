@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Wishlist;
+use App\Services\CampaignPricingService;
 use App\Services\CustomerCollectionService;
 use App\Services\ProductFilterService;
 use Illuminate\Http\JsonResponse;
@@ -219,9 +220,11 @@ class CatalogController extends Controller
         }
 
         $facets = $this->filterService->getFilterFacets();
+        $campaignPricingMap = app(CampaignPricingService::class)->resolveMapForProducts($products->getCollection());
 
         return view('client.shop.index', [
             'products' => $products,
+            'campaignPricingMap' => $campaignPricingMap,
             'categories' => $facets['categories'],
             'totalProductsCount' => $facets['total_products'],
             'brands' => $facets['brands'],

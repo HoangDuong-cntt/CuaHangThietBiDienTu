@@ -105,15 +105,15 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label for="freeship_min_subtotal" class="block text-xs font-bold text-slate-700 mb-1.5">Đơn tối thiểu được giảm ship (VNĐ)</label>
-                    <input type="number" id="freeship_min_subtotal" name="freeship_min_subtotal" min="0" step="10000"
-                           value="{{ old('freeship_min_subtotal', $freeshipMinSubtotal) }}" required
-                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10 outline-none">
+                    <input type="text" inputmode="numeric" data-vnd-input id="freeship_min_subtotal" name="freeship_min_subtotal"
+                           value="{{ \App\Support\MoneyFormat::input(old('freeship_min_subtotal', $freeshipMinSubtotal)) }}" required
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-mono focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10 outline-none">
                 </div>
                 <div>
                     <label for="freeship_discount_amount" class="block text-xs font-bold text-slate-700 mb-1.5">Mức giảm phí ship tối đa (VNĐ)</label>
-                    <input type="number" id="freeship_discount_amount" name="freeship_discount_amount" min="0" step="5000"
-                           value="{{ old('freeship_discount_amount', $freeshipDiscountAmount) }}" required
-                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10 outline-none">
+                    <input type="text" inputmode="numeric" data-vnd-input id="freeship_discount_amount" name="freeship_discount_amount"
+                           value="{{ \App\Support\MoneyFormat::input(old('freeship_discount_amount', $freeshipDiscountAmount)) }}" required
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-mono focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10 outline-none">
                 </div>
                 <div>
                     <label for="weight_free_threshold_grams" class="block text-xs font-bold text-slate-700 mb-1.5">Ngưỡng cân nặng miễn phụ phí (gram)</label>
@@ -153,32 +153,32 @@
                             <tr>
                                 <td class="py-2.5 px-3 font-bold text-slate-800 whitespace-nowrap">{{ $zone['label'] }}</td>
                                 <td class="py-2.5 px-3">
-                                    <input type="number" name="zones[{{ $zoneKey }}][fees][standard]" min="0" step="1000" required
-                                           value="{{ old("zones.{$zoneKey}.fees.standard", $zone['fees']['standard']) }}"
-                                           class="w-28 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:border-blue-600 outline-none">
+                                    <input type="text" inputmode="numeric" data-vnd-input name="zones[{{ $zoneKey }}][fees][standard]" required
+                                           value="{{ \App\Support\MoneyFormat::input(old("zones.{$zoneKey}.fees.standard", $zone['fees']['standard'])) }}"
+                                           class="w-28 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-mono focus:border-blue-600 outline-none">
                                     <span class="block text-[10px] text-slate-400 mt-0.5">{{ $zone['eta']['standard'] ?? '' }}</span>
                                 </td>
                                 <td class="py-2.5 px-3">
-                                    <input type="number" name="zones[{{ $zoneKey }}][fees][express]" min="0" step="1000" required
-                                           value="{{ old("zones.{$zoneKey}.fees.express", $zone['fees']['express']) }}"
-                                           class="w-28 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:border-blue-600 outline-none">
+                                    <input type="text" inputmode="numeric" data-vnd-input name="zones[{{ $zoneKey }}][fees][express]" required
+                                           value="{{ \App\Support\MoneyFormat::input(old("zones.{$zoneKey}.fees.express", $zone['fees']['express'])) }}"
+                                           class="w-28 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-mono focus:border-blue-600 outline-none">
                                     <span class="block text-[10px] text-slate-400 mt-0.5">{{ $zone['eta']['express'] ?? '' }}</span>
                                 </td>
                                 <td class="py-2.5 px-3">
                                     @if($zoneKey === 'same_province')
-                                        <input type="number" name="zones[{{ $zoneKey }}][fees][same_day]" min="0" step="1000"
-                                               value="{{ old("zones.{$zoneKey}.fees.same_day", $zone['fees']['same_day']) }}"
+                                        <input type="text" inputmode="numeric" data-vnd-input name="zones[{{ $zoneKey }}][fees][same_day]"
+                                               value="{{ \App\Support\MoneyFormat::input(old("zones.{$zoneKey}.fees.same_day", $zone['fees']['same_day'])) }}"
                                                placeholder="Để trống nếu tắt"
-                                               class="w-28 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:border-blue-600 outline-none">
+                                               class="w-28 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-mono focus:border-blue-600 outline-none">
                                         <span class="block text-[10px] text-slate-400 mt-0.5">{{ $zone['eta']['same_day'] ?? '' }}</span>
                                     @else
                                         <span class="text-slate-400 italic">Không hỗ trợ</span>
                                     @endif
                                 </td>
                                 <td class="py-2.5 px-3">
-                                    <input type="number" name="zones[{{ $zoneKey }}][extra_kg_fee]" min="0" step="1000" required
-                                           value="{{ old("zones.{$zoneKey}.extra_kg_fee", $zone['extra_kg_fee']) }}"
-                                           class="w-28 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:border-blue-600 outline-none">
+                                    <input type="text" inputmode="numeric" data-vnd-input name="zones[{{ $zoneKey }}][extra_kg_fee]" required
+                                           value="{{ \App\Support\MoneyFormat::input(old("zones.{$zoneKey}.extra_kg_fee", $zone['extra_kg_fee'])) }}"
+                                           class="w-28 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-mono focus:border-blue-600 outline-none">
                                 </td>
                             </tr>
                         @endforeach

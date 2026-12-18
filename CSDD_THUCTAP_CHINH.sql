@@ -360,6 +360,8 @@ CREATE TABLE `marketing_campaigns` (
   `is_active` TINYINT(1) NOT NULL DEFAULT 1,
   `schedule_mode` VARCHAR(16) NOT NULL DEFAULT 'auto',
   `is_annual_recurring` TINYINT(1) NOT NULL DEFAULT 0,
+  `recurrence_type` VARCHAR(16) NOT NULL DEFAULT 'none',
+  `recurrence_months` JSON NULL DEFAULT NULL,
   `sort_order` INT NOT NULL DEFAULT 0,
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -367,7 +369,8 @@ CREATE TABLE `marketing_campaigns` (
   UNIQUE KEY `uq_marketing_campaigns_slug` (`slug`),
   KEY `idx_campaigns_active_sort` (`is_active`, `sort_order`),
   KEY `marketing_campaigns_campaign_type_index` (`campaign_type`),
-  KEY `marketing_campaigns_schedule_mode_index` (`schedule_mode`)
+  KEY `marketing_campaigns_schedule_mode_index` (`schedule_mode`),
+  KEY `marketing_campaigns_recurrence_type_index` (`recurrence_type`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `marketing_campaign_products` (
@@ -531,6 +534,7 @@ CREATE TABLE `order_items` (
   `quantity` INT NOT NULL,
   `unit_price` DECIMAL(15, 2) NOT NULL,
   `total_price` DECIMAL(15, 2) NOT NULL,
+  `loyalty_points_used` INT UNSIGNED NOT NULL DEFAULT 0,
   `warranty_expires_at` DATE NULL DEFAULT NULL,
   `warranty_months_snapshot` SMALLINT UNSIGNED NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -5064,6 +5068,8 @@ CREATE TABLE `order_return_requests` (
   `status` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'requested',
   `request_type` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'change_of_mind',
   `reason` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `evidence_photos` json DEFAULT NULL,
+  `customer_tracking_code` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `admin_note` text COLLATE utf8mb4_unicode_ci,
   `reviewed_by` bigint unsigned DEFAULT NULL,
   `reviewed_at` timestamp NULL DEFAULT NULL,
@@ -5072,10 +5078,12 @@ CREATE TABLE `order_return_requests` (
   `refund_amount` decimal(15,2) DEFAULT NULL,
   `refund_shipping_fee` decimal(15,2) NOT NULL DEFAULT '0.00',
   `loyalty_points_refunded` int unsigned NOT NULL DEFAULT '0',
+  `loyalty_points_clawed_back` int unsigned NOT NULL DEFAULT '0',
   `refund_method` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `refund_reference` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `refunded_by` bigint unsigned DEFAULT NULL,
   `refunded_at` timestamp NULL DEFAULT NULL,
+  `cancelled_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   `received_branch_id` bigint unsigned DEFAULT NULL,

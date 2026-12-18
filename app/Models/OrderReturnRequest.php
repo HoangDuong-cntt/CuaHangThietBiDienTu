@@ -18,6 +18,8 @@ class OrderReturnRequest extends Model
 
     public const STATUS_REFUNDED = 'refunded';
 
+    public const STATUS_CANCELLED = 'cancelled';
+
     public const TYPE_CHANGE_OF_MIND = 'change_of_mind';
 
     public const TYPE_DEFECTIVE = 'defective';
@@ -32,6 +34,8 @@ class OrderReturnRequest extends Model
         'status',
         'request_type',
         'reason',
+        'evidence_photos',
+        'customer_tracking_code',
         'admin_note',
         'reviewed_by',
         'reviewed_at',
@@ -41,21 +45,26 @@ class OrderReturnRequest extends Model
         'refund_amount',
         'refund_shipping_fee',
         'loyalty_points_refunded',
+        'loyalty_points_clawed_back',
         'refund_method',
         'refund_reference',
         'refunded_by',
         'refunded_at',
+        'cancelled_at',
     ];
 
     protected function casts(): array
     {
         return [
+            'evidence_photos' => 'array',
             'reviewed_at' => 'datetime',
             'received_at' => 'datetime',
             'refund_amount' => 'decimal:2',
             'refund_shipping_fee' => 'decimal:2',
             'loyalty_points_refunded' => 'integer',
+            'loyalty_points_clawed_back' => 'integer',
             'refunded_at' => 'datetime',
+            'cancelled_at' => 'datetime',
         ];
     }
 
@@ -102,11 +111,12 @@ class OrderReturnRequest extends Model
     public function canTransitionTo(string $status): bool
     {
         $transitions = [
-            self::STATUS_REQUESTED => [self::STATUS_APPROVED, self::STATUS_REJECTED],
+            self::STATUS_REQUESTED => [self::STATUS_APPROVED, self::STATUS_REJECTED, self::STATUS_CANCELLED],
             self::STATUS_APPROVED => [self::STATUS_RECEIVED, self::STATUS_REJECTED],
             self::STATUS_RECEIVED => [],
             self::STATUS_REJECTED => [],
             self::STATUS_REFUNDED => [],
+            self::STATUS_CANCELLED => [],
         ];
 
         return in_array($status, $transitions[$this->status] ?? [], true);
@@ -120,6 +130,7 @@ class OrderReturnRequest extends Model
             self::STATUS_REJECTED => 'Từ chối',
             self::STATUS_RECEIVED => 'Đã nhận hàng, chờ hoàn tiền',
             self::STATUS_REFUNDED => 'Đã hoàn tiền',
+            self::STATUS_CANCELLED => 'Khách đã hủy',
             default => $this->status,
         };
     }

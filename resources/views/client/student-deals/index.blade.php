@@ -139,13 +139,82 @@
         $btsCoupons = $backToSchoolCoupons ?? collect();
         $daysUntilBts = $daysUntilBackToSchool ?? null;
         $isFreshman = $isFreshmanStudent ?? false;
+
+        $btsThemeKey = $btsCampaign?->theme_color ?: 'blue';
+        $btsTheme = match ($btsThemeKey) {
+            'rose' => [
+                'hero' => 'from-rose-950 via-red-800 to-orange-700 border-rose-700/60',
+                'glow1' => 'bg-amber-400/20',
+                'glow2' => 'bg-rose-400/20',
+                'title_grad' => 'from-amber-200 via-yellow-200 to-orange-200',
+                'subtitle' => 'text-rose-100',
+                'voucher_box' => 'from-rose-50 via-red-50/70 to-amber-50/60 border-rose-200/90',
+                'voucher_accent' => 'text-rose-700',
+                'upcoming_box' => 'from-rose-50 via-orange-50 to-amber-50 border-rose-200/80',
+                'upcoming_icon' => 'bg-rose-600',
+                'upcoming_btn' => 'bg-rose-600 hover:bg-rose-700',
+                'upcoming_date' => 'text-rose-700',
+            ],
+            'amber' => [
+                'hero' => 'from-amber-700 via-orange-600 to-rose-700 border-amber-500/60',
+                'glow1' => 'bg-yellow-300/25',
+                'glow2' => 'bg-orange-400/20',
+                'title_grad' => 'from-yellow-200 via-amber-100 to-white',
+                'subtitle' => 'text-amber-50',
+                'voucher_box' => 'from-amber-50 via-orange-50/70 to-yellow-50/60 border-amber-200/90',
+                'voucher_accent' => 'text-amber-700',
+                'upcoming_box' => 'from-amber-50 via-orange-50 to-yellow-50 border-amber-200/80',
+                'upcoming_icon' => 'bg-amber-600',
+                'upcoming_btn' => 'bg-amber-600 hover:bg-amber-700',
+                'upcoming_date' => 'text-amber-700',
+            ],
+            'violet' => [
+                'hero' => 'from-violet-950 via-purple-800 to-indigo-900 border-violet-700/60',
+                'glow1' => 'bg-fuchsia-400/20',
+                'glow2' => 'bg-violet-400/20',
+                'title_grad' => 'from-amber-200 via-fuchsia-200 to-cyan-200',
+                'subtitle' => 'text-violet-100',
+                'voucher_box' => 'from-violet-50 via-purple-50/70 to-fuchsia-50/60 border-violet-200/90',
+                'voucher_accent' => 'text-violet-700',
+                'upcoming_box' => 'from-violet-50 via-purple-50 to-indigo-50 border-violet-200/80',
+                'upcoming_icon' => 'bg-violet-600',
+                'upcoming_btn' => 'bg-violet-600 hover:bg-violet-700',
+                'upcoming_date' => 'text-violet-700',
+            ],
+            'slate' => [
+                'hero' => 'from-slate-950 via-slate-900 to-zinc-800 border-slate-700/70',
+                'glow1' => 'bg-sky-400/15',
+                'glow2' => 'bg-amber-400/15',
+                'title_grad' => 'from-amber-300 via-slate-100 to-sky-200',
+                'subtitle' => 'text-slate-200',
+                'voucher_box' => 'from-slate-100 via-slate-50 to-zinc-100/70 border-slate-300/90',
+                'voucher_accent' => 'text-slate-800',
+                'upcoming_box' => 'from-slate-100 via-slate-50 to-zinc-100 border-slate-300/80',
+                'upcoming_icon' => 'bg-slate-900',
+                'upcoming_btn' => 'bg-slate-900 hover:bg-slate-800',
+                'upcoming_date' => 'text-slate-900',
+            ],
+            default => [
+                'hero' => 'from-blue-950 via-indigo-900 to-blue-800 border-indigo-700/60',
+                'glow1' => 'bg-cyan-400/20',
+                'glow2' => 'bg-emerald-400/20',
+                'title_grad' => 'from-amber-300 via-cyan-200 to-emerald-300',
+                'subtitle' => 'text-blue-100',
+                'voucher_box' => 'from-indigo-50 via-blue-50/70 to-amber-50/60 border-indigo-200/90',
+                'voucher_accent' => 'text-indigo-700',
+                'upcoming_box' => 'from-indigo-50 via-blue-50 to-sky-50 border-indigo-200/80',
+                'upcoming_icon' => 'bg-indigo-600',
+                'upcoming_btn' => 'bg-indigo-600 hover:bg-indigo-700',
+                'upcoming_date' => 'text-indigo-700',
+            ],
+        };
     @endphp
 
     @if($btsOpen && $btsCampaign)
         <!-- ==================== 1A. HERO SỰ KIỆN BACK TO SCHOOL (01/08 – 31/10 • CHỈ TÂN SINH VIÊN) ==================== -->
-        <section id="bts-event" class="relative overflow-hidden bg-gradient-to-br from-blue-950 via-indigo-900 to-blue-800 text-white border-b border-indigo-700/60">
-            <div class="absolute -top-28 -right-24 w-96 h-96 rounded-full bg-cyan-400/20 blur-3xl pointer-events-none"></div>
-            <div class="absolute -bottom-28 -left-20 w-80 h-80 rounded-full bg-emerald-400/20 blur-3xl pointer-events-none"></div>
+        <section id="bts-event" data-theme-color="{{ $btsThemeKey }}" class="relative overflow-hidden bg-gradient-to-br {{ $btsTheme['hero'] }} text-white border-b">
+            <div class="absolute -top-28 -right-24 w-96 h-96 rounded-full {{ $btsTheme['glow1'] }} blur-3xl pointer-events-none"></div>
+            <div class="absolute -bottom-28 -left-20 w-80 h-80 rounded-full {{ $btsTheme['glow2'] }} blur-3xl pointer-events-none"></div>
 
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 lg:py-12 relative z-10">
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
@@ -155,7 +224,7 @@
                                 <span class="w-2 h-2 rounded-full bg-rose-600 animate-pulse"></span>
                                 <span>{{ $btsCampaign->badge_text ?: 'BACK TO SCHOOL · 01/08 – 31/10' }}</span>
                             </span>
-                            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/15 border border-white/25 text-[11px] font-bold text-blue-50">
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/15 border border-white/25 text-[11px] font-bold text-white/95">
                                 <i class="fa-solid fa-star text-amber-300 text-[10px]"></i>
                                 <span>Dành riêng Tân sinh viên năm nhất</span>
                             </span>
@@ -163,29 +232,29 @@
 
                         <h1 class="text-3xl sm:text-4xl lg:text-[42px] font-black text-white tracking-[-0.03em] leading-[1.12]">
                             {{ $btsCampaign->name }}
-                            <span class="block text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-cyan-200 to-emerald-300 mt-1">
+                            <span class="block text-transparent bg-clip-text bg-gradient-to-r {{ $btsTheme['title_grad'] }} mt-1">
                                 Đặc Quyền Mùa Tựu Trường (01/08 – 31/10)
                             </span>
                         </h1>
 
-                        <p class="text-sm sm:text-base text-blue-100 leading-relaxed max-w-2xl">
+                        <p class="text-sm sm:text-base {{ $btsTheme['subtitle'] }} leading-relaxed max-w-2xl">
                             {{ $btsCampaign->subtitle ?: 'Ưu đãi bùng nổ dành riêng cho Tân sinh viên năm nhất nhân dịp nhập học — kết hợp cùng kho ưu đãi Học sinh – Sinh viên D&D Edu mở quanh năm.' }}
                         </p>
 
                         @if($btsCampaign->expires_at)
                             <div class="inline-flex flex-wrap items-center gap-2.5 bg-black/25 backdrop-blur-xs px-4 py-2.5 rounded-2xl border border-white/20 shadow-xs"
                                  data-edu-countdown-end="{{ $btsCampaign->expires_at->timezone(config('app.timezone'))->toIso8601String() }}">
-                                <span class="inline-flex items-center gap-1.5 text-xs font-bold text-blue-100">
+                                <span class="inline-flex items-center gap-1.5 text-xs font-bold text-white/90">
                                     <i class="fa-regular fa-clock text-amber-300"></i>
                                     <span>Sự kiện Back to School kết thúc sau:</span>
                                 </span>
                                 <div class="flex items-center gap-1 font-mono text-xs font-black tabular-nums">
                                     <span class="edu-cd-days px-2 py-1 rounded-lg bg-white text-slate-900">00</span>
-                                    <span class="text-blue-200">:</span>
+                                    <span class="text-white/75">:</span>
                                     <span class="edu-cd-hours px-2 py-1 rounded-lg bg-white text-slate-900">00</span>
-                                    <span class="text-blue-200">:</span>
+                                    <span class="text-white/75">:</span>
                                     <span class="edu-cd-mins px-2 py-1 rounded-lg bg-white text-slate-900">00</span>
-                                    <span class="text-blue-200">:</span>
+                                    <span class="text-white/75">:</span>
                                     <span class="edu-cd-secs px-2 py-1 rounded-lg bg-amber-300 text-slate-950">00</span>
                                 </div>
                             </div>
@@ -214,7 +283,7 @@
                     <div class="lg:col-span-5 space-y-3">
                         <div class="rounded-3xl bg-white/10 backdrop-blur-md border border-white/20 p-4 sm:p-5 shadow-lg space-y-3">
                             <div class="relative rounded-2xl overflow-hidden aspect-[16/8] bg-slate-900">
-                                <img src="/images/banners/side-edu-deal.jpg"
+                                <img src="{{ $btsCampaign->banner_image_url ?: '/images/banners/side-edu-deal.jpg' }}"
                                      alt="Back To School — Đặc quyền Tân sinh viên D&D Store"
                                      class="w-full h-full object-cover object-center">
                                 <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-900/30 to-transparent"></div>
@@ -381,10 +450,10 @@
 
         @if($btsOpen && $btsCoupons->isNotEmpty())
             <!-- ==================== KHO VOUCHER BACK TO SCHOOL (CHỈ TÂN SINH VIÊN NĂM NHẤT • 01/08 – 31/10) ==================== -->
-            <section id="bts-vouchers" class="scroll-mt-36 rounded-3xl bg-gradient-to-br from-indigo-50 via-blue-50/70 to-amber-50/60 border border-indigo-200/90 p-5 sm:p-6 shadow-xs space-y-4">
+            <section id="bts-vouchers" class="scroll-mt-36 rounded-3xl bg-gradient-to-br {{ $btsTheme['voucher_box'] }} border p-5 sm:p-6 shadow-xs space-y-4">
                 <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
                     <div>
-                        <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-indigo-700">
+                        <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider {{ $btsTheme['voucher_accent'] }}">
                             <i class="fa-solid fa-fire text-amber-500"></i>
                             <span>Sự kiện Back to School (01/08 – 31/10) · Độc quyền Tân sinh viên năm nhất</span>
                         </span>
@@ -480,9 +549,9 @@
             </section>
         @elseif(! $btsOpen && $campaignStatus === \App\Models\MarketingCampaign::STATUS_UPCOMING && $btsCampaign?->starts_at)
             <!-- ==================== THÔNG BÁO MÙA BACK TO SCHOOL SẮP MỞ (01/08 – 31/10) ==================== -->
-            <section id="bts-upcoming-notice" class="rounded-2xl bg-gradient-to-r from-indigo-50 via-blue-50 to-sky-50 border border-indigo-200/80 px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-2xs">
+            <section id="bts-upcoming-notice" data-theme-color="{{ $btsThemeKey }}" class="rounded-2xl bg-gradient-to-r {{ $btsTheme['upcoming_box'] }} border px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-2xs">
                 <div class="flex items-start gap-3">
-                    <span class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 text-base shadow-xs">
+                    <span class="w-10 h-10 rounded-xl {{ $btsTheme['upcoming_icon'] }} text-white flex items-center justify-center shrink-0 text-base shadow-xs">
                         <i class="fa-solid fa-calendar-star fa-calendar-day"></i>
                     </span>
                     <div class="space-y-0.5">
@@ -491,24 +560,24 @@
                             <h2 class="text-sm font-black text-slate-900">Mùa Back to School dành cho Tân sinh viên sẽ mở từ 01/08 đến 31/10</h2>
                         </div>
                         <p class="text-xs text-slate-600">
-                            Dự kiến mở bán lúc <strong class="font-mono text-indigo-700">{{ $btsCampaign->starts_at->timezone(config('app.timezone'))->format('H:i d/m/Y') }}</strong>. Trong lúc chờ, bạn vẫn được hưởng đầy đủ <strong>Ưu đãi HSSV quanh năm</strong> và có thể xác minh Tân sinh viên trước!
+                            Dự kiến mở bán lúc <strong class="font-mono {{ $btsTheme['upcoming_date'] }}">{{ $btsCampaign->starts_at->timezone(config('app.timezone'))->format('H:i d/m/Y') }}</strong>. Trong lúc chờ, bạn vẫn được hưởng đầy đủ <strong>Ưu đãi HSSV quanh năm</strong> và có thể xác minh Tân sinh viên trước!
                         </p>
                     </div>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-3 shrink-0">
                     @if($daysUntilBts !== null && $daysUntilBts <= 60)
-                        <div class="inline-flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-xl border border-indigo-200 font-mono text-xs font-black tabular-nums"
+                        <div class="inline-flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-xl border border-slate-200 font-mono text-xs font-black tabular-nums"
                              data-edu-countdown-end="{{ $btsCampaign->starts_at->timezone(config('app.timezone'))->toIso8601String() }}">
                             <span class="text-[10px] font-sans font-bold text-slate-500 mr-1">Còn:</span>
                             <span class="edu-cd-days px-1.5 py-0.5 rounded bg-slate-900 text-white">00</span><span>d</span>
                             <span class="edu-cd-hours px-1.5 py-0.5 rounded bg-slate-900 text-white">00</span><span>:</span>
                             <span class="edu-cd-mins px-1.5 py-0.5 rounded bg-slate-900 text-white">00</span><span>:</span>
-                            <span class="edu-cd-secs px-1.5 py-0.5 rounded bg-indigo-600 text-white">00</span>
+                            <span class="edu-cd-secs px-1.5 py-0.5 rounded {{ $btsTheme['upcoming_icon'] }} text-white">00</span>
                         </div>
                     @endif
                     <a href="#edu-verify"
-                       class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold transition-colors shadow-xs">
+                       class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl {{ $btsTheme['upcoming_btn'] }} text-white text-xs font-extrabold transition-colors shadow-xs">
                         <i class="fa-solid fa-id-card"></i>
                         <span>Xác minh Tân sinh viên trước</span>
                     </a>

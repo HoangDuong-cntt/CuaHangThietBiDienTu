@@ -497,172 +497,268 @@
                 @php
                     $camp = $bundle['campaign'];
                     $campProducts = $bundle['products'];
-                    $campGradient = match ($camp->theme_color) {
-                        'blue' => 'from-blue-700 via-indigo-700 to-slate-900',
-                        'amber' => 'from-amber-600 via-orange-600 to-rose-700',
-                        'violet' => 'from-violet-700 via-purple-700 to-indigo-900',
-                        'slate' => 'from-slate-900 via-slate-800 to-zinc-900',
-                        default => 'from-rose-600 via-red-600 to-orange-600',
+                    $campCount = count($campProducts);
+                    $campPalette = match ($camp->theme_color) {
+                        'blue' => [
+                            'bg' => 'from-blue-950 via-indigo-900 to-slate-900',
+                            'glow1' => 'bg-cyan-400/20',
+                            'glow2' => 'bg-blue-500/20',
+                            'badge' => 'bg-amber-300 text-slate-950',
+                            'btn' => 'bg-blue-600 hover:bg-blue-700 shadow-blue-600/25',
+                            'price' => 'text-blue-700',
+                            'progress_bg' => 'bg-blue-50 border-blue-200/80',
+                            'progress_fill' => 'from-blue-500 to-indigo-500',
+                            'progress_text' => 'text-blue-950',
+                            'promo_badge' => 'bg-blue-600 text-white',
+                        ],
+                        'amber' => [
+                            'bg' => 'from-amber-700 via-orange-600 to-rose-700',
+                            'glow1' => 'bg-yellow-300/25',
+                            'glow2' => 'bg-orange-400/20',
+                            'badge' => 'bg-white text-orange-700',
+                            'btn' => 'bg-orange-600 hover:bg-orange-700 shadow-orange-600/25',
+                            'price' => 'text-orange-600',
+                            'progress_bg' => 'bg-amber-50 border-amber-200/80',
+                            'progress_fill' => 'from-amber-500 to-orange-500',
+                            'progress_text' => 'text-amber-950',
+                            'promo_badge' => 'bg-orange-600 text-white',
+                        ],
+                        'violet' => [
+                            'bg' => 'from-violet-950 via-purple-800 to-indigo-950',
+                            'glow1' => 'bg-fuchsia-400/20',
+                            'glow2' => 'bg-violet-400/20',
+                            'badge' => 'bg-amber-300 text-slate-950',
+                            'btn' => 'bg-violet-600 hover:bg-violet-700 shadow-violet-600/25',
+                            'price' => 'text-violet-700',
+                            'progress_bg' => 'bg-violet-50 border-violet-200/80',
+                            'progress_fill' => 'from-violet-500 to-fuchsia-500',
+                            'progress_text' => 'text-violet-950',
+                            'promo_badge' => 'bg-violet-600 text-white',
+                        ],
+                        'slate' => [
+                            'bg' => 'from-slate-950 via-zinc-900 to-slate-900',
+                            'glow1' => 'bg-rose-500/20',
+                            'glow2' => 'bg-amber-400/15',
+                            'badge' => 'bg-amber-400 text-slate-950',
+                            'btn' => 'bg-rose-600 hover:bg-rose-700 shadow-rose-600/25',
+                            'price' => 'text-rose-600',
+                            'progress_bg' => 'bg-rose-50 border-rose-200/80',
+                            'progress_fill' => 'from-rose-500 to-orange-500',
+                            'progress_text' => 'text-rose-950',
+                            'promo_badge' => 'bg-rose-600 text-white',
+                        ],
+                        default => [
+                            'bg' => 'from-rose-700 via-red-600 to-orange-600',
+                            'glow1' => 'bg-amber-300/25',
+                            'glow2' => 'bg-rose-400/20',
+                            'badge' => 'bg-amber-300 text-slate-950',
+                            'btn' => 'bg-rose-600 hover:bg-rose-700 shadow-rose-600/25',
+                            'price' => 'text-rose-600',
+                            'progress_bg' => 'bg-rose-50 border-rose-200/80',
+                            'progress_fill' => 'from-rose-500 to-orange-500',
+                            'progress_text' => 'text-rose-950',
+                            'promo_badge' => 'bg-rose-600 text-white',
+                        ],
                     };
+                    $gridLayoutClass = match ($campCount) {
+                        1 => 'grid-cols-1 max-w-sm mx-auto',
+                        2 => 'grid-cols-1 sm:grid-cols-2 max-w-3xl mx-auto',
+                        3 => 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3',
+                        default => 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4',
+                    };
+                    $campCategories = collect($campProducts)
+                        ->filter(static fn ($item): bool => ! empty($item['category_slug']) && ! empty($item['category_name']))
+                        ->pluck('category_name', 'category_slug')
+                        ->unique()
+                        ->all();
                 @endphp
                 <section id="hot-sale-campaign-{{ $camp->id }}" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <div class="rounded-3xl bg-gradient-to-br {{ $campGradient }} p-5 sm:p-7 shadow-lg text-white space-y-5">
-                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                            <div class="space-y-1">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-300 text-slate-950 text-[10px] font-black uppercase tracking-wider">
+                    <div class="relative overflow-hidden rounded-[28px] bg-gradient-to-br {{ $campPalette['bg'] }} p-5 sm:p-7 lg:p-8 shadow-xl ring-1 ring-white/15 text-white space-y-6">
+                        <div class="absolute -top-24 -right-24 w-72 h-72 rounded-full {{ $campPalette['glow1'] }} blur-3xl pointer-events-none"></div>
+                        <div class="absolute -bottom-24 -left-24 w-72 h-72 rounded-full {{ $campPalette['glow2'] }} blur-3xl pointer-events-none"></div>
+
+                        <!-- Campaign Header -->
+                        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                            <div class="space-y-1.5">
+                                <div class="flex flex-wrap items-center gap-2.5">
+                                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full {{ $campPalette['badge'] }} text-[10px] font-black uppercase tracking-wider shadow-xs">
                                         <i class="fa-solid fa-bolt"></i>
                                         <span>{{ $camp->badge_text ?: 'HOT SALE' }}</span>
                                     </span>
-                                    <h2 class="text-xl sm:text-2xl font-black tracking-tight text-white">
+                                    <h2 class="text-xl sm:text-2xl lg:text-[28px] font-black tracking-tight text-white leading-tight">
                                         {{ $camp->name }}
                                     </h2>
                                 </div>
                                 @if(! empty($camp->subtitle))
-                                    <p class="text-xs text-white/85">{{ $camp->subtitle }}</p>
+                                    <p class="text-xs sm:text-sm text-white/80 max-w-2xl">{{ $camp->subtitle }}</p>
                                 @endif
                             </div>
 
                             <div class="flex flex-wrap items-center gap-3">
                                 @if($camp->expires_at)
-                                    <div class="flex items-center gap-2 bg-black/25 backdrop-blur-xs px-3.5 py-2 rounded-2xl border border-white/15"
-                                         data-countdown-end="{{ $camp->expires_at->toIso8601String() }}">
-                                        <span class="text-[11px] font-semibold text-white/85">Kết thúc sau:</span>
-                                        <div class="flex items-center gap-1 font-mono text-xs font-black tabular-nums">
-                                            <span class="cd-days px-2 py-1 rounded-lg bg-white text-slate-900">00</span>
-                                            <span>:</span>
-                                            <span class="cd-hours px-2 py-1 rounded-lg bg-white text-slate-900">00</span>
-                                            <span>:</span>
-                                            <span class="cd-mins px-2 py-1 rounded-lg bg-white text-slate-900">00</span>
-                                            <span>:</span>
-                                            <span class="cd-secs px-2 py-1 rounded-lg bg-white text-slate-900">00</span>
+                                    <div class="inline-flex items-center gap-2.5 bg-black/30 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-white/15 shadow-xs"
+                                         data-countdown-end="{{ $camp->expires_at->timezone(config('app.timezone'))->toIso8601String() }}">
+                                        <span class="text-[11px] font-semibold text-white/80 hidden sm:inline">Kết thúc sau:</span>
+                                        <div class="flex items-center gap-1.5 font-mono tabular-nums">
+                                            <div class="flex flex-col items-center">
+                                                <span class="cd-days min-w-[30px] text-center px-2 py-1 rounded-lg bg-white text-slate-950 text-xs font-black leading-none">00</span>
+                                                <span class="text-[8px] font-sans font-bold uppercase tracking-wider text-white/70 mt-0.5">Ngày</span>
+                                            </div>
+                                            <span class="text-white/50 font-bold -mt-3">:</span>
+                                            <div class="flex flex-col items-center">
+                                                <span class="cd-hours min-w-[30px] text-center px-2 py-1 rounded-lg bg-white text-slate-950 text-xs font-black leading-none">00</span>
+                                                <span class="text-[8px] font-sans font-bold uppercase tracking-wider text-white/70 mt-0.5">Giờ</span>
+                                            </div>
+                                            <span class="text-white/50 font-bold -mt-3">:</span>
+                                            <div class="flex flex-col items-center">
+                                                <span class="cd-mins min-w-[30px] text-center px-2 py-1 rounded-lg bg-white text-slate-950 text-xs font-black leading-none">00</span>
+                                                <span class="text-[8px] font-sans font-bold uppercase tracking-wider text-white/70 mt-0.5">Phút</span>
+                                            </div>
+                                            <span class="text-white/50 font-bold -mt-3">:</span>
+                                            <div class="flex flex-col items-center">
+                                                <span class="cd-secs min-w-[30px] text-center px-2 py-1 rounded-lg bg-amber-300 text-slate-950 text-xs font-black leading-none">00</span>
+                                                <span class="text-[8px] font-sans font-bold uppercase tracking-wider text-white/70 mt-0.5">Giây</span>
+                                            </div>
                                         </div>
                                     </div>
                                 @endif
 
                                 @if(! empty($camp->link_url) && $bannerUrlChecker->isSafeUrl($camp->link_url))
                                     <a href="{{ $camp->link_url }}"
-                                       class="px-4 py-2 rounded-full bg-white text-slate-900 hover:bg-amber-300 text-xs font-extrabold transition-colors">
-                                        Xem tất cả &rarr;
+                                       class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white text-slate-950 hover:bg-amber-300 text-xs font-extrabold shadow-xs transition-all">
+                                        <span>Xem tất cả</span>
+                                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
                                     </a>
                                 @endif
 
-                                @if(count($campProducts) > 4)
+                                @if($campCount > 4)
                                     <div class="flex items-center gap-1.5">
                                         <button type="button"
                                                 onclick="window.prevHotSale && window.prevHotSale({{ $camp->id }})"
-                                                class="w-8 h-8 rounded-full bg-white/15 hover:bg-white text-white hover:text-slate-900 border border-white/25 flex items-center justify-center transition-colors cursor-pointer"
+                                                class="w-9 h-9 rounded-full bg-white/15 hover:bg-white text-white hover:text-slate-900 border border-white/25 flex items-center justify-center transition-colors cursor-pointer"
                                                 aria-label="Sản phẩm Hot Sale trước">
-                                            <i class="fa-solid fa-chevron-left text-[11px]"></i>
+                                            <i class="fa-solid fa-chevron-left text-xs"></i>
                                         </button>
                                         <button type="button"
                                                 onclick="window.nextHotSale && window.nextHotSale({{ $camp->id }})"
-                                                class="w-8 h-8 rounded-full bg-white/15 hover:bg-white text-white hover:text-slate-900 border border-white/25 flex items-center justify-center transition-colors cursor-pointer"
+                                                class="w-9 h-9 rounded-full bg-white/15 hover:bg-white text-white hover:text-slate-900 border border-white/25 flex items-center justify-center transition-colors cursor-pointer"
                                                 aria-label="Sản phẩm Hot Sale tiếp theo">
-                                            <i class="fa-solid fa-chevron-right text-[11px]"></i>
+                                            <i class="fa-solid fa-chevron-right text-xs"></i>
                                         </button>
                                     </div>
                                 @endif
                             </div>
                         </div>
 
-                        @php
-                            $campCategories = collect($campProducts)
-                                ->filter(static fn ($item): bool => ! empty($item['category_slug']) && ! empty($item['category_name']))
-                                ->pluck('category_name', 'category_slug')
-                                ->unique()
-                                ->all();
-                        @endphp
+                        <!-- Campaign Banner (Full visibility — never crops text or products) -->
                         @if(! empty($camp->banner_image_url) && $bannerUrlChecker->isSafeUrl($camp->banner_image_url))
-                            <div class="rounded-2xl overflow-hidden max-h-36 border border-white/15">
-                                <img src="{{ $camp->banner_image_url }}" alt="{{ $camp->name }}" class="w-full h-36 object-cover">
+                            <div class="relative z-10 rounded-2xl overflow-hidden border border-white/15 bg-black/35 shadow-lg">
+                                <img src="{{ $camp->banner_image_url }}"
+                                     alt=""
+                                     aria-hidden="true"
+                                     class="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-45 pointer-events-none select-none">
+                                <div class="relative flex items-center justify-center">
+                                    <img src="{{ $camp->banner_image_url }}"
+                                         alt="{{ $camp->name }}"
+                                         class="w-full h-auto max-h-[240px] sm:max-h-[300px] object-contain mx-auto">
+                                </div>
                             </div>
                         @endif
 
+                        <!-- Category Filter Pills -->
                         @if(count($campCategories) >= 2)
-                            <div class="flex flex-wrap items-center gap-2">
+                            <div class="relative z-10 flex flex-wrap items-center gap-2">
                                 <button type="button"
                                         onclick="window.filterHotSaleCategory && window.filterHotSaleCategory({{ $camp->id }}, 'all', this)"
-                                        class="hs-cat-tab-{{ $camp->id }} px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-900 shadow-xs cursor-pointer">
-                                    Tất cả ({{ count($campProducts) }})
+                                        class="hs-cat-tab-{{ $camp->id }} px-4 py-1.5 rounded-full text-xs font-bold bg-white text-slate-950 shadow-xs cursor-pointer transition-all">
+                                    Tất cả ({{ $campCount }})
                                 </button>
                                 @foreach($campCategories as $cSlug => $cName)
                                     <button type="button"
                                             onclick="window.filterHotSaleCategory && window.filterHotSaleCategory({{ $camp->id }}, '{{ $cSlug }}', this)"
-                                            class="hs-cat-tab-{{ $camp->id }} px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/15 hover:bg-white/25 text-white cursor-pointer">
+                                            class="hs-cat-tab-{{ $camp->id }} px-4 py-1.5 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/15 cursor-pointer transition-all">
                                         {{ $cName }}
                                     </button>
                                 @endforeach
                             </div>
                         @endif
 
-                        @if(count($campProducts) > 4)
-                            <div id="hot-sale-slider-{{ $camp->id }}" class="relative overflow-hidden py-1" data-hs-carousel="{{ $camp->id }}">
+                        <!-- Products Showcase -->
+                        @if($campCount > 4)
+                            <div id="hot-sale-slider-{{ $camp->id }}" class="relative z-10 overflow-hidden py-1" data-hs-carousel="{{ $camp->id }}">
                                 <div class="flex transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] -mx-2 will-change-transform" id="hot-sale-grid-{{ $camp->id }}">
                                     @foreach($campProducts as $prod)
+                                        @php
+                                            $isHotSaleSoldOut = $prod['stock_limit'] && ($prod['remaining_slots'] ?? 1) === 0;
+                                            $barWidth = ($prod['sold_count'] ?? 0) > 0 ? max(10, min(100, (int) ($prod['sold_percentage'] ?? 0))) : 0;
+                                        @endphp
                                         <div data-hs-category="{{ $prod['category_slug'] ?? 'other' }}"
                                              data-hot-sale-card
                                              data-campaign-id="{{ $camp->id }}"
                                              data-product-id="{{ $prod['id'] }}"
                                              class="hs-card-{{ $camp->id }} hs-slide-{{ $camp->id }} w-full sm:w-1/2 lg:w-1/4 shrink-0 px-2">
-                                            <div class="h-full rounded-2xl bg-white text-slate-900 p-4 shadow-md flex flex-col justify-between group">
+                                            <div class="h-full rounded-2xl bg-white text-slate-900 p-4 shadow-lg ring-1 ring-black/5 hover:-translate-y-1 hover:shadow-xl transition-all duration-300 flex flex-col justify-between group">
                                                 <div>
-                                                    <div class="relative mb-3">
-                                                        <span class="absolute top-2 left-2 z-10 px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black uppercase">
+                                                    <div class="relative mb-3.5 rounded-xl bg-gradient-to-b from-slate-50 to-slate-100/80 border border-slate-100 p-3">
+                                                        <span class="absolute top-2.5 left-2.5 z-10 px-2.5 py-0.5 rounded-full {{ $campPalette['promo_badge'] }} text-[10px] font-black uppercase tracking-wide shadow-xs">
                                                             {{ $prod['promo_badge'] }}
                                                         </span>
-                                                        <a href="{{ route('products.show', $prod['slug']) }}" class="block w-full h-44 rounded-xl bg-slate-100 overflow-hidden">
+                                                        @if(($prod['discount_percent'] ?? 0) > 0)
+                                                            <span class="absolute top-2.5 right-2.5 z-10 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200 text-[10px] font-black tabular-nums">
+                                                                -{{ $prod['discount_percent'] }}%
+                                                            </span>
+                                                        @endif
+                                                        <a href="{{ route('products.show', $prod['slug']) }}" class="flex items-center justify-center w-full h-44 overflow-hidden">
                                                             <img src="{{ $prod['image_url'] }}"
                                                                  alt="{{ $prod['name'] }}"
                                                                  loading="lazy"
-                                                                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                                                                 class="max-w-full max-h-full object-contain group-hover:scale-105 transition-transform duration-500"
                                                                  onerror="this.src='/images/placeholder.svg'">
                                                         </a>
                                                     </div>
 
+                                                    @if(! empty($prod['category_name']))
+                                                        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1 truncate">{{ $prod['category_name'] }}</p>
+                                                    @endif
+
                                                     <a href="{{ route('products.show', $prod['slug']) }}" class="block">
-                                                        <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 line-clamp-2 leading-snug mb-1.5">
+                                                        <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 line-clamp-2 leading-snug min-h-[2.5rem] mb-2 transition-colors">
                                                             {{ $prod['name'] }}
                                                         </h3>
                                                     </a>
 
-                                                    <div class="flex items-baseline gap-2 mb-2.5 tabular-nums">
-                                                        <span class="text-base font-black text-rose-600">{{ $prod['price_formatted'] }}</span>
+                                                    <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mb-3 tabular-nums">
+                                                        <span class="text-lg font-black {{ $campPalette['price'] }}">{{ $prod['price_formatted'] }}</span>
                                                         @if($prod['is_on_sale'])
-                                                            <span class="text-[11px] text-slate-500 line-through">{{ $prod['base_price_formatted'] }}</span>
+                                                            <span class="text-xs text-slate-400 line-through">{{ $prod['base_price_formatted'] }}</span>
                                                         @endif
                                                     </div>
                                                 </div>
 
-                                                <div class="space-y-2.5">
+                                                <div class="space-y-2.5 pt-2 border-t border-slate-100">
                                                     @if($prod['stock_limit'])
-                                                        <div class="space-y-1">
-                                                            <div class="w-full h-4 rounded-full bg-rose-100 overflow-hidden relative flex items-center justify-center">
-                                                                <div data-hs-progress-bar
-                                                                     class="absolute inset-y-0 left-0 bg-gradient-to-r from-rose-500 to-orange-500 rounded-full transition-all duration-500"
-                                                                     style="width: {{ $prod['sold_percentage'] }}%;"></div>
-                                                                <span data-hs-sold-text
-                                                                      data-sold-count="{{ $prod['sold_count'] }}"
-                                                                      class="relative z-10 text-[10px] font-extrabold text-rose-950 tabular-nums inline-flex items-center gap-1">
-                                                                    @if(($prod['remaining_slots'] ?? 1) === 0)
-                                                                        Cháy suất ưu đãi ({{ $prod['sold_count'] }}/{{ $prod['stock_limit'] }})
-                                                                    @else
-                                                                        <i class="fa-solid fa-fire-flame-curved text-orange-600 text-[9px]"></i>
-                                                                        <span>Đã bán {{ $prod['sold_count'] }}/{{ $prod['stock_limit'] }} suất</span>
-                                                                    @endif
-                                                                </span>
-                                                            </div>
+                                                        <div class="w-full h-5 rounded-full {{ $campPalette['progress_bg'] }} border overflow-hidden relative flex items-center justify-center">
+                                                            <div data-hs-progress-bar
+                                                                 class="absolute inset-y-0 left-0 bg-gradient-to-r {{ $campPalette['progress_fill'] }} rounded-full transition-all duration-500"
+                                                                 style="width: {{ $barWidth }}%;"></div>
+                                                            <span data-hs-sold-text
+                                                                  data-sold-count="{{ $prod['sold_count'] }}"
+                                                                  class="relative z-10 text-[10px] font-extrabold {{ $barWidth > 55 ? 'text-white' : $campPalette['progress_text'] }} tabular-nums inline-flex items-center gap-1">
+                                                                @if(($prod['remaining_slots'] ?? 1) === 0)
+                                                                    Cháy suất ưu đãi ({{ $prod['sold_count'] }}/{{ $prod['stock_limit'] }})
+                                                                @else
+                                                                    <i class="fa-solid fa-fire-flame-curved {{ $barWidth > 55 ? 'text-amber-200' : 'text-orange-500' }} text-[9px]"></i>
+                                                                    <span>Đã bán {{ $prod['sold_count'] }}/{{ $prod['stock_limit'] }} suất</span>
+                                                                @endif
+                                                            </span>
                                                         </div>
                                                     @endif
 
-                                                    @php
-                                                $isHotSaleSoldOut = $prod['stock_limit'] && ($prod['remaining_slots'] ?? 1) === 0;
-                                            @endphp
                                                     <button type="button"
                                                             data-hs-buy-btn
                                                             onclick="addToCart({{ $prod['default_variant_id'] ?? $prod['id'] }}, 1)"
                                                             @disabled($isHotSaleSoldOut)
-                                                            class="w-full py-2 px-4 rounded-full text-xs font-bold transition-colors {{ $isHotSaleSoldOut ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-rose-600 hover:bg-rose-700 text-white cursor-pointer' }}">
+                                                            class="w-full py-2.5 px-4 rounded-xl text-xs font-extrabold transition-all shadow-sm {{ $isHotSaleSoldOut ? 'bg-slate-200 text-slate-500 cursor-not-allowed shadow-none' : $campPalette['btn'].' text-white cursor-pointer active:scale-[0.98]' }}">
                                                         {{ $isHotSaleSoldOut ? 'Đã hết suất ưu đãi' : 'Săn deal ngay +' }}
                                                     </button>
                                                 </div>
@@ -672,70 +768,78 @@
                                 </div>
                             </div>
                         @else
-                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="hot-sale-grid-{{ $camp->id }}">
+                            <div class="relative z-10 grid {{ $gridLayoutClass }} gap-4 sm:gap-5" id="hot-sale-grid-{{ $camp->id }}">
                                 @foreach($campProducts as $prod)
+                                    @php
+                                        $isHotSaleSoldOut = $prod['stock_limit'] && ($prod['remaining_slots'] ?? 1) === 0;
+                                        $barWidth = ($prod['sold_count'] ?? 0) > 0 ? max(10, min(100, (int) ($prod['sold_percentage'] ?? 0))) : 0;
+                                    @endphp
                                     <div data-hs-category="{{ $prod['category_slug'] ?? 'other' }}"
                                          data-hot-sale-card
                                          data-campaign-id="{{ $camp->id }}"
                                          data-product-id="{{ $prod['id'] }}"
-                                         class="hs-card-{{ $camp->id }} rounded-2xl bg-white text-slate-900 p-4 shadow-md flex flex-col justify-between group">
+                                         class="hs-card-{{ $camp->id }} rounded-2xl bg-white text-slate-900 p-4 sm:p-5 shadow-lg ring-1 ring-black/5 hover:-translate-y-1 hover:shadow-xl transition-all duration-300 flex flex-col justify-between group">
                                         <div>
-                                            <div class="relative mb-3">
-                                                <span class="absolute top-2 left-2 z-10 px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black uppercase">
+                                            <div class="relative mb-3.5 rounded-xl bg-gradient-to-b from-slate-50 to-slate-100/80 border border-slate-100 p-3">
+                                                <span class="absolute top-2.5 left-2.5 z-10 px-2.5 py-0.5 rounded-full {{ $campPalette['promo_badge'] }} text-[10px] font-black uppercase tracking-wide shadow-xs">
                                                     {{ $prod['promo_badge'] }}
                                                 </span>
-                                                <a href="{{ route('products.show', $prod['slug']) }}" class="block w-full h-44 rounded-xl bg-slate-100 overflow-hidden">
+                                                @if(($prod['discount_percent'] ?? 0) > 0)
+                                                    <span class="absolute top-2.5 right-2.5 z-10 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200 text-[10px] font-black tabular-nums">
+                                                        -{{ $prod['discount_percent'] }}%
+                                                    </span>
+                                                @endif
+                                                <a href="{{ route('products.show', $prod['slug']) }}" class="flex items-center justify-center w-full h-48 overflow-hidden">
                                                     <img src="{{ $prod['image_url'] }}"
                                                          alt="{{ $prod['name'] }}"
                                                          loading="lazy"
-                                                         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                                                         class="max-w-full max-h-full object-contain group-hover:scale-105 transition-transform duration-500"
                                                          onerror="this.src='/images/placeholder.svg'">
                                                 </a>
                                             </div>
 
+                                            @if(! empty($prod['category_name']))
+                                                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1 truncate">{{ $prod['category_name'] }}</p>
+                                            @endif
+
                                             <a href="{{ route('products.show', $prod['slug']) }}" class="block">
-                                                <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 line-clamp-2 leading-snug mb-1.5">
+                                                <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 line-clamp-2 leading-snug min-h-[2.5rem] mb-2 transition-colors">
                                                     {{ $prod['name'] }}
                                                 </h3>
                                             </a>
 
-                                            <div class="flex items-baseline gap-2 mb-2.5 tabular-nums">
-                                                <span class="text-base font-black text-rose-600">{{ $prod['price_formatted'] }}</span>
+                                            <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mb-3 tabular-nums">
+                                                <span class="text-lg font-black {{ $campPalette['price'] }}">{{ $prod['price_formatted'] }}</span>
                                                 @if($prod['is_on_sale'])
-                                                    <span class="text-[11px] text-slate-500 line-through">{{ $prod['base_price_formatted'] }}</span>
+                                                    <span class="text-xs text-slate-400 line-through">{{ $prod['base_price_formatted'] }}</span>
                                                 @endif
                                             </div>
                                         </div>
 
-                                        <div class="space-y-2.5">
+                                        <div class="space-y-2.5 pt-2 border-t border-slate-100">
                                             @if($prod['stock_limit'])
-                                                <div class="space-y-1">
-                                                    <div class="w-full h-4 rounded-full bg-rose-100 overflow-hidden relative flex items-center justify-center">
-                                                        <div data-hs-progress-bar
-                                                             class="absolute inset-y-0 left-0 bg-gradient-to-r from-rose-500 to-orange-500 rounded-full transition-all duration-500"
-                                                             style="width: {{ $prod['sold_percentage'] }}%;"></div>
-                                                        <span data-hs-sold-text
-                                                              data-sold-count="{{ $prod['sold_count'] }}"
-                                                              class="relative z-10 text-[10px] font-extrabold text-rose-950 tabular-nums inline-flex items-center gap-1">
-                                                            @if(($prod['remaining_slots'] ?? 1) === 0)
-                                                                Cháy suất ưu đãi ({{ $prod['sold_count'] }}/{{ $prod['stock_limit'] }})
-                                                            @else
-                                                                <i class="fa-solid fa-fire-flame-curved text-orange-600 text-[9px]"></i>
-                                                                <span>Đã bán {{ $prod['sold_count'] }}/{{ $prod['stock_limit'] }} suất</span>
-                                                            @endif
-                                                        </span>
-                                                    </div>
+                                                <div class="w-full h-5 rounded-full {{ $campPalette['progress_bg'] }} border overflow-hidden relative flex items-center justify-center">
+                                                    <div data-hs-progress-bar
+                                                         class="absolute inset-y-0 left-0 bg-gradient-to-r {{ $campPalette['progress_fill'] }} rounded-full transition-all duration-500"
+                                                         style="width: {{ $barWidth }}%;"></div>
+                                                    <span data-hs-sold-text
+                                                          data-sold-count="{{ $prod['sold_count'] }}"
+                                                          class="relative z-10 text-[10px] font-extrabold {{ $barWidth > 55 ? 'text-white' : $campPalette['progress_text'] }} tabular-nums inline-flex items-center gap-1">
+                                                        @if(($prod['remaining_slots'] ?? 1) === 0)
+                                                            Cháy suất ưu đãi ({{ $prod['sold_count'] }}/{{ $prod['stock_limit'] }})
+                                                        @else
+                                                            <i class="fa-solid fa-fire-flame-curved {{ $barWidth > 55 ? 'text-amber-200' : 'text-orange-500' }} text-[9px]"></i>
+                                                            <span>Đã bán {{ $prod['sold_count'] }}/{{ $prod['stock_limit'] }} suất</span>
+                                                        @endif
+                                                    </span>
                                                 </div>
                                             @endif
 
-                                            @php
-                                                $isHotSaleSoldOut = $prod['stock_limit'] && ($prod['remaining_slots'] ?? 1) === 0;
-                                            @endphp
                                             <button type="button"
                                                     data-hs-buy-btn
                                                     onclick="addToCart({{ $prod['default_variant_id'] ?? $prod['id'] }}, 1)"
                                                     @disabled($isHotSaleSoldOut)
-                                                    class="w-full py-2 px-4 rounded-full text-xs font-bold transition-colors {{ $isHotSaleSoldOut ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-rose-600 hover:bg-rose-700 text-white cursor-pointer' }}">
+                                                    class="w-full py-2.5 px-4 rounded-xl text-xs font-extrabold transition-all shadow-sm {{ $isHotSaleSoldOut ? 'bg-slate-200 text-slate-500 cursor-not-allowed shadow-none' : $campPalette['btn'].' text-white cursor-pointer active:scale-[0.98]' }}">
                                                 {{ $isHotSaleSoldOut ? 'Đã hết suất ưu đãi' : 'Săn deal ngay +' }}
                                             </button>
                                         </div>
@@ -1841,7 +1945,10 @@
                     const buyBtn = card.querySelector('[data-hs-buy-btn]');
 
                     if (bar) {
-                        bar.style.width = `${stat.sold_percentage}%`;
+                        const pct = Number(stat.sold_count) > 0
+                            ? Math.max(10, Math.min(100, Number(stat.sold_percentage) || 0))
+                            : 0;
+                        bar.style.width = `${pct}%`;
                     }
 
                     if (soldEl && stat.stock_limit !== null) {

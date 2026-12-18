@@ -117,6 +117,15 @@
                             'icon' => 'M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z',
                         ],
                         [
+                            'label' => 'Trả hàng / Hoàn tiền',
+                            'route' => 'admin.order-returns.index',
+                            'active' => request()->routeIs('admin.order-returns.*'),
+                            'permission' => 'manage_orders',
+                            'badge_key' => 'pending_returns',
+                            'badge_count' => $sidebarPendingReturnsCount ?? 0,
+                            'icon' => 'M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6',
+                        ],
+                        [
                             'label' => 'Hội viên tích điểm',
                             'route' => 'admin.loyalty.members.index',
                             'active' => request()->routeIs('admin.loyalty.*'),
@@ -733,6 +742,9 @@
                         if (cat === 'student_verification') {
                             return { ring: 'border-l-indigo-600', badgeBg: 'bg-indigo-100 text-indigo-700', label: 'Xác minh HSSV' };
                         }
+                        if (cat === 'order_returns') {
+                            return { ring: 'border-l-amber-600', badgeBg: 'bg-amber-100 text-amber-800', label: 'Hoàn hàng' };
+                        }
                         if (cat === 'orders' || cat === 'payments') {
                             return { ring: 'border-l-blue-600', badgeBg: 'bg-blue-100 text-blue-700', label: cat === 'payments' ? 'Thanh toán' : 'Đơn hàng' };
                         }
@@ -853,6 +865,7 @@
                             if (data.badges) {
                                 updateSidebarBadge('low_stock', Number(data.badges.low_stock_count || 0));
                                 updateSidebarBadge('pending_orders', Number(data.badges.pending_orders_count || 0));
+                                updateSidebarBadge('pending_returns', Number(data.badges.pending_returns_count || 0));
                             }
                         } catch (_) {
                             // Bỏ qua lỗi mạng tạm thời
@@ -1066,6 +1079,8 @@
             }, true);
         })();
     </script>
+
+    @stack('scripts')
 
     <!-- Alpine.js -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>

@@ -22,6 +22,7 @@ class CampaignStockService
         }
 
         $liveCampaignIds = MarketingCampaign::query()
+            ->ofType(MarketingCampaign::TYPE_HOT_SALE)
             ->live()
             ->orderBy('sort_order')
             ->orderBy('id')
@@ -31,14 +32,26 @@ class CampaignStockService
             return ['campaign_product_id' => null, 'consumed_quantity' => 0, 'campaign_product' => null];
         }
 
-        $campaignProduct = MarketingCampaignProduct::query()
+        $campaignProducts = MarketingCampaignProduct::query()
             ->with('campaign')
             ->whereIn('campaign_id', $liveCampaignIds)
             ->where('product_id', $productId)
             ->orderBy('sort_order')
             ->orderBy('id')
             ->lockForUpdate()
-            ->first();
+            ->get();
+
+        $campaignProduct = null;
+        foreach ($liveCampaignIds as $campaignId) {
+            foreach ($campaignProducts as $candidate) {
+                if ((int) $candidate->campaign_id !== (int) $campaignId) {
+                    continue;
+                }
+
+                $campaignProduct = $candidate;
+                break 2;
+            }
+        }
 
         if (! $campaignProduct) {
             return ['campaign_product_id' => null, 'consumed_quantity' => 0, 'campaign_product' => null];

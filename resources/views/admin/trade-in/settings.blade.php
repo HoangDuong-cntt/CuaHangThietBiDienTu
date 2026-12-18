@@ -303,7 +303,7 @@
                                         </div>
                                         <div>
                                             <label class="block text-[10px] font-bold text-amber-800 mb-1">Làm tròn (VNĐ)</label>
-                                            <input type="number" step="1000" min="0" max="5000000"
+                                            <input type="text" inputmode="numeric" data-vnd-input
                                                    :name="`profiles[${prof.key}][rules_override][rounding_step]`"
                                                    x-model="prof.rules_override.rounding_step"
                                                    :placeholder="globalRules.rounding_step"
@@ -311,7 +311,7 @@
                                         </div>
                                         <div>
                                             <label class="block text-[10px] font-bold text-amber-800 mb-1">Giá thu tối thiểu (VNĐ)</label>
-                                            <input type="number" step="10000" min="0" max="50000000"
+                                            <input type="text" inputmode="numeric" data-vnd-input
                                                    :name="`profiles[${prof.key}][rules_override][min_device_price]`"
                                                    x-model="prof.rules_override.min_device_price"
                                                    :placeholder="globalRules.min_device_price"
@@ -341,12 +341,12 @@
                     <!-- Giá máy mẫu -->
                     <div class="space-y-2">
                         <label class="block text-[11px] font-semibold text-slate-300">Giả sử máy đẹp nhất thu giá:</label>
-                        <input type="number" step="500000" min="0" x-model.number="simMaxPrice"
+                        <input type="text" inputmode="numeric" data-vnd-input x-model="simMaxPrice"
                                class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-bold font-mono text-white">
                         <div class="flex gap-1.5">
-                            <button type="button" @click="simMaxPrice = 10000000" class="flex-1 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 cursor-pointer">10 triệu</button>
-                            <button type="button" @click="simMaxPrice = 20000000" class="flex-1 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 cursor-pointer">20 triệu</button>
-                            <button type="button" @click="simMaxPrice = 30000000" class="flex-1 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 cursor-pointer">30 triệu</button>
+                            <button type="button" @click="simMaxPrice = '10.000.000'" class="flex-1 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 cursor-pointer">10 triệu</button>
+                            <button type="button" @click="simMaxPrice = '20.000.000'" class="flex-1 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 cursor-pointer">20 triệu</button>
+                            <button type="button" @click="simMaxPrice = '30.000.000'" class="flex-1 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 cursor-pointer">30 triệu</button>
                         </div>
                     </div>
 
@@ -447,16 +447,16 @@
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Bước làm tròn giá (VNĐ)</label>
-                        <input type="number" step="1000" min="0" max="5000000" name="rounding_step"
-                               x-model.number="globalRules.rounding_step"
-                               class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold">
+                        <input type="text" inputmode="numeric" data-vnd-input name="rounding_step"
+                               x-model="globalRules.rounding_step"
+                               class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold font-mono">
                         <p class="text-[11px] text-slate-400 mt-1">Vd 50.000đ: 18.430.000đ → 18.400.000đ.</p>
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Giá thu thấp nhất (VNĐ)</label>
-                        <input type="number" step="10000" min="0" max="50000000" name="min_device_price"
-                               x-model.number="globalRules.min_device_price"
-                               class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold">
+                        <input type="text" inputmode="numeric" data-vnd-input name="min_device_price"
+                               x-model="globalRules.min_device_price"
+                               class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold font-mono">
                         <p class="text-[11px] text-slate-400 mt-1">Giá thu không bao giờ thấp hơn mức này.</p>
                     </div>
                 </div>
@@ -476,9 +476,9 @@
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Trần trợ giá mặc định (VNĐ)</label>
-                        <input type="number" step="50000" min="0" max="50000000" name="default_max_bonus_amount"
-                               value="{{ old('default_max_bonus_amount', $rules['default_max_bonus_amount']) }}"
-                               class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold">
+                        <input type="text" inputmode="numeric" data-vnd-input name="default_max_bonus_amount"
+                               value="{{ \App\Support\MoneyFormat::input(old('default_max_bonus_amount', $rules['default_max_bonus_amount'])) }}"
+                               class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold font-mono">
                     </div>
                 </div>
 
@@ -587,10 +587,28 @@ function tradeInSettingsEditor(config) {
         appointmentSlots: config.appointmentSlots || [],
         activeProfileKey: (config.profiles && config.profiles[0]) ? config.profiles[0].key : 'phone',
         newProfileName: '',
-        simMaxPrice: 20000000,
+        simMaxPrice: '20.000.000',
         simAnswers: { power: '', screen: '', body: '', accessories: '' },
 
         init() {
+            if (window.formatVndInput) {
+                if (this.globalRules.rounding_step !== null && this.globalRules.rounding_step !== undefined && this.globalRules.rounding_step !== '') {
+                    this.globalRules.rounding_step = window.formatVndInput(this.globalRules.rounding_step);
+                }
+                if (this.globalRules.min_device_price !== null && this.globalRules.min_device_price !== undefined && this.globalRules.min_device_price !== '') {
+                    this.globalRules.min_device_price = window.formatVndInput(this.globalRules.min_device_price);
+                }
+                this.profiles.forEach((p) => {
+                    if (p.rules_override) {
+                        if (p.rules_override.rounding_step !== null && p.rules_override.rounding_step !== undefined && p.rules_override.rounding_step !== '') {
+                            p.rules_override.rounding_step = window.formatVndInput(p.rules_override.rounding_step);
+                        }
+                        if (p.rules_override.min_device_price !== null && p.rules_override.min_device_price !== undefined && p.rules_override.min_device_price !== '') {
+                            p.rules_override.min_device_price = window.formatVndInput(p.rules_override.min_device_price);
+                        }
+                    }
+                });
+            }
             this.syncSimulatorChoices();
         },
 
@@ -750,11 +768,15 @@ function tradeInSettingsEditor(config) {
             const ov = prof.rules_override || {};
             const minRatio = (ov.min_ratio_percent !== '' && ov.min_ratio_percent !== null ? Number(ov.min_ratio_percent) : Number(this.globalRules.min_ratio_percent || 15)) / 100;
             const maxRatio = (ov.max_ratio_percent !== '' && ov.max_ratio_percent !== null ? Number(ov.max_ratio_percent) : Number(this.globalRules.max_ratio_percent || 100)) / 100;
-            const roundingStep = ov.rounding_step !== '' && ov.rounding_step !== null ? Number(ov.rounding_step) : Number(this.globalRules.rounding_step || 50000);
-            const minPrice = ov.min_device_price !== '' && ov.min_device_price !== null ? Number(ov.min_device_price) : Number(this.globalRules.min_device_price || 50000);
+            const toNum = (val, fallback) => {
+                if (val === '' || val === null || val === undefined) return fallback;
+                return window.parseVnd ? window.parseVnd(val) : (Number(String(val).replace(/\./g, '')) || fallback);
+            };
+            const roundingStep = toNum(ov.rounding_step, toNum(this.globalRules.rounding_step, 50000));
+            const minPrice = toNum(ov.min_device_price, toNum(this.globalRules.min_device_price, 50000));
 
             const ratio = Math.max(minRatio, Math.min(maxRatio, Math.round((1 + adj) * 10000) / 10000));
-            const maxP = Math.max(0, Number(this.simMaxPrice) || 0);
+            const maxP = Math.max(0, toNum(this.simMaxPrice, 0));
             const raw = maxP * ratio;
             const rounded = roundingStep <= 1 ? Math.floor(raw) : Math.floor(raw / roundingStep) * roundingStep;
             const finalPrice = maxP > 0 ? Math.max(minPrice, rounded) : 0;

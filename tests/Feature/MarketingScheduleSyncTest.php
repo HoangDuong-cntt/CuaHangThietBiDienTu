@@ -638,4 +638,100 @@ class MarketingScheduleSyncTest extends TestCase
 
         $this->travelBack();
     }
+
+    public function test_admin_and_cron_support_monthly_recurrence_with_selected_months_and_day_clamping(): void
+    {
+        $tz = 'Asia/Ho_Chi_Minh';
+        $this->travelTo(Carbon::parse('2026-01-26 10:00:00', $tz));
+
+        // 1. Validation chặn khi chọn lặp theo tháng nhưng bỏ trống tháng hoặc ngày
+        $this->actingAs($this->adminUser)
+            ->from(route('admin.marketing.campaigns.index'))
+            ->post(route('admin.marketing.campaigns.store'), [
+                'name' => 'SALE LUONG VE LOI',
+                'campaign_type' => MarketingCampaign::TYPE_HOT_SALE,
+                'theme_color' => 'amber',
+                'schedule_mode' => MarketingCampaign::MODE_AUTO,
+                'recurrence_type' => MarketingCampaign::RECURRENCE_MONTHLY,
+                'sort_order' => 4,
+            ])
+            ->assertRedirect(route('admin.marketing.campaigns.index'))
+            ->assertSessionHasErrors(['starts_at', 'expires_at', 'recurrence_months']);
+
+        // 2. Admin tạo chiến dịch lặp hàng tháng CHỈ vào các tháng [1, 3, 6, 9, 12] (ngày 25 -> 28)
+        $this->actingAs($this->adminUser)
+            ->post(route('admin.marketing.campaigns.store'), [
+                'name' => 'SALE LƯƠNG VỀ THEO QUÝ',
+                'campaign_type' => MarketingCampaign::TYPE_HOT_SALE,
+                'theme_color' => 'amber',
+                'schedule_mode' => MarketingCampaign::MODE_AUTO,
+                'recurrence_type' => MarketingCampaign::RECURRENCE_MONTHLY,
+                'recurrence_months' => [1, 3, 6, 9, 12],
+                'starts_at' => '2026-01-25T00:00',
+                'expires_at' => '2026-01-28T23:59',
+                'sort_order' => 4,
+            ])
+            ->assertRedirect(route('admin.marketing.campaigns.index'))
+            ->assertSessionHas('success');
+
+        $monthly = MarketingCampaign::where('name', 'SALE LƯƠNG VỀ THEO QUÝ')->firstOrFail();
+        $this->assertSame(MarketingCampaign::RECURRENCE_MONTHLY, $monthly->resolvedRecurrenceType());
+        $this->assertSame([1, 3, 6, 9, 12], $monthly->resolvedRecurrenceMonths());
+        $this->assertFalse($monthly->is_annual_recurring);
+        $this->assertTrue($monthly->is_active);
+
+        // Giao diện Admin hiển thị đúng badge & nút lặp tháng
+        $this->actingAs($this->adminUser)
+            ->get(route('admin.marketing.campaigns.index'))
+            ->assertOk()
+            ->assertSee('Lặp theo tháng (Ngày 25 – 28 • T1, T3, T6, T9, T12)')
+            ->assertSee('Lặp tháng: Bật')
+            ->assertSee('Chọn các tháng tự động lặp lại');
+
+        // 3. Qua ngày 29/01/2026 -> Cron tự bỏ qua Tháng 2 (không được chọn) và dời thẳng sang 25/03/2026 - 28/03/2026
+        $this->travelTo(Carbon::parse('2026-01-29 00:05:00', $tz));
+        $this->artisan('marketing:sync-schedules')->assertExitCode(0);
+
+        $monthly->refresh();
+        $this->assertFalse($monthly->is_active);
+        $this->assertSame('2026-03-25 00:00', $monthly->starts_at->timezone($tz)->format('Y-m-d H:i'));
+        $this->assertSame('2026-03-28 23:59', $monthly->expires_at->timezone($tz)->format('Y-m-d H:i'));
+
+        // 4. Tới 26/03/2026 -> Cron tự kích hoạt lại chiến dịch
+        $this->travelTo(Carbon::parse('2026-03-26 09:00:00', $tz));
+        $this->artisan('marketing:sync-schedules')->assertExitCode(0);
+        $this->assertTrue($monthly->fresh()->is_active);
+
+        // 5. Kiểm tra kẹp ngày cuối tháng (Ngày 31/01 -> sang Tháng 2 tự thành 28/02 chứ không tràn sang Tháng 3)
+        $endOfMonth = MarketingCampaign::create([
+            'name' => 'SALE CUỐI THÁNG 31',
+            'slug' => 'sale-cuoi-thang-31',
+            'campaign_type' => MarketingCampaign::TYPE_HOT_SALE,
+            'theme_color' => 'rose',
+            'schedule_mode' => MarketingCampaign::MODE_AUTO,
+            'recurrence_type' => MarketingCampaign::RECURRENCE_MONTHLY,
+            'recurrence_months' => [1, 2],
+            'starts_at' => Carbon::parse('2026-01-31 00:00:00', $tz),
+            'expires_at' => Carbon::parse('2026-01-31 23:59:59', $tz),
+            'is_active' => true,
+        ]);
+
+        $this->travelTo(Carbon::parse('2026-02-01 00:05:00', $tz));
+        $this->artisan('marketing:sync-schedules')->assertExitCode(0);
+
+        $endOfMonth->refresh();
+        $this->assertFalse($endOfMonth->is_active);
+        $this->assertSame('2026-02-28 00:00', $endOfMonth->starts_at->timezone($tz)->format('Y-m-d H:i'));
+        $this->assertSame('2026-02-28 23:59', $endOfMonth->expires_at->timezone($tz)->format('Y-m-d H:i'));
+
+        // 6. Nút tắt nhanh trên thẻ tắt chế độ lặp tháng sạch sẽ
+        $this->actingAs($this->adminUser)
+            ->patch(route('admin.marketing.campaigns.toggle-annual', $monthly))
+            ->assertRedirect(route('admin.marketing.campaigns.index'))
+            ->assertSessionHas('success');
+
+        $this->assertSame(MarketingCampaign::RECURRENCE_NONE, $monthly->fresh()->resolvedRecurrenceType());
+
+        $this->travelBack();
+    }
 }
