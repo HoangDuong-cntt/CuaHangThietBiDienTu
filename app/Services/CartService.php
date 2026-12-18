@@ -137,6 +137,7 @@ class CartService
                     'is_campaign_price' => $line['campaign_quantity'] > 0,
                     'campaign_name' => $line['campaign_quantity'] > 0 ? $campaignItem?->campaign?->name : null,
                     'campaign_quantity' => $line['campaign_quantity'],
+                    'campaign_remaining_slots' => $remainingSlots,
                 ];
             });
         }
@@ -180,6 +181,7 @@ class CartService
                     'is_campaign_price' => $line['campaign_quantity'] > 0,
                     'campaign_name' => $line['campaign_quantity'] > 0 ? $campaignItem?->campaign?->name : null,
                     'campaign_quantity' => $line['campaign_quantity'],
+                    'campaign_remaining_slots' => $remainingSlots,
                 ]);
             }
         }
@@ -243,6 +245,7 @@ class CartService
 
         if ($request->user() === null) {
             $items = $request->session()->get(self::SESSION_KEY, []);
+            $items = is_array($items) ? $items : [];
             $nextQuantity = (int) ($items[$variantId] ?? 0) + $quantity;
 
             if ($nextQuantity > $variant->stock_quantity) {
@@ -250,6 +253,9 @@ class CartService
                     'quantity' => 'Số lượng trong giỏ vượt quá tồn kho hiện tại.',
                 ]);
             }
+
+            $otherProductQty = $this->guestProductQuantity($items, (int) $variant->product_id, $variantId);
+            $this->assertHotSaleSlotLimit((int) $variant->product_id, $otherProductQty + $nextQuantity);
 
             $items[$variantId] = $nextQuantity;
             $request->session()->put(self::SESSION_KEY, $items);
@@ -272,6 +278,9 @@ class CartService
                     'quantity' => 'Sản phẩm không hoạt động hoặc số lượng vượt quá tồn kho.',
                 ]);
             }
+
+            $otherProductQty = $this->dbCartProductQuantity($cart, (int) $variant->product_id, $variantId);
+            $this->assertHotSaleSlotLimit((int) $variant->product_id, $otherProductQty + $nextQuantity);
 
             if ($item === null) {
                 $cart->items()->create([
@@ -386,6 +395,9 @@ class CartService
                 abort(404);
             }
 
+            $otherProductQty = $this->guestProductQuantity($items, (int) $variant->product_id, $variantId);
+            $this->assertHotSaleSlotLimit((int) $variant->product_id, $otherProductQty + $quantity);
+
             $items[$variantId] = $quantity;
             $request->session()->put(self::SESSION_KEY, $items);
 
@@ -401,6 +413,9 @@ class CartService
                     'quantity' => 'Sản phẩm không hoạt động hoặc số lượng vượt quá tồn kho hiện tại.',
                 ]);
             }
+
+            $otherProductQty = $this->dbCartProductQuantity($cart, (int) $variant->product_id, $variantId);
+            $this->assertHotSaleSlotLimit((int) $variant->product_id, $otherProductQty + $quantity);
 
             $cart->items()
                 ->where('product_variant_id', $variantId)
@@ -461,6 +476,16 @@ class CartService
                         ->whereNull('used_device_unit_id')
                         ->first();
                     $mergedQuantity = ($item?->quantity ?? 0) + (int) $quantity;
+                    $campaignItem = app(CampaignPricingService::class)->activeCampaignProductForProduct((int) $variant->product_id);
+                    $remainingSlots = $campaignItem?->remainingSlots();
+                    if ($remainingSlots !== null) {
+                        $otherQty = $this->dbCartProductQuantity($cart, (int) $variant->product_id, $variant->id);
+                        $maxForVariant = max(0, $remainingSlots - $otherQty);
+                        $mergedQuantity = min($mergedQuantity, $maxForVariant);
+                        if ($mergedQuantity <= 0) {
+                            continue;
+                        }
+                    }
 
                     if ($item === null) {
                         $cart->items()->create([
@@ -501,6 +526,70 @@ class CartService
         $request->session()->forget([self::SESSION_KEY, self::SESSION_USED_UNITS_KEY]);
 
         return $cart;
+    }
+
+    /**
+     * Chặn thêm hoặc tăng số lượng vào giỏ vượt quá số suất Hot Sale còn lại.
+     */
+    private function assertHotSaleSlotLimit(int $productId, int $requestedTotalForProduct): void
+    {
+        $campaignItem = app(CampaignPricingService::class)->activeCampaignProductForProduct($productId);
+        if ($campaignItem === null) {
+            return;
+        }
+
+        $remainingSlots = $campaignItem->remainingSlots();
+        if ($remainingSlots === null || $requestedTotalForProduct <= $remainingSlots) {
+            return;
+        }
+
+        $campaignName = trim((string) ($campaignItem->campaign?->name ?? 'Hot Sale'));
+        $message = $remainingSlots <= 0
+            ? "Chương trình {$campaignName} đã hết suất ưu đãi cho sản phẩm này."
+            : ($remainingSlots === 1
+                ? "Sản phẩm đang áp dụng {$campaignName} và chỉ còn 1 suất ưu đãi — bạn chỉ có thể đặt tối đa 1 sản phẩm vào giỏ hàng."
+                : "Sản phẩm đang áp dụng {$campaignName} và chỉ còn {$remainingSlots} suất ưu đãi — giỏ hàng chỉ có thể đặt tối đa {$remainingSlots} sản phẩm.");
+
+        throw ValidationException::withMessages([
+            'quantity' => $message,
+        ]);
+    }
+
+    /**
+     * @param  array<int|string, mixed>  $sessionItems
+     */
+    private function guestProductQuantity(array $sessionItems, int $productId, ?int $excludeVariantId = null): int
+    {
+        $variantIds = array_filter(
+            array_map('intval', array_keys($sessionItems)),
+            static fn (int $id): bool => $id > 0 && $id !== $excludeVariantId
+        );
+
+        if ($variantIds === []) {
+            return 0;
+        }
+
+        $matchingIds = ProductVariant::query()
+            ->where('product_id', $productId)
+            ->whereIn('id', $variantIds)
+            ->pluck('id')
+            ->all();
+
+        $total = 0;
+        foreach ($matchingIds as $id) {
+            $total += max(0, (int) ($sessionItems[$id] ?? 0));
+        }
+
+        return $total;
+    }
+
+    private function dbCartProductQuantity(Cart $cart, int $productId, ?int $excludeVariantId = null): int
+    {
+        return (int) $cart->items()
+            ->whereNull('used_device_unit_id')
+            ->when($excludeVariantId !== null, static fn ($q) => $q->where('product_variant_id', '!=', $excludeVariantId))
+            ->whereHas('variant', static fn ($q) => $q->where('product_id', $productId))
+            ->sum('quantity');
     }
 
     private function resolveWarrantyPackageId(?int $packageId): ?int

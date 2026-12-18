@@ -1065,12 +1065,13 @@
         }
 
         const btn = document.getElementById('btnBuyNow');
+        const originalText = btn.innerHTML;
         btn.innerHTML = '<span>Đang chuyển sang giỏ hàng...</span>';
         btn.disabled = true;
 
         try {
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-            await fetch('/cart/add', {
+            const res = await fetch('/cart/add', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -1082,6 +1083,20 @@
                     quantity: 1
                 })
             });
+
+            if (res.redirected) {
+                window.location.href = res.url;
+                return;
+            }
+
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                const msg = Object.values(data.errors || {}).flat()[0] || data.message || 'Không thể thêm sản phẩm vào giỏ hàng.';
+                window.showToast(msg, 'error');
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+                return;
+            }
 
             window.location.href = cartUrl;
         } catch (e) {
