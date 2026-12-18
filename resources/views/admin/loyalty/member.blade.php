@@ -69,6 +69,7 @@
                                 'redeem' => 'Đổi điểm',
                                 'expire' => 'Hết hạn',
                                 'refund' => 'Hoàn điểm',
+                                'return_clawback' => 'Thu hồi điểm trả hàng',
                                 'adjustment' => 'Điều chỉnh',
                             ];
                         @endphp
