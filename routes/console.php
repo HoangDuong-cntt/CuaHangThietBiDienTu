@@ -2,6 +2,7 @@
 
 use App\Console\Commands\ExpireUnpaidOrders;
 use App\Console\Commands\SyncMarketingSchedules;
+use App\Console\Commands\SyncTechNews;
 use App\Services\LoyaltyLedgerService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -17,6 +18,10 @@ Schedule::command(ExpireUnpaidOrders::class)
 
 Schedule::command(SyncMarketingSchedules::class)
     ->everyMinute()
+    ->withoutOverlapping();
+
+Schedule::command(SyncTechNews::class)
+    ->everyTenMinutes()
     ->withoutOverlapping();
 
 Schedule::call(function (): void {

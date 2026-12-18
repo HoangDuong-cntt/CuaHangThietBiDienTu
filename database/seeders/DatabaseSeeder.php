@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
             BannerSeeder::class,
             HomepageMarketingSeeder::class,
             MarketingVideoSeeder::class,
+            TechNewsSeeder::class,
             TradeInDeviceSeeder::class,
             ReviewSeeder::class,
         ]);

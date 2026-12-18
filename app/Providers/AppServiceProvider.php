@@ -21,6 +21,7 @@ use App\Services\HomepageMarketingService;
 use App\Services\InventoryAlertService;
 use App\Services\MarketingVideoService;
 use App\Services\OrderReturnService;
+use App\Services\TechCornerService;
 use App\Support\PasswordPolicy;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
@@ -186,6 +187,7 @@ class AppServiceProvider extends ServiceProvider
                 'liveCampaigns' => $liveCampaigns,
                 'formattedCampaigns' => $formattedCampaigns,
                 'marketingVideos' => app(MarketingVideoService::class)->getActiveVideos(),
+                'techCornerShopArticles' => app(TechCornerService::class)->shopArticles(),
             ]);
         });
 
