@@ -14,9 +14,9 @@ class TradeInDeviceSeeder extends Seeder
         $categories = Category::query()->pluck('id', 'slug');
         $brands = Brand::query()->pluck('id', 'slug');
 
-        $phoneCatId = $categories->get('dien-thoai');
+        $phoneCatId = $categories->get('smartphones') ?? $categories->get('dien-thoai');
         $laptopCatId = $categories->get('laptop');
-        $tabletCatId = $categories->get('may-tinh-bang') ?? $categories->get('tablet');
+        $tabletCatId = $categories->get('tablets') ?? $categories->get('may-tinh-bang') ?? $categories->get('tablet');
 
         $appleId = $brands->get('apple');
         $samsungId = $brands->get('samsung');

@@ -22,17 +22,17 @@ class CategorySeeder extends Seeder
 
         $categories = [
             ['id' => 1, 'parent_id' => null, 'name' => 'Laptop', 'slug' => 'laptop', 'is_visible' => 1, 'sort_order' => 1],
-            ['id' => 2, 'parent_id' => 1, 'name' => 'Laptop Văn Phòng - Mỏng Nhẹ', 'slug' => 'laptop-van-phong', 'is_visible' => 1, 'sort_order' => 1],
+            ['id' => 2, 'parent_id' => 1, 'name' => 'Laptop Văn Phòng - Mỏng Nhẹ', 'slug' => 'office-laptops', 'is_visible' => 1, 'sort_order' => 1],
             ['id' => 3, 'parent_id' => 1, 'name' => 'Laptop Gaming - Hiệu Năng Cao', 'slug' => 'laptop-gaming', 'is_visible' => 1, 'sort_order' => 2],
-            ['id' => 4, 'parent_id' => 1, 'name' => 'Laptop Đồ Họa - Máy Trạm', 'slug' => 'laptop-do-hoa', 'is_visible' => 1, 'sort_order' => 3],
-            ['id' => 5, 'parent_id' => null, 'name' => 'Điện Thoại', 'slug' => 'dien-thoai', 'is_visible' => 1, 'sort_order' => 2],
+            ['id' => 4, 'parent_id' => 1, 'name' => 'Laptop Đồ Họa - Máy Trạm', 'slug' => 'workstation-laptops', 'is_visible' => 1, 'sort_order' => 3],
+            ['id' => 5, 'parent_id' => null, 'name' => 'Điện Thoại', 'slug' => 'smartphones', 'is_visible' => 1, 'sort_order' => 2],
             ['id' => 6, 'parent_id' => 5, 'name' => 'iPhone (Apple)', 'slug' => 'iphone', 'is_visible' => 1, 'sort_order' => 1],
-            ['id' => 7, 'parent_id' => 5, 'name' => 'Điện Thoại Android Flagship', 'slug' => 'dien-thoai-android', 'is_visible' => 1, 'sort_order' => 2],
-            ['id' => 8, 'parent_id' => null, 'name' => 'Máy Tính Bảng (Tablet)', 'slug' => 'may-tinh-bang', 'is_visible' => 1, 'sort_order' => 3],
-            ['id' => 9, 'parent_id' => null, 'name' => 'Thiết Bị Âm Thanh', 'slug' => 'am-thanh', 'is_visible' => 1, 'sort_order' => 4],
-            ['id' => 10, 'parent_id' => 9, 'name' => 'Tai Nghe & Loa Di Động', 'slug' => 'tai-nghe-loa', 'is_visible' => 1, 'sort_order' => 1],
-            ['id' => 11, 'parent_id' => null, 'name' => 'Phụ Kiện Công Nghệ', 'slug' => 'phu-kien', 'is_visible' => 1, 'sort_order' => 5],
-            ['id' => 12, 'parent_id' => 11, 'name' => 'Chuột, Bàn Phím & Gear', 'slug' => 'chuot-ban-phim', 'is_visible' => 1, 'sort_order' => 1],
+            ['id' => 7, 'parent_id' => 5, 'name' => 'Điện Thoại Android Flagship', 'slug' => 'android-phones', 'is_visible' => 1, 'sort_order' => 2],
+            ['id' => 8, 'parent_id' => null, 'name' => 'Máy Tính Bảng (Tablet)', 'slug' => 'tablets', 'is_visible' => 1, 'sort_order' => 3],
+            ['id' => 9, 'parent_id' => null, 'name' => 'Thiết Bị Âm Thanh', 'slug' => 'audio', 'is_visible' => 1, 'sort_order' => 4],
+            ['id' => 10, 'parent_id' => 9, 'name' => 'Tai Nghe & Loa Di Động', 'slug' => 'headphones-speakers', 'is_visible' => 1, 'sort_order' => 1],
+            ['id' => 11, 'parent_id' => null, 'name' => 'Phụ Kiện Công Nghệ', 'slug' => 'accessories', 'is_visible' => 1, 'sort_order' => 5],
+            ['id' => 12, 'parent_id' => 11, 'name' => 'Chuột, Bàn Phím & Gear', 'slug' => 'mice-keyboards', 'is_visible' => 1, 'sort_order' => 1],
         ];
 
         foreach ($categories as $cat) {

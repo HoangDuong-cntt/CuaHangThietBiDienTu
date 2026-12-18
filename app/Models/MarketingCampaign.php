@@ -46,7 +46,7 @@ class MarketingCampaign extends Model
      */
     public const CAMPAIGN_TYPES = [
         self::TYPE_HOT_SALE => 'Hot Sale / Flash Sale Trang chủ',
-        self::TYPE_BACK_TO_SCHOOL => 'Back to School (/uu-dai-hssv)',
+        self::TYPE_BACK_TO_SCHOOL => 'Back to School (/student-deals)',
     ];
 
     /**

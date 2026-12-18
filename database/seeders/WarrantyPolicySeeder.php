@@ -93,10 +93,10 @@ class WarrantyPolicySeeder extends Seeder
         ];
         $familyPolicySlugs = [
             'laptop' => 'laptop-van-phong',
-            'mobile' => 'dien-thoai',
-            'tablet' => 'may-tinh-bang',
-            'audio' => 'tai-nghe-loa',
-            'gear' => 'chuot-ban-phim',
+            'mobile' => 'smartphones',
+            'tablet' => 'tablets',
+            'audio' => 'headphones-speakers',
+            'gear' => 'mice-keyboards',
         ];
         $activeBranchIds = Schema::hasTable('branch_warranty_policy')
             ? Branch::query()->active()->pluck('id')->all()
@@ -140,13 +140,17 @@ class WarrantyPolicySeeder extends Seeder
 
         return match (true) {
             str_contains($categoryPath, 'laptop') => 'laptop',
+            str_contains($categoryPath, 'smartphones'),
             str_contains($categoryPath, 'dien-thoai'),
             str_contains($categoryPath, 'iphone') => 'mobile',
+            str_contains($categoryPath, 'tablets'),
             str_contains($categoryPath, 'may-tinh-bang'),
             str_contains($categoryPath, 'tablet') => 'tablet',
+            str_contains($categoryPath, 'audio'),
             str_contains($categoryPath, 'am-thanh'),
             str_contains($categoryPath, 'tai-nghe'),
             str_contains($categoryPath, 'loa') => 'audio',
+            str_contains($categoryPath, 'accessories'),
             str_contains($categoryPath, 'phu-kien'),
             str_contains($categoryPath, 'chuot'),
             str_contains($categoryPath, 'ban-phim'),

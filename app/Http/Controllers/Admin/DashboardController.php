@@ -49,7 +49,7 @@ class DashboardController extends Controller
         $filters = $this->reportService->resolveFilters($request);
         $report = $this->reportService->buildReport($filters);
         $detailedOrders = $this->reportService->getDetailedOrdersForExport($filters);
-        $filename = 'bao-cao-tong-ket-'.$filters['date_from'].'-den-'.$filters['date_to'].'.csv';
+        $filename = 'business-summary-report-'.$filters['date_from'].'-to-'.$filters['date_to'].'.csv';
 
         return response()->streamDownload(static function () use ($report, $filters, $detailedOrders): void {
             $out = fopen('php://output', 'w');
@@ -165,7 +165,7 @@ class DashboardController extends Controller
     {
         $filters = $this->reportService->resolveFilters($request);
         $report = $this->reportService->buildReport($filters);
-        $filename = 'bao-cao-tong-ket-'.$filters['date_from'].'-den-'.$filters['date_to'].'.pdf';
+        $filename = 'business-summary-report-'.$filters['date_from'].'-to-'.$filters['date_to'].'.pdf';
 
         return Pdf::loadView('admin.reports.dashboard-report-pdf', [
             'report' => $report,

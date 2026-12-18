@@ -119,6 +119,14 @@
                class="col-span-6 py-2 px-3 rounded-lg bg-slate-700 hover:bg-slate-600 transition-colors">
                 FLOATING CORNER — Widget góc dưới trái ({{ $stats['floating_corner'] ?? 0 }})
             </a>
+            <a href="{{ route('admin.banners.index', ['placement' => 'side_left']) }}"
+               class="col-span-6 py-2 px-3 rounded-lg bg-teal-600/85 hover:bg-teal-500 transition-colors">
+                SIDE LEFT — Banner dọc lề trái ({{ $stats['side_left'] ?? 0 }})
+            </a>
+            <a href="{{ route('admin.banners.index', ['placement' => 'side_right']) }}"
+               class="col-span-6 py-2 px-3 rounded-lg bg-sky-600/85 hover:bg-sky-500 transition-colors">
+                SIDE RIGHT — Banner dọc lề phải ({{ $stats['side_right'] ?? 0 }})
+            </a>
         </div>
     </div>
 
@@ -316,6 +324,8 @@
                                 \App\Models\Banner::PLACEMENT_BRAND_SPOTLIGHT => 'bg-cyan-50 text-cyan-700 border-cyan-200',
                                 \App\Models\Banner::PLACEMENT_POPUP => 'bg-purple-50 text-purple-700 border-purple-200',
                                 \App\Models\Banner::PLACEMENT_FLOATING_CORNER => 'bg-slate-100 text-slate-700 border-slate-300',
+                                \App\Models\Banner::PLACEMENT_SIDE_LEFT => 'bg-teal-50 text-teal-700 border-teal-200',
+                                \App\Models\Banner::PLACEMENT_SIDE_RIGHT => 'bg-sky-50 text-sky-700 border-sky-200',
                                 default => 'bg-blue-50 text-blue-700 border-blue-200',
                             };
                             $bannerPayload = [
@@ -695,12 +705,12 @@
                                class="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-mono text-slate-800 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
                     </div>
 
-                    <div x-show="formData.placement === 'category_banner'">
+                    <div x-show="formData.placement === 'category_banner' || formData.placement === 'side_left' || formData.placement === 'side_right'">
                         <label class="block text-xs font-bold text-slate-700 mb-1">Áp dụng cho Ngành hàng (Category)</label>
                         <select name="category_id"
                                 x-model="formData.category_id"
                                 class="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-xs text-slate-800 focus:outline-none focus:border-blue-500">
-                            <option value="">Hiển thị chung trên trang chủ</option>
+                            <option value="">Hiển thị chung (không giới hạn ngành hàng)</option>
                             @foreach($categories as $cat)
                                 <option value="{{ $cat->id }}">{{ $cat->name }}</option>
                             @endforeach
@@ -905,6 +915,26 @@
                                     <input type="text" name="text_color" x-model="formData.text_color" placeholder="#FFFFFF"
                                            class="flex-1 px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono text-slate-800">
                                 </div>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- Sticky Side Banner Settings -->
+                    <template x-if="formData.placement === 'side_left' || formData.placement === 'side_right'">
+                        <div class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4 p-3 rounded-xl bg-teal-50/70 border border-teal-200">
+                            <div>
+                                <label class="block text-xs font-bold text-teal-900 mb-1">Phạm vi hiển thị Banner 2 bên</label>
+                                <select name="popup_scope" x-model="formData.popup_scope"
+                                        class="w-full px-3.5 py-2 rounded-lg border border-teal-200 bg-white text-xs text-slate-800">
+                                    @foreach($popupScopes as $scopeKey => $scopeLabel)
+                                        <option value="{{ $scopeKey }}">{{ $scopeLabel }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="flex items-center text-[11px] text-teal-800 leading-relaxed">
+                                <span>
+                                    <strong>Mẹo thiết kế:</strong> Khuyên dùng ảnh dọc tỷ lệ <strong>9:16</strong> hoặc <strong>2:3</strong>. Nếu chọn thêm <em>Ngành hàng</em>, banner sẽ tự ưu tiên hiện khi khách xem ngành hàng / sản phẩm đó.
+                                </span>
                             </div>
                         </div>
                     </template>

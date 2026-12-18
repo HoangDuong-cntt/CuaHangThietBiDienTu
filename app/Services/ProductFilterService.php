@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Http\Controllers\CatalogController;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
@@ -30,10 +31,18 @@ class ProductFilterService
             });
         }
 
-        // 2. Lọc theo danh mục (Category)
+        // 2. Lọc theo danh mục (Category — hỗ trợ cả slug tiếng Anh mới và slug tiếng Việt cũ)
         if (! empty($filters['category'])) {
-            $categorySlug = $filters['category'];
+            $categorySlug = (string) $filters['category'];
             $category = Category::where('slug', $categorySlug)->first();
+
+            if (! $category) {
+                $legacyMap = CatalogController::LEGACY_CATEGORY_SLUGS;
+                $altSlug = $legacyMap[$categorySlug] ?? (array_flip($legacyMap)[$categorySlug] ?? null);
+                if ($altSlug !== null) {
+                    $category = Category::where('slug', $altSlug)->first();
+                }
+            }
 
             if ($category) {
                 // Bao gồm toàn bộ danh mục con/cháu nếu là danh mục cha

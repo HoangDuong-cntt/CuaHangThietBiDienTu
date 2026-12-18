@@ -5,7 +5,9 @@ namespace App\Services;
 use App\Models\Banner;
 use App\Models\Category;
 use App\Models\Coupon;
+use App\Models\Product;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -121,6 +123,109 @@ class BannerService
         }
 
         return $items->values();
+    }
+
+    /**
+     * Chọn danh sách banner dọc 2 bên phù hợp theo ngữ cảnh trang & ngành hàng hiện tại.
+     *
+     * @param  Collection<int, Banner>  $placementBanners
+     * @return Collection<int, Banner>
+     */
+    public function resolveSideBannersForRequest(Request $request, Collection $placementBanners, int $limit = 3): Collection
+    {
+        if ($placementBanners->isEmpty()) {
+            return new Collection;
+        }
+
+        if ($request->routeIs('login', 'register', 'password.*', 'verification.*', 'cart.*', 'checkout.*', 'admin.*')) {
+            return new Collection;
+        }
+
+        $isHome = $request->routeIs('home');
+        $contextCategoryIds = $this->resolveContextCategoryIds($request);
+
+        $categoryMatched = new Collection;
+        $homeGeneral = new Collection;
+        $globalGeneral = new Collection;
+
+        foreach ($placementBanners as $banner) {
+            $scope = $banner->popup_scope ?: 'all';
+
+            if ($scope === 'home' && ! $isHome) {
+                continue;
+            }
+
+            $bannerCategoryId = $banner->category_id ? (int) $banner->category_id : null;
+
+            if ($bannerCategoryId !== null) {
+                if (! empty($contextCategoryIds) && in_array($bannerCategoryId, $contextCategoryIds, true)) {
+                    $categoryMatched->push($banner);
+                }
+
+                continue;
+            }
+
+            if ($isHome && $scope === 'home') {
+                $homeGeneral->push($banner);
+            } else {
+                $globalGeneral->push($banner);
+            }
+        }
+
+        $ordered = $isHome
+            ? $homeGeneral->concat($globalGeneral)
+            : $categoryMatched->concat($globalGeneral);
+
+        return $ordered->unique('id')->take($limit)->values();
+    }
+
+    /**
+     * Xác định danh sách category_id (bao gồm danh mục cha) của trang đang xem.
+     *
+     * @return list<int>
+     */
+    private function resolveContextCategoryIds(Request $request): array
+    {
+        $cached = $request->attributes->get('resolved_banner_context_category_ids');
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        $ids = [];
+
+        $categorySlug = trim((string) $request->query('category', ''));
+        if ($categorySlug !== '') {
+            $category = Category::query()
+                ->where('slug', $categorySlug)
+                ->first(['id', 'parent_id']);
+
+            if ($category) {
+                $ids[] = (int) $category->id;
+                if ($category->parent_id) {
+                    $ids[] = (int) $category->parent_id;
+                }
+            }
+        } elseif ($request->routeIs('products.show')) {
+            $productSlug = (string) $request->route('slug', '');
+            if ($productSlug !== '') {
+                $product = Product::query()
+                    ->where('slug', $productSlug)
+                    ->with('category:id,parent_id')
+                    ->first(['id', 'category_id']);
+
+                if ($product?->category_id) {
+                    $ids[] = (int) $product->category_id;
+                    if ($product->category?->parent_id) {
+                        $ids[] = (int) $product->category->parent_id;
+                    }
+                }
+            }
+        }
+
+        $ids = array_values(array_unique($ids));
+        $request->attributes->set('resolved_banner_context_category_ids', $ids);
+
+        return $ids;
     }
 
     /**

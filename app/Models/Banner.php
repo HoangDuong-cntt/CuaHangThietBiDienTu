@@ -29,6 +29,10 @@ class Banner extends Model
 
     public const PLACEMENT_FLOATING_CORNER = 'floating_corner';
 
+    public const PLACEMENT_SIDE_LEFT = 'side_left';
+
+    public const PLACEMENT_SIDE_RIGHT = 'side_right';
+
     /**
      * @var array<string, string>
      */
@@ -41,6 +45,8 @@ class Banner extends Model
         self::PLACEMENT_BRAND_SPOTLIGHT => 'Chuyên trang thương hiệu (Brand Spotlight)',
         self::PLACEMENT_POPUP => 'Popup quảng cáo mở trang (Popup Modal)',
         self::PLACEMENT_FLOATING_CORNER => 'Banner nổi góc màn hình (Floating Corner)',
+        self::PLACEMENT_SIDE_LEFT => 'Banner dọc lề trái (Sticky Left)',
+        self::PLACEMENT_SIDE_RIGHT => 'Banner dọc lề phải (Sticky Right)',
     ];
 
     /**

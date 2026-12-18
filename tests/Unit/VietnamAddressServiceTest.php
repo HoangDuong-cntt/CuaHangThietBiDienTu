@@ -7,6 +7,7 @@ use App\Models\UserAddress;
 use App\Services\ProvinceOpenApiService;
 use App\Services\VietnamAddressService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -194,6 +195,7 @@ class VietnamAddressServiceTest extends TestCase
     public function test_resolve_ward_falls_back_gracefully_when_open_api_fails(): void
     {
         Cache::flush();
+        Http::swap(new Factory);
         Http::fake([
             'https://provinces.open-api.vn/*' => Http::response([], 500),
         ]);

@@ -412,16 +412,16 @@
                     <a href="{{ route('shop.index', ['category' => 'laptop']) }}" class="hover:text-blue-600 transition-colors flex items-center gap-1.5 {{ request('category') === 'laptop' ? 'text-blue-600 font-bold' : '' }}">
                         <span>Máy tính xách tay</span>
                     </a>
-                    <a href="{{ route('shop.index', ['category' => 'dien-thoai']) }}" class="hover:text-blue-600 transition-colors flex items-center gap-1.5 {{ request('category') === 'dien-thoai' ? 'text-blue-600 font-bold' : '' }}">
+                    <a href="{{ route('shop.index', ['category' => 'smartphones']) }}" class="hover:text-blue-600 transition-colors flex items-center gap-1.5 {{ request('category') === 'smartphones' ? 'text-blue-600 font-bold' : '' }}">
                         <span>Điện thoại</span>
                     </a>
-                    <a href="{{ route('shop.index', ['category' => 'may-tinh-bang']) }}" class="hover:text-blue-600 transition-colors flex items-center gap-1.5 {{ request('category') === 'may-tinh-bang' ? 'text-blue-600 font-bold' : '' }}">
+                    <a href="{{ route('shop.index', ['category' => 'tablets']) }}" class="hover:text-blue-600 transition-colors flex items-center gap-1.5 {{ request('category') === 'tablets' ? 'text-blue-600 font-bold' : '' }}">
                         <span>Máy tính bảng</span>
                     </a>
-                    <a href="{{ route('shop.index', ['category' => 'laptop-do-hoa']) }}" class="hover:text-blue-600 transition-colors flex items-center gap-1.5 {{ request('category') === 'laptop-do-hoa' ? 'text-blue-600 font-bold' : '' }}">
+                    <a href="{{ route('shop.index', ['category' => 'workstation-laptops']) }}" class="hover:text-blue-600 transition-colors flex items-center gap-1.5 {{ request('category') === 'workstation-laptops' ? 'text-blue-600 font-bold' : '' }}">
                         <span>Màn hình</span>
                     </a>
-                    <a href="{{ route('shop.index', ['category' => 'phu-kien']) }}" class="hover:text-blue-600 transition-colors flex items-center gap-1.5 {{ request('category') === 'phu-kien' ? 'text-blue-600 font-bold' : '' }}">
+                    <a href="{{ route('shop.index', ['category' => 'accessories']) }}" class="hover:text-blue-600 transition-colors flex items-center gap-1.5 {{ request('category') === 'accessories' ? 'text-blue-600 font-bold' : '' }}">
                         <span>Phụ kiện</span>
                     </a>
                 </div>
@@ -453,13 +453,21 @@
         </div>
     </header>
 
-    <!-- PAGE CONTENT -->
-    <main class="flex-1">
-        @yield('content')
-    </main>
+    <!-- PAGE CONTENT WITH BOUNDED STICKY SIDE RAILS -->
+    <div class="relative flex-1">
+        <x-sticky-side-banners
+            :left-banners="$sideLeftBanners ?? collect()"
+            :right-banners="$sideRightBanners ?? collect()"
+            :coupons-map="$bannerCouponsMap ?? []"
+        />
+
+        <main class="relative z-10">
+            @yield('content')
+        </main>
+    </div>
 
     <!-- FOOTER matching Zalo blue aesthetic -->
-    <footer class="bg-[#0068FF] text-white/90 text-sm mt-16 border-t border-[#0057D9]">
+    <footer class="relative z-20 bg-[#0068FF] text-white/90 text-sm mt-16 border-t border-[#0057D9]">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
             <div class="grid grid-cols-1 md:grid-cols-4 gap-10">
                 <!-- Brand Column -->

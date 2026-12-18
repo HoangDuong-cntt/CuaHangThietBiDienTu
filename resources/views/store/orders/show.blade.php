@@ -22,11 +22,26 @@
     @if (session('status'))
         <p class="flash-message" role="status">{{ session('status') }}</p>
     @endif
+    @if (session('success'))
+        <p class="flash-message bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-4 py-3 text-sm font-medium mb-4" role="status">{{ session('success') }}</p>
+    @endif
+    @if (session('error'))
+        <p class="flash-message form-errors" role="alert">{{ session('error') }}</p>
+    @endif
     @if ($errors->has('payment'))
         <p class="flash-message form-errors" role="alert">{{ $errors->first('payment') }}</p>
     @endif
     @if ($errors->has('payment_method'))
         <p class="flash-message form-errors" role="alert">{{ $errors->first('payment_method') }}</p>
+    @endif
+    @if ($errors->hasAny(['rating', 'comment', 'images', 'images.*', 'order_item_id', 'product_id']))
+        <div class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">
+            <ul class="list-disc list-inside space-y-0.5">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
     @endif
 
     <section class="card order-status-card space-y-5">
@@ -113,14 +128,28 @@
                         </div>
                     @endif
                     @if (in_array($order->status, ['completed', 'delivered'], true))
-                        <div class="mt-1">
+                        <div class="mt-1.5 flex flex-wrap items-center gap-2">
                             @if ($item->review)
                                 <span class="inline-flex items-center gap-1 text-xs text-amber-700 font-semibold bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
                                     ★ Đã đánh giá ({{ $item->review->rating }} sao)
                                 </span>
                             @elseif ($item->variant?->product)
+                                @auth
+                                    <button
+                                        type="button"
+                                        data-open-order-review
+                                        data-product-id="{{ $item->variant->product->id }}"
+                                        data-order-item-id="{{ $item->id }}"
+                                        data-product-name="{{ $item->product_name }}"
+                                        data-variant-info="{{ $item->variant_info ?? '' }}"
+                                        class="inline-flex items-center gap-1 text-xs text-white hover:bg-blue-700 font-bold bg-blue-600 px-3 py-1 rounded-lg shadow-2xs transition cursor-pointer"
+                                    >
+                                        <i class="fa-solid fa-star text-amber-300 text-[11px]"></i>
+                                        <span>Đánh giá ngay</span>
+                                    </button>
+                                @endauth
                                 <a href="{{ route('products.show', $item->variant->product->slug) }}#review-form-card" class="inline-flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800 font-bold bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200 transition">
-                                    ★ Viết đánh giá
+                                    ★ Viết tại trang sản phẩm
                                 </a>
                             @endif
                         </div>
@@ -368,6 +397,191 @@
             </form>
         @endif</section>
 </div>
+
+@auth
+    @if (in_array($order->status, ['completed', 'delivered'], true))
+        <div id="orderReviewModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4" role="dialog" aria-modal="true" aria-labelledby="orderReviewModalTitle">
+            <div class="w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
+                <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/70">
+                    <div>
+                        <h3 id="orderReviewModalTitle" class="text-base font-extrabold text-slate-900">Đánh giá sản phẩm đã mua</h3>
+                        <p id="orderReviewProductLabel" class="text-xs text-slate-500 mt-0.5"></p>
+                    </div>
+                    <button type="button" data-close-order-review class="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition cursor-pointer" aria-label="Đóng">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <form action="{{ route('reviews.store') }}" method="POST" enctype="multipart/form-data" class="p-6 space-y-5" id="orderReviewForm">
+                    @csrf
+                    <x-honeypot suffix="order-review" />
+                    <input type="hidden" name="product_id" id="orderReviewProductId" value="{{ old('product_id') }}">
+                    <input type="hidden" name="order_item_id" id="orderReviewOrderItemId" value="{{ old('order_item_id') }}">
+                    <input type="hidden" name="rating" id="orderReviewRatingInput" value="{{ old('rating', 5) }}">
+
+                    <div>
+                        <label class="block text-sm font-bold text-slate-800 mb-1.5">
+                            Mức độ hài lòng của bạn <span class="text-rose-500">*</span>
+                        </label>
+                        <div class="flex items-center gap-3">
+                            <div class="flex items-center gap-1 select-none" id="orderReviewStarPicker">
+                                @for ($s = 1; $s <= 5; $s++)
+                                    <button type="button" class="order-star-btn p-1 text-2xl text-amber-400 hover:scale-110 transition-transform focus:outline-none cursor-pointer" data-value="{{ $s }}">
+                                        <i class="fa-solid fa-star"></i>
+                                    </button>
+                                @endfor
+                            </div>
+                            <span id="orderReviewStarLabel" class="text-sm font-semibold text-amber-600">Tuyệt vời (5/5 sao)</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="orderReviewComment" class="block text-sm font-bold text-slate-800 mb-1">
+                            Nhận xét chi tiết
+                        </label>
+                        <textarea
+                            id="orderReviewComment"
+                            name="comment"
+                            rows="3"
+                            maxlength="1000"
+                            placeholder="Chia sẻ trải nghiệm thực tế của bạn về sản phẩm và dịch vụ giao hàng..."
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 text-sm outline-none transition"
+                        >{{ old('comment') }}</textarea>
+                        <div class="flex justify-between items-center text-xs text-slate-400 mt-1">
+                            <span>Huy hiệu Đã mua hàng sẽ hiển thị kèm đánh giá của bạn.</span>
+                            <span id="orderReviewCharCount">0/1000</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-bold text-slate-800 mb-1">
+                            Thêm ảnh thực tế (Tối đa 5 ảnh &bull; JPEG, PNG, WEBP &bull; 2MB/ảnh)
+                        </label>
+                        <div class="flex flex-wrap items-center gap-3 mt-2">
+                            <label class="cursor-pointer flex flex-col items-center justify-center w-20 h-20 rounded-xl border-2 border-dashed border-slate-300 hover:border-blue-500 hover:bg-blue-50/50 text-slate-400 hover:text-blue-600 transition">
+                                <i class="fa-solid fa-camera text-lg mb-0.5"></i>
+                                <span class="text-[10px] font-semibold">Tải ảnh</span>
+                                <input type="file" name="images[]" id="orderReviewImagesInput" multiple accept="image/jpeg,image/png,image/jpg,image/webp" class="hidden">
+                            </label>
+                            <div id="orderReviewImagePreview" class="flex flex-wrap gap-2"></div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+                        <button type="button" data-close-order-review class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer">
+                            Hủy
+                        </button>
+                        <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition inline-flex items-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-paper-plane"></i>
+                            <span>Gửi đánh giá</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        @push('scripts')
+        <script>
+        (function setupOrderReviewModal() {
+            const modal = document.getElementById('orderReviewModal');
+            if (!modal) return;
+
+            const productIdInput = document.getElementById('orderReviewProductId');
+            const orderItemIdInput = document.getElementById('orderReviewOrderItemId');
+            const productLabel = document.getElementById('orderReviewProductLabel');
+            const ratingInput = document.getElementById('orderReviewRatingInput');
+            const starLabel = document.getElementById('orderReviewStarLabel');
+            const starButtons = modal.querySelectorAll('.order-star-btn');
+            const commentInput = document.getElementById('orderReviewComment');
+            const charCount = document.getElementById('orderReviewCharCount');
+            const imagesInput = document.getElementById('orderReviewImagesInput');
+            const imagePreview = document.getElementById('orderReviewImagePreview');
+
+            const ratingLabels = {
+                1: 'Rất tệ (1/5 sao)',
+                2: 'Không hài lòng (2/5 sao)',
+                3: 'Bình thường (3/5 sao)',
+                4: 'Hài lòng (4/5 sao)',
+                5: 'Tuyệt vời (5/5 sao)',
+            };
+
+            function renderStars(value) {
+                const numeric = Math.max(1, Math.min(5, Number(value) || 5));
+                ratingInput.value = String(numeric);
+                starLabel.textContent = ratingLabels[numeric] || `${numeric}/5 sao`;
+                starButtons.forEach((btn) => {
+                    const btnVal = Number(btn.dataset.value);
+                    btn.classList.toggle('text-amber-400', btnVal <= numeric);
+                    btn.classList.toggle('text-slate-300', btnVal > numeric);
+                });
+            }
+
+            function openModal(trigger) {
+                productIdInput.value = trigger.dataset.productId || '';
+                orderItemIdInput.value = trigger.dataset.orderItemId || '';
+                const name = trigger.dataset.productName || '';
+                const variant = trigger.dataset.variantInfo || '';
+                productLabel.textContent = variant ? `${name} — ${variant}` : name;
+                renderStars(5);
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+
+            function closeModal() {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+
+            document.querySelectorAll('[data-open-order-review]').forEach((btn) => {
+                btn.addEventListener('click', () => openModal(btn));
+            });
+
+            modal.querySelectorAll('[data-close-order-review]').forEach((btn) => {
+                btn.addEventListener('click', closeModal);
+            });
+
+            modal.addEventListener('click', (event) => {
+                if (event.target === modal) {
+                    closeModal();
+                }
+            });
+
+            starButtons.forEach((btn) => {
+                btn.addEventListener('click', () => renderStars(btn.dataset.value));
+            });
+
+            if (commentInput && charCount) {
+                const syncCharCount = () => {
+                    charCount.textContent = `${commentInput.value.length}/1000`;
+                };
+                commentInput.addEventListener('input', syncCharCount);
+                syncCharCount();
+            }
+
+            if (imagesInput && imagePreview) {
+                imagesInput.addEventListener('change', () => {
+                    imagePreview.innerHTML = '';
+                    const files = Array.from(imagesInput.files || []).slice(0, 5);
+                    files.forEach((file) => {
+                        const reader = new FileReader();
+                        reader.onload = (e) => {
+                            const img = document.createElement('img');
+                            img.src = e.target.result;
+                            img.alt = file.name;
+                            img.className = 'w-20 h-20 object-cover rounded-xl border border-slate-200';
+                            imagePreview.appendChild(img);
+                        };
+                        reader.readAsDataURL(file);
+                    });
+                });
+            }
+
+            renderStars(ratingInput.value || 5);
+        })();
+        </script>
+        @endpush
+    @endif
+@endauth
 @endsection
 
 @if ($order->payment_method === 'bank_transfer' && $order->status === 'pending' && $order->payment_status === 'unpaid')

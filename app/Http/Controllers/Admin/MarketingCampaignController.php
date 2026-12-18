@@ -109,7 +109,7 @@ class MarketingCampaignController extends Controller
                 ? (float) $validated['default_discount_value']
                 : null,
             'banner_image_url' => $bannerImageUrl,
-            'link_url' => $validated['link_url'] ?? ($campaignType === MarketingCampaign::TYPE_BACK_TO_SCHOOL ? '/uu-dai-hssv' : null),
+            'link_url' => $validated['link_url'] ?? ($campaignType === MarketingCampaign::TYPE_BACK_TO_SCHOOL ? '/student-deals' : null),
             'starts_at' => $startsAt,
             'expires_at' => $expiresAt,
             'schedule_mode' => $scheduleMode,
