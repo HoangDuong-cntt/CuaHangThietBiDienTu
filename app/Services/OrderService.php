@@ -225,7 +225,7 @@ class OrderService
 
                     if ($pointsToUse > $maximumRedeemablePoints) {
                         throw ValidationException::withMessages([
-                            'points_to_use' => 'Số điểm vượt số dư hoặc giới hạn đổi điểm 10% theo từng sản phẩm trong đơn.',
+                            'points_to_use' => 'Số điểm vượt số dư hoặc giới hạn đổi điểm '.$loyaltyRules['maximum_redemption_percent'].'% theo từng sản phẩm trong đơn.',
                         ]);
                     }
 

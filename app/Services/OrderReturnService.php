@@ -160,9 +160,14 @@ class OrderReturnService
         $remainingRedeemPoints = max(0, $pointsRedeemed - $alreadyRefundedPoints);
         $pointsToRefund = $this->calculatePointsToRefund($order, $returnRequest, $subtotalCents, $returnedGrossCents, $pointsRedeemed, $remainingRedeemPoints);
 
+        $hasAvailableEarn = DB::table('loyalty_point_transactions')
+            ->where('order_id', $order->id)
+            ->where('type', 'earn')
+            ->where('points', '>', 0)
+            ->exists();
         $earnedPoints = (int) DB::table('loyalty_point_transactions')
             ->where('order_id', $order->id)
-            ->whereIn('type', ['earn', 'earn_pending'])
+            ->where('type', $hasAvailableEarn ? 'earn' : 'earn_pending')
             ->where('points', '>', 0)
             ->sum('points');
         $alreadyClawedBackPoints = (int) OrderReturnRequest::query()
@@ -174,13 +179,25 @@ class OrderReturnService
             ? min($remainingEarnedPoints, (int) round($earnedPoints * $returnedGrossCents / $subtotalCents))
             : 0;
 
+        $availablePoints = (int) (DB::table('loyalty_memberships')
+            ->where('user_id', $order->user_id)
+            ->value('available_points') ?? 0);
+        $clawbackFromBalance = min($pointsToClawback, max(0, $availablePoints));
+        $clawbackShortfallPoints = max(0, $pointsToClawback - $clawbackFromBalance);
+        $pointValueVnd = max(1, (int) (app(LoyaltySettings::class)->all()['point_value_vnd'] ?? 100));
+        $clawbackDeductionCents = min($refundAmountCents, $clawbackShortfallPoints * $pointValueVnd * 100);
+        $netRefundAmountCents = max(0, $refundAmountCents - $clawbackDeductionCents);
+
         return [
             'item_refund_cents' => $itemRefundCapCents,
             'shipping_refund_cents' => $shippingRefundCents,
-            'refund_amount_cents' => $refundAmountCents,
-            'refund_amount' => $this->fromMinorUnits($refundAmountCents),
+            'refund_amount_cents' => $netRefundAmountCents,
+            'refund_amount' => $this->fromMinorUnits($netRefundAmountCents),
             'points_to_refund' => $pointsToRefund,
             'points_to_clawback' => $pointsToClawback,
+            'clawback_from_balance' => $clawbackFromBalance,
+            'clawback_shortfall_points' => $clawbackShortfallPoints,
+            'clawback_deduction_cents' => $clawbackDeductionCents,
             'already_refunded_cents' => $alreadyRefundedCents,
             'remaining_order_cents' => $remainingOrderCents,
         ];
