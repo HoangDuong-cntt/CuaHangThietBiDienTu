@@ -26,6 +26,7 @@ class OrderItem extends Model
         'quantity',
         'unit_price',
         'total_price',
+        'loyalty_points_used',
         'warranty_months_snapshot',
         'warranty_expires_at',
     ];
@@ -37,6 +38,7 @@ class OrderItem extends Model
             'campaign_quantity' => 'integer',
             'unit_price' => 'decimal:2',
             'total_price' => 'decimal:2',
+            'loyalty_points_used' => 'integer',
             'warranty_package_price' => 'decimal:2',
             'warranty_expires_at' => 'date',
             'warranty_months_snapshot' => 'integer',

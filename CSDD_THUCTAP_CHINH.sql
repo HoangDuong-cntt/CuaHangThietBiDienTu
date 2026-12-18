@@ -515,6 +515,7 @@ CREATE TABLE `order_items` (
   `quantity` INT NOT NULL,
   `unit_price` DECIMAL(15, 2) NOT NULL,
   `total_price` DECIMAL(15, 2) NOT NULL,
+  `loyalty_points_used` INT UNSIGNED NOT NULL DEFAULT 0,
   `warranty_expires_at` DATE NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   CONSTRAINT `fk_order_items_order` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`) ON DELETE CASCADE,

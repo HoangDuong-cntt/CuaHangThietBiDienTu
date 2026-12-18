@@ -306,6 +306,61 @@ class OrderReturnRequestTest extends TestCase
         return [$order, $orderItem];
     }
 
+    public function test_returning_specific_item_automatically_refunds_that_items_loyalty_points(): void
+    {
+        $user = User::factory()->create();
+        [$order, $returnedItem] = $this->createDeliveredOrder($user, [
+            'subtotal' => 300000,
+            'discount_amount' => 0,
+            'loyalty_discount_amount' => 30000,
+            'shipping_fee' => 0,
+            'total_amount' => 270000,
+        ]);
+        $returnedItem->update([
+            'unit_price' => 100000,
+            'total_price' => 100000,
+            'loyalty_points_used' => 200,
+        ]);
+        $keptVariant = ProductVariant::factory()->create();
+        OrderItem::query()->create([
+            'order_id' => $order->id,
+            'product_variant_id' => $keptVariant->id,
+            'product_name' => 'Kept Item',
+            'variant_info' => 'Black',
+            'quantity' => 1,
+            'unit_price' => 200000,
+            'total_price' => 200000,
+            'loyalty_points_used' => 100,
+        ]);
+
+        $loyaltyLedger = app(LoyaltyLedgerService::class);
+        $loyaltyLedger->awardPending($user, 500, 'test:per-item-return', availableAt: now());
+        $loyaltyLedger->activateDuePoints();
+        $loyaltyLedger->redeem($user, 300, 'order:'.$order->id.':redeem', $order);
+        $membership = $user->loyaltyMembership()->firstOrFail();
+
+        $returnRequest = $this->createReturnRequest($order, $returnedItem);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->receiveReturnRequest($admin, $returnRequest);
+        $this->inspectReturnRequest($admin, $returnRequest, 'restock');
+
+        // Item gross = 100,000; order net merchandise paid = 270,000 / 300,000 => 90,000 refund.
+        $this->actingAs($admin)
+            ->post(route('admin.order-returns.refund', $returnRequest->id), [
+                'refund_amount' => 90000,
+                'refund_method' => 'bank_transfer',
+                'refund_reference' => 'BANK-ITEM-RETURN',
+            ])
+            ->assertRedirect(route('admin.order-returns.index'));
+
+        $this->assertDatabaseHas('order_return_requests', [
+            'id' => $returnRequest->id,
+            'loyalty_points_refunded' => 200,
+        ]);
+        // Started with 500, redeemed 300 (200 left), refunded 200 for returned item => 400 available.
+        $this->assertSame(400, (int) $membership->fresh()->available_points);
+    }
+
     /** @return array<string, mixed> */
     private function returnPayload(OrderItem $orderItem): array
     {

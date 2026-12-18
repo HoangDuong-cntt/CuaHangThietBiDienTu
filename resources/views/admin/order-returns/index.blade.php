@@ -213,6 +213,9 @@
                         @if ($returnRequest->refund_reference)
                             · Mã giao dịch {{ $returnRequest->refund_reference }}
                         @endif
+                        @if ((int) $returnRequest->loyalty_points_refunded > 0)
+                            · Đã tự động hoàn {{ number_format($returnRequest->loyalty_points_refunded, 0, ',', '.') }} điểm hội viên
+                        @endif
                     </p>
                 @endif
             </section>
