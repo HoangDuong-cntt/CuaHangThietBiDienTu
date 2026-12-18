@@ -352,6 +352,10 @@
                                     <i class="fa-solid fa-truck-fast text-emerald-600 w-4"></i>
                                     <span>Đơn hàng của tôi</span>
                                 </a>
+                                <a href="{{ route('orders.returns.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
+                                    <i class="fa-solid fa-rotate-left text-amber-600 w-4"></i>
+                                    <span>Trả hàng / Hoàn tiền</span>
+                                </a>
                                 <a href="{{ route('loyalty.show') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
                                     <i class="fa-solid fa-star text-amber-500 w-4"></i>
                                     <span>Hội viên tích điểm</span>

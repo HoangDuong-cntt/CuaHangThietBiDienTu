@@ -36,8 +36,8 @@
                     '' => ['label' => 'Tất cả', 'count' => $statusCounts['all'] ?? 0],
                     'requested' => ['label' => 'Chờ duyệt', 'count' => $statusCounts['requested'] ?? 0],
                     'approved' => ['label' => 'Chờ nhận hàng', 'count' => $statusCounts['approved'] ?? 0],
-                    'received' => ['label' => 'Đã nhận', 'count' => $statusCounts['received'] ?? 0],
-                    'inspected_ready' => ['label' => 'Chờ hoàn tiền', 'count' => $statusCounts['inspected_ready'] ?? 0],
+                    'received_pending_inspect' => ['label' => 'Đã nhận / Chờ kiểm tra', 'count' => $statusCounts['received_pending_inspect'] ?? 0],
+                    'inspected_ready' => ['label' => 'Đã kiểm tra, chờ hoàn tiền', 'count' => $statusCounts['inspected_ready'] ?? 0],
                     'refunded' => ['label' => 'Đã hoàn tiền', 'count' => $statusCounts['refunded'] ?? 0],
                 ];
             @endphp
@@ -72,7 +72,8 @@
                     <option value="">Tất cả trạng thái</option>
                     <option value="requested" @selected(($filters['status'] ?? '') === 'requested')>Chờ duyệt</option>
                     <option value="approved" @selected(($filters['status'] ?? '') === 'approved')>Đã duyệt, chờ nhận</option>
-                    <option value="received" @selected(($filters['status'] ?? '') === 'received')>Đã nhận hàng</option>
+                    <option value="received_pending_inspect" @selected(($filters['status'] ?? '') === 'received_pending_inspect')>Đã nhận / Chờ kiểm tra</option>
+                    <option value="received" @selected(($filters['status'] ?? '') === 'received')>Tất cả đã nhận hàng</option>
                     <option value="inspected_ready" @selected(($filters['status'] ?? '') === 'inspected_ready')>Đã kiểm tra, chờ hoàn tiền</option>
                     <option value="refunded" @selected(($filters['status'] ?? '') === 'refunded')>Đã hoàn tiền</option>
                     <option value="rejected" @selected(($filters['status'] ?? '') === 'rejected')>Từ chối</option>
@@ -148,6 +149,16 @@
                             <span class="rounded-full border px-2.5 py-0.5 text-[11px] font-semibold {{ $typeBadgeClass }}">
                                 {{ $returnRequest->requestTypeLabel() }}
                             </span>
+                            @if ($returnRequest->isPrioritySupport())
+                                <span class="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-700">
+                                    Ưu tiên · Miễn phí thu hồi
+                                </span>
+                            @endif
+                            @if ($returnRequest->condition_confirmed)
+                                <span class="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                                    Khách đã xác nhận nguyên hộp / thoát TK
+                                </span>
+                            @endif
                         </div>
                         <p class="text-xs text-slate-500">
                             <span class="font-semibold text-slate-700">{{ $returnRequest->order->user->name }}</span>
@@ -156,9 +167,15 @@
                         </p>
                     </div>
 
-                    <span class="inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold {{ $statusBadgeClass }}">
-                        {{ $returnRequest->statusLabel() }}
-                    </span>
+                    <div class="flex items-center gap-2">
+                        <a href="{{ route('admin.order-returns.receipt', $returnRequest->id) }}"
+                           class="inline-flex items-center rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                            Phiếu PDF
+                        </a>
+                        <span class="inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold {{ $statusBadgeClass }}">
+                            {{ $returnRequest->statusLabel() }}
+                        </span>
+                    </div>
                 </div>
 
                 <!-- Card Body -->
@@ -191,22 +208,50 @@
 
                             @if ($returnRequest->evidence_photos)
                                 <div class="flex flex-wrap items-center gap-2 pt-1 text-xs">
-                                    <span class="font-semibold text-slate-600">Ảnh minh chứng:</span>
+                                    <span class="font-semibold text-slate-600">Minh chứng:</span>
                                     @foreach ($returnRequest->evidence_photos as $photoIndex => $photoPath)
-                                        <a href="{{ route('admin.order-returns.evidence-photo', [$returnRequest->id, $photoIndex]) }}"
-                                           target="_blank"
-                                           rel="noopener"
-                                           class="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 font-semibold text-blue-700 hover:bg-blue-100">
-                                            Ảnh {{ $photoIndex + 1 }}
-                                        </a>
+                                        @php
+                                            $evidenceUrl = route('admin.order-returns.evidence-photo', [$returnRequest->id, $photoIndex]);
+                                        @endphp
+                                        @if (\App\Models\OrderReturnRequest::isVideoEvidencePath($photoPath))
+                                            <a href="{{ $evidenceUrl }}"
+                                               target="_blank"
+                                               rel="noopener"
+                                               class="inline-flex items-center rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-semibold text-indigo-700 hover:bg-indigo-100">
+                                                Video {{ $photoIndex + 1 }}
+                                            </a>
+                                        @else
+                                            <a href="{{ $evidenceUrl }}"
+                                               target="_blank"
+                                               rel="noopener"
+                                               class="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 font-semibold text-blue-700 hover:bg-blue-100">
+                                                Ảnh {{ $photoIndex + 1 }}
+                                            </a>
+                                        @endif
                                     @endforeach
                                 </div>
+                            @endif
+
+                            @if ($returnRequest->preferredRefundMethodLabel())
+                                <p class="text-xs text-slate-700">
+                                    <strong class="text-slate-600">Khách chọn nhận tiền:</strong>
+                                    <span class="rounded bg-white border border-slate-200 px-2 py-0.5 font-semibold">{{ $returnRequest->preferredRefundMethodLabel() }}</span>
+                                </p>
                             @endif
 
                             @if ($returnRequest->customer_tracking_code)
                                 <p class="text-xs text-slate-700">
                                     <strong class="text-slate-600">Mã vận đơn gửi trả:</strong>
                                     <span class="rounded bg-white border border-slate-200 px-2 py-0.5 font-mono font-bold">{{ $returnRequest->customer_tracking_code }}</span>
+                                </p>
+                            @endif
+
+                            @if ($returnRequest->hasRefundBankDetails())
+                                <p class="text-xs text-slate-700">
+                                    <strong class="text-slate-600">TK nhận hoàn tiền:</strong>
+                                    {{ $returnRequest->refund_bank_name }} ·
+                                    <span class="font-mono font-bold">{{ $returnRequest->refund_bank_account_number }}</span>
+                                    ({{ $returnRequest->refund_bank_account_name }})
                                 </p>
                             @endif
 
@@ -286,19 +331,33 @@
                                         $activeDevices = $returnItem->orderItem->devices
                                             ->where('status', 'active')
                                             ->whereNull('replaces_device_id');
+                                        $usedUnit = $returnItem->orderItem->usedUnit;
                                     @endphp
-                                    @if ($activeDevices->isNotEmpty())
-                                        <fieldset class="rounded-xl border border-blue-200 bg-white p-3">
+                                    @if ($activeDevices->isNotEmpty() || $usedUnit !== null)
+                                        <fieldset class="rounded-xl border border-blue-200 bg-white p-3 space-y-2.5">
                                             <legend class="px-1.5 text-xs font-bold text-slate-700">
-                                                Chọn IMEI trả: {{ $returnItem->orderItem->product_name }} ({{ $returnItem->quantity }} máy)
+                                                Đối soát IMEI/Serial: {{ $returnItem->orderItem->product_name }} ({{ $returnItem->quantity }} máy)
                                             </legend>
-                                            <div class="mt-1 grid gap-2 sm:grid-cols-2">
-                                                @foreach ($activeDevices as $device)
-                                                    <label class="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs hover:bg-slate-50 cursor-pointer">
-                                                        <input type="checkbox" name="items[{{ $returnItem->id }}][device_ids][]" value="{{ $device->id }}" class="rounded border-slate-300">
-                                                        <span class="font-mono font-semibold text-slate-700">IMEI {{ $device->imei ?: $device->serial_number ?: $device->warranty_code }}</span>
-                                                    </label>
-                                                @endforeach
+                                            @if ($usedUnit !== null)
+                                                <p class="text-xs text-slate-600">
+                                                    IMEI Like New đã bán: <strong class="font-mono text-slate-900">{{ $usedUnit->imei ?: $usedUnit->serial_number }}</strong>
+                                                </p>
+                                            @endif
+                                            @if ($activeDevices->isNotEmpty())
+                                                <div class="grid gap-2 sm:grid-cols-2">
+                                                    @foreach ($activeDevices as $device)
+                                                        <label class="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs hover:bg-slate-50 cursor-pointer">
+                                                            <input type="checkbox" name="items[{{ $returnItem->id }}][device_ids][]" value="{{ $device->id }}" class="rounded border-slate-300">
+                                                            <span class="font-mono font-semibold text-slate-700">IMEI {{ $device->imei ?: $device->serial_number ?: $device->warranty_code }}</span>
+                                                        </label>
+                                                    @endforeach
+                                                </div>
+                                            @endif
+                                            <div>
+                                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Quét / nhập IMEI-Serial thực tế để chống tráo máy (tùy chọn)</label>
+                                                <input name="items[{{ $returnItem->id }}][scanned_imei]"
+                                                       placeholder="Quét mã vạch hoặc nhập IMEI/Serial trên máy khách gửi về..."
+                                                       class="w-full !min-h-[36px] !h-[36px] !py-1 !px-3 !rounded-lg !text-xs border-slate-300 bg-slate-50 font-mono">
                                             </div>
                                         </fieldset>
                                     @endif
@@ -415,7 +474,7 @@
                                         <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs space-y-2">
                                             <p class="text-slate-800">
                                                 <strong>{{ $returnItem->orderItem->product_name }}:</strong>
-                                                <span class="rounded bg-white border border-slate-200 px-1.5 py-0.5 font-semibold text-slate-700">{{ $dispositionLabels[$returnItem->inspection_disposition] ?? $returnItem->inspection_disposition }}</span>
+                                                <span class="rounded bg-white border border-slate-200 px-1.5 py-0.5 font-semibold text-slate-700">{{ $returnItem->dispositionLabel() }}</span>
                                                 — {{ $returnItem->inspection_note }}
                                             </p>
                                             <div class="flex flex-wrap gap-2">
@@ -478,13 +537,21 @@
                                         </div>
                                         <div>
                                             <label class="block text-xs font-semibold text-slate-700 mb-1">Cách hoàn tiền</label>
+                                            @php
+                                                $defaultRefundMethod = old(
+                                                    'refund_method',
+                                                    ($returnRequest->order->payment_method === 'cod' && $returnRequest->preferred_refund_method === 'cash')
+                                                        ? 'cash'
+                                                        : 'bank_transfer'
+                                                );
+                                            @endphp
                                             <select name="refund_method"
                                                     required
                                                     onchange="const ref = this.closest('form').querySelector('[name=refund_reference]'); if (ref) { ref.required = this.value === 'bank_transfer'; }"
                                                     class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
-                                                <option value="bank_transfer" @selected(old('refund_method', 'bank_transfer') === 'bank_transfer')>Chuyển khoản (phương thức gốc hoặc hoàn thủ công)</option>
+                                                <option value="bank_transfer" @selected($defaultRefundMethod === 'bank_transfer')>Chuyển khoản (phương thức gốc hoặc hoàn thủ công)</option>
                                                 @if ($returnRequest->order->payment_method === 'cod')
-                                                    <option value="cash" @selected(old('refund_method') === 'cash')>Tiền mặt (đơn COD)</option>
+                                                    <option value="cash" @selected($defaultRefundMethod === 'cash')>Tiền mặt (đơn COD)</option>
                                                 @endif
                                             </select>
                                         </div>
@@ -506,6 +573,27 @@
                                                    class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
                                         </div>
                                     </div>
+
+                                    @if ($returnRequest->hasRefundBankDetails())
+                                        @php
+                                            $qrAmount = $refundSummary !== null ? (int) round($refundSummary['refund_amount_cents'] / 100) : null;
+                                            $vietQrUrl = $returnRequest->vietQrUrl($qrAmount);
+                                        @endphp
+                                        <div class="flex flex-wrap items-center gap-4 rounded-xl border border-emerald-200 bg-white p-3.5 text-xs">
+                                            @if ($vietQrUrl !== null)
+                                                <img src="{{ $vietQrUrl }}" alt="VietQR hoàn tiền #{{ $returnRequest->id }}" class="h-28 w-28 rounded-lg border border-slate-200 object-contain bg-white" loading="lazy">
+                                            @endif
+                                            <div class="space-y-1">
+                                                <p class="font-bold text-slate-900">Thông tin chuyển khoản hoàn tiền cho khách:</p>
+                                                <p>Ngân hàng: <strong>{{ $returnRequest->refund_bank_name }}</strong></p>
+                                                <p>Số tài khoản: <strong class="font-mono">{{ $returnRequest->refund_bank_account_number }}</strong></p>
+                                                <p>Chủ tài khoản: <strong>{{ $returnRequest->refund_bank_account_name }}</strong></p>
+                                                @if ($qrAmount)
+                                                    <p class="text-emerald-700 font-semibold">Nội dung CK gợi ý: HOAN DON {{ $returnRequest->order->order_code }} YC{{ $returnRequest->id }}</p>
+                                                @endif
+                                            </div>
+                                        </div>
+                                    @endif
 
                                     <button type="submit"
                                             onclick="return confirm('Xác nhận đã thực hiện hoàn tiền thực tế?')"

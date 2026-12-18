@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\OrderReturnStatusMail;
 use App\Models\Branch;
 use App\Models\Device;
 use App\Models\Order;
@@ -14,6 +15,7 @@ use App\Services\LoyaltyLedgerService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -485,6 +487,162 @@ class OrderReturnRequestTest extends TestCase
             ->assertJsonPath('unread_count', 2)
             ->assertJsonPath('badges.pending_returns_count', 0)
             ->assertJsonFragment(['title' => 'Khách đã hủy yêu cầu trả hàng']);
+    }
+
+    public function test_return_bank_details_vietqr_queued_email_my_returns_page_and_pdf_receipt(): void
+    {
+        Mail::fake();
+
+        $customer = User::factory()->create(['email' => 'customer-return@example.com']);
+        $admin = User::factory()->create(['role' => 'admin']);
+        [$order, $orderItem] = $this->createDeliveredOrder($customer);
+
+        $payload = $this->returnPayload($orderItem);
+        $payload['refund_bank_name'] = 'Vietcombank';
+        $payload['refund_bank_account_number'] = '0123456789';
+        $payload['refund_bank_account_name'] = 'NGUYEN VAN A';
+
+        $this->actingAs($customer)
+            ->post(route('orders.returns.store', $order->order_code), $payload)
+            ->assertRedirect(route('orders.show', $order->order_code));
+
+        Mail::assertQueued(OrderReturnStatusMail::class);
+
+        $returnRequest = $order->returnRequests()->firstOrFail();
+        $this->assertTrue($returnRequest->hasRefundBankDetails());
+        $this->assertStringContainsString('https://img.vietqr.io/image/VCB-0123456789-compact2.png', (string) $returnRequest->vietQrUrl(1100));
+
+        $this->actingAs($customer)
+            ->get(route('orders.returns.index'))
+            ->assertOk()
+            ->assertSee($order->order_code)
+            ->assertSee('Vietcombank')
+            ->assertSee('0123456789');
+
+        $this->receiveReturnRequest($admin, $returnRequest);
+        $this->inspectReturnRequest($admin, $returnRequest, 'restock');
+
+        $this->actingAs($admin)
+            ->get(route('admin.order-returns.index', ['q' => $order->order_code]))
+            ->assertOk()
+            ->assertSee('img.vietqr.io/image/VCB-0123456789-compact2.png', false)
+            ->assertSee('NGUYEN VAN A');
+
+        $this->actingAs($customer)
+            ->get(route('orders.returns.receipt', [$order->order_code, $returnRequest->id]))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+
+        $this->actingAs($admin)
+            ->get(route('admin.order-returns.receipt', $returnRequest->id))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+    }
+
+    public function test_video_evidence_condition_checklist_cash_preference_and_scanned_imei_anti_switch(): void
+    {
+        $customer = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'admin']);
+        [$onlineOrder, $onlineItem] = $this->createDeliveredOrder($customer, ['payment_method' => 'vnpay']);
+        [$codOrder, $codItem] = $this->createDeliveredOrder($customer, ['payment_method' => 'cod']);
+
+        $device = Device::factory()->create([
+            'product_variant_id' => $codItem->product_variant_id,
+            'order_id' => $codOrder->id,
+            'order_item_id' => $codItem->id,
+            'user_id' => $customer->id,
+            'imei' => '358912098700999',
+            'status' => 'active',
+        ]);
+
+        // Trang /my-returns hiển thị các đơn đủ điều kiện để khách chọn tạo yêu cầu trực tiếp
+        $this->actingAs($customer)
+            ->get(route('orders.returns.index'))
+            ->assertOk()
+            ->assertSee($codOrder->order_code)
+            ->assertSee('Tạo yêu cầu hoàn hàng / hoàn tiền mới');
+
+        // Đổi ý khi bật checklist phải xác nhận nguyên hộp / đăng xuất tài khoản
+        $changePayload = $this->returnPayload($onlineItem);
+        $changePayload['condition_check_required'] = '1';
+        $this->actingAs($customer)
+            ->post(route('orders.returns.store', $onlineOrder->order_code), $changePayload)
+            ->assertSessionHasErrors('condition_confirmed');
+
+        // Đơn thanh toán online không được chọn nhận hoàn tiền mặt
+        $changePayload['condition_confirmed'] = '1';
+        $changePayload['preferred_refund_method'] = 'cash';
+        $this->actingAs($customer)
+            ->post(route('orders.returns.store', $onlineOrder->order_code), $changePayload)
+            ->assertSessionHasErrors('preferred_refund_method');
+
+        // Đơn COD được chọn nhận tiền mặt + upload video minh chứng MP4
+        $codPayload = $this->returnPayload($codItem);
+        $codPayload['request_type'] = OrderReturnRequest::TYPE_DEFECTIVE;
+        $codPayload['preferred_refund_method'] = 'cash';
+        $codPayload['evidence_photos'] = [
+            UploadedFile::fake()->create('defect-video.mp4', 500, 'video/mp4'),
+        ];
+
+        $this->actingAs($customer)
+            ->post(route('orders.returns.store', $codOrder->order_code), $codPayload)
+            ->assertRedirect(route('orders.show', $codOrder->order_code));
+
+        $returnRequest = $codOrder->returnRequests()->firstOrFail();
+        $returnItem = $returnRequest->items()->firstOrFail();
+        $this->assertSame('cash', $returnRequest->preferred_refund_method);
+        $this->assertTrue(OrderReturnRequest::isVideoEvidencePath($returnRequest->evidence_photos[0]));
+
+        $branch = Branch::query()->create([
+            'code' => 'RTN-SW',
+            'name' => 'Chi nhánh đối soát IMEI',
+            'phone' => '0900000000',
+            'province' => 'Khánh Hòa',
+            'ward' => 'Nha Trang',
+            'street_address' => '03 Đường Test',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->patch(route('admin.order-returns.status', $returnRequest->id), ['status' => 'approved'])
+            ->assertRedirect(route('admin.order-returns.index'));
+
+        // Quét sai IMEI khi tiếp nhận bị chặn (chống tráo máy)
+        $this->actingAs($admin)
+            ->patch(route('admin.order-returns.status', $returnRequest->id), [
+                'status' => 'received',
+                'received_branch_id' => $branch->id,
+                'admin_note' => 'Kiểm tra IMEI',
+                'items' => [
+                    $returnItem->id => [
+                        'device_ids' => [$device->id],
+                        'scanned_imei' => '358912098700000',
+                    ],
+                ],
+            ])
+            ->assertSessionHasErrors('items');
+
+        // Quét đúng IMEI thành công và chuyển sang tab Đã nhận / Chờ kiểm tra
+        $this->actingAs($admin)
+            ->patch(route('admin.order-returns.status', $returnRequest->id), [
+                'status' => 'received',
+                'received_branch_id' => $branch->id,
+                'admin_note' => 'Đúng IMEI đã bán',
+                'items' => [
+                    $returnItem->id => [
+                        'device_ids' => [$device->id],
+                        'scanned_imei' => '358912098700999',
+                    ],
+                ],
+            ])
+            ->assertRedirect(route('admin.order-returns.index'));
+
+        $this->actingAs($admin)
+            ->get(route('admin.order-returns.index', ['status' => 'received_pending_inspect']))
+            ->assertOk()
+            ->assertSee($codOrder->order_code)
+            ->assertSee('Video 1')
+            ->assertSee('Tiền mặt tại chi nhánh (COD)');
     }
 
     /**

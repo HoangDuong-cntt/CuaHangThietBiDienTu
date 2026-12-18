@@ -73,6 +73,7 @@ class OrderController extends Controller
         $returnRequestDeadline = in_array($order->status, ['delivered', 'completed'], true)
             ? $fulfilledAt?->copy()->addDays(OrderReturnRequest::RETURN_WINDOW_DAYS)
             : null;
+        $isChangeOfMindAllowed = $returnRequestDeadline !== null && ! $returnRequestDeadline->isPast();
         $remainingReturnableQuantities = $orderReturnService->remainingReturnableQuantities($order);
         $canRequestReturn = $orderReturnService->canCustomerRequestReturn($order);
         $activeReturnBranches = $order->returnRequests->contains(
@@ -97,6 +98,7 @@ class OrderController extends Controller
             'canChangePaymentMethod' => $canChangePaymentMethod,
             'changeablePaymentMethods' => $changeablePaymentMethods,
             'canRequestReturn' => $canRequestReturn,
+            'isChangeOfMindAllowed' => $isChangeOfMindAllowed,
             'remainingReturnableQuantities' => $remainingReturnableQuantities,
             'returnRequestDeadline' => $returnRequestDeadline,
             'activeReturnBranches' => $activeReturnBranches,

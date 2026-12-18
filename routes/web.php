@@ -286,6 +286,7 @@ Route::middleware('auth')->group(function () {
         ->name('checkout.store');
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{orderCode}/payment-status', [OrderController::class, 'paymentStatus'])->name('orders.payment-status');
+    Route::get('/my-returns', [OrderReturnRequestController::class, 'index'])->name('orders.returns.index');
     Route::post('/orders/{orderCode}/returns', [OrderReturnRequestController::class, 'store'])->name('orders.returns.store');
     Route::patch('/orders/{orderCode}/returns/{returnRequestId}/cancel', [OrderReturnRequestController::class, 'cancel'])
         ->whereNumber('returnRequestId')
@@ -296,6 +297,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/orders/{orderCode}/returns/{returnRequestId}/evidences/{photoIndex}', [OrderReturnRequestController::class, 'evidencePhoto'])
         ->whereNumber(['returnRequestId', 'photoIndex'])
         ->name('orders.returns.evidence-photo');
+    Route::get('/orders/{orderCode}/returns/{returnRequestId}/receipt', [OrderReturnRequestController::class, 'receipt'])
+        ->whereNumber('returnRequestId')
+        ->name('orders.returns.receipt');
 
     Route::get('/my-devices', [DeviceController::class, 'index'])->name('devices.index');
     Route::get('/warranty-claims', [WarrantyClaimController::class, 'index'])->name('warranty-claims.index');
@@ -423,6 +427,9 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::get('/order-returns/{returnRequestId}/evidences/{photoIndex}', [AdminOrderReturnRequestController::class, 'evidencePhoto'])
             ->whereNumber(['returnRequestId', 'photoIndex'])
             ->name('order-returns.evidence-photo');
+        Route::get('/order-returns/{returnRequestId}/receipt', [AdminOrderReturnRequestController::class, 'receipt'])
+            ->whereNumber('returnRequestId')
+            ->name('order-returns.receipt');
         Route::post('/order-returns/{returnRequestId}/refund', [AdminOrderReturnRequestController::class, 'refund'])->name('order-returns.refund');
         Route::get('/orders', [OrderManagementController::class, 'index'])->name('orders.index');
         Route::get('/orders/{orderCode}/invoice', [OrderManagementController::class, 'invoice'])->name('orders.invoice');

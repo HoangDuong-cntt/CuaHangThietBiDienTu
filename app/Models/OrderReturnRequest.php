@@ -34,6 +34,8 @@ class OrderReturnRequest extends Model
         'status',
         'request_type',
         'reason',
+        'preferred_refund_method',
+        'condition_confirmed',
         'evidence_photos',
         'customer_tracking_code',
         'admin_note',
@@ -47,6 +49,9 @@ class OrderReturnRequest extends Model
         'loyalty_points_refunded',
         'loyalty_points_clawed_back',
         'refund_method',
+        'refund_bank_name',
+        'refund_bank_account_number',
+        'refund_bank_account_name',
         'refund_reference',
         'refunded_by',
         'refunded_at',
@@ -56,6 +61,7 @@ class OrderReturnRequest extends Model
     protected function casts(): array
     {
         return [
+            'condition_confirmed' => 'boolean',
             'evidence_photos' => 'array',
             'reviewed_at' => 'datetime',
             'received_at' => 'datetime',
@@ -143,5 +149,152 @@ class OrderReturnRequest extends Model
             self::TYPE_WRONG_ITEM => 'Giao sai sản phẩm',
             default => 'Yêu cầu trả hàng',
         };
+    }
+
+    public function hasRefundBankDetails(): bool
+    {
+        return filled($this->refund_bank_name)
+            && filled($this->refund_bank_account_number)
+            && filled($this->refund_bank_account_name);
+    }
+
+    public function preferredRefundMethodLabel(): ?string
+    {
+        return match ($this->preferred_refund_method) {
+            'bank_transfer' => 'Chuyển khoản ngân hàng',
+            'cash' => 'Tiền mặt tại chi nhánh (COD)',
+            default => null,
+        };
+    }
+
+    public function isPrioritySupport(): bool
+    {
+        return in_array($this->request_type, [self::TYPE_DEFECTIVE, self::TYPE_WRONG_ITEM], true);
+    }
+
+    public static function isVideoEvidencePath(string $path): bool
+    {
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+        return in_array($extension, ['mp4', 'mov', 'webm'], true);
+    }
+
+    public function vietQrUrl(?int $amountVnd = null): ?string
+    {
+        if (! $this->hasRefundBankDetails()) {
+            return null;
+        }
+
+        $bankBin = self::resolveVietQrBankCode((string) $this->refund_bank_name);
+        if ($bankBin === null) {
+            return null;
+        }
+
+        $accountNumber = preg_replace('/\s+/', '', (string) $this->refund_bank_account_number);
+        if (! is_string($accountNumber) || $accountNumber === '') {
+            return null;
+        }
+
+        $orderCode = $this->order?->order_code ?? ('ID'.$this->order_id);
+        $query = [
+            'addInfo' => 'HOAN DON '.$orderCode.' YC'.$this->id,
+            'accountName' => (string) $this->refund_bank_account_name,
+        ];
+
+        if ($amountVnd !== null && $amountVnd > 0) {
+            $query['amount'] = $amountVnd;
+        }
+
+        return 'https://img.vietqr.io/image/'.$bankBin.'-'.$accountNumber.'-compact2.png?'.http_build_query($query);
+    }
+
+    /**
+     * Danh sách ngân hàng phổ biến dùng cho gợi ý và tạo mã VietQR.
+     *
+     * @return array<string, string>
+     */
+    public static function popularVietnameseBanks(): array
+    {
+        return [
+            'Vietcombank' => 'VCB',
+            'Techcombank' => 'TCB',
+            'MB Bank' => 'MB',
+            'VietinBank' => 'ICB',
+            'BIDV' => 'BIDV',
+            'ACB' => 'ACB',
+            'VPBank' => 'VPB',
+            'TPBank' => 'TPB',
+            'Sacombank' => 'STB',
+            'Agribank' => 'VBA',
+            'VIB' => 'VIB',
+            'HDBank' => 'HDB',
+            'SHB' => 'SHB',
+            'MSB' => 'MSB',
+            'OCB' => 'OCB',
+            'SeABank' => 'SEAB',
+            'Eximbank' => 'EIB',
+            'LPBank' => 'LPB',
+            'Cake by VPBank' => 'CAKE',
+            'Timo' => 'TIMO',
+        ];
+    }
+
+    private static function resolveVietQrBankCode(string $bankName): ?string
+    {
+        $normalized = mb_strtolower(trim($bankName));
+        if ($normalized === '') {
+            return null;
+        }
+
+        $aliases = [
+            'vietcombank' => 'VCB',
+            'vcb' => 'VCB',
+            'techcombank' => 'TCB',
+            'tcb' => 'TCB',
+            'mb' => 'MB',
+            'mb bank' => 'MB',
+            'mbbank' => 'MB',
+            'vietinbank' => 'ICB',
+            'icb' => 'ICB',
+            'ctg' => 'ICB',
+            'bidv' => 'BIDV',
+            'acb' => 'ACB',
+            'vpbank' => 'VPB',
+            'vpb' => 'VPB',
+            'tpbank' => 'TPB',
+            'tpb' => 'TPB',
+            'sacombank' => 'STB',
+            'stb' => 'STB',
+            'agribank' => 'VBA',
+            'vba' => 'VBA',
+            'vib' => 'VIB',
+            'hdbank' => 'HDB',
+            'hdb' => 'HDB',
+            'shb' => 'SHB',
+            'msb' => 'MSB',
+            'ocb' => 'OCB',
+            'seabank' => 'SEAB',
+            'seab' => 'SEAB',
+            'eximbank' => 'EIB',
+            'eib' => 'EIB',
+            'lpbank' => 'LPB',
+            'lpb' => 'LPB',
+            'lienvietpostbank' => 'LPB',
+            'cake' => 'CAKE',
+            'cake by vpbank' => 'CAKE',
+            'timo' => 'TIMO',
+        ];
+
+        if (isset($aliases[$normalized])) {
+            return $aliases[$normalized];
+        }
+
+        foreach ($aliases as $alias => $code) {
+            if (str_contains($normalized, $alias)) {
+                return $code;
+            }
+        }
+
+        return null;
     }
 }
