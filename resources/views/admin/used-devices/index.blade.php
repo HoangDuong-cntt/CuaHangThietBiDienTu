@@ -57,7 +57,18 @@
          activeUnit: null,
          openEdit(id) {
              this.activeUnit = JSON.parse(JSON.stringify(this.unitsMap[id] || null));
-             if (this.activeUnit) this.editOpen = true;
+             if (this.activeUnit) {
+                 if (window.formatVndInput) {
+                     this.activeUnit.selling_price = this.activeUnit.selling_price !== null && this.activeUnit.selling_price !== undefined && this.activeUnit.selling_price !== ''
+                         ? window.formatVndInput(this.activeUnit.selling_price)
+                         : '';
+                     this.activeUnit.compare_at_price = this.activeUnit.compare_at_price !== null && this.activeUnit.compare_at_price !== undefined && this.activeUnit.compare_at_price !== ''
+                         ? window.formatVndInput(this.activeUnit.compare_at_price)
+                         : '';
+                 }
+                 this.editOpen = true;
+                 this.$nextTick(() => window.syncVndInputs && window.syncVndInputs());
+             }
          },
          openQc(id) {
              this.activeUnit = JSON.parse(JSON.stringify(this.unitsMap[id] || null));
@@ -463,19 +474,19 @@
 
                     <div>
                         <label class="block font-bold text-slate-700 mb-1">Giá nhập / giá thu (đ)</label>
-                        <input type="number" name="cost_price" min="0" step="50000" placeholder="VD: 16500000"
+                        <input type="text" inputmode="numeric" data-vnd-input name="cost_price" placeholder="VD: 16.500.000"
                                class="!min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs font-mono">
                     </div>
 
                     <div>
                         <label class="block font-bold text-slate-700 mb-1">Giá bán Like New (đ) <span class="text-rose-500">*</span></label>
-                        <input type="number" name="selling_price" required min="100000" step="50000" placeholder="VD: 19990000"
+                        <input type="text" inputmode="numeric" data-vnd-input name="selling_price" required placeholder="VD: 19.990.000"
                                class="!min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs font-mono">
                     </div>
 
                     <div>
                         <label class="block font-bold text-slate-700 mb-1">Giá niêm yết máy mới (đ)</label>
-                        <input type="number" name="compare_at_price" min="0" step="50000" placeholder="Để trống = lấy theo giá SKU"
+                        <input type="text" inputmode="numeric" data-vnd-input name="compare_at_price" placeholder="Để trống = lấy theo giá SKU"
                                class="!min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs font-mono">
                     </div>
 
@@ -617,13 +628,13 @@
 
                         <div>
                             <label class="block font-bold text-slate-700 mb-1">Giá bán Like New (đ)</label>
-                            <input type="number" name="selling_price" x-model="activeUnit.selling_price" min="100000" step="50000" required
+                            <input type="text" inputmode="numeric" data-vnd-input name="selling_price" x-model="activeUnit.selling_price" required
                                    class="!min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs font-mono">
                         </div>
 
                         <div>
                             <label class="block font-bold text-slate-700 mb-1">Giá niêm yết máy mới (đ)</label>
-                            <input type="number" name="compare_at_price" x-model="activeUnit.compare_at_price" min="0" step="50000"
+                            <input type="text" inputmode="numeric" data-vnd-input name="compare_at_price" x-model="activeUnit.compare_at_price"
                                    class="!min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs font-mono">
                         </div>
 

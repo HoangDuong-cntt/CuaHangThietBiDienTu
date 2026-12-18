@@ -64,7 +64,7 @@
                             <input required name="extended_plans[{{ $index }}][name]" value="{{ old('extended_plans.'.$index.'.name', $plan['name']) }}" class="mt-1 w-full rounded-lg border-slate-300 text-sm" maxlength="120">
                         </label>
                         <label class="text-xs font-semibold text-slate-700">Giá (VNĐ)
-                            <input required type="number" min="0" step="1" name="extended_plans[{{ $index }}][price]" value="{{ old('extended_plans.'.$index.'.price', $plan['price']) }}" class="mt-1 w-full rounded-lg border-slate-300 text-sm">
+                            <input required type="text" inputmode="numeric" data-vnd-input name="extended_plans[{{ $index }}][price]" value="{{ \App\Support\MoneyFormat::input(old('extended_plans.'.$index.'.price', $plan['price'])) }}" class="mt-1 w-full rounded-lg border-slate-300 text-sm font-mono">
                         </label>
                         <label class="text-xs font-semibold text-slate-700">Thời hạn (tháng, nếu có)
                             <input type="number" min="1" max="600" name="extended_plans[{{ $index }}][duration_months]" value="{{ old('extended_plans.'.$index.'.duration_months', $plan['duration_months'] ?? '') }}" class="mt-1 w-full rounded-lg border-slate-300 text-sm">

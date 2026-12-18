@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Schema;
 class CampaignPricingService
 {
     /**
-     * Tìm item Hot Sale đang LIVE và còn suất áp dụng cho một product_id.
+     * Tìm item Hot Sale đang LIVE, còn suất và có mức giảm giá thực tế cho một product_id.
      */
     public function activeCampaignProductForProduct(int $productId): ?MarketingCampaignProduct
     {
@@ -21,6 +21,7 @@ class CampaignPricingService
         }
 
         $liveCampaignIds = MarketingCampaign::query()
+            ->ofType(MarketingCampaign::TYPE_HOT_SALE)
             ->live()
             ->orderBy('sort_order')
             ->orderBy('id')
@@ -40,7 +41,11 @@ class CampaignPricingService
 
         foreach ($liveCampaignIds as $campaignId) {
             foreach ($items as $item) {
-                if ((int) $item->campaign_id === (int) $campaignId && $item->hasAvailableSlots()) {
+                if (
+                    (int) $item->campaign_id === (int) $campaignId
+                    && $item->hasAvailableSlots()
+                    && $this->hasConfiguredDiscount($item)
+                ) {
                     return $item;
                 }
             }
@@ -69,6 +74,7 @@ class CampaignPricingService
         }
 
         $liveCampaignIds = MarketingCampaign::query()
+            ->ofType(MarketingCampaign::TYPE_HOT_SALE)
             ->live()
             ->orderBy('sort_order')
             ->orderBy('id')
@@ -99,7 +105,7 @@ class CampaignPricingService
         $map = [];
         foreach ($sorted as $item) {
             $pid = (int) $item->product_id;
-            if (! isset($map[$pid]) && $item->hasAvailableSlots()) {
+            if (! isset($map[$pid]) && $item->hasAvailableSlots() && $this->hasConfiguredDiscount($item)) {
                 $map[$pid] = $item;
             }
         }
@@ -108,13 +114,49 @@ class CampaignPricingService
     }
 
     /**
-     * Tính giá hiển thị cho Product (áp dụng quy tắc 1A: tính % trên giá gốc niêm yết, không đắt hơn giá đang bán).
+     * Tải sẵn map giá Hot Sale đang hiệu lực [product_id => array] cho danh sách sản phẩm hiển thị (Cửa hàng / Tab nổi bật).
+     *
+     * @param  iterable<Product>  $products
+     * @return array<int, array<string, mixed>>
+     */
+    public function resolveMapForProducts(iterable $products): array
+    {
+        $collection = Collection::make($products);
+        if ($collection->isEmpty()) {
+            return [];
+        }
+
+        $campaignMap = $this->preloadActiveForProductIds($collection->pluck('id'));
+        if ($campaignMap === []) {
+            return [];
+        }
+
+        $resolved = [];
+        foreach ($collection as $product) {
+            $pid = (int) $product->id;
+            $item = $campaignMap[$pid] ?? null;
+            if ($item === null) {
+                continue;
+            }
+
+            $pricing = $this->resolveForProduct($product, $item, false);
+            if ($pricing['has_campaign_deal']) {
+                $resolved[$pid] = $pricing;
+            }
+        }
+
+        return $resolved;
+    }
+
+    /**
+     * Tính giá hiển thị cho Product: lấy GIÁ BÁN HIỆN TẠI (current_price) rồi giảm trực tiếp theo mức giảm Hot Sale.
      *
      * @return array{
      *     has_campaign_deal: bool,
      *     campaign_id: ?int,
      *     campaign_name: ?string,
      *     campaign_product_id: ?int,
+     *     list_price: float,
      *     original_price: float,
      *     regular_price: float,
      *     final_price: float,
@@ -129,15 +171,15 @@ class CampaignPricingService
     {
         $basePrice = max(0.0, (float) $product->base_price);
         $regularPrice = max(0.0, (float) $product->current_price);
-        $referencePrice = $basePrice > 0 ? $basePrice : $regularPrice;
+        $listPrice = $basePrice > 0 ? $basePrice : $regularPrice;
 
         if ($campaignItem === null && $lookupIfNull) {
             $campaignItem = $this->activeCampaignProductForProduct((int) $product->id);
         }
 
         if ($campaignItem === null || ! $this->isItemCurrentlyActive($campaignItem)) {
-            $regularDiscount = ($referencePrice > 0 && $regularPrice < $referencePrice)
-                ? (int) round((($referencePrice - $regularPrice) / $referencePrice) * 100)
+            $regularDiscount = ($listPrice > 0 && $regularPrice < $listPrice)
+                ? (int) round((($listPrice - $regularPrice) / $listPrice) * 100)
                 : 0;
 
             return [
@@ -145,10 +187,11 @@ class CampaignPricingService
                 'campaign_id' => null,
                 'campaign_name' => null,
                 'campaign_product_id' => null,
-                'original_price' => $referencePrice,
+                'list_price' => $listPrice,
+                'original_price' => $listPrice,
                 'regular_price' => $regularPrice,
                 'final_price' => $regularPrice,
-                'discount_amount' => max(0.0, $referencePrice - $regularPrice),
+                'discount_amount' => max(0.0, $listPrice - $regularPrice),
                 'discount_percent' => $regularDiscount,
                 'promo_badge' => null,
                 'remaining_slots' => null,
@@ -160,21 +203,19 @@ class CampaignPricingService
         $discountValue = $campaignItem->effectiveDiscountValue();
 
         $campaignPrice = $this->computeDiscountedPrice(
-            referencePrice: $referencePrice,
-            productBasePrice: $referencePrice,
+            referencePrice: $regularPrice,
+            productCurrentPrice: $regularPrice,
             discountType: $discountType,
             discountValue: $discountValue,
         );
 
-        // Quy tắc 1A: Nếu chiến dịch có mức giảm hợp lệ -> áp min(giá Hot Sale, giá bán thường)
-        $hasExplicitCampaignDiscount = $campaignPrice !== null && $campaignPrice < $referencePrice;
-        $finalPrice = $hasExplicitCampaignDiscount
-            ? min($campaignPrice, $regularPrice)
-            : $regularPrice;
+        $hasExplicitCampaignDiscount = $campaignPrice !== null && $campaignPrice < $regularPrice;
+        $finalPrice = $hasExplicitCampaignDiscount ? $campaignPrice : $regularPrice;
+        $displayOriginalPrice = $hasExplicitCampaignDiscount ? $regularPrice : $listPrice;
 
-        $discountAmount = max(0.0, $referencePrice - $finalPrice);
-        $discountPercent = ($referencePrice > 0 && $finalPrice < $referencePrice)
-            ? (int) round(($discountAmount / $referencePrice) * 100)
+        $discountAmount = max(0.0, $displayOriginalPrice - $finalPrice);
+        $discountPercent = ($displayOriginalPrice > 0 && $finalPrice < $displayOriginalPrice)
+            ? (int) round(($discountAmount / $displayOriginalPrice) * 100)
             : 0;
 
         $campaign = $campaignItem->relationLoaded('campaign') ? $campaignItem->campaign : $campaignItem->campaign()->first();
@@ -184,7 +225,8 @@ class CampaignPricingService
             'campaign_id' => $campaign?->id ? (int) $campaign->id : (int) $campaignItem->campaign_id,
             'campaign_name' => $campaign?->name,
             'campaign_product_id' => (int) $campaignItem->id,
-            'original_price' => $referencePrice,
+            'list_price' => $listPrice,
+            'original_price' => $displayOriginalPrice,
             'regular_price' => $regularPrice,
             'final_price' => round($finalPrice, 2),
             'discount_amount' => round($discountAmount, 2),
@@ -196,13 +238,15 @@ class CampaignPricingService
     }
 
     /**
-     * Tính giá hiển thị & đặt hàng cho từng ProductVariant (áp dụng quy tắc 1A + 3A).
+     * Tính giá hiển thị & đặt hàng cho từng ProductVariant:
+     * lấy GIÁ BÁN HIỆN TẠI (variant->currentPrice()) rồi giảm trực tiếp theo Hot Sale (kèm Quy tắc 3A cho giá cố định).
      *
      * @return array{
      *     has_campaign_deal: bool,
      *     campaign_id: ?int,
      *     campaign_name: ?string,
      *     campaign_product_id: ?int,
+     *     list_price: float,
      *     original_price: float,
      *     regular_price: float,
      *     final_price: float,
@@ -220,18 +264,18 @@ class CampaignPricingService
 
         $variantBasePrice = max(0.0, (float) $variant->price);
         $regularPrice = max(0.0, (float) $variant->currentPrice());
-        $referencePrice = $variantBasePrice > 0 ? $variantBasePrice : $regularPrice;
-        $productBasePrice = $product !== null && (float) $product->base_price > 0
-            ? (float) $product->base_price
-            : $referencePrice;
+        $listPrice = $variantBasePrice > 0 ? $variantBasePrice : $regularPrice;
+        $productCurrentPrice = $product !== null && (float) $product->current_price > 0
+            ? (float) $product->current_price
+            : $regularPrice;
 
         if ($campaignItem === null && $lookupIfNull && $variant->product_id) {
             $campaignItem = $this->activeCampaignProductForProduct((int) $variant->product_id);
         }
 
         if ($campaignItem === null || ! $this->isItemCurrentlyActive($campaignItem, $ignoreSlotCheck)) {
-            $regularDiscount = ($referencePrice > 0 && $regularPrice < $referencePrice)
-                ? (int) round((($referencePrice - $regularPrice) / $referencePrice) * 100)
+            $regularDiscount = ($listPrice > 0 && $regularPrice < $listPrice)
+                ? (int) round((($listPrice - $regularPrice) / $listPrice) * 100)
                 : 0;
 
             return [
@@ -239,10 +283,11 @@ class CampaignPricingService
                 'campaign_id' => null,
                 'campaign_name' => null,
                 'campaign_product_id' => null,
-                'original_price' => $referencePrice,
+                'list_price' => $listPrice,
+                'original_price' => $listPrice,
                 'regular_price' => $regularPrice,
                 'final_price' => $regularPrice,
-                'discount_amount' => max(0.0, $referencePrice - $regularPrice),
+                'discount_amount' => max(0.0, $listPrice - $regularPrice),
                 'discount_percent' => $regularDiscount,
                 'promo_badge' => null,
                 'remaining_slots' => null,
@@ -254,20 +299,19 @@ class CampaignPricingService
         $discountValue = $campaignItem->effectiveDiscountValue();
 
         $campaignPrice = $this->computeDiscountedPrice(
-            referencePrice: $referencePrice,
-            productBasePrice: $productBasePrice,
+            referencePrice: $regularPrice,
+            productCurrentPrice: $productCurrentPrice,
             discountType: $discountType,
             discountValue: $discountValue,
         );
 
-        $hasExplicitCampaignDiscount = $campaignPrice !== null && $campaignPrice < $referencePrice;
-        $finalPrice = $hasExplicitCampaignDiscount
-            ? min($campaignPrice, $regularPrice)
-            : $regularPrice;
+        $hasExplicitCampaignDiscount = $campaignPrice !== null && $campaignPrice < $regularPrice;
+        $finalPrice = $hasExplicitCampaignDiscount ? $campaignPrice : $regularPrice;
+        $displayOriginalPrice = $hasExplicitCampaignDiscount ? $regularPrice : $listPrice;
 
-        $discountAmount = max(0.0, $referencePrice - $finalPrice);
-        $discountPercent = ($referencePrice > 0 && $finalPrice < $referencePrice)
-            ? (int) round(($discountAmount / $referencePrice) * 100)
+        $discountAmount = max(0.0, $displayOriginalPrice - $finalPrice);
+        $discountPercent = ($displayOriginalPrice > 0 && $finalPrice < $displayOriginalPrice)
+            ? (int) round(($discountAmount / $displayOriginalPrice) * 100)
             : 0;
 
         $campaign = $campaignItem->relationLoaded('campaign') ? $campaignItem->campaign : $campaignItem->campaign()->first();
@@ -277,7 +321,8 @@ class CampaignPricingService
             'campaign_id' => $campaign?->id ? (int) $campaign->id : (int) $campaignItem->campaign_id,
             'campaign_name' => $campaign?->name,
             'campaign_product_id' => (int) $campaignItem->id,
-            'original_price' => $referencePrice,
+            'list_price' => $listPrice,
+            'original_price' => $displayOriginalPrice,
             'regular_price' => $regularPrice,
             'final_price' => round($finalPrice, 2),
             'discount_amount' => round($discountAmount, 2),
@@ -330,11 +375,11 @@ class CampaignPricingService
     }
 
     /**
-     * Tính giá sau giảm theo kiểu giảm giá (1A + 3A).
+     * Tính giá sau giảm trực tiếp trên giá bán hiện tại của sản phẩm/biến thể (kèm Quy tắc 3A).
      */
     protected function computeDiscountedPrice(
         float $referencePrice,
-        float $productBasePrice,
+        float $productCurrentPrice,
         ?string $discountType,
         ?float $discountValue
     ): ?float {
@@ -353,7 +398,7 @@ class CampaignPricingService
             ),
             MarketingCampaign::DISCOUNT_FIXED_PRICE => $this->computeFixedPriceForReference(
                 referencePrice: $referencePrice,
-                productBasePrice: $productBasePrice,
+                productCurrentPrice: $productCurrentPrice,
                 fixedPrice: $discountValue,
             ),
             default => null,
@@ -362,17 +407,25 @@ class CampaignPricingService
 
     /**
      * Quy tắc 3A: Với giá Flash Sale cố định trên sản phẩm nhiều biến thể,
-     * tính mức giảm tuyệt đối trên giá gốc sản phẩm rồi trừ đồng đều cho các biến thể khác.
+     * tính mức giảm tuyệt đối so với giá bán hiện tại của sản phẩm rồi trừ đồng đều cho các biến thể khác.
      */
-    protected function computeFixedPriceForReference(float $referencePrice, float $productBasePrice, float $fixedPrice): ?float
+    protected function computeFixedPriceForReference(float $referencePrice, float $productCurrentPrice, float $fixedPrice): ?float
     {
-        if ($productBasePrice <= 0 || $fixedPrice >= $productBasePrice) {
+        if ($productCurrentPrice <= 0 || $fixedPrice >= $productCurrentPrice) {
             return null;
         }
 
-        $delta = $productBasePrice - $fixedPrice;
+        $delta = $productCurrentPrice - $fixedPrice;
 
         return max(0.0, round($referencePrice - $delta));
+    }
+
+    public function hasConfiguredDiscount(MarketingCampaignProduct $item): bool
+    {
+        $type = $item->effectiveDiscountType();
+        $value = $item->effectiveDiscountValue();
+
+        return $type !== null && $value !== null && $value > 0;
     }
 
     protected function isItemCurrentlyActive(MarketingCampaignProduct $item, bool $ignoreSlotCheck = false): bool
@@ -383,6 +436,8 @@ class CampaignPricingService
 
         $campaign = $item->relationLoaded('campaign') ? $item->campaign : $item->campaign()->first();
 
-        return $campaign !== null && $campaign->scheduleState() === 'live';
+        return $campaign !== null
+            && ! $campaign->isBackToSchool()
+            && $campaign->scheduleState() === 'live';
     }
 }

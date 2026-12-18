@@ -313,8 +313,8 @@
 
                             <div>
                                 <label class="block font-bold text-slate-700 mb-1">Giá bán Like New dự kiến (đ) *</label>
-                                <input type="number" name="selling_price" required min="100000" step="50000"
-                                       value="{{ old('selling_price', max(1000000, (int) round(((float) ($tradeInRequest->final_device_price ?? $tradeInRequest->estimated_device_price)) * 1.25 / 100000) * 100000)) }}"
+                                <input type="text" inputmode="numeric" data-vnd-input name="selling_price" required
+                                       value="{{ \App\Support\MoneyFormat::input(old('selling_price', max(1000000, (int) round(((float) ($tradeInRequest->final_device_price ?? $tradeInRequest->estimated_device_price)) * 1.25 / 100000) * 100000))) }}"
                                        class="!min-h-[38px] !h-[38px] !py-1.5 !px-3 !rounded-lg !text-xs font-mono">
                             </div>
 
@@ -328,10 +328,11 @@
             @else
                 <form action="{{ route('admin.trade-in.requests.update', $tradeInRequest) }}" method="POST"
                       x-data="{
-                          devicePrice: {{ $initDevicePrice }},
-                          bonus: {{ $initBonus }},
+                          devicePrice: @js(\App\Support\MoneyFormat::input($initDevicePrice)),
+                          bonus: @js(\App\Support\MoneyFormat::input($initBonus)),
                           settlement: '{{ old('settlement_method', $tradeInRequest->settlement_method ?? 'voucher') }}',
-                          formatVnd(v) { return new Intl.NumberFormat('vi-VN').format(Math.max(0, Number(v || 0))) + ' đ'; }
+                          parseNum(v) { return window.parseVnd ? window.parseVnd(v) : (Number(String(v ?? 0).replace(/\./g, '')) || 0); },
+                          formatVnd(v) { return new Intl.NumberFormat('vi-VN').format(Math.max(0, this.parseNum(v))) + ' đ'; }
                       }"
                       class="rounded-2xl bg-white border border-slate-200 shadow-xs p-5 space-y-4">
                     @csrf
@@ -349,19 +350,19 @@
                         </div>
                         <div class="flex justify-between pt-1.5 border-t border-slate-200 text-sm">
                             <span class="font-extrabold text-slate-900">Tổng chốt sẽ áp dụng:</span>
-                            <span class="font-extrabold text-blue-700" x-text="formatVnd(Number(devicePrice || 0) + Number(bonus || 0))"></span>
+                            <span class="font-extrabold text-blue-700" x-text="formatVnd(parseNum(devicePrice) + parseNum(bonus))"></span>
                         </div>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-bold text-slate-700 mb-1">Giá máy cũ chốt (đ)</label>
-                            <input type="number" name="final_device_price" x-model="devicePrice" min="0" step="50000"
+                            <input type="text" inputmode="numeric" data-vnd-input name="final_device_price" x-model="devicePrice"
                                    class="h-10 w-full px-3 rounded-lg border border-slate-200 text-xs font-mono">
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-slate-700 mb-1">Trợ giá chốt (đ)</label>
-                            <input type="number" name="final_bonus" x-model="bonus" min="0" step="50000"
+                            <input type="text" inputmode="numeric" data-vnd-input name="final_bonus" x-model="bonus"
                                    class="h-10 w-full px-3 rounded-lg border border-slate-200 text-xs font-mono">
                         </div>
                     </div>

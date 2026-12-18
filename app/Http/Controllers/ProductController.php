@@ -69,6 +69,7 @@ class ProductController extends Controller
         };
 
         $products = $query->paginate(16)->withQueryString();
+        $campaignPricingMap = $this->campaignPricingService->resolveMapForProducts($products->getCollection());
 
         $categories = Category::whereNull('parent_id')
             ->with('children')
@@ -85,6 +86,7 @@ class ProductController extends Controller
 
         return view('products.index', compact(
             'products',
+            'campaignPricingMap',
             'categories',
             'brands',
             'currentCategory',
@@ -152,11 +154,13 @@ class ProductController extends Controller
             $productDeal = $this->campaignPricingService->resolveForProduct($product, $activeCampaignItem, false);
             if ($productDeal['has_campaign_deal']) {
                 $activeCampaignDeal = $productDeal;
+                $product->base_price = number_format($productDeal['original_price'], 2, '.', '');
                 $product->sale_price = number_format($productDeal['final_price'], 2, '.', '');
 
                 foreach ($product->variants as $variant) {
                     $variantDeal = $this->campaignPricingService->resolveForVariant($variant, $activeCampaignItem, false);
                     if ($variantDeal['has_campaign_deal']) {
+                        $variant->price = number_format($variantDeal['original_price'], 2, '.', '');
                         $variant->sale_price = number_format($variantDeal['final_price'], 2, '.', '');
                     }
                 }

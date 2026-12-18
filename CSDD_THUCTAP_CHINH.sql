@@ -360,6 +360,8 @@ CREATE TABLE `marketing_campaigns` (
   `is_active` TINYINT(1) NOT NULL DEFAULT 1,
   `schedule_mode` VARCHAR(16) NOT NULL DEFAULT 'auto',
   `is_annual_recurring` TINYINT(1) NOT NULL DEFAULT 0,
+  `recurrence_type` VARCHAR(16) NOT NULL DEFAULT 'none',
+  `recurrence_months` JSON NULL DEFAULT NULL,
   `sort_order` INT NOT NULL DEFAULT 0,
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -367,7 +369,8 @@ CREATE TABLE `marketing_campaigns` (
   UNIQUE KEY `uq_marketing_campaigns_slug` (`slug`),
   KEY `idx_campaigns_active_sort` (`is_active`, `sort_order`),
   KEY `marketing_campaigns_campaign_type_index` (`campaign_type`),
-  KEY `marketing_campaigns_schedule_mode_index` (`schedule_mode`)
+  KEY `marketing_campaigns_schedule_mode_index` (`schedule_mode`),
+  KEY `marketing_campaigns_recurrence_type_index` (`recurrence_type`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `marketing_campaign_products` (
@@ -4057,9 +4060,9 @@ INSERT INTO `marketing_shortcuts` (`id`, `title`, `icon_class`, `badge_text`, `b
 (5, 'Tư Vấn AI 2026', 'fa-solid fa-wand-magic-sparkles', 'AI', 'violet', '#ai-chat', 5, 1),
 (6, 'Tra Cứu Bảo Hành', 'fa-solid fa-shield-halved', '30 NGÀY', 'blue', '/warranty', 6, 1);
 
-INSERT INTO `marketing_campaigns` (`id`, `name`, `slug`, `campaign_type`, `badge_text`, `subtitle`, `theme_color`, `link_url`, `starts_at`, `expires_at`, `is_active`, `schedule_mode`, `is_annual_recurring`, `sort_order`) VALUES
-(1, 'HOT SALE CUỐI TUẦN', 'hot-sale-cuoi-tuan', 'hot_sale', 'GIỜ VÀNG GIÁ SỐC', 'Giảm giá trực tiếp trên các thiết bị công nghệ bán chạy nhất tại D&D.', 'rose', '/shop?sort=bestseller', '2026-01-01 00:00:00', '2027-12-31 23:59:59', 1, 'auto', 0, 1),
-(2, 'Back To School — Độc Quyền Tân Sinh Viên', 'back-to-school', 'back_to_school', 'CHÀO TÂN SINH VIÊN • 01/08 – 31/10', 'Sự kiện mùa tựu trường hằng năm dành riêng cho Tân sinh viên năm nhất — mở khóa kho voucher độc quyền giảm thêm đến 1.5 Triệu.', 'blue', '/uu-dai-hssv', '2027-08-01 00:00:00', '2027-10-31 23:59:59', 0, 'auto', 1, 2);
+INSERT INTO `marketing_campaigns` (`id`, `name`, `slug`, `campaign_type`, `badge_text`, `subtitle`, `theme_color`, `default_discount_type`, `default_discount_value`, `link_url`, `starts_at`, `expires_at`, `is_active`, `schedule_mode`, `is_annual_recurring`, `recurrence_type`, `recurrence_months`, `sort_order`) VALUES
+(1, 'HOT SALE CUỐI TUẦN', 'hot-sale-cuoi-tuan', 'hot_sale', 'GIỜ VÀNG GIÁ SỐC', 'Giảm giá trực tiếp trên giá bán hiện tại của các thiết bị công nghệ bán chạy nhất tại D&D.', 'rose', 'percent', 10.00, '/shop?sort=bestseller', '2026-01-01 00:00:00', '2027-12-31 23:59:59', 1, 'auto', 0, 'none', NULL, 1),
+(2, 'Back To School — Độc Quyền Tân Sinh Viên', 'back-to-school', 'back_to_school', 'CHÀO TÂN SINH VIÊN • 01/08 – 31/10', 'Sự kiện mùa tựu trường hằng năm dành riêng cho Tân sinh viên năm nhất — mở khóa kho voucher độc quyền giảm thêm đến 1.5 Triệu.', 'blue', NULL, NULL, '/uu-dai-hssv', '2027-08-01 00:00:00', '2027-10-31 23:59:59', 0, 'auto', 1, 'yearly', NULL, 2);
 
 INSERT INTO `marketing_campaign_products` (`campaign_id`, `product_id`, `promo_badge`, `stock_limit`, `sold_count`, `sort_order`) VALUES
 (1, 1, 'GIÁ SỐC', 20, 8, 1),

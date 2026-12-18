@@ -37,6 +37,10 @@ class MarketingCampaignRequest extends FormRequest
             $payload['schedule_mode'] = trim((string) $this->input('schedule_mode', MarketingCampaign::MODE_AUTO));
         }
 
+        if ($this->has('recurrence_type')) {
+            $payload['recurrence_type'] = trim((string) $this->input('recurrence_type', MarketingCampaign::RECURRENCE_NONE));
+        }
+
         $this->merge($payload);
     }
 
@@ -54,6 +58,12 @@ class MarketingCampaignRequest extends FormRequest
             };
         };
 
+        $requiresScheduleDates = $this->boolean('is_annual_recurring', false)
+            || in_array((string) $this->input('recurrence_type', ''), [
+                MarketingCampaign::RECURRENCE_MONTHLY,
+                MarketingCampaign::RECURRENCE_YEARLY,
+            ], true);
+
         return [
             'name' => ['required', 'string', 'max:180'],
             'campaign_type' => ['nullable', 'string', Rule::in(array_keys(MarketingCampaign::CAMPAIGN_TYPES))],
@@ -66,11 +76,14 @@ class MarketingCampaignRequest extends FormRequest
             'banner_image_url' => ['nullable', 'string', 'max:2048', $safeUrlRule('Ảnh chiến dịch')],
             'remove_banner_image' => ['nullable', 'boolean'],
             'link_url' => ['nullable', 'string', 'max:2048', $safeUrlRule('Liên kết chiến dịch')],
-            'starts_at' => ['nullable', 'required_if:is_annual_recurring,1,true', 'date'],
-            'expires_at' => ['nullable', 'required_if:is_annual_recurring,1,true', 'date', 'after_or_equal:starts_at'],
+            'starts_at' => [$requiresScheduleDates ? 'required' : 'nullable', 'date'],
+            'expires_at' => [$requiresScheduleDates ? 'required' : 'nullable', 'date', 'after_or_equal:starts_at'],
             'is_active' => ['nullable', 'boolean'],
             'schedule_mode' => ['nullable', 'string', Rule::in(array_keys(MarketingCampaign::SCHEDULE_MODES))],
             'is_annual_recurring' => ['nullable', 'boolean'],
+            'recurrence_type' => ['nullable', 'string', Rule::in(array_keys(MarketingCampaign::RECURRENCE_TYPES))],
+            'recurrence_months' => ['nullable', 'required_if:recurrence_type,monthly', 'array', 'min:1'],
+            'recurrence_months.*' => ['integer', 'between:1,12'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
         ];
     }
@@ -89,9 +102,13 @@ class MarketingCampaignRequest extends FormRequest
             'banner_image.image' => 'Tệp ảnh chiến dịch phải là hình ảnh hợp lệ.',
             'banner_image.mimes' => 'Ảnh chiến dịch chỉ hỗ trợ JPG, JPEG, PNG, WEBP hoặc GIF.',
             'banner_image.max' => 'Dung lượng ảnh chiến dịch tối đa là 4MB.',
-            'starts_at.required_if' => 'Vui lòng chọn ngày giờ bắt đầu khi bật chế độ lặp lại hàng năm.',
-            'expires_at.required_if' => 'Vui lòng chọn ngày giờ kết thúc khi bật chế độ lặp lại hàng năm.',
+            'starts_at.required' => 'Vui lòng chọn ngày giờ bắt đầu khi bật chế độ lặp lại theo lịch.',
+            'expires_at.required' => 'Vui lòng chọn ngày giờ kết thúc khi bật chế độ lặp lại theo lịch.',
             'expires_at.after_or_equal' => 'Thời gian kết thúc chiến dịch phải sau hoặc bằng thời gian bắt đầu.',
+            'recurrence_type.in' => 'Kiểu lặp lại chiến dịch không hợp lệ.',
+            'recurrence_months.required_if' => 'Vui lòng chọn ít nhất 1 tháng để lặp lại hàng tháng.',
+            'recurrence_months.min' => 'Vui lòng chọn ít nhất 1 tháng để lặp lại hàng tháng.',
+            'recurrence_months.*.between' => 'Tháng lặp lại phải nằm trong khoảng từ Tháng 1 đến Tháng 12.',
         ];
     }
 

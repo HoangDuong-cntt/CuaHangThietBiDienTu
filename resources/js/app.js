@@ -1,6 +1,8 @@
 import Alpine from 'alpinejs';
 import { initI18nBridge } from './i18n-bridge';
+import { initVndInputs } from './vnd-input';
 
+initVndInputs();
 window.Alpine = Alpine;
 Alpine.start();
 initI18nBridge();

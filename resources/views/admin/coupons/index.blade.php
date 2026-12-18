@@ -47,13 +47,17 @@
     openEdit(coupon) {
         this.isEdit = true;
         this.formAction = '/admin/coupons/' + coupon.id;
+        const fmt = (v) => (v !== null && v !== undefined && v !== '' && window.formatVndInput) ? window.formatVndInput(v) : (v || '');
+        const rawDiscountVal = coupon.discount_value;
         this.formData = {
             id: coupon.id,
             code: coupon.code,
             discount_type: coupon.discount_type,
-            discount_value: coupon.discount_value,
-            min_order_amount: coupon.min_order_amount || '0',
-            max_discount_amount: coupon.max_discount_amount || '',
+            discount_value: coupon.discount_type === 'fixed_amount'
+                ? fmt(rawDiscountVal)
+                : (rawDiscountVal !== null && rawDiscountVal !== undefined ? String(Math.round(Number(rawDiscountVal))) : ''),
+            min_order_amount: coupon.min_order_amount ? fmt(coupon.min_order_amount) : '0',
+            max_discount_amount: coupon.max_discount_amount ? fmt(coupon.max_discount_amount) : '',
             usage_limit: coupon.usage_limit || '',
             usage_limit_per_user: coupon.usage_limit_per_user || '1',
             starts_at: coupon.starts_at ? coupon.starts_at.substring(0, 16) : '',
@@ -64,10 +68,12 @@
             campaign_id: coupon.campaign_id ? String(coupon.campaign_id) : ''
         };
         this.modalOpen = true;
+        this.$nextTick(() => window.syncVndInputs && window.syncVndInputs());
     },
     formatMoney(val) {
-        if (!val || isNaN(val)) return '0 đ';
-        return new Intl.NumberFormat('vi-VN').format(val) + ' đ';
+        const parsed = window.parseVnd ? window.parseVnd(val) : Number(String(val ?? '').replace(/\./g, ''));
+        if (!parsed || Number.isNaN(parsed)) return '0 đ';
+        return new Intl.NumberFormat('vi-VN').format(parsed) + ' đ';
     }
 }">
 
@@ -474,13 +480,14 @@
                                         Mức giảm <span class="text-rose-500">*</span>
                                     </label>
                                     <div class="relative">
-                                        <input type="number" 
-                                               name="discount_value" 
-                                               x-model="formData.discount_value" 
+                                        <input type="text"
+                                               inputmode="numeric"
+                                               data-vnd-input
+                                               :data-vnd-enabled="formData.discount_type === 'fixed_amount' ? '1' : '0'"
+                                               name="discount_value"
+                                               x-model="formData.discount_value"
                                                required
-                                               min="1"
-                                               :max="formData.discount_type === 'percentage' ? 100 : ''"
-                                               placeholder="Nhập số..." 
+                                               :placeholder="formData.discount_type === 'percentage' ? 'VD: 10' : 'VD: 100.000'"
                                                class="w-full px-3 py-2 pr-10 rounded-lg bg-white border border-slate-300 text-slate-900 font-mono text-xs focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
                                         <span class="absolute inset-y-0 right-0 pr-3 flex items-center text-[11px] font-medium text-slate-400 pointer-events-none"
                                               x-text="formData.discount_type === 'percentage' ? '%' : 'VNĐ'"></span>
@@ -494,11 +501,12 @@
                                     <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
                                         Đơn tối thiểu (VNĐ)
                                     </label>
-                                    <input type="number" 
-                                           name="min_order_amount" 
-                                           x-model="formData.min_order_amount" 
-                                           min="0"
-                                           placeholder="0" 
+                                    <input type="text"
+                                           inputmode="numeric"
+                                           data-vnd-input
+                                           name="min_order_amount"
+                                           x-model="formData.min_order_amount"
+                                           placeholder="0"
                                            class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-900 font-mono text-xs focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
                                 </div>
 
@@ -506,11 +514,12 @@
                                     <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
                                         Giảm tối đa (Trần tiền)
                                     </label>
-                                    <input type="number" 
-                                           name="max_discount_amount" 
-                                           x-model="formData.max_discount_amount" 
-                                           min="0"
-                                           placeholder="Để trống = Không trần" 
+                                    <input type="text"
+                                           inputmode="numeric"
+                                           data-vnd-input
+                                           name="max_discount_amount"
+                                           x-model="formData.max_discount_amount"
+                                           placeholder="VD: 500.000 (Trống = Không trần)"
                                            class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-900 font-mono text-xs focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
                                 </div>
                             </div>

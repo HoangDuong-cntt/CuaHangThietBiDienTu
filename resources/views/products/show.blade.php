@@ -243,6 +243,11 @@
                                 <i class="fa-solid fa-fire mr-1"></i>{{ $activeCampaignDeal['promo_badge'] ?? 'HOT SALE' }}
                             </span>
                             <span class="text-xs font-bold truncate">{{ $activeCampaignDeal['campaign_name'] }}</span>
+                            @if(($activeCampaignDeal['discount_percent'] ?? 0) > 0)
+                                <span class="px-2 py-0.5 rounded-full bg-amber-300 text-slate-950 text-[10px] font-black shrink-0">
+                                    Giảm thêm {{ $activeCampaignDeal['discount_percent'] }}% từ giá hiện tại
+                                </span>
+                            @endif
                         </div>
                         <div class="flex items-center gap-2 text-[11px] font-semibold">
                             @if($activeCampaignDeal['remaining_slots'] !== null)

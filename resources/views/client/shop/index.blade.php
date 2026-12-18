@@ -483,14 +483,25 @@
             @else
                 <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
                     @foreach($products as $product)
+                    @php
+                        $campaignDeal = ($campaignPricingMap ?? [])[$product->id] ?? null;
+                        $displayPrice = $campaignDeal ? (float) $campaignDeal['final_price'] : (float) $product->current_price;
+                        $displayComparePrice = $campaignDeal ? (float) $campaignDeal['original_price'] : (float) $product->base_price;
+                        $showDiscount = $displayComparePrice > $displayPrice;
+                        $discountPercent = $campaignDeal
+                            ? (int) $campaignDeal['discount_percent']
+                            : ($showDiscount && $displayComparePrice > 0 ? (int) round((($displayComparePrice - $displayPrice) / $displayComparePrice) * 100) : 0);
+                    @endphp
                     <div class="tilt-card bg-white rounded-2xl p-4 border border-slate-200/90 hover:border-slate-300 transition-all duration-300 flex flex-col justify-between group relative shadow-2xs" data-tilt>
 
                         <!-- Badge Giảm giá hoặc Bán chạy -->
                         <div class="absolute top-6 left-6 z-10 flex flex-col gap-1">
-                            @if($product->is_on_sale)
-                                @php
-                                    $discountPercent = round((($product->base_price - $product->sale_price) / $product->base_price) * 100);
-                                @endphp
+                            @if($campaignDeal)
+                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black tabular-nums bg-rose-600 text-white shadow-xs">
+                                    <i class="fa-solid fa-bolt text-[9px]"></i>
+                                    <span>HOT SALE{{ $discountPercent > 0 ? ' -'.$discountPercent.'%' : '' }}</span>
+                                </span>
+                            @elseif($showDiscount && $discountPercent > 0)
                                 <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums bg-rose-50/95 text-rose-600 border border-rose-100 backdrop-blur-xs shadow-2xs">
                                     -{{ $discountPercent }}%
                                 </span>
@@ -572,12 +583,12 @@
                         <!-- Price & Action Buttons -->
                         <div class="pt-3 border-t border-slate-100">
                             <div class="flex items-baseline gap-2 mb-3 tabular-nums">
-                                <span class="text-base font-black text-slate-900">
-                                    {{ number_format($product->current_price, 0, ',', '.') }} đ
+                                <span class="text-base font-black {{ $campaignDeal ? 'text-rose-600' : 'text-slate-900' }}">
+                                    {{ number_format($displayPrice, 0, ',', '.') }} đ
                                 </span>
-                                @if($product->is_on_sale)
+                                @if($showDiscount)
                                     <span class="text-xs text-slate-500 line-through">
-                                        {{ number_format($product->base_price, 0, ',', '.') }} đ
+                                        {{ number_format($displayComparePrice, 0, ',', '.') }} đ
                                     </span>
                                 @endif
                             </div>
