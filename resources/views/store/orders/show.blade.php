@@ -332,14 +332,30 @@
                         </ul>
                         @if ($returnRequest->evidence_photos)
                             <div class="flex flex-wrap items-center gap-2 text-xs">
-                                <span class="font-semibold text-slate-600">Ảnh minh chứng:</span>
+                                <span class="font-semibold text-slate-600">Ảnh / Video minh chứng:</span>
                                 @foreach ($returnRequest->evidence_photos as $photoIndex => $photoPath)
-                                    <a class="inline-flex items-center rounded-lg border border-blue-200 bg-white px-2.5 py-1 font-semibold text-blue-700 hover:bg-blue-50" href="{{ route('orders.returns.evidence-photo', [$order->order_code, $returnRequest->id, $photoIndex]) }}" target="_blank" rel="noopener">Xem ảnh {{ $photoIndex + 1 }}</a>
+                                    @php
+                                        $evidenceUrl = route('orders.returns.evidence-photo', [$order->order_code, $returnRequest->id, $photoIndex]);
+                                    @endphp
+                                    @if (\App\Models\OrderReturnRequest::isVideoEvidencePath($photoPath))
+                                        <a class="inline-flex items-center rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-semibold text-indigo-700 hover:bg-indigo-100" href="{{ $evidenceUrl }}" target="_blank" rel="noopener">Xem video {{ $photoIndex + 1 }}</a>
+                                    @else
+                                        <a class="inline-flex items-center rounded-lg border border-blue-200 bg-white px-2.5 py-1 font-semibold text-blue-700 hover:bg-blue-50" href="{{ $evidenceUrl }}" target="_blank" rel="noopener">Xem ảnh {{ $photoIndex + 1 }}</a>
+                                    @endif
                                 @endforeach
                             </div>
                         @endif
                         @if ($returnRequest->customer_tracking_code)
                             <p class="text-xs text-slate-700"><strong>Mã vận đơn gửi trả:</strong> <span class="rounded border border-slate-200 bg-white px-2 py-0.5 font-mono font-semibold">{{ $returnRequest->customer_tracking_code }}</span></p>
+                        @endif
+                        @if ($returnRequest->preferredRefundMethodLabel())
+                            <p class="text-xs text-slate-700"><strong>Hình thức hoàn tiền mong muốn:</strong> {{ $returnRequest->preferredRefundMethodLabel() }}</p>
+                        @endif
+                        @if ($returnRequest->hasRefundBankDetails())
+                            <p class="text-xs text-slate-700">
+                                <strong>Tài khoản nhận hoàn tiền:</strong>
+                                {{ $returnRequest->refund_bank_name }} · {{ $returnRequest->refund_bank_account_number }} ({{ $returnRequest->refund_bank_account_name }})
+                            </p>
                         @endif
                         @if ($returnRequest->admin_note)
                             <p class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600"><strong>Ghi chú cửa hàng:</strong> {{ $returnRequest->admin_note }}</p>
@@ -389,6 +405,11 @@
                                 @endif
                             </p>
                         @endif
+                        <div>
+                            <a class="inline-flex h-[32px] items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100" href="{{ route('orders.returns.receipt', [$order->order_code, $returnRequest->id]) }}">
+                                Tải phiếu xác nhận PDF
+                            </a>
+                        </div>
                         @if ($returnRequest->histories->isNotEmpty())
                             <details class="text-xs">
                                 <summary class="cursor-pointer font-semibold text-slate-700">Lịch sử xử lý</summary>
@@ -411,12 +432,20 @@
         @endif
 
         @if ($canRequestReturn)
-            <form action="{{ route('orders.returns.store', $order->order_code) }}" method="POST" enctype="multipart/form-data" class="mt-6 rounded-2xl border border-amber-200 bg-amber-50/70 p-5 space-y-4">
+            <form action="{{ route('orders.returns.store', $order->order_code) }}"
+                  method="POST"
+                  enctype="multipart/form-data"
+                  x-data="{
+                      requestType: @js(old('request_type', $isChangeOfMindAllowed ? 'change_of_mind' : 'defective')),
+                      preferredRefundMethod: @js(old('preferred_refund_method', $order->payment_method === 'cod' ? 'bank_transfer' : 'bank_transfer'))
+                  }"
+                  class="mt-6 rounded-2xl border border-amber-200 bg-amber-50/70 p-5 space-y-4">
                 @csrf
+                <input type="hidden" name="condition_check_required" value="1">
                 <div>
                     <h2 class="text-base font-bold text-slate-900">Yêu cầu trả hàng</h2>
                     <p class="mt-1 text-xs text-slate-600 leading-relaxed">
-                        Đổi ý: gửi trong 7 ngày, đến {{ $returnRequestDeadline?->format('d/m/Y H:i') }}; hàng lỗi hoặc giao sai được tiếp nhận theo luồng riêng.
+                        Đổi ý: gửi trong 7 ngày, đến {{ $returnRequestDeadline?->format('d/m/Y H:i') }}; hàng lỗi hoặc giao sai được tiếp nhận theo luồng ưu tiên.
                         Phí gửi trả do khách chịu nếu đổi ý, cửa hàng chịu nếu xác nhận lỗi hoặc giao sai. Cửa hàng kiểm tra hàng trước khi hoàn tiền.
                     </p>
                 </div>
@@ -429,11 +458,28 @@
                 @endif
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Lý do yêu cầu</label>
-                    <select class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white" name="request_type" required>
-                        <option value="change_of_mind" @selected(old('request_type') === 'change_of_mind')>Đổi ý (trong 7 ngày, hàng chưa qua sử dụng)</option>
-                        <option value="defective" @selected(old('request_type') === 'defective')>Sản phẩm bị lỗi</option>
-                        <option value="wrong_item" @selected(old('request_type') === 'wrong_item')>Cửa hàng giao sai sản phẩm</option>
+                    <select class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white" name="request_type" x-model="requestType" required>
+                        <option value="change_of_mind" @disabled(! $isChangeOfMindAllowed) @selected(old('request_type') === 'change_of_mind')>
+                            {{ $isChangeOfMindAllowed ? 'Đổi ý (trong 7 ngày, còn nguyên hộp & chưa trầy xước)' : 'Đổi ý (đã quá hạn 7 ngày)' }}
+                        </option>
+                        <option value="defective" @selected(old('request_type') === 'defective')>Lỗi phần cứng / DOA (lỗi NSX — ưu tiên, miễn phí thu hồi)</option>
+                        <option value="wrong_item" @selected(old('request_type') === 'wrong_item')>Cửa hàng giao sai sản phẩm (ưu tiên, miễn phí thu hồi)</option>
                     </select>
+                </div>
+                <div x-show="requestType === 'defective' || requestType === 'wrong_item'" x-cloak class="rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs text-blue-900">
+                    <strong>Hỗ trợ ưu tiên:</strong> Yêu cầu lỗi phần cứng / giao sai được ưu tiên xử lý và <strong>miễn phí vận chuyển thu hồi</strong>.
+                </div>
+                <div x-show="requestType === 'change_of_mind'" x-cloak class="rounded-xl border border-amber-300 bg-white p-3.5 text-xs text-slate-700 space-y-2">
+                    <p class="font-bold text-amber-900">Cam kết tình trạng thiết bị khi đổi ý:</p>
+                    <label class="flex items-start gap-2 cursor-pointer">
+                        <input type="checkbox"
+                               name="condition_confirmed"
+                               value="1"
+                               @checked(old('condition_confirmed'))
+                               :required="requestType === 'change_of_mind'"
+                               class="mt-0.5 rounded border-slate-300">
+                        <span>Tôi xác nhận sản phẩm <strong>còn nguyên hộp, đủ phụ kiện, không trầy xước</strong> và đã <strong>đăng xuất tài khoản cá nhân (iCloud / Google)</strong>.</span>
+                    </label>
                 </div>
                 <div class="space-y-2">
                     <p class="text-xs font-bold text-slate-700">Chọn sản phẩm cần trả</p>
@@ -460,9 +506,42 @@
                     <label class="block text-xs font-bold text-slate-700 mb-1">Mô tả chi tiết lý do trả hàng</label>
                     <textarea class="w-full !rounded-xl !p-3 !text-xs border-slate-300 bg-white" name="reason" rows="3" minlength="5" maxlength="1000" placeholder="Mô tả tình trạng sản phẩm hoặc lý do bạn muốn trả hàng..." required>{{ old('reason') }}</textarea>
                 </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Ảnh minh chứng tình trạng sản phẩm (không bắt buộc, tối đa 5 ảnh, 5 MB/ảnh)</label>
-                    <input class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-amber-100 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-amber-900 hover:file:bg-amber-200" type="file" name="evidence_photos[]" accept="image/jpeg,image/png,image/webp" multiple>
+                <div class="grid gap-3 md:grid-cols-2">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Ảnh / Video minh chứng tình trạng máy (không bắt buộc, tối đa 5 tệp, 20 MB/tệp)</label>
+                        <input class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-amber-100 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-amber-900 hover:file:bg-amber-200" type="file" name="evidence_photos[]" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Hình thức nhận tiền hoàn mong muốn</label>
+                        <select class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white" name="preferred_refund_method" x-model="preferredRefundMethod">
+                            <option value="bank_transfer">Chuyển khoản ngân hàng</option>
+                            @if ($order->payment_method === 'cod')
+                                <option value="cash">Nhận tiền mặt tại quầy (đơn COD)</option>
+                            @endif
+                        </select>
+                    </div>
+                </div>
+                <div x-show="preferredRefundMethod === 'bank_transfer'" class="rounded-xl border border-amber-200/80 bg-white p-3.5 space-y-3">
+                    <p class="text-xs font-bold text-slate-800">Tài khoản ngân hàng nhận hoàn tiền</p>
+                    <div class="grid gap-2.5 sm:grid-cols-3">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Ngân hàng</label>
+                            <input class="w-full !min-h-[38px] !h-[38px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white" name="refund_bank_name" list="vietnamese-bank-list" value="{{ old('refund_bank_name') }}" :required="preferredRefundMethod === 'bank_transfer'" placeholder="VD: Vietcombank, MB Bank">
+                            <datalist id="vietnamese-bank-list">
+                                @foreach (array_keys(\App\Models\OrderReturnRequest::popularVietnameseBanks()) as $bankLabel)
+                                    <option value="{{ $bankLabel }}">
+                                @endforeach
+                            </datalist>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Số tài khoản</label>
+                            <input class="w-full !min-h-[38px] !h-[38px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white" name="refund_bank_account_number" value="{{ old('refund_bank_account_number') }}" :required="preferredRefundMethod === 'bank_transfer'" placeholder="VD: 0123456789">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tên chủ tài khoản</label>
+                            <input class="w-full !min-h-[38px] !h-[38px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white" name="refund_bank_account_name" value="{{ old('refund_bank_account_name') }}" :required="preferredRefundMethod === 'bank_transfer'" placeholder="VD: NGUYEN VAN A">
+                        </div>
+                    </div>
                 </div>
                 <button class="inline-flex h-[40px] items-center justify-center rounded-xl bg-blue-600 px-5 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition-colors cursor-pointer" type="submit">Gửi yêu cầu trả hàng</button>
             </form>

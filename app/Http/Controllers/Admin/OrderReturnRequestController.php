@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\OrderReturnStatusMail;
 use App\Models\Branch;
 use App\Models\Device;
 use App\Models\Order;
@@ -14,9 +15,12 @@ use App\Notifications\OrderReturnStatusNotification;
 use App\Services\InventoryAlertService;
 use App\Services\LoyaltyLedgerService;
 use App\Services\OrderReturnService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -40,7 +44,10 @@ class OrderReturnRequestController extends Controller
         $query = OrderReturnRequest::query()
             ->with(['order.user', 'receivedBranch', 'items.orderItem.usedUnit', 'items.orderItem.devices', 'histories.actor']);
 
-        if ($statusFilter === 'inspected_ready') {
+        if ($statusFilter === 'received_pending_inspect') {
+            $query->where('status', OrderReturnRequest::STATUS_RECEIVED)
+                ->whereHas('items', static fn ($itemQuery) => $itemQuery->whereNull('inspected_at'));
+        } elseif ($statusFilter === 'inspected_ready') {
             $query->where('status', OrderReturnRequest::STATUS_RECEIVED)
                 ->whereHas('items')
                 ->whereDoesntHave('items', static fn ($itemQuery) => $itemQuery->whereNull('inspected_at'));
@@ -95,6 +102,10 @@ class OrderReturnRequestController extends Controller
             'requested' => OrderReturnRequest::query()->where('status', OrderReturnRequest::STATUS_REQUESTED)->count(),
             'approved' => OrderReturnRequest::query()->where('status', OrderReturnRequest::STATUS_APPROVED)->count(),
             'received' => OrderReturnRequest::query()->where('status', OrderReturnRequest::STATUS_RECEIVED)->count(),
+            'received_pending_inspect' => OrderReturnRequest::query()
+                ->where('status', OrderReturnRequest::STATUS_RECEIVED)
+                ->whereHas('items', static fn ($itemQuery) => $itemQuery->whereNull('inspected_at'))
+                ->count(),
             'inspected_ready' => OrderReturnRequest::query()
                 ->where('status', OrderReturnRequest::STATUS_RECEIVED)
                 ->whereHas('items')
@@ -133,6 +144,7 @@ class OrderReturnRequestController extends Controller
             'items.*' => ['nullable', 'array'],
             'items.*.device_ids' => ['nullable', 'array'],
             'items.*.device_ids.*' => ['required', 'integer', 'distinct', 'exists:devices,id'],
+            'items.*.scanned_imei' => ['nullable', 'string', 'max:100'],
         ]);
 
         DB::transaction(function () use ($request, $returnRequestId, $validated): void {
@@ -177,9 +189,17 @@ class OrderReturnRequestController extends Controller
                         continue;
                     }
 
+                    $scannedIdentifier = trim((string) ($validated['items'][$returnItem->id]['scanned_imei'] ?? ''));
+
                     if ($orderItem->usedUnit !== null) {
                         $usedUnit = UsedDeviceUnit::query()->lockForUpdate()->find($orderItem->used_device_unit_id);
                         if ($usedUnit !== null) {
+                            if ($scannedIdentifier !== '' && ! in_array($scannedIdentifier, array_filter([$usedUnit->imei, $usedUnit->serial_number]), true)) {
+                                throw ValidationException::withMessages([
+                                    'items' => 'Cảnh báo tráo máy: IMEI/Serial kiểm tra không khớp với máy Like New đã bán.',
+                                ]);
+                            }
+
                             $usedUnit->forceFill([
                                 'status' => UsedDeviceUnit::STATUS_RETURNED,
                                 'branch_id' => $branch->id,
@@ -202,6 +222,28 @@ class OrderReturnRequestController extends Controller
                         'intval',
                         $validated['items'][$returnItem->id]['device_ids'] ?? [],
                     );
+
+                    if ($scannedIdentifier !== '' && $activeDevices->isNotEmpty()) {
+                        $matchedDevice = $activeDevices->first(
+                            static fn (Device $device): bool => in_array(
+                                $scannedIdentifier,
+                                array_filter([$device->imei, $device->serial_number, $device->warranty_code]),
+                                true,
+                            ),
+                        );
+
+                        if ($matchedDevice === null) {
+                            throw ValidationException::withMessages([
+                                'items' => 'Cảnh báo tráo máy: IMEI/Serial quét được không thuộc thiết bị đã bán trong đơn hàng.',
+                            ]);
+                        }
+
+                        if ($deviceIds !== [] && ! in_array($matchedDevice->id, $deviceIds, true)) {
+                            throw ValidationException::withMessages([
+                                'items' => 'IMEI/Serial đối soát không khớp với thiết bị đang được chọn.',
+                            ]);
+                        }
+                    }
 
                     if ($activeDevices->isNotEmpty() && count($deviceIds) !== (int) $returnItem->quantity) {
                         throw ValidationException::withMessages([
@@ -542,6 +584,19 @@ class OrderReturnRequestController extends Controller
             ->with('status', 'Đã ghi nhận hoàn tiền thủ công. Hãy đối soát mã giao dịch trước khi xác nhận.');
     }
 
+    public function receipt(Request $request, int $returnRequestId): Response
+    {
+        $this->authorizeStaff($request);
+
+        $returnRequest = OrderReturnRequest::query()
+            ->with(['order.user', 'receivedBranch', 'items.orderItem'])
+            ->findOrFail($returnRequestId);
+
+        return Pdf::loadView('pdf.return-receipt', ['returnRequest' => $returnRequest])
+            ->setPaper('a4')
+            ->download('return-receipt-'.($returnRequest->order?->order_code ?? $returnRequest->id).'-'.$returnRequest->id.'.pdf');
+    }
+
     private function authorizeStaff(Request $request): void
     {
         abort_unless(in_array($request->user()->role, ['admin', 'staff'], true), 403);
@@ -566,5 +621,11 @@ class OrderReturnRequestController extends Controller
             'note' => $note,
         ]);
         $returnRequest->order->user?->notify(new OrderReturnStatusNotification($returnRequest, $title, $message));
+        $recipientEmail = $returnRequest->order->user?->email;
+        if (filled($recipientEmail)) {
+            DB::afterCommit(static function () use ($recipientEmail, $returnRequest, $title, $message): void {
+                Mail::to($recipientEmail)->queue(new OrderReturnStatusMail($returnRequest, $title, $message));
+            });
+        }
     }
 }

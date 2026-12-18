@@ -28,6 +28,7 @@ use App\Http\Controllers\Admin\SpecificationController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Admin\StoreSettingController;
 use App\Http\Controllers\Admin\StudentVerificationController as AdminStudentVerificationController;
+use App\Http\Controllers\Admin\TechNewsManagementController;
 use App\Http\Controllers\Admin\TradeInDeviceController as AdminTradeInDeviceController;
 use App\Http\Controllers\Admin\TradeInRequestController as AdminTradeInRequestController;
 use App\Http\Controllers\Admin\TradeInSettingController as AdminTradeInSettingController;
@@ -286,6 +287,7 @@ Route::middleware('auth')->group(function () {
         ->name('checkout.store');
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{orderCode}/payment-status', [OrderController::class, 'paymentStatus'])->name('orders.payment-status');
+    Route::get('/my-returns', [OrderReturnRequestController::class, 'index'])->name('orders.returns.index');
     Route::post('/orders/{orderCode}/returns', [OrderReturnRequestController::class, 'store'])->name('orders.returns.store');
     Route::patch('/orders/{orderCode}/returns/{returnRequestId}/cancel', [OrderReturnRequestController::class, 'cancel'])
         ->whereNumber('returnRequestId')
@@ -296,6 +298,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/orders/{orderCode}/returns/{returnRequestId}/evidences/{photoIndex}', [OrderReturnRequestController::class, 'evidencePhoto'])
         ->whereNumber(['returnRequestId', 'photoIndex'])
         ->name('orders.returns.evidence-photo');
+    Route::get('/orders/{orderCode}/returns/{returnRequestId}/receipt', [OrderReturnRequestController::class, 'receipt'])
+        ->whereNumber('returnRequestId')
+        ->name('orders.returns.receipt');
 
     Route::get('/my-devices', [DeviceController::class, 'index'])->name('devices.index');
     Route::get('/warranty-claims', [WarrantyClaimController::class, 'index'])->name('warranty-claims.index');
@@ -423,6 +428,9 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::get('/order-returns/{returnRequestId}/evidences/{photoIndex}', [AdminOrderReturnRequestController::class, 'evidencePhoto'])
             ->whereNumber(['returnRequestId', 'photoIndex'])
             ->name('order-returns.evidence-photo');
+        Route::get('/order-returns/{returnRequestId}/receipt', [AdminOrderReturnRequestController::class, 'receipt'])
+            ->whereNumber('returnRequestId')
+            ->name('order-returns.receipt');
         Route::post('/order-returns/{returnRequestId}/refund', [AdminOrderReturnRequestController::class, 'refund'])->name('order-returns.refund');
         Route::get('/orders', [OrderManagementController::class, 'index'])->name('orders.index');
         Route::get('/orders/{orderCode}/invoice', [OrderManagementController::class, 'invoice'])->name('orders.invoice');
@@ -607,6 +615,24 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::put('/{video}', [MarketingVideoController::class, 'update'])->name('update');
         Route::post('/{video}/toggle-status', [MarketingVideoController::class, 'toggleStatus'])->name('toggle-status');
         Route::delete('/{video}', [MarketingVideoController::class, 'destroy'])->name('destroy');
+    });
+
+    // Quản lý Góc công nghệ & Nguồn tin API ngoài
+    Route::middleware('permission:manage_tech_news')->prefix('marketing/tech-news')->name('marketing.tech-news.')->group(function () {
+        Route::get('/', [TechNewsManagementController::class, 'index'])->name('index');
+        Route::post('/sources', [TechNewsManagementController::class, 'storeSource'])->name('sources.store');
+        Route::put('/sources/{source}', [TechNewsManagementController::class, 'updateSource'])->whereNumber('source')->name('sources.update');
+        Route::post('/sources/{source}/toggle', [TechNewsManagementController::class, 'toggleSource'])->whereNumber('source')->name('sources.toggle');
+        Route::delete('/sources/{source}', [TechNewsManagementController::class, 'destroySource'])->whereNumber('source')->name('sources.destroy');
+        Route::post('/sync', [TechNewsManagementController::class, 'syncSources'])->name('sync');
+
+        Route::post('/articles', [TechNewsManagementController::class, 'storeArticle'])->name('articles.store');
+        Route::put('/articles/{article}', [TechNewsManagementController::class, 'updateArticle'])->whereNumber('article')->name('articles.update');
+        Route::post('/articles/{article}/toggle-status', [TechNewsManagementController::class, 'toggleArticleStatus'])->whereNumber('article')->name('articles.toggle-status');
+        Route::post('/articles/{article}/toggle-pin', [TechNewsManagementController::class, 'toggleArticlePin'])->whereNumber('article')->name('articles.toggle-pin');
+        Route::delete('/articles/{article}', [TechNewsManagementController::class, 'destroyArticle'])->whereNumber('article')->name('articles.destroy');
+        Route::post('/articles/{id}/restore', [TechNewsManagementController::class, 'restoreArticle'])->whereNumber('id')->name('articles.restore');
+        Route::delete('/articles/{id}/force', [TechNewsManagementController::class, 'forceDestroyArticle'])->whereNumber('id')->name('articles.force-destroy');
     });
 
     // Quản lý Thu cũ đổi mới (Bảng giá & Duyệt phiếu thẩm định)

@@ -70,71 +70,85 @@
             </header>
 
             <!-- Hero Cover Image -->
+            @php
+                $rawHeroImg = (string) ($article['image'] ?? 'images/blog-workspace.jpg');
+                $heroImg = (str_starts_with($rawHeroImg, 'http://') || str_starts_with($rawHeroImg, 'https://') || str_starts_with($rawHeroImg, '/'))
+                    ? $rawHeroImg
+                    : asset($rawHeroImg);
+            @endphp
             <div class="rounded-3xl overflow-hidden bg-[#F8FAFC] border border-slate-200/80 shadow-2xs">
                 <img
-                    src="{{ asset($article['image']) }}"
+                    src="{{ $heroImg }}"
                     alt="{{ $article['title'] }}"
                     class="w-full h-[320px] sm:h-[390px] object-cover"
                     onerror="this.src='/images/placeholder.svg'"
                 >
             </div>
 
-            <!-- Article Sections -->
-            <div class="space-y-6">
-                @foreach($article['sections'] as $section)
-                    <section class="rounded-2xl bg-white border border-slate-200/80 p-6 sm:p-8 space-y-4 shadow-2xs">
-                        <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">
-                            {{ $section['heading'] }}
-                        </h2>
+            <!-- Article Content / Sections -->
+            @if(! empty($article['content_html']))
+                <section class="rounded-2xl bg-white border border-slate-200/80 p-6 sm:p-8 shadow-2xs text-sm text-slate-600 leading-relaxed space-y-4 [&_h2]:text-lg [&_h2]:sm:text-xl [&_h2]:font-extrabold [&_h2]:text-slate-900 [&_h2]:pt-2 [&_h3]:text-base [&_h3]:font-bold [&_h3]:text-slate-900 [&_p]:leading-relaxed [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1.5 [&_a]:text-blue-600 [&_a]:underline [&_blockquote]:border-l-4 [&_blockquote]:border-blue-200 [&_blockquote]:pl-4 [&_blockquote]:italic">
+                    {!! $article['content_html'] !!}
+                </section>
+            @elseif(! empty($article['sections']))
+                <div class="space-y-6">
+                    @foreach($article['sections'] as $section)
+                        <section class="rounded-2xl bg-white border border-slate-200/80 p-6 sm:p-8 space-y-4 shadow-2xs">
+                            <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">
+                                {{ $section['heading'] }}
+                            </h2>
 
-                        <div class="space-y-3 text-sm text-slate-600 leading-relaxed">
-                            @foreach($section['paragraphs'] as $paragraph)
-                                <p>{{ $paragraph }}</p>
-                            @endforeach
-                        </div>
-
-                        @if(! empty($section['tips']))
-                            <div class="rounded-2xl bg-[#F8FAFC] border border-slate-200/70 p-4 space-y-2">
-                                <div class="text-[11px] font-bold uppercase tracking-wider text-blue-600 flex items-center gap-1.5">
-                                    <i class="fa-solid fa-lightbulb"></i>
-                                    <span>Ghi nhớ nhanh</span>
-                                </div>
-                                <ul class="space-y-1.5 text-xs sm:text-sm text-slate-700">
-                                    @foreach($section['tips'] as $tip)
-                                        <li class="flex items-start gap-2">
-                                            <i class="fa-solid fa-check text-blue-600 text-[10px] mt-1.5 shrink-0"></i>
-                                            <span>{{ $tip }}</span>
-                                        </li>
-                                    @endforeach
-                                </ul>
+                            <div class="space-y-3 text-sm text-slate-600 leading-relaxed">
+                                @foreach($section['paragraphs'] as $paragraph)
+                                    <p>{{ $paragraph }}</p>
+                                @endforeach
                             </div>
-                        @endif
-                    </section>
-                @endforeach
-            </div>
+
+                            @if(! empty($section['tips']))
+                                <div class="rounded-2xl bg-[#F8FAFC] border border-slate-200/70 p-4 space-y-2">
+                                    <div class="text-[11px] font-bold uppercase tracking-wider text-blue-600 flex items-center gap-1.5">
+                                        <i class="fa-solid fa-lightbulb"></i>
+                                        <span>Ghi nhớ nhanh</span>
+                                    </div>
+                                    <ul class="space-y-1.5 text-xs sm:text-sm text-slate-700">
+                                        @foreach($section['tips'] as $tip)
+                                            <li class="flex items-start gap-2">
+                                                <i class="fa-solid fa-check text-blue-600 text-[10px] mt-1.5 shrink-0"></i>
+                                                <span>{{ $tip }}</span>
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @endif
+                        </section>
+                    @endforeach
+                </div>
+            @endif
         </div>
 
         <!-- Sticky Reading Sidebar -->
         <aside class="lg:col-span-4 space-y-5 lg:sticky lg:top-24 tech-article-sidebar">
             <!-- Key Takeaways -->
-            <div class="rounded-2xl bg-[#F8FAFC] border border-slate-200/80 p-6 space-y-4">
-                <div class="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-900">
-                    <span class="w-7 h-7 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center">
-                        <i class="fa-solid fa-list-check text-xs"></i>
-                    </span>
-                    <span>Điểm cốt lõi cần nhớ</span>
+            @if(! empty($article['highlights']))
+                <div class="rounded-2xl bg-[#F8FAFC] border border-slate-200/80 p-6 space-y-4">
+                    <div class="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-900">
+                        <span class="w-7 h-7 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center">
+                            <i class="fa-solid fa-list-check text-xs"></i>
+                        </span>
+                        <span>Điểm cốt lõi cần nhớ</span>
+                    </div>
+                    <ul class="space-y-3 text-xs text-slate-600 leading-relaxed">
+                        @foreach($article['highlights'] as $index => $highlight)
+                            <li class="flex items-start gap-2.5">
+                                <span class="w-5 h-5 rounded-full bg-white border border-slate-200 text-slate-800 font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">
+                                    {{ $index + 1 }}
+                                </span>
+                                <span>{{ $highlight }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
                 </div>
-                <ul class="space-y-3 text-xs text-slate-600 leading-relaxed">
-                    @foreach($article['highlights'] as $index => $highlight)
-                        <li class="flex items-start gap-2.5">
-                            <span class="w-5 h-5 rounded-full bg-white border border-slate-200 text-slate-800 font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">
-                                {{ $index + 1 }}
-                            </span>
-                            <span>{{ $highlight }}</span>
-                        </li>
-                    @endforeach
-                </ul>
-            </div>
+            @endif
 
             <!-- Action Box -->
             <div class="rounded-2xl bg-slate-900 text-white p-6 space-y-4 shadow-sm">
