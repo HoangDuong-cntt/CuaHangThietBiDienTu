@@ -19,6 +19,8 @@ class OrderReturnRequestHistory extends Model
 
     public const EVENT_REFUNDED = 'refunded';
 
+    public const EVENT_CANCELLED = 'cancelled';
+
     protected $fillable = [
         'order_return_request_id',
         'actor_id',
@@ -47,6 +49,7 @@ class OrderReturnRequestHistory extends Model
             self::EVENT_RECEIVED => 'Đã nhận hàng',
             self::EVENT_INSPECTED => 'Đã kiểm tra hàng',
             self::EVENT_REFUNDED => 'Đã ghi nhận hoàn tiền',
+            self::EVENT_CANCELLED => 'Khách hủy yêu cầu',
             default => $this->event,
         };
     }

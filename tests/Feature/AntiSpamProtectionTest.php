@@ -18,11 +18,30 @@ class AntiSpamProtectionTest extends TestCase
     {
         Mail::fake();
 
-        $this->get(route('register'))->assertOk()->assertSee('name="_hp_website"', false);
-        $this->get(route('login'))->assertOk()->assertSee('name="_hp_website"', false);
+        $this->get(route('register'))
+            ->assertOk()
+            ->assertSee('name="_hp_website"', false)
+            ->assertSee('readonly', false)
+            ->assertSee('data-lpignore="true"', false)
+            ->assertSee('data-1p-ignore="true"', false);
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('name="_hp_website"', false)
+            ->assertSee('readonly', false)
+            ->assertSee('data-lpignore="true"', false)
+            ->assertSee('data-1p-ignore="true"', false);
         $this->get(route('password.request'))->assertOk()->assertSee('name="_hp_website"', false);
         $this->get(route('orders.track.form'))->assertOk()->assertSee('name="_hp_website"', false);
         $this->get(route('warranty.form'))->assertOk()->assertSee('name="_hp_website"', false);
+
+        $this->from(route('login'))
+            ->post(route('login.post'), [
+                '_hp_website' => 'https://bot-spam.example',
+                'email' => 'bot@example.com',
+                'password' => 'StrongPass#2026!',
+            ])
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors('spam');
 
         $this->from(route('register'))
             ->post(route('register.post'), [

@@ -289,6 +289,15 @@ Route::middleware('auth')->group(function () {
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{orderCode}/payment-status', [OrderController::class, 'paymentStatus'])->name('orders.payment-status');
     Route::post('/orders/{orderCode}/returns', [OrderReturnRequestController::class, 'store'])->name('orders.returns.store');
+    Route::patch('/orders/{orderCode}/returns/{returnRequestId}/cancel', [OrderReturnRequestController::class, 'cancel'])
+        ->whereNumber('returnRequestId')
+        ->name('orders.returns.cancel');
+    Route::patch('/orders/{orderCode}/returns/{returnRequestId}/tracking', [OrderReturnRequestController::class, 'updateTracking'])
+        ->whereNumber('returnRequestId')
+        ->name('orders.returns.tracking');
+    Route::get('/orders/{orderCode}/returns/{returnRequestId}/evidences/{photoIndex}', [OrderReturnRequestController::class, 'evidencePhoto'])
+        ->whereNumber(['returnRequestId', 'photoIndex'])
+        ->name('orders.returns.evidence-photo');
 
     Route::get('/my-devices', [DeviceController::class, 'index'])->name('devices.index');
     Route::get('/warranty-claims', [WarrantyClaimController::class, 'index'])->name('warranty-claims.index');
@@ -390,10 +399,12 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         return redirect()->route($targetRoute);
     })->name('entry');
 
-    // Dashboard tổng quan
-    Route::get('/dashboard', [DashboardController::class, 'index'])
-        ->middleware('permission:view_dashboard')
-        ->name('dashboard');
+    // Dashboard tổng quan & Xuất báo cáo tổng kết
+    Route::middleware('permission:view_dashboard')->group(function () {
+        Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+        Route::get('/dashboard/export-csv', [DashboardController::class, 'exportCsv'])->name('dashboard.export-csv');
+        Route::get('/dashboard/export-pdf', [DashboardController::class, 'exportPdf'])->name('dashboard.export-pdf');
+    });
 
     // Tra cứu nhanh thông tin sản phẩm cho CSKH & Nhân viên bán hàng
     Route::middleware('permission:quick_lookup')->group(function () {
@@ -410,6 +421,9 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::get('/order-returns/{returnRequestId}/items/{returnItemId}/photos/{photoIndex}', [AdminOrderReturnRequestController::class, 'inspectionPhoto'])
             ->whereNumber(['returnRequestId', 'returnItemId', 'photoIndex'])
             ->name('order-returns.photos');
+        Route::get('/order-returns/{returnRequestId}/evidences/{photoIndex}', [AdminOrderReturnRequestController::class, 'evidencePhoto'])
+            ->whereNumber(['returnRequestId', 'photoIndex'])
+            ->name('order-returns.evidence-photo');
         Route::post('/order-returns/{returnRequestId}/refund', [AdminOrderReturnRequestController::class, 'refund'])->name('order-returns.refund');
         Route::get('/orders', [OrderManagementController::class, 'index'])->name('orders.index');
         Route::get('/orders/{orderCode}/invoice', [OrderManagementController::class, 'invoice'])->name('orders.invoice');
