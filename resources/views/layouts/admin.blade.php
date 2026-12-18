@@ -266,6 +266,13 @@
                             'icon' => 'M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664zM21 12a9 9 0 11-18 0 9 9 0 0118 0z',
                         ],
                         [
+                            'label' => 'Góc công nghệ & Tin tức',
+                            'route' => 'admin.marketing.tech-news.index',
+                            'active' => request()->routeIs('admin.marketing.tech-news.*'),
+                            'permission' => 'manage_tech_news',
+                            'icon' => 'M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z',
+                        ],
+                        [
                             'label' => 'Phiếu Thu cũ đổi mới',
                             'route' => 'admin.trade-in.requests.index',
                             'active' => request()->routeIs('admin.trade-in.requests.*'),
