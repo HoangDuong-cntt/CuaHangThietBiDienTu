@@ -104,7 +104,7 @@ return [
     'loyalty' => [
         'vnd_per_point' => 10000,
         'point_value_vnd' => 100,
-        'maximum_redemption_percent' => 10,
+        'maximum_redemption_percent' => 5,
         'tiers' => [
             ['name' => 'Thành viên', 'threshold_vnd' => 0, 'multiplier_basis_points' => 10000],
             ['name' => 'Bạc', 'threshold_vnd' => 10000000, 'multiplier_basis_points' => 12000],

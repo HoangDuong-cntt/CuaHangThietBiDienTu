@@ -808,4 +808,47 @@ class OrderReturnRequestTest extends TestCase
             ])
             ->assertRedirect(route('admin.order-returns.index'));
     }
+
+    public function test_return_refund_deducts_already_spent_earned_points_from_refund_amount(): void
+    {
+        $user = User::factory()->create();
+        [$order, $orderItem] = $this->createDeliveredOrder($user, [
+            'subtotal' => 5000000,
+            'discount_amount' => 0,
+            'loyalty_discount_amount' => 0,
+            'shipping_fee' => 0,
+            'total_amount' => 5000000,
+        ]);
+        $orderItem->update([
+            'unit_price' => 5000000,
+            'total_price' => 5000000,
+        ]);
+
+        $loyaltyLedger = app(LoyaltyLedgerService::class);
+        $loyaltyLedger->awardPending($user, 500, 'order:'.$order->id.':earn', $order, availableAt: now());
+        $loyaltyLedger->activateDuePoints();
+        // Customer spends all 500 earned points before returning the order.
+        $loyaltyLedger->redeem($user, 500, 'order:other:redeem');
+
+        $returnRequest = $this->createReturnRequest($order, $orderItem);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->receiveReturnRequest($admin, $returnRequest);
+        $this->inspectReturnRequest($admin, $returnRequest, 'restock');
+
+        // 500 spent points * 100 VND = 50,000 VND deducted from 5,000,000 VND => 4,950,000 VND.
+        $this->actingAs($admin)
+            ->post(route('admin.order-returns.refund', $returnRequest->id), [
+                'refund_amount' => 4950000,
+                'refund_method' => 'bank_transfer',
+                'refund_reference' => 'BANK-CLAWBACK-DEDUCT',
+            ])
+            ->assertRedirect(route('admin.order-returns.index'));
+
+        $this->assertDatabaseHas('order_return_requests', [
+            'id' => $returnRequest->id,
+            'status' => OrderReturnRequest::STATUS_REFUNDED,
+            'refund_amount' => '4950000.00',
+            'loyalty_points_clawed_back' => 0,
+        ]);
+    }
 }

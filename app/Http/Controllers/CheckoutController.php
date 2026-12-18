@@ -30,6 +30,8 @@ class CheckoutController extends Controller
 {
     private const COUPON_SESSION_KEY = 'checkout.coupon_code';
 
+    private const USE_POINTS_SESSION_KEY = 'checkout.use_loyalty_points';
+
     public function __construct(
         private readonly CartService $cartService,
         private readonly CouponService $couponService,
@@ -145,7 +147,11 @@ class CheckoutController extends Controller
             $pointValueVnd,
             $couponDiscountVnd,
         );
-        $pointsToUse = max(0, (int) old('points_to_use', 0));
+        $usePointsFromSession = (bool) $request->session()->get(self::USE_POINTS_SESSION_KEY, false);
+        $requestedPoints = old('points_to_use');
+        $pointsToUse = $requestedPoints !== null
+            ? max(0, (int) $requestedPoints)
+            : ($usePointsFromSession ? $maximumRedeemablePoints : 0);
         $previewPoints = min($pointsToUse, $maximumRedeemablePoints);
         $loyaltyDiscountAmount = $this->loyaltyPointCalculator->discountForPoints($previewPoints, $pointValueVnd);
 
@@ -174,6 +180,7 @@ class CheckoutController extends Controller
             'maximumRedeemablePoints' => $maximumRedeemablePoints,
             'pointsToUse' => $pointsToUse,
             'pointValueVnd' => $pointValueVnd,
+            'maximumRedemptionPercent' => $loyaltyRules['maximum_redemption_percent'],
             'loyaltyDiscountAmount' => $loyaltyDiscountAmount,
         ]);
     }
@@ -228,6 +235,10 @@ class CheckoutController extends Controller
 
     public function applyCoupon(Request $request): RedirectResponse
     {
+        if ($request->has('use_loyalty_points')) {
+            $request->session()->put(self::USE_POINTS_SESSION_KEY, $request->boolean('use_loyalty_points'));
+        }
+
         $validated = $request->validate([
             'coupon_code' => ['required', 'string', 'max:50'],
         ]);
@@ -339,7 +350,7 @@ class CheckoutController extends Controller
         }
 
         $order = $this->orderService->placeOrder($request->user(), $validated);
-        $request->session()->forget(self::COUPON_SESSION_KEY);
+        $request->session()->forget([self::COUPON_SESSION_KEY, self::USE_POINTS_SESSION_KEY]);
         Mail::to($request->user()->email)->queue(new OrderConfirmationMail($order));
 
         if (in_array($order->payment_method, ['vnpay', 'momo', 'paypal'], true)) {

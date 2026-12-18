@@ -465,7 +465,7 @@ class OrderReturnRequestController extends Controller
         $this->authorizeStaff($request);
 
         $validated = $request->validate([
-            'refund_amount' => ['required', 'numeric', 'gt:0', 'max:9999999999999.99'],
+            'refund_amount' => ['required', 'numeric', 'min:0', 'max:9999999999999.99'],
             'refund_method' => ['required', Rule::in(['bank_transfer', 'cash'])],
             'refund_reference' => ['required_if:refund_method,bank_transfer', 'nullable', 'string', 'max:100'],
             'admin_note' => ['nullable', 'string', 'max:1000'],
@@ -566,6 +566,10 @@ class OrderReturnRequestController extends Controller
                 'version' => ((int) $order->version) + 1,
             ])->save();
 
+            $deductionNote = ($summary['clawback_deduction_cents'] ?? 0) > 0
+                ? ' (đã khấu trừ '.number_format($summary['clawback_deduction_cents'] / 100, 0, ',', '.').' ₫ cho '.$summary['clawback_shortfall_points'].' điểm thưởng đã tiêu)'
+                : '';
+
             $returnRequest->setRelation('order', $order);
             $this->recordEvent(
                 $request,
@@ -573,7 +577,7 @@ class OrderReturnRequestController extends Controller
                 OrderReturnRequestHistory::EVENT_REFUNDED,
                 OrderReturnRequest::STATUS_RECEIVED,
                 OrderReturnRequest::STATUS_REFUNDED,
-                'Hoàn '.number_format($refundAmountCents / 100, 0, ',', '.').' ₫; kênh '.$validated['refund_method'].'.',
+                'Hoàn '.number_format($refundAmountCents / 100, 0, ',', '.').' ₫'.$deductionNote.'; kênh '.$validated['refund_method'].'.',
                 'Cửa hàng đã ghi nhận hoàn tiền',
                 'Yêu cầu trả hàng đã hoàn tất. Số tiền hoàn: '.number_format($refundAmountCents / 100, 0, ',', '.').' ₫.',
             );
