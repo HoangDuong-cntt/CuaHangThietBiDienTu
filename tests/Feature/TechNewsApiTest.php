@@ -84,6 +84,10 @@ XML;
             ->assertJsonCount(3, 'items')
             ->assertJsonPath('items.0.is_external', false)
             ->assertJsonPath('items.0.source', 'Góc công nghệ D&D');
+
+        // Lần gọi thứ 2 phải dùng cache fallback, không gọi lại RSS ngoài
+        $this->getJson('/api/tech-news?limit=6')->assertOk();
+        Http::assertSentCount(2);
     }
 
     public function test_home_page_renders_tech_news_slider_controls_and_ssr_slides(): void

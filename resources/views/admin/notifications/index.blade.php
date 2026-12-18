@@ -6,6 +6,7 @@
     $categoryLabels = [
         '' => 'Tất cả',
         'orders' => 'Đơn hàng',
+        'order_returns' => 'Hoàn hàng / Hoàn tiền',
         'payments' => 'Thanh toán',
         'reviews' => 'Đánh giá',
         'inventory' => 'Tồn kho',
@@ -98,9 +99,12 @@
                             };
                             $categoryLabel = match ($data['category'] ?? '') {
                                 'orders' => 'Đơn hàng',
+                                'order_returns' => 'Hoàn hàng / Hoàn tiền',
                                 'payments' => 'Thanh toán',
                                 'reviews' => 'Đánh giá',
                                 'inventory' => 'Tồn kho',
+                                'trade_in' => 'Thu cũ đổi mới',
+                                'student_verification' => 'Xác minh HSSV',
                                 default => 'Vận hành',
                             };
                         @endphp

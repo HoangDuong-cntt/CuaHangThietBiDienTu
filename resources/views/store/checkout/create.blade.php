@@ -359,20 +359,50 @@
                 <h2>Đổi điểm hội viên</h2>
                 <p class="text-xs text-slate-500 mb-3">
                     Bạn có <strong class="text-slate-800">{{ number_format($availablePoints, 0, ',', '.') }} điểm</strong>.
-                    Tối đa đơn này dùng {{ number_format($maximumRedeemablePoints, 0, ',', '.') }} điểm, mỗi điểm giảm {{ number_format($pointValueVnd, 0, ',', '.') }} ₫.
+                    Tối đa đơn này dùng {{ number_format($maximumRedeemablePoints, 0, ',', '.') }} điểm (tính 10% theo từng sản phẩm rồi cộng vào đơn), mỗi điểm giảm {{ number_format($pointValueVnd, 0, ',', '.') }} ₫.
                 </p>
                 <label class="block text-xs font-bold text-slate-700 mb-1.5" for="points_to_use">Số điểm muốn dùng</label>
-                <input
-                    id="points_to_use"
-                    name="points_to_use"
-                    type="number"
-                    min="0"
-                    max="{{ $maximumRedeemablePoints }}"
-                    step="1"
-                    value="{{ $pointsToUse }}"
-                    inputmode="numeric"
-                    class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <input
+                        id="points_to_use"
+                        name="points_to_use"
+                        type="number"
+                        min="0"
+                        max="{{ $maximumRedeemablePoints }}"
+                        step="1"
+                        value="{{ $pointsToUse }}"
+                        inputmode="numeric"
+                        data-available-points="{{ $availablePoints }}"
+                        data-max-points="{{ $maximumRedeemablePoints }}"
+                        data-point-value="{{ $pointValueVnd }}"
+                        class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                    >
+                    @if ($maximumRedeemablePoints > 0)
+                        <button
+                            type="button"
+                            data-apply-max-points
+                            class="shrink-0 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                        >
+                            Dùng tối đa ({{ number_format($maximumRedeemablePoints, 0, ',', '.') }})
+                        </button>
+                    @endif
+                </div>
+                <div
+                    data-points-suggestion
+                    class="hidden mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
                 >
+                    @if ($maximumRedeemablePoints > 0)
+                        Gợi ý: Bạn có thể nhập từ <strong>1</strong> đến <strong>{{ number_format($maximumRedeemablePoints, 0, ',', '.') }} điểm</strong>
+                        (giảm tối đa <strong>{{ number_format($maximumRedeemablePoints * $pointValueVnd, 0, ',', '.') }} ₫</strong>,
+                        trong số dư <strong>{{ number_format($availablePoints, 0, ',', '.') }} điểm</strong>).
+                    @elseif ($availablePoints <= 0)
+                        Bạn hiện có <strong>0 điểm</strong> khả dụng nên chưa thể áp dụng giảm giá bằng điểm.
+                    @else
+                        Đơn hàng hiện tại có mức giảm tối đa bằng điểm là <strong>0 điểm</strong>.
+                    @endif
+                </div>
+                <p data-points-preview class="hidden text-xs text-emerald-700 font-medium mt-1.5" role="status"></p>
+                <p data-points-error class="hidden text-xs text-rose-600 mt-1.5" role="alert"></p>
                 @error('points_to_use')
                     <p class="text-xs text-rose-600 mt-1" role="alert">{{ $message }}</p>
                 @enderror
@@ -716,6 +746,11 @@
     const shippingZoneBadgeEl = document.querySelector('[data-shipping-zone-badge]');
     const checkoutTotalEl = document.querySelector('[data-checkout-total]');
     const pointsInputEl = document.getElementById('points_to_use');
+    const pointsSuggestionEl = document.querySelector('[data-points-suggestion]');
+    const pointsPreviewEl = document.querySelector('[data-points-preview]');
+    const pointsErrorEl = document.querySelector('[data-points-error]');
+    const applyMaxPointsBtn = document.querySelector('[data-apply-max-points]');
+    const checkoutFormEl = pointsInputEl?.closest('form');
     const loyaltyDiscountRowEl = document.querySelector('[data-loyalty-discount-row]');
     const loyaltyDiscountEl = document.querySelector('[data-loyalty-discount]');
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
@@ -775,9 +810,89 @@
         syncCardActiveStyles();
     }
 
-    syncFulfillmentUI();
+    function validatePointsInput() {
+        if (!pointsInputEl) return { valid: true, points: 0 };
 
-    pointsInputEl?.addEventListener('input', updateSummaryTotals);
+        const raw = pointsInputEl.value.trim();
+        const availablePoints = parseInt(pointsInputEl.dataset.availablePoints || '0', 10) || 0;
+        const maxPoints = parseInt(pointsInputEl.dataset.maxPoints || '0', 10) || 0;
+        const pointValue = parseInt(pointsInputEl.dataset.pointValue || '0', 10) || 0;
+        const fmt = (n) => new Intl.NumberFormat('vi-VN').format(n);
+
+        let errorMessage = '';
+        let validPoints = 0;
+
+        if (raw !== '') {
+            if (!/^\d+$/.test(raw)) {
+                errorMessage = 'Số điểm muốn dùng phải là số nguyên lớn hơn hoặc bằng 0.';
+            } else {
+                const parsed = parseInt(raw, 10);
+                if (parsed > availablePoints) {
+                    errorMessage = `Số điểm nhập (${fmt(parsed)}) vượt quá số dư khả dụng (${fmt(availablePoints)} điểm).`;
+                } else if (parsed > maxPoints) {
+                    errorMessage = `Số điểm nhập (${fmt(parsed)}) vượt quá giới hạn tối đa của đơn (${fmt(maxPoints)} điểm).`;
+                } else {
+                    validPoints = parsed;
+                }
+            }
+        }
+
+        if (pointsErrorEl) {
+            pointsErrorEl.textContent = errorMessage;
+            pointsErrorEl.classList.toggle('hidden', errorMessage === '');
+        }
+
+        pointsInputEl.classList.toggle('border-rose-500', errorMessage !== '');
+        pointsInputEl.classList.toggle('border-slate-200', errorMessage === '');
+
+        if (pointsPreviewEl) {
+            if (errorMessage === '' && validPoints > 0) {
+                pointsPreviewEl.textContent = `Áp dụng ${fmt(validPoints)} điểm — giảm ${formatVnd(validPoints * pointValue)}.`;
+                pointsPreviewEl.classList.remove('hidden');
+            } else {
+                pointsPreviewEl.textContent = '';
+                pointsPreviewEl.classList.add('hidden');
+            }
+        }
+
+        return { valid: errorMessage === '', points: validPoints };
+    }
+
+    syncFulfillmentUI();
+    validatePointsInput();
+
+    pointsInputEl?.addEventListener('focus', () => {
+        pointsSuggestionEl?.classList.remove('hidden');
+    });
+
+    pointsInputEl?.addEventListener('input', () => {
+        pointsSuggestionEl?.classList.remove('hidden');
+        validatePointsInput();
+        updateSummaryTotals();
+    });
+
+    pointsInputEl?.addEventListener('blur', () => {
+        validatePointsInput();
+        updateSummaryTotals();
+    });
+
+    applyMaxPointsBtn?.addEventListener('click', () => {
+        if (!pointsInputEl) return;
+        const maxPoints = parseInt(pointsInputEl.dataset.maxPoints || '0', 10) || 0;
+        pointsInputEl.value = String(maxPoints);
+        pointsSuggestionEl?.classList.remove('hidden');
+        validatePointsInput();
+        updateSummaryTotals();
+    });
+
+    checkoutFormEl?.addEventListener('submit', (event) => {
+        const result = validatePointsInput();
+        if (!result.valid) {
+            event.preventDefault();
+            pointsSuggestionEl?.classList.remove('hidden');
+            pointsInputEl?.focus();
+        }
+    });
 
     let quoteTimer = null;
     async function refreshShippingQuote() {

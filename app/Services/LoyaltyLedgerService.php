@@ -399,6 +399,83 @@ class LoyaltyLedgerService
         }, attempts: 3);
     }
 
+    /**
+     * Thu hồi điểm thưởng đã tích từ đơn hàng khi khách trả hàng và được hoàn tiền.
+     */
+    public function clawbackEarnedPointsForReturn(Order $order, int $returnRequestId, int $points): int
+    {
+        if ($points <= 0 || $order->user_id === null) {
+            return 0;
+        }
+
+        return DB::transaction(function () use ($order, $returnRequestId, $points): int {
+            $membership = LoyaltyMembership::query()
+                ->where('user_id', $order->user_id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($membership === null) {
+                return 0;
+            }
+
+            $idempotencyKey = 'return:'.$returnRequestId.':clawback';
+            $existing = $membership->transactions()->where('idempotency_key', $idempotencyKey)->first();
+            if ($existing !== null) {
+                return abs((int) $existing->points);
+            }
+
+            $actualClawback = min($points, (int) $membership->available_points);
+            if ($actualClawback <= 0) {
+                return 0;
+            }
+
+            $debit = $membership->transactions()->create([
+                'order_id' => $order->id,
+                'type' => 'return_clawback',
+                'bucket' => 'available',
+                'points' => -$actualClawback,
+                'idempotency_key' => $idempotencyKey,
+                'reason' => 'Thu hồi điểm tích lũy theo yêu cầu trả hàng #'.$returnRequestId,
+            ]);
+
+            $orderCredits = $membership->transactions()
+                ->where('order_id', $order->id)
+                ->where('type', 'earn')
+                ->where('bucket', 'available')
+                ->where('points', '>', 0)
+                ->orderBy('id')
+                ->get();
+
+            $pointsLeft = $actualClawback;
+            foreach ($orderCredits as $credit) {
+                if ($pointsLeft === 0) {
+                    break;
+                }
+
+                $allocatedPoints = (int) $membership->transactions()
+                    ->join('loyalty_point_allocations', 'loyalty_point_allocations.debit_transaction_id', '=', 'loyalty_point_transactions.id')
+                    ->where('loyalty_point_allocations.credit_transaction_id', $credit->id)
+                    ->sum('loyalty_point_allocations.points');
+                $remainingOnCredit = max(0, (int) $credit->points - $allocatedPoints);
+                if ($remainingOnCredit === 0) {
+                    continue;
+                }
+
+                $allocation = min($remainingOnCredit, $pointsLeft);
+                LoyaltyPointAllocation::query()->create([
+                    'debit_transaction_id' => $debit->id,
+                    'credit_transaction_id' => $credit->id,
+                    'points' => $allocation,
+                ]);
+                $pointsLeft -= $allocation;
+            }
+
+            $membership->decrement('available_points', $actualClawback);
+
+            return $actualClawback;
+        }, attempts: 3);
+    }
+
     private function lockedMembership(User $user): LoyaltyMembership
     {
         $user->loyaltyMembership()->firstOrCreate([], [
