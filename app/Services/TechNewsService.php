@@ -57,11 +57,15 @@ class TechNewsService
             return $payload;
         }
 
-        return [
+        $fallbackPayload = [
             'source' => 'fallback',
             'updated_at' => now()->timezone('Asia/Ho_Chi_Minh')->format('H:i d/m/Y'),
             'items' => $this->fallbackArticles($safeLimit),
         ];
+
+        Cache::put($cacheKey, $fallbackPayload, now()->addMinutes(min(5, $ttlMinutes)));
+
+        return $fallbackPayload;
     }
 
     /**

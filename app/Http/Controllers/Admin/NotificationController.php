@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Models\OrderReturnRequest;
 use App\Models\User;
 use App\Notifications\AdminOperationalNotification;
 use App\Notifications\LowStockAlertNotification;
 use App\Services\AdminNotificationService;
 use App\Services\InventoryAlertService;
+use App\Services\OrderReturnService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,7 +20,7 @@ use Illuminate\View\View;
 
 class NotificationController extends Controller
 {
-    private const CATEGORIES = ['orders', 'payments', 'reviews', 'inventory', 'trade_in', 'student_verification'];
+    private const CATEGORIES = ['orders', 'order_returns', 'payments', 'reviews', 'inventory', 'trade_in', 'student_verification'];
 
     public function index(Request $request): View
     {
@@ -128,12 +130,17 @@ class NotificationController extends Controller
             ? Order::query()->where('status', 'pending')->count()
             : 0;
 
+        $pendingReturnsCount = $user->hasPermission('manage_orders') && Schema::hasTable('order_return_requests')
+            ? OrderReturnRequest::query()->whereIn('status', OrderReturnService::IN_PROGRESS_STATUSES)->count()
+            : 0;
+
         return response()->json([
             'unread_count' => $unreadCount,
             'items' => $items,
             'badges' => [
                 'low_stock_count' => $lowStockCount,
                 'pending_orders_count' => $pendingOrdersCount,
+                'pending_returns_count' => $pendingReturnsCount,
             ],
             'updated_at' => now()->toIso8601String(),
         ])->header('Cache-Control', 'no-store, no-cache, must-revalidate');
@@ -204,6 +211,7 @@ class NotificationController extends Controller
 
         if ($user->hasPermission('manage_orders')) {
             $categories[] = 'orders';
+            $categories[] = 'order_returns';
             $categories[] = 'payments';
         }
 
