@@ -228,8 +228,9 @@ class ProductFilterService
     }
 
     /**
-     * Lấy danh sách facets để hiển thị trên sidebar (Thương hiệu, Danh mục, Khoảng giá Min/Max)
+     * Lấy danh sách facets để hiển thị trên sidebar (Thương hiệu theo ngữ cảnh danh mục, Danh mục, Khoảng giá Min/Max)
      *
+     * @param  array<string, mixed>  $filters
      * @return array{
      *     categories: Collection<int, Category>,
      *     total_products: int,
@@ -237,7 +238,7 @@ class ProductFilterService
      *     price_bounds: array{min: float, max: float}
      * }
      */
-    public function getFilterFacets(): array
+    public function getFilterFacets(array $filters = []): array
     {
         $priceStats = Product::where('is_active', true)
             ->selectRaw('MIN(CASE WHEN sale_price IS NOT NULL AND sale_price > 0 THEN sale_price ELSE base_price END) as min_price')
@@ -273,18 +274,72 @@ class ProductFilterService
             }
         }
 
+        $scopedCategoryIds = $this->resolveScopedCategoryIds($filters, $childrenByParent);
+        $selectedBrandIds = array_map(
+            'intval',
+            array_filter(
+                is_array($filters['brands'] ?? null)
+                    ? $filters['brands']
+                    : explode(',', (string) ($filters['brands'] ?? ''))
+            )
+        );
+
+        $brands = Brand::where('is_visible', true)
+            ->withCount(['products' => function (Builder $q) use ($scopedCategoryIds): void {
+                $q->where('is_active', true);
+                if ($scopedCategoryIds !== null) {
+                    $q->whereIn('category_id', $scopedCategoryIds);
+                }
+            }])
+            ->orderBy('name')
+            ->get();
+
+        if ($scopedCategoryIds !== null) {
+            $brands = $brands
+                ->filter(static fn (Brand $brand): bool => (int) $brand->products_count > 0 || in_array((int) $brand->id, $selectedBrandIds, true))
+                ->values();
+        }
+
         return [
             'categories' => $categories,
             'total_products' => (int) Product::where('is_active', true)->count(),
-            'brands' => Brand::where('is_visible', true)
-                ->withCount(['products' => fn (Builder $q) => $q->where('is_active', true)])
-                ->orderBy('name')
-                ->get(),
+            'brands' => $brands,
             'price_bounds' => [
                 'min' => $minBound,
                 'max' => $maxBound,
             ],
         ];
+    }
+
+    /**
+     * Xác định tập category_id (gồm danh mục con) khi người dùng đang lọc theo 1 danh mục.
+     *
+     * @param  array<string, mixed>  $filters
+     * @param  array<int, list<int>>  $childrenByParent
+     * @return list<int>|null
+     */
+    private function resolveScopedCategoryIds(array $filters, array $childrenByParent): ?array
+    {
+        if (! empty($filters['category'])) {
+            $categorySlug = (string) $filters['category'];
+            $category = Category::where('slug', $categorySlug)->first(['id']);
+
+            if (! $category) {
+                $legacyMap = CatalogController::LEGACY_CATEGORY_SLUGS;
+                $altSlug = $legacyMap[$categorySlug] ?? (array_flip($legacyMap)[$categorySlug] ?? null);
+                if ($altSlug !== null) {
+                    $category = Category::where('slug', $altSlug)->first(['id']);
+                }
+            }
+
+            if ($category) {
+                return $this->categoryAndDescendantIds((int) $category->id, $childrenByParent);
+            }
+        } elseif (! empty($filters['category_id'])) {
+            return $this->categoryAndDescendantIds((int) $filters['category_id'], $childrenByParent);
+        }
+
+        return null;
     }
 
     /**

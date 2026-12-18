@@ -100,12 +100,15 @@
 
                     <!-- 1. Danh Mục Sản Phẩm -->
                     <div>
-                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-3">Danh Mục</h4>
-                        <div class="space-y-1.5 max-h-72 overflow-y-auto pr-1 text-xs">
+                        <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-3 flex items-center gap-1.5">
+                            <i class="fa-solid fa-layer-group text-blue-500 text-[10px]"></i>
+                            <span>Danh Mục</span>
+                        </h4>
+                        <div class="space-y-1 text-xs">
                             <a href="{{ route('shop.index', array_merge(request()->except('category', 'page'))) }}"
-                               class="flex items-center justify-between py-1.5 px-2.5 rounded-xl transition-colors {{ !request('category') ? 'bg-blue-50 text-blue-700 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
+                               class="flex items-center justify-between py-2 px-3 rounded-xl transition-all {{ !request('category') ? 'bg-blue-50 text-blue-700 font-bold ring-1 ring-blue-200/80' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                                 <span>Tất cả danh mục</span>
-                                <span class="text-[10px] tabular-nums text-slate-500">{{ $totalProductsCount ?? \App\Models\Product::where('is_active', true)->count() }}</span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] tabular-nums font-semibold {{ !request('category') ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-500' }}">{{ $totalProductsCount ?? \App\Models\Product::where('is_active', true)->count() }}</span>
                             </a>
                             @foreach($categories as $cat)
                             @php
@@ -116,20 +119,20 @@
                             @endphp
                             <div class="space-y-1">
                                 <a href="{{ route('shop.index', array_merge(request()->except('page'), ['category' => $cat->slug])) }}"
-                                   class="flex items-center justify-between py-1.5 px-2.5 rounded-xl transition-colors {{ $isCategoryExpanded ? 'bg-blue-50 text-blue-700 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
-                                    <span>{{ $cat->name }}</span>
-                                    <span class="text-[10px] {{ $isCategoryExpanded ? 'text-blue-600 font-bold' : 'text-slate-400' }}">{{ $cat->products_count }}</span>
+                                   class="flex items-center justify-between py-2 px-3 rounded-xl transition-all {{ $isCategoryExpanded ? 'bg-blue-50 text-blue-700 font-bold ring-1 ring-blue-200/80' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                                    <span class="truncate pr-2">{{ $cat->name }}</span>
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] tabular-nums font-semibold shrink-0 {{ $isCategoryExpanded ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-500' }}">{{ $cat->products_count }}</span>
                                 </a>
                                 @if ($isCategoryExpanded && $cat->children->isNotEmpty())
-                                    <div class="ml-3 pl-2.5 border-l border-blue-100 space-y-1">
+                                    <div class="ml-3 pl-2.5 border-l-2 border-blue-100 space-y-1 py-0.5">
                                         @foreach ($cat->children as $child)
                                             @php
                                                 $isCurrentChild = $activeCategorySlug === $child->slug;
                                             @endphp
                                             <a href="{{ route('shop.index', array_merge(request()->except('page'), ['category' => $child->slug])) }}"
-                                               class="flex items-center justify-between py-1 px-2 rounded-lg transition-colors {{ $isCurrentChild ? 'bg-blue-600 text-white font-semibold' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800' }}">
-                                                <span>{{ $child->name }}</span>
-                                                <span class="text-[10px] {{ $isCurrentChild ? 'text-blue-100' : 'text-slate-400' }}">{{ $child->products_count }}</span>
+                                               class="flex items-center justify-between py-1.5 px-2.5 rounded-lg transition-all {{ $isCurrentChild ? 'bg-blue-600 text-white font-semibold shadow-2xs' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800' }}">
+                                                <span class="truncate pr-2">{{ $child->name }}</span>
+                                                <span class="text-[10px] tabular-nums shrink-0 {{ $isCurrentChild ? 'text-blue-100 font-semibold' : 'text-slate-400' }}">{{ $child->products_count }}</span>
                                             </a>
                                         @endforeach
                                     </div>
@@ -139,28 +142,32 @@
                         </div>
                     </div>
 
-                    <!-- 2. Thương Hiệu (Brands) -->
-                    <div class="pt-4 border-t border-slate-100">
-                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Thương Hiệu</h4>
-                        <div class="space-y-2 max-h-48 overflow-y-auto pr-1 text-xs">
-                            @php
-                                $selectedBrands = (array) (request('brands') ? (is_array(request('brands')) ? request('brands') : explode(',', request('brands'))) : []);
-                            @endphp
+                    <!-- 2. Thương Hiệu (Brands - Modern 2-Column Selectable Chips) -->
+                    <div class="pt-5 border-t border-slate-100">
+                        <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-3 flex items-center gap-1.5">
+                            <i class="fa-solid fa-award text-blue-500 text-[10px]"></i>
+                            <span>Thương Hiệu</span>
+                        </h4>
+                        @php
+                            $selectedBrands = (array) (request('brands') ? (is_array(request('brands')) ? request('brands') : explode(',', request('brands'))) : []);
+                        @endphp
+                        <div class="grid grid-cols-2 gap-2 text-xs">
                             @foreach($brands as $brand)
-                            <label class="flex items-center justify-between cursor-pointer group hover:text-blue-600">
-                                <div class="flex items-center gap-2">
+                                @php
+                                    $isBrandSelected = in_array($brand->id, $selectedBrands);
+                                @endphp
+                                <label class="relative flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-xl border cursor-pointer select-none transition-all {{ $isBrandSelected ? 'bg-blue-600 border-blue-600 text-white shadow-xs font-bold' : 'bg-slate-50/80 border-slate-200/80 text-slate-700 hover:bg-blue-50/70 hover:border-blue-300 hover:text-blue-700 font-medium' }}">
                                     <input
                                         type="checkbox"
                                         name="brands[]"
                                         value="{{ $brand->id }}"
-                                        {{ in_array($brand->id, $selectedBrands) ? 'checked' : '' }}
+                                        {{ $isBrandSelected ? 'checked' : '' }}
                                         onchange="document.getElementById('filter-form').submit()"
-                                        class="rounded-sm border-slate-300 text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
+                                        class="sr-only"
                                     >
-                                    <span class="text-slate-700 text-xs group-hover:text-blue-600 transition-colors">{{ $brand->name }}</span>
-                                </div>
-                                <span class="text-[10px] text-slate-400 font-normal">({{ $brand->products_count }})</span>
-                            </label>
+                                    <span class="truncate">{{ $brand->name }}</span>
+                                    <span class="text-[10px] tabular-nums shrink-0 {{ $isBrandSelected ? 'text-blue-100 font-semibold' : 'text-slate-400' }}">{{ $brand->products_count }}</span>
+                                </label>
                             @endforeach
                         </div>
                     </div>

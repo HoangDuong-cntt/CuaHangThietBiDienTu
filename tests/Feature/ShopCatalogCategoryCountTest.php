@@ -113,6 +113,18 @@ class ShopCatalogCategoryCountTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder(['Laptop Gaming', '3'])
             ->assertSeeInOrder(['Laptop Văn Phòng', '1']);
+
+        // Khi chọn danh mục Tablet -> số lượng thương hiệu chỉ đếm sản phẩm trong Tablet (2 thay vì 6) và ẩn hãng có 0 sản phẩm
+        $laptopOnlyBrand = Brand::factory()->create(['name' => 'MSI Only', 'is_visible' => true]);
+        Product::factory()->create([
+            'category_id' => $laptopGaming->id,
+            'brand_id' => $laptopOnlyBrand->id,
+            'is_active' => true,
+        ]);
+
+        $tabletFacets = app(ProductFilterService::class)->getFilterFacets(['category' => 'may-tinh-bang']);
+        $this->assertSame(2, $tabletFacets['brands']->firstWhere('id', $brand->id)?->products_count);
+        $this->assertNull($tabletFacets['brands']->firstWhere('id', $laptopOnlyBrand->id));
     }
 
     public function test_home_category_cards_and_products_index_use_dynamic_descendant_counts(): void
