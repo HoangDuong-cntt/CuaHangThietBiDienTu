@@ -366,6 +366,80 @@ class CartAndCheckoutTest extends TestCase
         $this->assertSame(20000, $user->loyaltyMembership()->value('available_points'));
     }
 
+    public function test_checkout_calculates_ten_percent_redemption_per_item_and_records_item_points(): void
+    {
+        $variantA = $this->createVariant(stock: 5);
+        $variantA->update(['price' => 19500]);
+        $variantB = $this->createVariant(stock: 5);
+        $variantB->update(['price' => 19500]);
+
+        $user = User::factory()->create();
+        $cart = Cart::query()->create(['user_id' => $user->id]);
+        $cart->items()->create([
+            'product_variant_id' => $variantA->id,
+            'quantity' => 1,
+        ]);
+        $cart->items()->create([
+            'product_variant_id' => $variantB->id,
+            'quantity' => 1,
+        ]);
+
+        $ledger = app(LoyaltyLedgerService::class);
+        $ledger->awardPending($user, 500, 'seed:per-item-cap', availableAt: now());
+        $ledger->activateDuePoints();
+
+        // 19,500 * 10% = 1,950 VND => 19 points per item, summed to 38 points (not 39 from 39,000).
+        $this->actingAs($user)
+            ->get(route('checkout.create'))
+            ->assertOk()
+            ->assertSee('max="38"', false)
+            ->assertSee('data-points-suggestion', false)
+            ->assertSee('Dùng tối đa (38)');
+
+        $this->actingAs($user)
+            ->from(route('checkout.create'))
+            ->post(route('checkout.store'), [
+                'receiver_name' => 'Nguyen Van A',
+                'receiver_phone' => '0900000000',
+                'province' => 'TP HCM',
+                'district' => 'Quan 1',
+                'ward' => 'Ben Nghe',
+                'street_address' => '1 Nguyen Hue',
+                'shipping_method' => 'standard',
+                'payment_method' => 'cod',
+                'points_to_use' => 39,
+            ])
+            ->assertRedirect(route('checkout.create'))
+            ->assertSessionHasErrors('points_to_use');
+
+        $this->actingAs($user)
+            ->post(route('checkout.store'), [
+                'receiver_name' => 'Nguyen Van A',
+                'receiver_phone' => '0900000000',
+                'province' => 'TP HCM',
+                'district' => 'Quan 1',
+                'ward' => 'Ben Nghe',
+                'street_address' => '1 Nguyen Hue',
+                'shipping_method' => 'standard',
+                'payment_method' => 'cod',
+                'points_to_use' => 38,
+            ])
+            ->assertRedirect();
+
+        $order = Order::query()->firstOrFail();
+        $this->assertSame('3800.00', $order->loyalty_discount_amount);
+        $this->assertDatabaseHas('order_items', [
+            'order_id' => $order->id,
+            'product_variant_id' => $variantA->id,
+            'loyalty_points_used' => 19,
+        ]);
+        $this->assertDatabaseHas('order_items', [
+            'order_id' => $order->id,
+            'product_variant_id' => $variantB->id,
+            'loyalty_points_used' => 19,
+        ]);
+    }
+
     public function test_checkout_rejects_redeeming_pending_points_or_exceeding_available_balance(): void
     {
         $variant = $this->createVariant(stock: 5);

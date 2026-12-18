@@ -1,210 +1,510 @@
 @extends('layouts.admin')
 
-@section('title', 'Yêu cầu trả hàng')
+@section('title', 'Trả hàng / Hoàn tiền')
 @section('page-heading', 'Yêu cầu trả hàng / hoàn tiền')
 
-@section('admin-navigation')
-    <a href="{{ route('admin.orders.index') }}">Đơn hàng</a>
-    <a href="{{ route('admin.order-returns.index') }}">Trả hàng / hoàn tiền</a>
-    <a href="{{ route('admin.inventory.low-stock') }}">Cảnh báo tồn kho</a>
-@endsection
-
 @section('admin-content')
+    <div class="page-heading">
+        <div>
+            <p class="eyebrow">BÁN HÀNG &amp; CSKH</p>
+            <h1>Yêu cầu trả hàng / hoàn tiền</h1>
+        </div>
+        <div class="page-actions">
+            <a class="button button-secondary" href="{{ route('admin.orders.index') }}">Quay lại đơn hàng</a>
+        </div>
+    </div>
+
     @if (session('status'))
-        <div class="flash-message" role="status">{{ session('status') }}</div>
+        <div class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800" role="status">
+            {{ session('status') }}
+        </div>
     @endif
+
     @if ($errors->any())
-        <div class="form-errors" role="alert">
+        <div class="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 space-y-1" role="alert">
             @foreach ($errors->all() as $error)
                 <p>{{ $error }}</p>
             @endforeach
         </div>
     @endif
 
-    <div class="space-y-4">
+    <!-- Bộ lọc & thống kê nhanh -->
+    <section class="mb-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+        <div class="flex flex-wrap items-center gap-2">
+            @php
+                $quickTabs = [
+                    '' => ['label' => 'Tất cả', 'count' => $statusCounts['all'] ?? 0],
+                    'requested' => ['label' => 'Chờ duyệt', 'count' => $statusCounts['requested'] ?? 0],
+                    'approved' => ['label' => 'Chờ nhận hàng', 'count' => $statusCounts['approved'] ?? 0],
+                    'received' => ['label' => 'Đã nhận', 'count' => $statusCounts['received'] ?? 0],
+                    'inspected_ready' => ['label' => 'Chờ hoàn tiền', 'count' => $statusCounts['inspected_ready'] ?? 0],
+                    'refunded' => ['label' => 'Đã hoàn tiền', 'count' => $statusCounts['refunded'] ?? 0],
+                ];
+            @endphp
+            @foreach ($quickTabs as $tabKey => $tab)
+                @php
+                    $isActiveTab = ($filters['status'] ?? '') === $tabKey;
+                @endphp
+                <a href="{{ $tabKey === '' ? route('admin.order-returns.index') : route('admin.order-returns.index', ['status' => $tabKey]) }}"
+                   class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors {{ $isActiveTab ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100' }}">
+                    <span>{{ $tab['label'] }}</span>
+                    <span class="rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums {{ $isActiveTab ? 'bg-white/20 text-white' : 'bg-white text-slate-600 border border-slate-200' }}">
+                        {{ $tab['count'] }}
+                    </span>
+                </a>
+            @endforeach
+        </div>
+
+        <form action="{{ route('admin.order-returns.index') }}" method="GET" class="grid gap-3 md:grid-cols-12 items-end">
+            <div class="md:col-span-3">
+                <label class="block text-xs font-semibold text-slate-600 mb-1" for="filter-q">Tìm kiếm</label>
+                <input id="filter-q"
+                       name="q"
+                       value="{{ $filters['q'] ?? '' }}"
+                       placeholder="Mã đơn, #ID, tên/email khách..."
+                       class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
+            </div>
+            <div class="md:col-span-2">
+                <label class="block text-xs font-semibold text-slate-600 mb-1" for="filter-status">Trạng thái</label>
+                <select id="filter-status"
+                        name="status"
+                        class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
+                    <option value="">Tất cả trạng thái</option>
+                    <option value="requested" @selected(($filters['status'] ?? '') === 'requested')>Chờ duyệt</option>
+                    <option value="approved" @selected(($filters['status'] ?? '') === 'approved')>Đã duyệt, chờ nhận</option>
+                    <option value="received" @selected(($filters['status'] ?? '') === 'received')>Đã nhận hàng</option>
+                    <option value="inspected_ready" @selected(($filters['status'] ?? '') === 'inspected_ready')>Đã kiểm tra, chờ hoàn tiền</option>
+                    <option value="refunded" @selected(($filters['status'] ?? '') === 'refunded')>Đã hoàn tiền</option>
+                    <option value="rejected" @selected(($filters['status'] ?? '') === 'rejected')>Từ chối</option>
+                    <option value="cancelled" @selected(($filters['status'] ?? '') === 'cancelled')>Khách đã hủy</option>
+                </select>
+            </div>
+            <div class="md:col-span-2">
+                <label class="block text-xs font-semibold text-slate-600 mb-1" for="filter-type">Loại yêu cầu</label>
+                <select id="filter-type"
+                        name="request_type"
+                        class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
+                    <option value="">Tất cả loại</option>
+                    <option value="change_of_mind" @selected(($filters['request_type'] ?? '') === 'change_of_mind')>Đổi ý</option>
+                    <option value="defective" @selected(($filters['request_type'] ?? '') === 'defective')>Hàng lỗi</option>
+                    <option value="wrong_item" @selected(($filters['request_type'] ?? '') === 'wrong_item')>Giao sai sản phẩm</option>
+                </select>
+            </div>
+            <div class="md:col-span-3">
+                <label class="block text-xs font-semibold text-slate-600 mb-1" for="filter-branch">Chi nhánh nhận</label>
+                <select id="filter-branch"
+                        name="received_branch_id"
+                        class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
+                    <option value="">Tất cả chi nhánh nhận</option>
+                    @foreach ($branches as $branch)
+                        <option value="{{ $branch->id }}" @selected(($filters['received_branch_id'] ?? null) === $branch->id)>{{ $branch->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="md:col-span-2 flex items-center gap-2">
+                <button type="submit"
+                        class="inline-flex h-[40px] flex-1 items-center justify-center rounded-xl bg-blue-600 px-4 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition-colors cursor-pointer">
+                    Lọc
+                </button>
+                <a href="{{ route('admin.order-returns.index') }}"
+                   class="inline-flex h-[40px] items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors">
+                    Đặt lại
+                </a>
+            </div>
+        </form>
+    </section>
+
+    <!-- Danh sách yêu cầu -->
+    <div class="space-y-5">
         @forelse ($returnRequests as $returnRequest)
-            <section class="card space-y-4">
-                <div class="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                        <p class="text-xs text-slate-500">Yêu cầu #{{ $returnRequest->id }}</p>
-                        <h2 class="text-lg font-bold">
-                            <a class="text-blue-700 hover:underline" href="{{ route('admin.orders.show', $returnRequest->order->order_code) }}">
+            @php
+                $statusBadgeClass = match ($returnRequest->status) {
+                    \App\Models\OrderReturnRequest::STATUS_REQUESTED => 'border-amber-200 bg-amber-50 text-amber-800',
+                    \App\Models\OrderReturnRequest::STATUS_APPROVED => 'border-blue-200 bg-blue-50 text-blue-800',
+                    \App\Models\OrderReturnRequest::STATUS_RECEIVED => 'border-indigo-200 bg-indigo-50 text-indigo-800',
+                    \App\Models\OrderReturnRequest::STATUS_REFUNDED => 'border-emerald-200 bg-emerald-50 text-emerald-800',
+                    \App\Models\OrderReturnRequest::STATUS_REJECTED => 'border-rose-200 bg-rose-50 text-rose-800',
+                    default => 'border-slate-200 bg-slate-100 text-slate-700',
+                };
+                $typeBadgeClass = match ($returnRequest->request_type) {
+                    \App\Models\OrderReturnRequest::TYPE_DEFECTIVE => 'border-rose-200 bg-rose-50 text-rose-700',
+                    \App\Models\OrderReturnRequest::TYPE_WRONG_ITEM => 'border-amber-200 bg-amber-50 text-amber-700',
+                    default => 'border-slate-200 bg-slate-100 text-slate-700',
+                };
+            @endphp
+
+            <section class="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+                <!-- Card Header -->
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/70 px-5 py-4">
+                    <div class="space-y-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="rounded-md bg-slate-200/70 px-2 py-0.5 font-mono text-[11px] font-bold text-slate-700">
+                                Yêu cầu #{{ $returnRequest->id }}
+                            </span>
+                            <a class="text-base font-extrabold text-blue-700 hover:underline"
+                               href="{{ route('admin.orders.show', $returnRequest->order->order_code) }}">
                                 Đơn {{ $returnRequest->order->order_code }}
                             </a>
-                        </h2>
-                        <p class="text-sm text-slate-600">{{ $returnRequest->order->user->name }} · {{ $returnRequest->created_at?->format('d/m/Y H:i') }}</p>
-                        <p class="text-sm"><strong>Loại yêu cầu:</strong> {{ $returnRequest->requestTypeLabel() }}</p>
+                            <span class="rounded-full border px-2.5 py-0.5 text-[11px] font-semibold {{ $typeBadgeClass }}">
+                                {{ $returnRequest->requestTypeLabel() }}
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-500">
+                            <span class="font-semibold text-slate-700">{{ $returnRequest->order->user->name }}</span>
+                            · {{ $returnRequest->order->user->email }}
+                            · {{ $returnRequest->created_at?->format('d/m/Y H:i') }}
+                        </p>
                     </div>
-                    <span class="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-bold">{{ $returnRequest->statusLabel() }}</span>
+
+                    <span class="inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold {{ $statusBadgeClass }}">
+                        {{ $returnRequest->statusLabel() }}
+                    </span>
                 </div>
 
-                <div>
-                    <h3 class="text-sm font-bold">Sản phẩm khách yêu cầu trả</h3>
-                    <ul class="mt-2 space-y-1 text-sm text-slate-700">
-                        @foreach ($returnRequest->items as $returnItem)
-                            <li>{{ $returnItem->orderItem->product_name }} × {{ $returnItem->quantity }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-
-                <p class="text-sm"><strong>Lý do:</strong> {{ $returnRequest->reason }}</p>
-
-                @if ($returnRequest->admin_note)
-                    <p class="rounded-lg bg-slate-50 p-3 text-sm"><strong>Ghi chú xử lý:</strong> {{ $returnRequest->admin_note }}</p>
-                @endif
-
-                @if ($returnRequest->histories->isNotEmpty())
-                    <details class="text-sm">
-                        <summary class="cursor-pointer font-semibold">Lịch sử thao tác</summary>
-                        <ol class="mt-2 space-y-2 border-l border-slate-200 pl-4">
-                            @foreach ($returnRequest->histories as $history)
-                                <li>
-                                    <p class="font-semibold">{{ $history->eventLabel() }} · {{ $history->actor?->name ?? 'Tài khoản đã xóa' }}</p>
-                                    <p class="text-xs text-slate-500">{{ $history->created_at?->format('d/m/Y H:i') }}</p>
-                                    @if ($history->note)
-                                        <p class="text-xs text-slate-600">{{ $history->note }}</p>
-                                    @endif
-                                </li>
-                            @endforeach
-                        </ol>
-                    </details>
-                @endif
-
-                @if ($returnRequest->status === \App\Models\OrderReturnRequest::STATUS_REQUESTED)
-                    <div class="flex flex-wrap gap-3">
-                        <form action="{{ route('admin.order-returns.status', $returnRequest->id) }}" method="POST">
-                            @csrf
-                            @method('PATCH')
-                            <input type="hidden" name="status" value="approved">
-                            <button class="button button-primary" type="submit">Duyệt yêu cầu</button>
-                        </form>
-                        <form action="{{ route('admin.order-returns.status', $returnRequest->id) }}" method="POST" class="flex flex-wrap items-end gap-2">
-                            @csrf
-                            @method('PATCH')
-                            <input type="hidden" name="status" value="rejected">
-                            <input class="min-w-56" name="admin_note" placeholder="Lý do từ chối" required>
-                            <button class="button button-secondary" type="submit">Từ chối</button>
-                        </form>
-                    </div>
-                @elseif ($returnRequest->status === \App\Models\OrderReturnRequest::STATUS_APPROVED)
-                    <div class="flex flex-wrap items-end gap-3">
-                        <form action="{{ route('admin.order-returns.status', $returnRequest->id) }}" method="POST" class="flex flex-wrap items-end gap-2">
-                            @csrf
-                            @method('PATCH')
-                            <input type="hidden" name="status" value="received">
-                            @foreach ($returnRequest->items as $returnItem)
-                                @php
-                                    $activeDevices = $returnItem->orderItem->devices
-                                        ->where('status', 'active')
-                                        ->whereNull('replaces_device_id');
-                                @endphp
-                                @if ($activeDevices->isNotEmpty())
-                                    <fieldset class="w-full rounded-lg border border-slate-200 p-3">
-                                        <legend class="px-1 text-sm font-semibold">Chọn IMEI trả: {{ $returnItem->orderItem->product_name }} ({{ $returnItem->quantity }} máy)</legend>
-                                        <div class="space-y-2">
-                                            @foreach ($activeDevices as $device)
-                                                <label class="flex items-center gap-2 text-sm">
-                                                    <input type="checkbox" name="items[{{ $returnItem->id }}][device_ids][]" value="{{ $device->id }}">
-                                                    <span>IMEI {{ $device->imei ?: $device->serial_number ?: $device->warranty_code }}</span>
-                                                </label>
-                                            @endforeach
-                                        </div>
-                                    </fieldset>
-                                @endif
-                            @endforeach
-                            <label class="text-sm">
-                                Chi nhánh nhận hàng trả
-                                <select class="mt-1 min-w-64" name="received_branch_id" required>
-                                    @foreach ($branches as $branch)
-                                        <option value="{{ $branch->id }}">{{ $branch->name }}</option>
-                                    @endforeach
-                                </select>
-                            </label>
-                            <label class="text-sm">
-                                Ghi chú tiếp nhận
-                                <input class="mt-1 min-w-64" name="admin_note" required minlength="3" maxlength="1000">
-                            </label>
-                            <button class="button button-primary" type="submit">Xác nhận đã nhận hàng</button>
-                        </form>
-                        <form action="{{ route('admin.order-returns.status', $returnRequest->id) }}" method="POST">
-                            @csrf
-                            @method('PATCH')
-                            <input type="hidden" name="status" value="rejected">
-                            <input type="hidden" name="admin_note" value="Không thể tiếp nhận hàng trả">
-                            <button class="button button-secondary" type="submit">Từ chối trước khi nhận</button>
-                        </form>
-                    </div>
-                @elseif ($returnRequest->status === \App\Models\OrderReturnRequest::STATUS_RECEIVED)
-                    <p class="text-sm text-slate-600">Chi nhánh nhận: {{ $returnRequest->receivedBranch?->name ?? 'Không xác định' }}</p>
-                    @if ($returnRequest->items->contains(fn ($returnItem) => $returnItem->inspected_at === null))
-                        <form action="{{ route('admin.order-returns.inspect', $returnRequest->id) }}" method="POST" enctype="multipart/form-data" class="space-y-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
-                            @csrf
-                            <h3 class="font-bold">Kiểm tra tình trạng từng sản phẩm</h3>
-                            @foreach ($returnRequest->items as $returnItem)
-                                <div class="space-y-2 rounded-lg border border-amber-100 bg-white p-3">
-                                    <p class="text-sm font-semibold">{{ $returnItem->orderItem->product_name }} × {{ $returnItem->quantity }}</p>
-                                    <label class="block text-sm">
-                                        Hướng xử lý
-                                        <select class="mt-1 w-full" name="items[{{ $returnItem->id }}][disposition]" required>
+                <!-- Card Body -->
+                <div class="p-5 space-y-5">
+                    <div class="grid gap-4 lg:grid-cols-12">
+                        <!-- Sản phẩm trả -->
+                        <div class="lg:col-span-7 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 space-y-2.5">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Sản phẩm khách yêu cầu trả</h3>
+                            <ul class="divide-y divide-slate-200/70">
+                                @foreach ($returnRequest->items as $returnItem)
+                                    <li class="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0 text-sm">
+                                        <span class="font-semibold text-slate-800">
+                                            {{ $returnItem->orderItem->product_name }}
                                             @if ($returnItem->orderItem->used_device_unit_id)
-                                                <option value="used_device_qc">Chuyển sang quy trình QC Like New</option>
-                                            @else
-                                                <option value="restock">Đạt kiểm tra, nhập kho chi nhánh nhận</option>
+                                                <span class="ml-1 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">Like New</span>
                                             @endif
-                                            <option value="service">Giữ riêng để sửa chữa</option>
-                                            <option value="write_off">Không đủ điều kiện bán lại</option>
-                                        </select>
-                                    </label>
-                                    <label class="block text-sm">
-                                        Ghi chú kiểm tra
-                                        <textarea class="mt-1 w-full" name="items[{{ $returnItem->id }}][inspection_note]" minlength="3" maxlength="1000" required></textarea>
-                                    </label>
-                                    <label class="block text-sm">
-                                        Ảnh tình trạng sản phẩm (1–5 ảnh, tối đa 5 MB/ảnh)
-                                        <input class="mt-1 w-full" type="file" name="items[{{ $returnItem->id }}][photos][]" accept="image/jpeg,image/png,image/webp" multiple required>
-                                    </label>
-                                </div>
-                            @endforeach
-                            <button class="button button-primary" type="submit">Lưu kết quả kiểm tra</button>
-                        </form>
-                    @else
-                        @foreach ($returnRequest->items as $returnItem)
-                            <div class="rounded-lg bg-slate-50 p-3 text-sm">
-                                <p><strong>{{ $returnItem->orderItem->product_name }}:</strong> {{ $returnItem->inspection_disposition }} — {{ $returnItem->inspection_note }}</p>
-                                <div class="mt-2 flex flex-wrap gap-2">
-                                    @foreach ($returnItem->inspection_photos ?? [] as $photoIndex => $photoPath)
-                                        <a href="{{ route('admin.order-returns.photos', [$returnRequest->id, $returnItem->id, $photoIndex]) }}" target="_blank" rel="noopener">Xem ảnh {{ $photoIndex + 1 }}</a>
+                                        </span>
+                                        <span class="rounded-lg bg-white border border-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-700 shrink-0">
+                                            × {{ $returnItem->quantity }}
+                                        </span>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </div>
+
+                        <!-- Lý do, ảnh minh chứng, vận đơn -->
+                        <div class="lg:col-span-5 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 space-y-2.5 text-sm">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Thông tin yêu cầu</h3>
+                            <p class="text-slate-800"><strong class="text-slate-600">Lý do:</strong> {{ $returnRequest->reason }}</p>
+
+                            @if ($returnRequest->evidence_photos)
+                                <div class="flex flex-wrap items-center gap-2 pt-1 text-xs">
+                                    <span class="font-semibold text-slate-600">Ảnh minh chứng:</span>
+                                    @foreach ($returnRequest->evidence_photos as $photoIndex => $photoPath)
+                                        <a href="{{ route('admin.order-returns.evidence-photo', [$returnRequest->id, $photoIndex]) }}"
+                                           target="_blank"
+                                           rel="noopener"
+                                           class="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 font-semibold text-blue-700 hover:bg-blue-100">
+                                            Ảnh {{ $photoIndex + 1 }}
+                                        </a>
                                     @endforeach
                                 </div>
-                            </div>
-                        @endforeach
-                        <form action="{{ route('admin.order-returns.refund', $returnRequest->id) }}" method="POST" class="grid gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 md:grid-cols-2">
-                            @csrf
-                            <label class="text-sm font-semibold">
-                                Số tiền hoàn theo số tiền thực trả (kèm phí giao hàng nếu đủ điều kiện)
-                                <input class="mt-1 w-full font-mono" type="text" inputmode="numeric" data-vnd-input name="refund_amount" placeholder="Tối đa {{ \App\Support\MoneyFormat::input($returnRequest->order->total_amount) }}" required>
-                            </label>
-                            <label class="text-sm font-semibold">
-                                Cách hoàn
-                                <select class="mt-1 w-full" name="refund_method" required>
-                                    <option value="bank_transfer">Chuyển khoản (phương thức gốc hoặc hoàn thủ công)</option>
-                                    @if ($returnRequest->order->payment_method === 'cod')
-                                        <option value="cash">Tiền mặt (đơn COD)</option>
+                            @endif
+
+                            @if ($returnRequest->customer_tracking_code)
+                                <p class="text-xs text-slate-700">
+                                    <strong class="text-slate-600">Mã vận đơn gửi trả:</strong>
+                                    <span class="rounded bg-white border border-slate-200 px-2 py-0.5 font-mono font-bold">{{ $returnRequest->customer_tracking_code }}</span>
+                                </p>
+                            @endif
+
+                            @if ($returnRequest->receivedBranch)
+                                <p class="text-xs text-slate-700">
+                                    <strong class="text-slate-600">Chi nhánh nhận:</strong> {{ $returnRequest->receivedBranch->name }}
+                                </p>
+                            @endif
+
+                            @if ($returnRequest->admin_note)
+                                <div class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700">
+                                    <strong class="text-slate-600">Ghi chú xử lý:</strong> {{ $returnRequest->admin_note }}
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+
+                    @if ($returnRequest->histories->isNotEmpty())
+                        <details class="rounded-xl border border-slate-200/80 bg-slate-50/40 px-4 py-3 text-xs">
+                            <summary class="cursor-pointer font-bold text-slate-700 select-none">
+                                Lịch sử thao tác ({{ $returnRequest->histories->count() }})
+                            </summary>
+                            <ol class="mt-3 space-y-2.5 border-l-2 border-slate-200 pl-4">
+                                @foreach ($returnRequest->histories as $history)
+                                    <li>
+                                        <p class="font-bold text-slate-800">
+                                            {{ $history->eventLabel() }}
+                                            <span class="font-normal text-slate-500">· {{ $history->actor?->name ?? 'Tài khoản đã xóa' }}</span>
+                                        </p>
+                                        <p class="text-[11px] text-slate-400">{{ $history->created_at?->format('d/m/Y H:i') }}</p>
+                                        @if ($history->note)
+                                            <p class="mt-0.5 text-slate-600">{{ $history->note }}</p>
+                                        @endif
+                                    </li>
+                                @endforeach
+                            </ol>
+                        </details>
+                    @endif
+
+                    <!-- Khu vực thao tác theo trạng thái -->
+                    @if ($returnRequest->status === \App\Models\OrderReturnRequest::STATUS_REQUESTED)
+                        <div class="border-t border-slate-100 pt-4 grid gap-3 lg:grid-cols-12 items-center">
+                            <form action="{{ route('admin.order-returns.status', $returnRequest->id) }}" method="POST" class="lg:col-span-3">
+                                @csrf
+                                @method('PATCH')
+                                <input type="hidden" name="status" value="approved">
+                                <button type="submit"
+                                        class="inline-flex h-[40px] w-full items-center justify-center rounded-xl bg-blue-600 px-4 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition-colors cursor-pointer">
+                                    Duyệt yêu cầu
+                                </button>
+                            </form>
+
+                            <form action="{{ route('admin.order-returns.status', $returnRequest->id) }}" method="POST" class="lg:col-span-9 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                                @csrf
+                                @method('PATCH')
+                                <input type="hidden" name="status" value="rejected">
+                                <input name="admin_note"
+                                       placeholder="Nhập lý do từ chối yêu cầu..."
+                                       required
+                                       class="flex-1 !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
+                                <button type="submit"
+                                        class="inline-flex h-[40px] shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 px-5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors cursor-pointer">
+                                    Từ chối
+                                </button>
+                            </form>
+                        </div>
+                    @elseif ($returnRequest->status === \App\Models\OrderReturnRequest::STATUS_APPROVED)
+                        <div class="border-t border-slate-100 pt-4 space-y-3">
+                            <form action="{{ route('admin.order-returns.status', $returnRequest->id) }}" method="POST" class="rounded-xl border border-blue-200 bg-blue-50/50 p-4 space-y-3">
+                                @csrf
+                                @method('PATCH')
+                                <input type="hidden" name="status" value="received">
+                                <h4 class="text-xs font-bold uppercase tracking-wider text-blue-900">Tiếp nhận hàng trả tại chi nhánh</h4>
+
+                                @foreach ($returnRequest->items as $returnItem)
+                                    @php
+                                        $activeDevices = $returnItem->orderItem->devices
+                                            ->where('status', 'active')
+                                            ->whereNull('replaces_device_id');
+                                    @endphp
+                                    @if ($activeDevices->isNotEmpty())
+                                        <fieldset class="rounded-xl border border-blue-200 bg-white p-3">
+                                            <legend class="px-1.5 text-xs font-bold text-slate-700">
+                                                Chọn IMEI trả: {{ $returnItem->orderItem->product_name }} ({{ $returnItem->quantity }} máy)
+                                            </legend>
+                                            <div class="mt-1 grid gap-2 sm:grid-cols-2">
+                                                @foreach ($activeDevices as $device)
+                                                    <label class="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs hover:bg-slate-50 cursor-pointer">
+                                                        <input type="checkbox" name="items[{{ $returnItem->id }}][device_ids][]" value="{{ $device->id }}" class="rounded border-slate-300">
+                                                        <span class="font-mono font-semibold text-slate-700">IMEI {{ $device->imei ?: $device->serial_number ?: $device->warranty_code }}</span>
+                                                    </label>
+                                                @endforeach
+                                            </div>
+                                        </fieldset>
                                     @endif
-                                </select>
-                            </label>
-                            <label class="text-sm font-semibold md:col-span-2">
-                                Mã giao dịch chuyển khoản (bắt buộc nếu chuyển khoản)
-                                <input class="mt-1 w-full" name="refund_reference" maxlength="100">
-                            </label>
-                            <label class="text-sm md:col-span-2">
-                                Ghi chú
-                                <input class="mt-1 w-full" name="admin_note" maxlength="1000">
-                            </label>
-                            <button class="button button-primary md:col-span-2" type="submit" onclick="return confirm('Xác nhận đã thực hiện hoàn tiền thực tế?')">
-                                Xác nhận đã hoàn tiền
-                            </button>
-                        </form>
+                                @endforeach
+
+                                <div class="grid gap-3 md:grid-cols-12 items-end">
+                                    <div class="md:col-span-4">
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Chi nhánh nhận hàng trả</label>
+                                        <select name="received_branch_id" required class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
+                                            @foreach ($branches as $branch)
+                                                <option value="{{ $branch->id }}">{{ $branch->name }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="md:col-span-5">
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Ghi chú tiếp nhận</label>
+                                        <input name="admin_note"
+                                               required
+                                               minlength="3"
+                                               maxlength="1000"
+                                               placeholder="VD: Đã nhận đủ hộp và phụ kiện..."
+                                               class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
+                                    </div>
+                                    <div class="md:col-span-3">
+                                        <button type="submit"
+                                                class="inline-flex h-[40px] w-full items-center justify-center rounded-xl bg-blue-600 px-4 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition-colors cursor-pointer">
+                                            Xác nhận đã nhận hàng
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
+
+                            <form action="{{ route('admin.order-returns.status', $returnRequest->id) }}" method="POST" class="flex justify-end">
+                                @csrf
+                                @method('PATCH')
+                                <input type="hidden" name="status" value="rejected">
+                                <input type="hidden" name="admin_note" value="Không thể tiếp nhận hàng trả">
+                                <button type="submit"
+                                        class="inline-flex h-[36px] items-center justify-center rounded-xl border border-rose-200 bg-rose-50 px-4 text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors cursor-pointer">
+                                    Từ chối trước khi nhận
+                                </button>
+                            </form>
+                        </div>
+                    @elseif ($returnRequest->status === \App\Models\OrderReturnRequest::STATUS_RECEIVED)
+                        <div class="border-t border-slate-100 pt-4 space-y-4">
+                            @if ($returnRequest->items->contains(fn ($returnItem) => $returnItem->inspected_at === null))
+                                <form action="{{ route('admin.order-returns.inspect', $returnRequest->id) }}" method="POST" enctype="multipart/form-data" class="rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-4">
+                                    @csrf
+                                    <h3 class="text-sm font-bold text-amber-950">Kiểm tra tình trạng từng sản phẩm</h3>
+                                    @foreach ($returnRequest->items as $returnItem)
+                                        <div class="rounded-xl border border-amber-200/80 bg-white p-4 space-y-3">
+                                            <p class="text-sm font-bold text-slate-900">{{ $returnItem->orderItem->product_name }} × {{ $returnItem->quantity }}</p>
+                                            <div class="grid gap-3 md:grid-cols-2">
+                                                <div>
+                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Hướng xử lý</label>
+                                                    <select name="items[{{ $returnItem->id }}][disposition]" required class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
+                                                        @if ($returnItem->orderItem->used_device_unit_id)
+                                                            <option value="used_device_qc">Chuyển sang quy trình QC Like New</option>
+                                                        @else
+                                                            <option value="restock">Đạt kiểm tra, nhập kho chi nhánh nhận</option>
+                                                        @endif
+                                                        <option value="service">Giữ riêng để sửa chữa</option>
+                                                        <option value="write_off">Không đủ điều kiện bán lại</option>
+                                                    </select>
+                                                </div>
+                                                <div>
+                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Ảnh tình trạng sản phẩm (1–5 ảnh, tối đa 5 MB/ảnh)</label>
+                                                    <input type="file"
+                                                           name="items[{{ $returnItem->id }}][photos][]"
+                                                           accept="image/jpeg,image/png,image/webp"
+                                                           multiple
+                                                           required
+                                                           class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs">
+                                                </div>
+                                                <div class="md:col-span-2">
+                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Ghi chú kiểm tra</label>
+                                                    <textarea name="items[{{ $returnItem->id }}][inspection_note]"
+                                                              rows="2"
+                                                              minlength="3"
+                                                              maxlength="1000"
+                                                              required
+                                                              placeholder="Mô tả ngoại hình, chức năng, phụ kiện kèm theo..."
+                                                              class="w-full !rounded-xl !p-3 !text-xs border-slate-300 bg-white"></textarea>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                    <button type="submit"
+                                            class="inline-flex h-[40px] items-center justify-center rounded-xl bg-amber-600 px-5 text-xs font-bold text-white shadow-xs hover:bg-amber-700 transition-colors cursor-pointer">
+                                        Lưu kết quả kiểm tra
+                                    </button>
+                                </form>
+                            @else
+                                <div class="grid gap-3 md:grid-cols-2">
+                                    @foreach ($returnRequest->items as $returnItem)
+                                        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs space-y-2">
+                                            <p class="text-slate-800">
+                                                <strong>{{ $returnItem->orderItem->product_name }}:</strong>
+                                                <span class="rounded bg-white border border-slate-200 px-1.5 py-0.5 font-mono font-semibold">{{ $returnItem->inspection_disposition }}</span>
+                                                — {{ $returnItem->inspection_note }}
+                                            </p>
+                                            <div class="flex flex-wrap gap-2">
+                                                @foreach ($returnItem->inspection_photos ?? [] as $photoIndex => $photoPath)
+                                                    <a href="{{ route('admin.order-returns.photos', [$returnRequest->id, $returnItem->id, $photoIndex]) }}"
+                                                       target="_blank"
+                                                       rel="noopener"
+                                                       class="inline-flex items-center rounded-lg border border-blue-200 bg-white px-2.5 py-1 font-semibold text-blue-700 hover:bg-blue-50">
+                                                        Xem ảnh {{ $photoIndex + 1 }}
+                                                    </a>
+                                                @endforeach
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
+
+                                @php
+                                    $refundSummary = $refundSummaries[$returnRequest->id] ?? null;
+                                @endphp
+                                <form action="{{ route('admin.order-returns.refund', $returnRequest->id) }}" method="POST" class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-4">
+                                    @csrf
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <h4 class="text-sm font-bold text-emerald-950">Ghi nhận hoàn tiền</h4>
+                                        @if ($refundSummary !== null)
+                                            <div class="flex flex-wrap items-center gap-2 text-xs">
+                                                <span class="rounded-lg bg-white border border-emerald-200 px-2.5 py-1 text-slate-700">
+                                                    Tiền hàng: <strong>{{ number_format($refundSummary['item_refund_cents'] / 100, 0, ',', '.') }} ₫</strong>
+                                                </span>
+                                                <span class="rounded-lg bg-white border border-emerald-200 px-2.5 py-1 text-slate-700">
+                                                    Phí ship: <strong>{{ number_format($refundSummary['shipping_refund_cents'] / 100, 0, ',', '.') }} ₫</strong>
+                                                </span>
+                                                <span class="rounded-lg bg-emerald-600 px-2.5 py-1 font-bold text-white">
+                                                    Tổng hoàn: {{ number_format($refundSummary['refund_amount_cents'] / 100, 0, ',', '.') }} ₫
+                                                </span>
+                                                @if ($refundSummary['points_to_refund'] > 0)
+                                                    <span class="rounded-lg bg-white border border-emerald-200 px-2.5 py-1 text-emerald-700 font-semibold">
+                                                        Hoàn +{{ number_format($refundSummary['points_to_refund']) }} điểm
+                                                    </span>
+                                                @endif
+                                                @if ($refundSummary['points_to_clawback'] > 0)
+                                                    <span class="rounded-lg bg-white border border-rose-200 px-2.5 py-1 text-rose-700 font-semibold">
+                                                        Thu hồi -{{ number_format($refundSummary['points_to_clawback']) }} điểm
+                                                    </span>
+                                                @endif
+                                            </div>
+                                        @endif
+                                    </div>
+
+                                    <div class="grid gap-3 md:grid-cols-2">
+                                        <div>
+                                            <label class="block text-xs font-semibold text-slate-700 mb-1">Số tiền hoàn thực trả</label>
+                                            <input type="number"
+                                                   name="refund_amount"
+                                                   min="1"
+                                                   max="{{ $returnRequest->order->total_amount }}"
+                                                   step="0.01"
+                                                   value="{{ old('refund_amount', $refundSummary['refund_amount'] ?? '') }}"
+                                                   required
+                                                   class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white font-semibold">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-semibold text-slate-700 mb-1">Cách hoàn tiền</label>
+                                            <select name="refund_method" required class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
+                                                <option value="bank_transfer">Chuyển khoản (phương thức gốc hoặc hoàn thủ công)</option>
+                                                @if ($returnRequest->order->payment_method === 'cod')
+                                                    <option value="cash">Tiền mặt (đơn COD)</option>
+                                                @endif
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-semibold text-slate-700 mb-1">Mã giao dịch chuyển khoản (bắt buộc nếu chuyển khoản)</label>
+                                            <input name="refund_reference"
+                                                   maxlength="100"
+                                                   placeholder="VD: VCB-REF-20261217"
+                                                   class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-semibold text-slate-700 mb-1">Ghi chú đối soát</label>
+                                            <input name="admin_note"
+                                                   maxlength="1000"
+                                                   placeholder="Ghi chú thêm (nếu có)..."
+                                                   class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
+                                        </div>
+                                    </div>
+
+                                    <button type="submit"
+                                            onclick="return confirm('Xác nhận đã thực hiện hoàn tiền thực tế?')"
+                                            class="inline-flex h-[40px] items-center justify-center rounded-xl bg-emerald-600 px-5 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition-colors cursor-pointer">
+                                        Xác nhận đã hoàn tiền
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
+                    @elseif ($returnRequest->status === \App\Models\OrderReturnRequest::STATUS_REFUNDED)
+                        <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
+                            Đã ghi nhận hoàn {{ number_format($returnRequest->refund_amount, 0, ',', '.') }} ₫
+                            qua {{ $returnRequest->refund_method === 'bank_transfer' ? 'chuyển khoản' : 'tiền mặt' }}
+                            @if ((int) $returnRequest->loyalty_points_refunded > 0)
+                                · Hoàn +{{ number_format($returnRequest->loyalty_points_refunded) }} điểm
+                            @endif
+                            @if ((int) $returnRequest->loyalty_points_clawed_back > 0)
+                                · Thu hồi -{{ number_format($returnRequest->loyalty_points_clawed_back) }} điểm
+                            @endif
+                            @if ($returnRequest->refund_reference)
+                                · Mã giao dịch {{ $returnRequest->refund_reference }}
+                            @endif
+                        </div>
                     @endif
                 @elseif ($returnRequest->status === \App\Models\OrderReturnRequest::STATUS_REFUNDED)
                     <p class="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
@@ -213,13 +513,18 @@
                         @if ($returnRequest->refund_reference)
                             · Mã giao dịch {{ $returnRequest->refund_reference }}
                         @endif
+                        @if ((int) $returnRequest->loyalty_points_refunded > 0)
+                            · Đã tự động hoàn {{ number_format($returnRequest->loyalty_points_refunded, 0, ',', '.') }} điểm hội viên
+                        @endif
                     </p>
                 @endif
             </section>
         @empty
-            <div class="card text-sm text-slate-500">Chưa có yêu cầu trả hàng nào.</div>
+            <div class="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 shadow-xs">
+                Chưa có yêu cầu trả hàng nào phù hợp với bộ lọc.
+            </div>
         @endforelse
     </div>
 
-    <div class="mt-5">{{ $returnRequests->links() }}</div>
+    <div class="mt-6">{{ $returnRequests->links() }}</div>
 @endsection

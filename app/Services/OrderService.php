@@ -198,6 +198,12 @@ class OrderService
 
                 $pointsToUse = (int) ($checkoutData['points_to_use'] ?? 0);
                 $loyaltyDiscountMinorUnits = 0;
+                $allocatedPointsByItem = [];
+                $itemAmountsVnd = array_map(
+                    static fn (array $row): int => intdiv((int) $row[8], 100),
+                    $lockedItems,
+                );
+                $orderDiscountVnd = intdiv($discountMinorUnits, 100);
 
                 if ($pointsToUse < 0) {
                     throw ValidationException::withMessages([
@@ -209,18 +215,27 @@ class OrderService
                     $membership = $this->loyaltyLedgerService->lockMembership($user);
                     $loyaltyRules = $this->loyaltySettings->all();
                     $pointValueVnd = $loyaltyRules['point_value_vnd'];
-                    $maximumRedeemablePoints = $this->loyaltyPointCalculator->maximumRedeemablePoints(
-                        intdiv(max(0, $subtotalMinorUnits - $discountMinorUnits), 100),
+                    $maximumRedeemablePoints = $this->loyaltyPointCalculator->maximumRedeemablePointsForItems(
+                        $itemAmountsVnd,
                         $membership->available_points,
                         $loyaltyRules['maximum_redemption_percent'],
                         $pointValueVnd,
+                        $orderDiscountVnd,
                     );
 
                     if ($pointsToUse > $maximumRedeemablePoints) {
                         throw ValidationException::withMessages([
-                            'points_to_use' => 'Số điểm vượt số dư hoặc giới hạn đổi điểm 10% tiền hàng của đơn.',
+                            'points_to_use' => 'Số điểm vượt số dư hoặc giới hạn đổi điểm 10% theo từng sản phẩm trong đơn.',
                         ]);
                     }
+
+                    $allocatedPointsByItem = $this->loyaltyPointCalculator->allocatePointsAcrossItems(
+                        $itemAmountsVnd,
+                        $pointsToUse,
+                        $loyaltyRules['maximum_redemption_percent'],
+                        $pointValueVnd,
+                        $orderDiscountVnd,
+                    );
 
                     $loyaltyDiscountMinorUnits = $this->loyaltyPointCalculator->discountForPoints(
                         $pointsToUse,
@@ -359,7 +374,7 @@ class OrderService
                     $this->usedUnitInventoryService->lockUnitsForOrder($order, $usedUnitIdsToLock, $lockExpiry);
                 }
 
-                foreach ($lockedItems as [$cartItem, $variant, $unitPrice, $usedUnit, $warrantyPackage, $warrantyPrice, $qty, $campaignConsumption, $lineTotalMinor]) {
+                foreach ($lockedItems as $itemIndex => [$cartItem, $variant, $unitPrice, $usedUnit, $warrantyPackage, $warrantyPrice, $qty, $campaignConsumption, $lineTotalMinor]) {
                     if ($usedUnit === null && $branch === null) {
                         $variant->decrement('stock_quantity', $qty);
                         $variant->forceFill(['last_sold_at' => now()])->save();
@@ -395,6 +410,7 @@ class OrderService
                         'quantity' => $qty,
                         'unit_price' => $unitPrice,
                         'total_price' => $this->fromMinorUnits($lineTotalMinor),
+                        'loyalty_points_used' => (int) ($allocatedPointsByItem[$itemIndex] ?? 0),
                         'warranty_months_snapshot' => $totalWarrantyMonths,
                         'warranty_expires_at' => null,
                     ]);

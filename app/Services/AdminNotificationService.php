@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Order;
+use App\Models\OrderReturnRequest;
 use App\Models\ProductVariant;
 use App\Models\Review;
 use App\Models\StudentVerification;
@@ -241,6 +242,93 @@ class AdminNotificationService
                 url: route('admin.student-verifications.index'),
                 details: [
                     'student_verification_id' => $verification->id,
+                ],
+            ),
+        );
+    }
+
+    public function orderReturnSubmitted(OrderReturnRequest $returnRequest): void
+    {
+        $returnRequest->loadMissing(['order:id,order_code', 'user:id,name']);
+        $orderCode = $returnRequest->order?->order_code ?? ('#'.$returnRequest->order_id);
+        $customerName = $returnRequest->user?->name ?? 'Khách hàng';
+
+        $this->notifyUsersWithPermission(
+            'manage_orders',
+            new AdminOperationalNotification(
+                category: 'order_returns',
+                event: 'order_return_submitted',
+                title: 'Có yêu cầu hoàn hàng / hoàn tiền mới',
+                message: sprintf(
+                    '%s vừa gửi yêu cầu trả hàng (%s) cho đơn %s.',
+                    $customerName,
+                    $returnRequest->requestTypeLabel(),
+                    $orderCode,
+                ),
+                severity: 'high',
+                url: route('admin.order-returns.index', ['q' => $orderCode]),
+                details: [
+                    'order_return_request_id' => $returnRequest->id,
+                    'order_code' => $orderCode,
+                    'request_type' => $returnRequest->request_type,
+                ],
+            ),
+        );
+    }
+
+    public function orderReturnCancelled(OrderReturnRequest $returnRequest): void
+    {
+        $returnRequest->loadMissing(['order:id,order_code', 'user:id,name']);
+        $orderCode = $returnRequest->order?->order_code ?? ('#'.$returnRequest->order_id);
+        $customerName = $returnRequest->user?->name ?? 'Khách hàng';
+
+        $this->notifyUsersWithPermission(
+            'manage_orders',
+            new AdminOperationalNotification(
+                category: 'order_returns',
+                event: 'order_return_cancelled',
+                title: 'Khách đã hủy yêu cầu trả hàng',
+                message: sprintf(
+                    '%s đã hủy yêu cầu trả hàng #%d của đơn %s.',
+                    $customerName,
+                    $returnRequest->id,
+                    $orderCode,
+                ),
+                severity: 'info',
+                url: route('admin.order-returns.index', ['q' => $orderCode]),
+                details: [
+                    'order_return_request_id' => $returnRequest->id,
+                    'order_code' => $orderCode,
+                ],
+            ),
+        );
+    }
+
+    public function orderReturnTrackingUpdated(OrderReturnRequest $returnRequest): void
+    {
+        $returnRequest->loadMissing(['order:id,order_code', 'user:id,name']);
+        $orderCode = $returnRequest->order?->order_code ?? ('#'.$returnRequest->order_id);
+        $customerName = $returnRequest->user?->name ?? 'Khách hàng';
+
+        $this->notifyUsersWithPermission(
+            'manage_orders',
+            new AdminOperationalNotification(
+                category: 'order_returns',
+                event: 'order_return_tracking_updated',
+                title: 'Khách cập nhật mã vận đơn gửi trả',
+                message: sprintf(
+                    '%s vừa cập nhật mã vận đơn %s cho yêu cầu trả hàng #%d (đơn %s).',
+                    $customerName,
+                    $returnRequest->customer_tracking_code ?? '—',
+                    $returnRequest->id,
+                    $orderCode,
+                ),
+                severity: 'normal',
+                url: route('admin.order-returns.index', ['q' => $orderCode]),
+                details: [
+                    'order_return_request_id' => $returnRequest->id,
+                    'order_code' => $orderCode,
+                    'customer_tracking_code' => $returnRequest->customer_tracking_code,
                 ],
             ),
         );

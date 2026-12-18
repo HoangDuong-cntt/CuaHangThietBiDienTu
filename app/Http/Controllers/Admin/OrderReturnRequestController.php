@@ -13,10 +13,12 @@ use App\Models\UsedDeviceUnit;
 use App\Notifications\OrderReturnStatusNotification;
 use App\Services\InventoryAlertService;
 use App\Services\LoyaltyLedgerService;
+use App\Services\OrderReturnService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -26,18 +28,92 @@ use Throwable;
 
 class OrderReturnRequestController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, OrderReturnService $orderReturnService): View
     {
         $this->authorizeStaff($request);
 
-        $returnRequests = OrderReturnRequest::query()
-            ->with(['order.user', 'receivedBranch', 'items.orderItem.usedUnit', 'items.orderItem.devices', 'histories.actor'])
+        $statusFilter = trim((string) $request->query('status', ''));
+        $typeFilter = trim((string) $request->query('request_type', ''));
+        $branchFilter = $request->integer('received_branch_id');
+        $search = trim((string) $request->query('q', ''));
+
+        $query = OrderReturnRequest::query()
+            ->with(['order.user', 'receivedBranch', 'items.orderItem.usedUnit', 'items.orderItem.devices', 'histories.actor']);
+
+        if ($statusFilter === 'inspected_ready') {
+            $query->where('status', OrderReturnRequest::STATUS_RECEIVED)
+                ->whereHas('items')
+                ->whereDoesntHave('items', static fn ($itemQuery) => $itemQuery->whereNull('inspected_at'));
+        } elseif ($statusFilter !== '') {
+            $query->where('status', $statusFilter);
+        }
+
+        if ($typeFilter !== '') {
+            $query->where('request_type', $typeFilter);
+        }
+
+        if ($branchFilter > 0) {
+            $query->where('received_branch_id', $branchFilter);
+        }
+
+        if ($search !== '') {
+            $query->where(static function ($searchQuery) use ($search): void {
+                if (ctype_digit($search)) {
+                    $searchQuery->orWhere('id', (int) $search);
+                }
+
+                $searchQuery->orWhereHas('order', static function ($orderQuery) use ($search): void {
+                    $orderQuery->where('order_code', 'like', '%'.$search.'%')
+                        ->orWhereHas('user', static function ($userQuery) use ($search): void {
+                            $userQuery->where('name', 'like', '%'.$search.'%')
+                                ->orWhere('email', 'like', '%'.$search.'%');
+                        });
+                });
+            });
+        }
+
+        $returnRequests = $query
             ->latest()
-            ->paginate(20);
+            ->paginate(20)
+            ->withQueryString();
+
+        $refundSummaries = [];
+        foreach ($returnRequests as $returnRequest) {
+            $allInspected = $returnRequest->items->isNotEmpty()
+                && ! $returnRequest->items->contains(static fn (OrderReturnRequestItem $item): bool => $item->inspected_at === null);
+
+            if ($returnRequest->status === OrderReturnRequest::STATUS_RECEIVED && $allInspected && $returnRequest->order !== null) {
+                $refundSummaries[$returnRequest->id] = $orderReturnService->calculateRefundSummary(
+                    $returnRequest->order,
+                    $returnRequest,
+                );
+            }
+        }
+
+        $statusCounts = [
+            'all' => OrderReturnRequest::query()->count(),
+            'requested' => OrderReturnRequest::query()->where('status', OrderReturnRequest::STATUS_REQUESTED)->count(),
+            'approved' => OrderReturnRequest::query()->where('status', OrderReturnRequest::STATUS_APPROVED)->count(),
+            'received' => OrderReturnRequest::query()->where('status', OrderReturnRequest::STATUS_RECEIVED)->count(),
+            'inspected_ready' => OrderReturnRequest::query()
+                ->where('status', OrderReturnRequest::STATUS_RECEIVED)
+                ->whereHas('items')
+                ->whereDoesntHave('items', static fn ($itemQuery) => $itemQuery->whereNull('inspected_at'))
+                ->count(),
+            'refunded' => OrderReturnRequest::query()->where('status', OrderReturnRequest::STATUS_REFUNDED)->count(),
+        ];
 
         return view('admin.order-returns.index', [
             'returnRequests' => $returnRequests,
             'branches' => Branch::query()->where('is_active', true)->orderBy('name')->get(),
+            'refundSummaries' => $refundSummaries,
+            'statusCounts' => $statusCounts,
+            'filters' => [
+                'status' => $statusFilter,
+                'request_type' => $typeFilter,
+                'received_branch_id' => $branchFilter > 0 ? $branchFilter : null,
+                'q' => $search,
+            ],
         ]);
     }
 
@@ -326,10 +402,23 @@ class OrderReturnRequestController extends Controller
         return Storage::disk('local')->response($photoPath);
     }
 
+    public function evidencePhoto(Request $request, int $returnRequestId, int $photoIndex): StreamedResponse
+    {
+        $this->authorizeStaff($request);
+
+        $returnRequest = OrderReturnRequest::query()->findOrFail($returnRequestId);
+        $photoPath = $returnRequest->evidence_photos[$photoIndex] ?? null;
+
+        abort_unless(is_string($photoPath) && Storage::disk('local')->exists($photoPath), 404);
+
+        return Storage::disk('local')->response($photoPath);
+    }
+
     public function refund(
         Request $request,
         int $returnRequestId,
         LoyaltyLedgerService $loyaltyLedgerService,
+        OrderReturnService $orderReturnService,
     ): RedirectResponse {
         $this->authorizeStaff($request);
 
@@ -340,7 +429,7 @@ class OrderReturnRequestController extends Controller
             'admin_note' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        DB::transaction(function () use ($request, $returnRequestId, $validated, $loyaltyLedgerService): void {
+        DB::transaction(function () use ($request, $returnRequestId, $validated, $loyaltyLedgerService, $orderReturnService): void {
             $returnRequest = OrderReturnRequest::query()
                 ->with('items.orderItem')
                 ->lockForUpdate()
@@ -370,41 +459,10 @@ class OrderReturnRequestController extends Controller
                 ]);
             }
 
-            $alreadyRefundedCents = $this->toMinorUnits((string) OrderReturnRequest::query()
-                ->where('order_id', $order->id)
-                ->where('status', OrderReturnRequest::STATUS_REFUNDED)
-                ->sum('refund_amount'));
-            $orderTotalCents = $this->toMinorUnits((string) $order->total_amount);
-            $shippingCents = $this->toMinorUnits((string) $order->shipping_fee);
-            $subtotalCents = $this->toMinorUnits((string) $order->subtotal);
-            $returnedGrossCents = 0;
+            $summary = $orderReturnService->calculateRefundSummary($order, $returnRequest);
+            $refundAmountCents = $orderReturnService->toMinorUnits((string) $validated['refund_amount']);
 
-            foreach ($returnRequest->items as $returnItem) {
-                $orderItem = $returnItem->orderItem;
-                if ($orderItem !== null && (int) $orderItem->quantity > 0) {
-                    $lineCents = $this->toMinorUnits((string) $orderItem->total_price);
-                    $returnedGrossCents += (int) round(
-                        $lineCents * (int) $returnItem->quantity / (int) $orderItem->quantity,
-                    );
-                }
-            }
-
-            $merchandisePaidCents = max(0, $orderTotalCents - $shippingCents);
-            $itemRefundCapCents = $subtotalCents > 0
-                ? (int) floor($returnedGrossCents * $merchandisePaidCents / $subtotalCents)
-                : 0;
-            $orderedQuantity = (int) $order->items()->sum('quantity');
-            $returnedQuantity = (int) $returnRequest->items->sum('quantity');
-            $refundShippingCapCents = $returnedQuantity === $orderedQuantity
-                && $orderedQuantity > 0
-                && $returnRequest->request_type !== OrderReturnRequest::TYPE_CHANGE_OF_MIND
-                    ? $shippingCents
-                    : 0;
-            $remainingOrderCents = max(0, $orderTotalCents - $alreadyRefundedCents);
-            $refundCapCents = min($itemRefundCapCents + $refundShippingCapCents, $remainingOrderCents);
-            $refundAmountCents = $this->toMinorUnits((string) $validated['refund_amount']);
-
-            if ($refundAmountCents !== $refundCapCents) {
+            if ($refundAmountCents !== $summary['refund_amount_cents']) {
                 throw ValidationException::withMessages([
                     'refund_amount' => 'Số tiền hoàn phải bằng số tiền thực trả phân bổ cho sản phẩm trả và phí giao hàng đủ điều kiện.',
                 ]);
@@ -415,27 +473,37 @@ class OrderReturnRequestController extends Controller
                 max(0, $refundAmountCents - $itemRefundCapCents),
             );
 
-            $pointsRedeemed = abs((int) DB::table('loyalty_point_transactions')
-                ->where('order_id', $order->id)
-                ->where('type', 'redeem')
-                ->where('points', '<', 0)
-                ->sum('points'));
-            $pointsToRefund = $subtotalCents > 0
-                ? (int) round($pointsRedeemed * $returnedGrossCents / $subtotalCents)
-                : 0;
+            $pointsToRefund = $this->calculatePointsToRefundForReturn(
+                $order,
+                $returnRequest,
+                $subtotalCents,
+                $returnedGrossCents,
+            );
             $refundedPoints = $pointsToRefund > 0
                 ? $loyaltyLedgerService->refundOrderRedemptionsForReturn(
                     $order,
                     $returnRequest->id,
-                    $pointsToRefund,
+                    $summary['points_to_refund'],
+                )
+                : 0;
+            $clawedBackPoints = $summary['points_to_clawback'] > 0
+                ? $loyaltyLedgerService->clawbackEarnedPointsForReturn(
+                    $order,
+                    $returnRequest->id,
+                    $summary['points_to_clawback'],
                 )
                 : 0;
 
+            $refundAmountFormatted = $orderReturnService->fromMinorUnits($refundAmountCents);
+            $refundShippingFormatted = $orderReturnService->fromMinorUnits($summary['shipping_refund_cents']);
+            $orderTotalCents = $orderReturnService->toMinorUnits((string) $order->total_amount);
+
             $returnRequest->forceFill([
                 'status' => OrderReturnRequest::STATUS_REFUNDED,
-                'refund_amount' => $this->fromMinorUnits($refundAmountCents),
-                'refund_shipping_fee' => $this->fromMinorUnits($refundShippingCents),
+                'refund_amount' => $refundAmountFormatted,
+                'refund_shipping_fee' => $refundShippingFormatted,
                 'loyalty_points_refunded' => $refundedPoints,
+                'loyalty_points_clawed_back' => $clawedBackPoints,
                 'refund_method' => $validated['refund_method'],
                 'refund_reference' => $validated['refund_reference'] ?? null,
                 'refunded_by' => $request->user()->getKey(),
@@ -443,8 +511,25 @@ class OrderReturnRequestController extends Controller
                 'admin_note' => $validated['admin_note'] ?? $returnRequest->admin_note,
             ])->save();
 
+            $order->paymentTransactions()->create([
+                'transaction_ref' => 'RETURN-'.$returnRequest->id.'-'.Str::upper(Str::random(6)),
+                'gateway' => $validated['refund_method'],
+                'amount' => $refundAmountFormatted,
+                'status' => 'refunded',
+                'refund_reason' => 'Hoàn tiền theo yêu cầu trả hàng #'.$returnRequest->id,
+                'refunded_at' => now(),
+                'refunded_by' => $request->user()->getKey(),
+                'gateway_response' => [
+                    'return_request_id' => $returnRequest->id,
+                    'refund_reference' => $validated['refund_reference'] ?? null,
+                    'refund_shipping_fee' => $refundShippingFormatted,
+                    'loyalty_points_refunded' => $refundedPoints,
+                    'loyalty_points_clawed_back' => $clawedBackPoints,
+                ],
+            ]);
+
             $order->forceFill([
-                'payment_status' => $alreadyRefundedCents + $refundAmountCents >= $orderTotalCents
+                'payment_status' => $orderTotalCents <= $summary['already_refunded_cents'] + $refundAmountCents
                     ? 'refunded'
                     : 'partially_refunded',
                 'version' => ((int) $order->version) + 1,
@@ -466,6 +551,59 @@ class OrderReturnRequestController extends Controller
         return redirect()
             ->route('admin.order-returns.index')
             ->with('status', 'Đã ghi nhận hoàn tiền thủ công. Hãy đối soát mã giao dịch trước khi xác nhận.');
+    }
+
+    private function calculatePointsToRefundForReturn(
+        Order $order,
+        OrderReturnRequest $returnRequest,
+        int $subtotalCents,
+        int $returnedGrossCents,
+    ): int {
+        $orderHasItemLevelPoints = $order->items()->where('loyalty_points_used', '>', 0)->exists();
+
+        if (! $orderHasItemLevelPoints) {
+            $pointsRedeemed = abs((int) DB::table('loyalty_point_transactions')
+                ->where('order_id', $order->id)
+                ->where('type', 'redeem')
+                ->where('points', '<', 0)
+                ->sum('points'));
+
+            return $subtotalCents > 0
+                ? (int) round($pointsRedeemed * $returnedGrossCents / $subtotalCents)
+                : 0;
+        }
+
+        $pointsToRefund = 0;
+
+        foreach ($returnRequest->items as $returnItem) {
+            $orderItem = $returnItem->orderItem;
+            if ($orderItem === null || (int) $orderItem->quantity <= 0 || (int) $orderItem->loyalty_points_used <= 0) {
+                continue;
+            }
+
+            $totalItemQty = (int) $orderItem->quantity;
+            $totalItemPoints = (int) $orderItem->loyalty_points_used;
+            $alreadyReturnedQty = (int) OrderReturnRequestItem::query()
+                ->where('order_item_id', $orderItem->id)
+                ->whereHas('returnRequest', static function ($query) use ($returnRequest): void {
+                    $query->where('status', OrderReturnRequest::STATUS_REFUNDED)
+                        ->where('id', '!=', $returnRequest->id);
+                })
+                ->sum('quantity');
+
+            $remainingQty = max(0, $totalItemQty - $alreadyReturnedQty);
+            $qtyReturning = min((int) $returnItem->quantity, $remainingQty);
+
+            if ($qtyReturning <= 0) {
+                continue;
+            }
+
+            $refundedSoFar = (int) floor($totalItemPoints * $alreadyReturnedQty / $totalItemQty);
+            $refundedUpToNow = (int) floor($totalItemPoints * ($alreadyReturnedQty + $qtyReturning) / $totalItemQty);
+            $pointsToRefund += max(0, $refundedUpToNow - $refundedSoFar);
+        }
+
+        return $pointsToRefund;
     }
 
     private function authorizeStaff(Request $request): void
@@ -492,22 +630,5 @@ class OrderReturnRequestController extends Controller
             'note' => $note,
         ]);
         $returnRequest->order->user?->notify(new OrderReturnStatusNotification($returnRequest, $title, $message));
-    }
-
-    private function toMinorUnits(string $amount): int
-    {
-        $normalized = trim($amount);
-        if (! preg_match('/^\d+(?:\.\d{1,2})?$/D', $normalized)) {
-            throw new \InvalidArgumentException('Refund amount must be a non-negative decimal amount.');
-        }
-
-        [$whole, $fraction] = array_pad(explode('.', $normalized, 2), 2, '0');
-
-        return ((int) $whole * 100) + (int) str_pad(substr($fraction, 0, 2), 2, '0');
-    }
-
-    private function fromMinorUnits(int $amount): string
-    {
-        return intdiv($amount, 100).'.'.str_pad((string) ($amount % 100), 2, '0', STR_PAD_LEFT);
     }
 }

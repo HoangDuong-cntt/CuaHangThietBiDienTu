@@ -275,6 +275,218 @@ class OrderReturnRequestTest extends TestCase
             ->assertRedirect(route('home'));
     }
 
+    public function test_customer_can_submit_multiple_partial_returns_for_remaining_quantities(): void
+    {
+        $user = User::factory()->create();
+        [$order, $firstItem] = $this->createDeliveredOrder($user, [
+            'subtotal' => 2000,
+            'shipping_fee' => 100,
+            'total_amount' => 2100,
+        ]);
+        $secondVariant = ProductVariant::factory()->create();
+        $secondItem = OrderItem::query()->create([
+            'order_id' => $order->id,
+            'product_variant_id' => $secondVariant->id,
+            'product_name' => 'Tai nghe thử nghiệm',
+            'quantity' => 1,
+            'unit_price' => 1000,
+            'total_price' => 1000,
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('orders.returns.store', $order->order_code), $this->returnPayload($firstItem))
+            ->assertRedirect(route('orders.show', $order->order_code));
+
+        $firstReturn = $order->returnRequests()->firstOrFail();
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->receiveReturnRequest($admin, $firstReturn);
+        $this->inspectReturnRequest($admin, $firstReturn, 'restock');
+
+        $this->actingAs($admin)
+            ->post(route('admin.order-returns.refund', $firstReturn->id), [
+                'refund_amount' => 1000,
+                'refund_method' => 'bank_transfer',
+                'refund_reference' => 'PARTIAL-1',
+            ])
+            ->assertRedirect(route('admin.order-returns.index'));
+
+        $this->assertSame('partially_refunded', $order->fresh()->payment_status);
+
+        $this->actingAs($user)
+            ->post(route('orders.returns.store', $order->order_code), $this->returnPayload($firstItem))
+            ->assertSessionHasErrors('items');
+
+        $this->actingAs($user)
+            ->get(route('orders.show', $order->order_code))
+            ->assertOk()
+            ->assertSee('Còn có thể trả 1 / Đã mua 1');
+
+        $this->actingAs($user)
+            ->post(route('orders.returns.store', $order->order_code), $this->returnPayload($secondItem))
+            ->assertRedirect(route('orders.show', $order->order_code));
+
+        $secondReturn = $order->returnRequests()->latest('id')->firstOrFail();
+        $this->receiveReturnRequest($admin, $secondReturn);
+        $this->inspectReturnRequest($admin, $secondReturn, 'restock');
+
+        $this->actingAs($admin)
+            ->post(route('admin.order-returns.refund', $secondReturn->id), [
+                'refund_amount' => 1000,
+                'refund_method' => 'bank_transfer',
+                'refund_reference' => 'PARTIAL-2',
+            ])
+            ->assertRedirect(route('admin.order-returns.index'));
+
+        $this->assertSame('partially_refunded', $order->fresh()->payment_status);
+        $this->assertDatabaseHas('payment_transactions', [
+            'order_id' => $order->id,
+            'gateway' => 'bank_transfer',
+            'status' => 'refunded',
+            'amount' => '1000.00',
+        ]);
+    }
+
+    public function test_customer_can_upload_evidence_cancel_requested_and_submit_tracking_when_approved(): void
+    {
+        $user = User::factory()->create();
+        $otherUser = User::factory()->create();
+        [$order, $orderItem] = $this->createDeliveredOrder($user);
+
+        $payload = $this->returnPayload($orderItem);
+        $payload['request_type'] = OrderReturnRequest::TYPE_DEFECTIVE;
+        $payload['evidence_photos'] = [UploadedFile::fake()->create('defect.jpg', 100, 'image/jpeg')];
+
+        $this->actingAs($user)
+            ->post(route('orders.returns.store', $order->order_code), $payload)
+            ->assertRedirect(route('orders.show', $order->order_code));
+
+        $returnRequest = $order->returnRequests()->firstOrFail();
+        $this->assertCount(1, $returnRequest->evidence_photos);
+        Storage::disk('local')->assertExists($returnRequest->evidence_photos[0]);
+
+        $this->actingAs($user)
+            ->get(route('orders.returns.evidence-photo', [$order->order_code, $returnRequest->id, 0]))
+            ->assertOk();
+        $this->actingAs($otherUser)
+            ->get(route('orders.returns.evidence-photo', [$order->order_code, $returnRequest->id, 0]))
+            ->assertNotFound();
+
+        $this->actingAs($user)
+            ->patch(route('orders.returns.cancel', [$order->order_code, $returnRequest->id]))
+            ->assertRedirect(route('orders.show', $order->order_code));
+
+        $this->assertSame(OrderReturnRequest::STATUS_CANCELLED, $returnRequest->fresh()->status);
+
+        $this->actingAs($user)
+            ->post(route('orders.returns.store', $order->order_code), $payload)
+            ->assertRedirect(route('orders.show', $order->order_code));
+
+        $secondRequest = $order->returnRequests()->latest('id')->firstOrFail();
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)
+            ->patch(route('admin.order-returns.status', $secondRequest->id), ['status' => 'approved'])
+            ->assertRedirect(route('admin.order-returns.index'));
+
+        $this->actingAs($user)
+            ->patch(route('orders.returns.cancel', [$order->order_code, $secondRequest->id]))
+            ->assertSessionHasErrors('return_request');
+
+        $this->actingAs($user)
+            ->patch(route('orders.returns.tracking', [$order->order_code, $secondRequest->id]), [
+                'customer_tracking_code' => 'GHN-RET-9988',
+            ])
+            ->assertRedirect(route('orders.show', $order->order_code));
+
+        $this->assertSame('GHN-RET-9988', $secondRequest->fresh()->customer_tracking_code);
+
+        $this->actingAs($admin)
+            ->get(route('admin.order-returns.evidence-photo', [$secondRequest->id, 0]))
+            ->assertOk();
+    }
+
+    public function test_refund_claws_back_earned_points_and_admin_filters_and_prefills_refund_amount(): void
+    {
+        $user = User::factory()->create();
+        [$order, $orderItem] = $this->createDeliveredOrder($user);
+        $loyaltyLedger = app(LoyaltyLedgerService::class);
+        $loyaltyLedger->awardAvailable($user, 50, 'order:'.$order->id.':earn', $order, 'Tích điểm đơn test');
+
+        $returnRequest = $this->createReturnRequest($order, $orderItem, OrderReturnRequest::TYPE_DEFECTIVE);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->receiveReturnRequest($admin, $returnRequest);
+        $this->inspectReturnRequest($admin, $returnRequest, 'restock');
+
+        $this->actingAs($admin)
+            ->get(route('admin.order-returns.index', [
+                'status' => 'inspected_ready',
+                'request_type' => OrderReturnRequest::TYPE_DEFECTIVE,
+                'q' => $order->order_code,
+            ]))
+            ->assertOk()
+            ->assertSee($order->order_code)
+            ->assertSee('value="1100.00"', false);
+
+        $this->actingAs($admin)
+            ->post(route('admin.order-returns.refund', $returnRequest->id), [
+                'refund_amount' => 1100,
+                'refund_method' => 'bank_transfer',
+                'refund_reference' => 'CLAWBACK-1',
+            ])
+            ->assertRedirect(route('admin.order-returns.index'));
+
+        $this->assertSame(50, (int) $returnRequest->fresh()->loyalty_points_clawed_back);
+        $this->assertSame(0, (int) $user->loyaltyMembership()->value('available_points'));
+        $this->assertDatabaseHas('loyalty_point_transactions', [
+            'order_id' => $order->id,
+            'type' => 'return_clawback',
+            'points' => -50,
+        ]);
+    }
+
+    public function test_submitting_and_cancelling_return_request_notifies_admins_and_updates_live_badge(): void
+    {
+        $customer = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'admin']);
+        [$order, $orderItem] = $this->createDeliveredOrder($customer);
+        $admin->notifications()->delete();
+
+        $this->actingAs($customer)
+            ->post(route('orders.returns.store', $order->order_code), $this->returnPayload($orderItem))
+            ->assertRedirect(route('orders.show', $order->order_code));
+
+        $returnRequest = $order->returnRequests()->firstOrFail();
+
+        $this->actingAs($admin)
+            ->getJson(route('admin.notifications.live'))
+            ->assertOk()
+            ->assertJsonPath('unread_count', 1)
+            ->assertJsonPath('badges.pending_returns_count', 1)
+            ->assertJsonPath('items.0.category', 'order_returns')
+            ->assertJsonPath('items.0.title', 'Có yêu cầu hoàn hàng / hoàn tiền mới');
+
+        $this->actingAs($admin)
+            ->get(route('admin.notifications.index', ['category' => 'order_returns']))
+            ->assertOk()
+            ->assertSee('Hoàn hàng / Hoàn tiền')
+            ->assertSee('Có yêu cầu hoàn hàng / hoàn tiền mới');
+
+        $this->actingAs($admin)
+            ->get(route('admin.order-returns.index'))
+            ->assertOk()
+            ->assertSee('Trả hàng / Hoàn tiền');
+
+        $this->actingAs($customer)
+            ->patch(route('orders.returns.cancel', [$order->order_code, $returnRequest->id]))
+            ->assertRedirect(route('orders.show', $order->order_code));
+
+        $this->actingAs($admin)
+            ->getJson(route('admin.notifications.live'))
+            ->assertOk()
+            ->assertJsonPath('unread_count', 2)
+            ->assertJsonPath('badges.pending_returns_count', 0)
+            ->assertJsonFragment(['title' => 'Khách đã hủy yêu cầu trả hàng']);
+    }
+
     /**
      * @param  array<string, mixed>  $orderAttributes
      * @return array{0: Order, 1: OrderItem}
@@ -304,6 +516,61 @@ class OrderReturnRequestTest extends TestCase
         ]);
 
         return [$order, $orderItem];
+    }
+
+    public function test_returning_specific_item_automatically_refunds_that_items_loyalty_points(): void
+    {
+        $user = User::factory()->create();
+        [$order, $returnedItem] = $this->createDeliveredOrder($user, [
+            'subtotal' => 300000,
+            'discount_amount' => 0,
+            'loyalty_discount_amount' => 30000,
+            'shipping_fee' => 0,
+            'total_amount' => 270000,
+        ]);
+        $returnedItem->update([
+            'unit_price' => 100000,
+            'total_price' => 100000,
+            'loyalty_points_used' => 200,
+        ]);
+        $keptVariant = ProductVariant::factory()->create();
+        OrderItem::query()->create([
+            'order_id' => $order->id,
+            'product_variant_id' => $keptVariant->id,
+            'product_name' => 'Kept Item',
+            'variant_info' => 'Black',
+            'quantity' => 1,
+            'unit_price' => 200000,
+            'total_price' => 200000,
+            'loyalty_points_used' => 100,
+        ]);
+
+        $loyaltyLedger = app(LoyaltyLedgerService::class);
+        $loyaltyLedger->awardPending($user, 500, 'test:per-item-return', availableAt: now());
+        $loyaltyLedger->activateDuePoints();
+        $loyaltyLedger->redeem($user, 300, 'order:'.$order->id.':redeem', $order);
+        $membership = $user->loyaltyMembership()->firstOrFail();
+
+        $returnRequest = $this->createReturnRequest($order, $returnedItem);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->receiveReturnRequest($admin, $returnRequest);
+        $this->inspectReturnRequest($admin, $returnRequest, 'restock');
+
+        // Item gross = 100,000; order net merchandise paid = 270,000 / 300,000 => 90,000 refund.
+        $this->actingAs($admin)
+            ->post(route('admin.order-returns.refund', $returnRequest->id), [
+                'refund_amount' => 90000,
+                'refund_method' => 'bank_transfer',
+                'refund_reference' => 'BANK-ITEM-RETURN',
+            ])
+            ->assertRedirect(route('admin.order-returns.index'));
+
+        $this->assertDatabaseHas('order_return_requests', [
+            'id' => $returnRequest->id,
+            'loyalty_points_refunded' => 200,
+        ]);
+        // Started with 500, redeemed 300 (200 left), refunded 200 for returned item => 400 available.
+        $this->assertSame(400, (int) $membership->fresh()->available_points);
     }
 
     /** @return array<string, mixed> */
