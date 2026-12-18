@@ -468,7 +468,18 @@ class OrderReturnRequestController extends Controller
                 ]);
             }
 
-            $refundedPoints = $summary['points_to_refund'] > 0
+            $refundShippingCents = min(
+                $refundShippingCapCents,
+                max(0, $refundAmountCents - $itemRefundCapCents),
+            );
+
+            $pointsToRefund = $this->calculatePointsToRefundForReturn(
+                $order,
+                $returnRequest,
+                $subtotalCents,
+                $returnedGrossCents,
+            );
+            $refundedPoints = $pointsToRefund > 0
                 ? $loyaltyLedgerService->refundOrderRedemptionsForReturn(
                     $order,
                     $returnRequest->id,
@@ -540,6 +551,59 @@ class OrderReturnRequestController extends Controller
         return redirect()
             ->route('admin.order-returns.index')
             ->with('status', 'Đã ghi nhận hoàn tiền thủ công. Hãy đối soát mã giao dịch trước khi xác nhận.');
+    }
+
+    private function calculatePointsToRefundForReturn(
+        Order $order,
+        OrderReturnRequest $returnRequest,
+        int $subtotalCents,
+        int $returnedGrossCents,
+    ): int {
+        $orderHasItemLevelPoints = $order->items()->where('loyalty_points_used', '>', 0)->exists();
+
+        if (! $orderHasItemLevelPoints) {
+            $pointsRedeemed = abs((int) DB::table('loyalty_point_transactions')
+                ->where('order_id', $order->id)
+                ->where('type', 'redeem')
+                ->where('points', '<', 0)
+                ->sum('points'));
+
+            return $subtotalCents > 0
+                ? (int) round($pointsRedeemed * $returnedGrossCents / $subtotalCents)
+                : 0;
+        }
+
+        $pointsToRefund = 0;
+
+        foreach ($returnRequest->items as $returnItem) {
+            $orderItem = $returnItem->orderItem;
+            if ($orderItem === null || (int) $orderItem->quantity <= 0 || (int) $orderItem->loyalty_points_used <= 0) {
+                continue;
+            }
+
+            $totalItemQty = (int) $orderItem->quantity;
+            $totalItemPoints = (int) $orderItem->loyalty_points_used;
+            $alreadyReturnedQty = (int) OrderReturnRequestItem::query()
+                ->where('order_item_id', $orderItem->id)
+                ->whereHas('returnRequest', static function ($query) use ($returnRequest): void {
+                    $query->where('status', OrderReturnRequest::STATUS_REFUNDED)
+                        ->where('id', '!=', $returnRequest->id);
+                })
+                ->sum('quantity');
+
+            $remainingQty = max(0, $totalItemQty - $alreadyReturnedQty);
+            $qtyReturning = min((int) $returnItem->quantity, $remainingQty);
+
+            if ($qtyReturning <= 0) {
+                continue;
+            }
+
+            $refundedSoFar = (int) floor($totalItemPoints * $alreadyReturnedQty / $totalItemQty);
+            $refundedUpToNow = (int) floor($totalItemPoints * ($alreadyReturnedQty + $qtyReturning) / $totalItemQty);
+            $pointsToRefund += max(0, $refundedUpToNow - $refundedSoFar);
+        }
+
+        return $pointsToRefund;
     }
 
     private function authorizeStaff(Request $request): void

@@ -506,7 +506,18 @@
                             @endif
                         </div>
                     @endif
-                </div>
+                @elseif ($returnRequest->status === \App\Models\OrderReturnRequest::STATUS_REFUNDED)
+                    <p class="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
+                        Đã ghi nhận hoàn {{ number_format($returnRequest->refund_amount, 0, ',', '.') }} ₫
+                        qua {{ $returnRequest->refund_method === 'bank_transfer' ? 'chuyển khoản' : 'tiền mặt' }}
+                        @if ($returnRequest->refund_reference)
+                            · Mã giao dịch {{ $returnRequest->refund_reference }}
+                        @endif
+                        @if ((int) $returnRequest->loyalty_points_refunded > 0)
+                            · Đã tự động hoàn {{ number_format($returnRequest->loyalty_points_refunded, 0, ',', '.') }} điểm hội viên
+                        @endif
+                    </p>
+                @endif
             </section>
         @empty
             <div class="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 shadow-xs">

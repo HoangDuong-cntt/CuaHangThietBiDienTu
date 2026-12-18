@@ -531,6 +531,7 @@ CREATE TABLE `order_items` (
   `quantity` INT NOT NULL,
   `unit_price` DECIMAL(15, 2) NOT NULL,
   `total_price` DECIMAL(15, 2) NOT NULL,
+  `loyalty_points_used` INT UNSIGNED NOT NULL DEFAULT 0,
   `warranty_expires_at` DATE NULL DEFAULT NULL,
   `warranty_months_snapshot` SMALLINT UNSIGNED NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
