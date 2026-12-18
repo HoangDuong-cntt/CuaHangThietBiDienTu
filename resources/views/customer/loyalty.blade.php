@@ -10,7 +10,7 @@
         <a class="text-link" href="{{ route('shop.index') }}">Tiếp tục mua sắm &rarr;</a>
     </div>
 
-    <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div class="rounded-3xl bg-slate-900 text-white p-6 shadow-sm">
             <p class="text-xs uppercase tracking-wider text-slate-300">Hạng hiện tại</p>
             <h2 class="text-2xl font-black mt-2">{{ $currentTier['name'] }}</h2>
@@ -22,11 +22,6 @@
             <p class="text-3xl font-black text-blue-700 mt-2">{{ number_format($membership->available_points, 0, ',', '.') }}</p>
             <p class="text-xs text-slate-500 mt-2">{{ number_format($membership->available_points * $loyaltyRules['point_value_vnd'], 0, ',', '.') }} ₫ giá trị đổi điểm</p>
             <p class="text-xs text-emerald-700 mt-2">Điểm tích lũy không hết hạn</p>
-        </div>
-        <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
-            <p class="text-xs uppercase tracking-wider text-slate-500">Điểm đang chờ</p>
-            <p class="text-3xl font-black text-amber-600 mt-2">{{ number_format($membership->pending_points, 0, ',', '.') }}</p>
-            <p class="text-xs text-slate-500 mt-2">Điểm được cộng ngay khi đơn hàng được duyệt</p>
         </div>
     </section>
 
