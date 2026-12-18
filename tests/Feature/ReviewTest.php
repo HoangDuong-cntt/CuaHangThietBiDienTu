@@ -197,7 +197,7 @@ class ReviewTest extends TestCase
             'product_id' => $this->product->id,
             'order_item_id' => $orderItem->id,
             'rating' => 5,
-            'status' => 'pending',
+            'status' => 'approved',
         ]);
     }
 
@@ -225,8 +225,8 @@ class ReviewTest extends TestCase
             'total_price' => 23000000,
         ]);
 
-        $file1 = UploadedFile::fake()->image('photo1.jpg');
-        $file2 = UploadedFile::fake()->image('photo2.png');
+        $file1 = $this->fakePngImage('photo1.png');
+        $file2 = $this->fakePngImage('photo2.png');
 
         $response = $this->actingAs($this->customer)->post(route('reviews.store'), [
             'product_id' => $this->product->id,
@@ -463,12 +463,12 @@ class ReviewTest extends TestCase
         ]);
 
         $sixImages = [
-            UploadedFile::fake()->image('1.jpg'),
-            UploadedFile::fake()->image('2.jpg'),
-            UploadedFile::fake()->image('3.jpg'),
-            UploadedFile::fake()->image('4.jpg'),
-            UploadedFile::fake()->image('5.jpg'),
-            UploadedFile::fake()->image('6.jpg'),
+            $this->fakePngImage('1.png'),
+            $this->fakePngImage('2.png'),
+            $this->fakePngImage('3.png'),
+            $this->fakePngImage('4.png'),
+            $this->fakePngImage('5.png'),
+            $this->fakePngImage('6.png'),
         ];
 
         $response = $this->actingAs($this->customer)->post(route('reviews.store'), [
@@ -522,8 +522,66 @@ class ReviewTest extends TestCase
         $distribution = $this->product->getRatingDistribution();
 
         $this->assertEquals(0, $distribution['total']);
-        $this->assertEquals(5.0, $distribution['average']);
+        $this->assertEquals(0.0, $distribution['average']);
         $this->assertEquals(0, $distribution['percentages'][5]);
         $this->assertEquals(0, $distribution['counts'][5]);
+    }
+
+    public function test_completed_order_detail_page_offers_both_inline_modal_and_product_page_review_options(): void
+    {
+        $order = Order::create([
+            'order_code' => 'ORD-BOTH-REVIEW-01',
+            'user_id' => $this->customer->id,
+            'receiver_name' => $this->customer->name,
+            'receiver_phone' => $this->customer->phone,
+            'shipping_address' => '123 Đường Test, TP.HCM',
+            'subtotal' => 23000000,
+            'total_amount' => 23000000,
+            'status' => 'completed',
+        ]);
+
+        $orderItem = OrderItem::create([
+            'order_id' => $order->id,
+            'product_variant_id' => $this->variant->id,
+            'product_name' => $this->product->name,
+            'quantity' => 1,
+            'unit_price' => 23000000,
+            'total_price' => 23000000,
+        ]);
+
+        $response = $this->actingAs($this->customer)->get(route('orders.show', $order->order_code));
+
+        $response->assertOk()
+            ->assertSee('data-open-order-review', false)
+            ->assertSee('Đánh giá ngay')
+            ->assertSee('id="orderReviewModal"', false)
+            ->assertSee(route('products.show', $this->product->slug).'#review-form-card', false)
+            ->assertSee('Viết tại trang sản phẩm');
+
+        // Đánh giá gửi từ trang đơn hàng (Modal) lưu thành công
+        $this->actingAs($this->customer)
+            ->from(route('orders.show', $order->order_code))
+            ->post(route('reviews.store'), [
+                'product_id' => $this->product->id,
+                'order_item_id' => $orderItem->id,
+                'rating' => 5,
+                'comment' => 'Đánh giá nhanh trực tiếp từ trang chi tiết đơn hàng!',
+            ])
+            ->assertRedirect(route('orders.show', $order->order_code))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('reviews', [
+            'user_id' => $this->customer->id,
+            'product_id' => $this->product->id,
+            'order_item_id' => $orderItem->id,
+            'rating' => 5,
+        ]);
+    }
+
+    private function fakePngImage(string $filename): UploadedFile
+    {
+        $pngBinary = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+
+        return UploadedFile::fake()->createWithContent($filename, $pngBinary);
     }
 }

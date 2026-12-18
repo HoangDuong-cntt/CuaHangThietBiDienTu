@@ -36,7 +36,6 @@ use App\Http\Controllers\Admin\UsedDeviceUnitController as AdminUsedDeviceUnitCo
 use App\Http\Controllers\Admin\WarrantyClaimController as AdminWarrantyClaimController;
 use App\Http\Controllers\Admin\WarrantyPolicyController as AdminWarrantyPolicyController;
 use App\Http\Controllers\AiAssistantController;
-use App\Http\Controllers\Api\CouponApiController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\LoginController;
@@ -89,8 +88,9 @@ Route::get('/shop', [CatalogController::class, 'index'])->name('shop.index');
 Route::get('/products', [ProductController::class, 'index'])->name('products.index');
 Route::get('/products/{slug}', [ProductController::class, 'show'])->name('products.show');
 Route::get('/compare', [ProductComparisonController::class, 'index'])->name('compare.index');
-Route::get('/uu-dai-hssv', [StudentDealsController::class, 'index'])->name('student-deals.index');
-Route::prefix('may-cu')->name('like-new.')->group(function () {
+Route::get('/student-deals', [StudentDealsController::class, 'index'])->name('student-deals.index');
+Route::permanentRedirect('/uu-dai-hssv', '/student-deals');
+Route::prefix('like-new')->name('like-new.')->group(function () {
     Route::get('/', [LikeNewController::class, 'index'])->name('index');
     Route::get('/{slug}', [LikeNewController::class, 'show'])->name('show');
     Route::post('/{unit}/transfer-request', [LikeNewController::class, 'requestBranchTransfer'])
@@ -102,6 +102,8 @@ Route::prefix('may-cu')->name('like-new.')->group(function () {
         ->middleware('throttle:6,1')
         ->name('stock-alert');
 });
+Route::permanentRedirect('/may-cu', '/like-new');
+Route::get('/may-cu/{slug}', fn (string $slug) => redirect()->route('like-new.show', ['slug' => $slug], 301));
 Route::get('/tech-corner', [TechCornerController::class, 'index'])->name('tech-corner.index');
 Route::get('/tech-corner/{slug}', [TechCornerController::class, 'show'])->name('tech-corner.show');
 Route::get('/banners/{banner}/go', [BannerTrackingController::class, 'redirect'])
@@ -141,11 +143,6 @@ Route::prefix('api')->group(function () {
     Route::post('/recently-viewed/record', [CatalogController::class, 'recordRecentlyViewed'])
         ->middleware('throttle:cart-actions');
     Route::get('/recently-viewed', [CatalogController::class, 'getRecentlyViewed']);
-
-    // Động cơ Khuyến mãi (Voucher / Coupon API cho Giỏ hàng & Checkout)
-    Route::post('/coupons/apply', [CouponApiController::class, 'apply'])
-        ->middleware('throttle:coupon-check')
-        ->name('api.coupons.apply');
 
     // Tracking hiển thị Banner thực tế trên màn hình
     Route::post('/banners/impressions', [BannerTrackingController::class, 'trackImpressions'])
@@ -189,7 +186,7 @@ Route::post('/warranty', [OrderController::class, 'warrantyLookup'])
     ->middleware(['antispam', 'throttle:warranty-lookup'])
     ->name('warranty.lookup');
 // Thu cũ đổi mới (Công khai — hỗ trợ cả khách vãng lai & khách đã đăng nhập)
-Route::prefix('thu-cu-doi-moi')->name('trade-in.')->group(function () {
+Route::prefix('trade-in')->name('trade-in.')->group(function () {
     Route::get('/', [TradeInController::class, 'index'])->name('index');
     Route::post('/estimate', [TradeInController::class, 'estimate'])
         ->middleware('throttle:catalog-search')
@@ -201,6 +198,7 @@ Route::prefix('thu-cu-doi-moi')->name('trade-in.')->group(function () {
         ->middleware(['throttle:10,1'])
         ->name('store');
 });
+Route::permanentRedirect('/thu-cu-doi-moi', '/trade-in');
 Route::get('/payments/vnpay/return', [PaymentController::class, 'returned'])->name('payments.vnpay.return');
 Route::get('/payments/vnpay/ipn', [PaymentController::class, 'ipn'])->name('payments.vnpay.ipn');
 Route::get('/payments/paypal/return', [PaymentController::class, 'paypalReturn'])->name('payments.paypal.return');
@@ -322,13 +320,14 @@ Route::middleware('auth')->group(function () {
     Route::patch('/notifications/{notificationId}/read', [CustomerNotificationController::class, 'markRead'])
         ->name('notifications.read');
     Route::get('/loyalty', [LoyaltyController::class, 'show'])->name('loyalty.show');
-    Route::get('/tai-khoan/thu-cu-doi-moi', [TradeInController::class, 'customerIndex'])->name('customer.trade-in.index');
-    Route::post('/tai-khoan/thu-cu-doi-moi/{tradeInRequest}/respond', [TradeInController::class, 'customerRespond'])
+    Route::get('/account/trade-in', [TradeInController::class, 'customerIndex'])->name('customer.trade-in.index');
+    Route::permanentRedirect('/tai-khoan/thu-cu-doi-moi', '/account/trade-in');
+    Route::post('/account/trade-in/{tradeInRequest}/respond', [TradeInController::class, 'customerRespond'])
         ->whereNumber('tradeInRequest')
         ->name('customer.trade-in.respond');
 
     // Xác minh Học sinh - Sinh viên (D&D Student) để mở khóa Voucher HSSV
-    Route::prefix('uu-dai-hssv/verify')->name('student-deals.verify.')->group(function () {
+    Route::prefix('student-deals/verify')->name('student-deals.verify.')->group(function () {
         Route::post('/edu-email/send-otp', [StudentDealsController::class, 'sendEduEmailOtp'])
             ->middleware('throttle:6,1')
             ->name('edu-email.send');

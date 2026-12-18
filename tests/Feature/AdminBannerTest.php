@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Banner;
+use App\Models\Category;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\BannerService;
@@ -20,7 +21,7 @@ class AdminBannerTest extends TestCase
 
     protected User $adminUser;
 
-    protected User $salesStaffUser;
+    protected User $marketingStaffUser;
 
     protected User $warehouseStaffUser;
 
@@ -33,7 +34,7 @@ class AdminBannerTest extends TestCase
         $this->seed(RolePermissionSeeder::class);
 
         $adminRole = Role::where('name', 'admin')->firstOrFail();
-        $salesRole = Role::where('name', 'sales_staff')->firstOrFail();
+        $marketingRole = Role::where('name', 'marketing_staff')->firstOrFail();
         $warehouseRole = Role::where('name', 'warehouse_staff')->firstOrFail();
 
         $this->adminUser = User::create([
@@ -47,13 +48,13 @@ class AdminBannerTest extends TestCase
             'email_verified_at' => now(),
         ]);
 
-        $this->salesStaffUser = User::create([
-            'name' => 'Sales Banner',
-            'email' => 'sales_banner@smarttech.vn',
+        $this->marketingStaffUser = User::create([
+            'name' => 'Marketing Banner',
+            'email' => 'marketing_banner@smarttech.vn',
             'phone' => '0901110002',
             'password' => Hash::make('Password123!'),
             'role' => 'staff',
-            'role_id' => $salesRole->id,
+            'role_id' => $marketingRole->id,
             'is_active' => true,
             'email_verified_at' => now(),
         ]);
@@ -93,7 +94,7 @@ class AdminBannerTest extends TestCase
             ->get(route('admin.banners.index'))
             ->assertStatus(403);
 
-        $this->actingAs($this->salesStaffUser)
+        $this->actingAs($this->marketingStaffUser)
             ->get(route('admin.banners.index'))
             ->assertOk()
             ->assertSee('Quản lý Banner &amp; Tiếp thị Trang chủ', false);
@@ -216,7 +217,7 @@ class AdminBannerTest extends TestCase
             'badge_text' => 'MỚI CẬP NHẬT',
             'subtitle' => 'Nội dung mô tả chiến dịch mới.',
             'image' => $newFile,
-            'link_url' => '/shop?category=dien-thoai',
+            'link_url' => '/shop?category=smartphones',
             'sort_order' => 2,
             'is_active' => '1',
         ]);
@@ -296,7 +297,7 @@ class AdminBannerTest extends TestCase
             'tab_label' => 'Tab Số Hai',
             'badge_text' => 'DEAL #2',
             'subtitle' => 'Mô tả chiến dịch số 2',
-            'link_url' => '/shop?category=phu-kien',
+            'link_url' => '/shop?category=accessories',
             'cta_text' => 'Săn phụ kiện',
             'sort_order' => 2,
             'show_overlay' => true,
@@ -322,7 +323,7 @@ class AdminBannerTest extends TestCase
             'title' => 'Banner Ảnh Thiết Kế Sẵn Không Overlay',
             'tab_label' => 'Tab Ảnh Sẵn',
             'subtitle' => 'Mô tả ẩn vì tắt overlay',
-            'link_url' => '/shop?category=dien-thoai',
+            'link_url' => '/shop?category=smartphones',
             'sort_order' => 3,
             'show_overlay' => false,
             'is_active' => true,
@@ -432,6 +433,90 @@ class AdminBannerTest extends TestCase
         $this->assertCount(1, $banners);
         $this->assertSame($banner->title, $banners->first()->title);
         $this->assertIsArray(Cache::get(BannerService::CACHE_KEY));
+    }
+
+    public function test_admin_can_create_and_storefront_renders_contextual_sticky_side_banners(): void
+    {
+        $laptopCategory = Category::create([
+            'name' => 'Laptop',
+            'slug' => 'laptop',
+            'is_visible' => true,
+            'sort_order' => 1,
+        ]);
+
+        // 1. Admin tạo banner dọc lề trái chung cho toàn site
+        $this->actingAs($this->adminUser)
+            ->post(route('admin.banners.store'), [
+                'placement' => Banner::PLACEMENT_SIDE_LEFT,
+                'title' => 'Side Left Global Promo',
+                'badge_text' => 'HOT DEAL',
+                'image_url' => '/images/banners/side-laptop-ai.jpg',
+                'link_url' => '/shop?category=laptop',
+                'cta_text' => 'Săn ngay',
+                'popup_scope' => 'all',
+                'is_active' => '1',
+                'show_overlay' => '1',
+            ])
+            ->assertRedirect();
+
+        // 2. Admin tạo banner dọc lề phải chỉ dành cho ngành hàng Laptop
+        $this->actingAs($this->adminUser)
+            ->post(route('admin.banners.store'), [
+                'placement' => Banner::PLACEMENT_SIDE_RIGHT,
+                'category_id' => $laptopCategory->id,
+                'title' => 'Side Right Laptop Exclusive',
+                'badge_text' => 'LAPTOP ZONE',
+                'image_url' => '/images/banners/side-trade-in.jpg',
+                'link_url' => '/trade-in',
+                'cta_text' => 'Định giá ngay',
+                'popup_scope' => 'all',
+                'is_active' => '1',
+                'show_overlay' => '1',
+            ])
+            ->assertRedirect();
+
+        // 3. Admin tạo banner lề phải chỉ hiển thị ở Trang chủ
+        $this->actingAs($this->adminUser)
+            ->post(route('admin.banners.store'), [
+                'placement' => Banner::PLACEMENT_SIDE_RIGHT,
+                'title' => 'Side Right Home Only',
+                'badge_text' => 'HOME',
+                'image_url' => '/images/banners/side-student-audio.jpg',
+                'link_url' => '/student-deals',
+                'popup_scope' => 'home',
+                'is_active' => '1',
+                'show_overlay' => '1',
+            ])
+            ->assertRedirect();
+
+        // Kiểm tra lọc theo placement trên Admin
+        $this->actingAs($this->adminUser)
+            ->get(route('admin.banners.index', ['placement' => Banner::PLACEMENT_SIDE_LEFT]))
+            ->assertOk()
+            ->assertSee('Side Left Global Promo')
+            ->assertDontSee('Side Right Laptop Exclusive');
+
+        // Trên Trang chủ: hiện banner toàn site + banner Home Only, KHÔNG hiện banner riêng ngành Laptop
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('sticky-side-rail-left', false)
+            ->assertSee('sticky-side-rail-right', false)
+            ->assertSee('Side Left Global Promo')
+            ->assertSee('Side Right Home Only')
+            ->assertDontSee('Side Right Laptop Exclusive');
+
+        // Trên trang /shop?category=laptop: hiện banner riêng ngành Laptop + banner toàn site, KHÔNG hiện banner Home Only
+        $this->get(route('shop.index', ['category' => 'laptop']))
+            ->assertOk()
+            ->assertSee('Side Left Global Promo')
+            ->assertSee('Side Right Laptop Exclusive')
+            ->assertDontSee('Side Right Home Only');
+
+        // Click tracking hoạt động bình thường cho banner 2 bên
+        $leftBanner = Banner::where('title', 'Side Left Global Promo')->firstOrFail();
+        $this->get(route('banners.go', $leftBanner))
+            ->assertRedirect('/shop?category=laptop');
+        $this->assertSame(1, $leftBanner->fresh()->clicks_count);
     }
 
     private function fakeImageUpload(string $filename): UploadedFile

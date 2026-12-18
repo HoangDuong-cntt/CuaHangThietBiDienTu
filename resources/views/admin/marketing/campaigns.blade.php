@@ -19,7 +19,7 @@
                 </span>
             </h1>
             <p class="text-xs text-slate-500 mt-1">
-                Hẹn lịch tự động bật/tắt theo khung giờ cho <strong>HOT SALE CUỐI TUẦN</strong> (trang chủ) và <strong>Back to School</strong> (<code class="font-mono text-blue-600">/uu-dai-hssv</code>), hỗ trợ ép bật/tắt thủ công bất kỳ lúc nào.
+                Hẹn lịch tự động bật/tắt theo khung giờ cho <strong>HOT SALE CUỐI TUẦN</strong> (trang chủ) và <strong>Back to School</strong> (<code class="font-mono text-blue-600">/student-deals</code>), hỗ trợ ép bật/tắt thủ công bất kỳ lúc nào.
             </p>
         </div>
 
@@ -136,7 +136,7 @@
                             @if($isBackToSchool)
                                 <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-blue-100 text-blue-800 border border-blue-200">
                                     <i class="fa-solid fa-graduation-cap text-[9px]"></i>
-                                    <span>BACK TO SCHOOL · /uu-dai-hssv</span>
+                                    <span>BACK TO SCHOOL · /student-deals</span>
                                 </span>
                             @else
                                 <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-rose-100 text-rose-700 border border-rose-200">
@@ -202,7 +202,7 @@
                             </span>
                             @if($isBackToSchool)
                                 <a href="{{ route('student-deals.index') }}" target="_blank" class="text-blue-600 hover:underline font-sans font-semibold">
-                                    <i class="fa-solid fa-arrow-up-right-from-square mr-1 text-[10px]"></i>Xem trang /uu-dai-hssv
+                                    <i class="fa-solid fa-arrow-up-right-from-square mr-1 text-[10px]"></i>Xem trang /student-deals
                                 </a>
                             @else
                                 <span>
@@ -279,7 +279,7 @@
                     <div class="px-5 py-3.5 bg-blue-50/40 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
                         <span>
                             <i class="fa-solid fa-circle-info text-blue-600 mr-1.5"></i>
-                            Chiến dịch này điều khiển tự động khối sự kiện <strong>Back to School</strong>, đồng hồ đếm ngược và <strong>Kho Voucher Tân sinh viên</strong> trên <strong class="font-mono text-blue-700">/uu-dai-hssv</strong> (phần Ưu đãi HSSV quanh năm luôn mở 24/7).
+                            Chiến dịch này điều khiển tự động khối sự kiện <strong>Back to School</strong>, đồng hồ đếm ngược và <strong>Kho Voucher Tân sinh viên</strong> trên <strong class="font-mono text-blue-700">/student-deals</strong> (phần Ưu đãi HSSV quanh năm luôn mở 24/7).
                         </span>
                         <span class="font-mono text-[11px] font-semibold {{ $campaign->shouldBeActiveAt(now()) ? 'text-emerald-700' : 'text-rose-700' }}">
                             Trạng thái hiển thị: {{ $campaign->shouldBeActiveAt(now()) ? 'ĐANG MỞ' : 'ĐANG ĐÓNG' }}
@@ -450,7 +450,7 @@
                     <div class="flex flex-wrap gap-1.5 mt-1.5">
                         <button type="button" @click="formData.link_url = '/shop?sort=sale'" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-mono text-slate-600 cursor-pointer">/shop?sort=sale</button>
                         <button type="button" @click="formData.link_url = '/shop?sort=bestseller'" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-mono text-slate-600 cursor-pointer">/shop?sort=bestseller</button>
-                        <button type="button" @click="formData.link_url = '/uu-dai-hssv'" class="px-2 py-0.5 rounded bg-blue-50 hover:bg-blue-100 text-[10px] font-mono text-blue-700 cursor-pointer">/uu-dai-hssv</button>
+                        <button type="button" @click="formData.link_url = '/student-deals'" class="px-2 py-0.5 rounded bg-blue-50 hover:bg-blue-100 text-[10px] font-mono text-blue-700 cursor-pointer">/student-deals</button>
                     </div>
                 </div>
 
@@ -1075,13 +1075,13 @@ function campaignManager(config) {
             if (!this.isEdit) {
                 if (this.formData.campaign_type === 'back_to_school') {
                     this.formData.theme_color = 'blue';
-                    this.formData.link_url = '/uu-dai-hssv';
+                    this.formData.link_url = '/student-deals';
                     if (!this.formData.badge_text || this.formData.badge_text === 'HOT SALE') {
                         this.formData.badge_text = 'CHÀO TÂN SINH VIÊN';
                     }
                 } else {
                     this.formData.theme_color = 'rose';
-                    if (!this.formData.link_url || this.formData.link_url === '/uu-dai-hssv') {
+                    if (!this.formData.link_url || this.formData.link_url === '/student-deals') {
                         this.formData.link_url = '/shop?sort=sale';
                     }
                     if (!this.formData.badge_text || this.formData.badge_text.includes('TÂN SINH VIÊN')) {

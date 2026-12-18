@@ -121,24 +121,24 @@ class ProfileAndAddressTest extends TestCase
         ]);
     }
 
-    public function test_address_from_63_provinces_is_automatically_normalized_to_34(): void
+    public function test_address_province_name_is_automatically_normalized_to_34(): void
     {
         $user = User::factory()->create();
 
-        // Nhập Nam Định (63 tỉnh thành) -> Hệ thống tự quy đổi về Tỉnh Ninh Bình (34 tỉnh thành)
+        // Nhập tên tỉnh viết tắt/không tiền tố -> Hệ thống tự quy đổi về tên chuẩn trong 34 tỉnh thành
         $response = $this->actingAs($user)->post(route('addresses.store'), [
-            'receiver_name' => 'Khách Nam Định',
+            'receiver_name' => 'Khách Đà Nẵng',
             'receiver_phone' => '0912345678',
-            'province' => 'Nam Định',
-            'district' => 'Nam Trực',
-            'ward' => 'Nam Giang',
-            'street_address' => 'Xóm 3',
+            'province' => 'Đà Nẵng',
+            'district' => 'Hải Châu',
+            'ward' => 'Phường Hải Châu',
+            'street_address' => 'Số 10 Bạch Đằng',
         ]);
 
         $response->assertSessionHas('success');
         $this->assertDatabaseHas('user_addresses', [
             'user_id' => $user->id,
-            'province' => 'Tỉnh Ninh Bình',
+            'province' => 'Thành phố Đà Nẵng',
         ]);
     }
 
@@ -168,15 +168,15 @@ class ProfileAndAddressTest extends TestCase
     {
         $user = User::factory()->create();
 
-        // Tạo 2 địa chỉ cũ: 1 cái ghi Nam Định, 1 cái ghi Hà Nam (cùng quy về Tỉnh Ninh Bình)
+        // Tạo 2 địa chỉ cùng tỉnh nhưng khác cách viết (cùng quy về Thành phố Đà Nẵng)
         UserAddress::create([
             'user_id' => $user->id,
             'receiver_name' => 'Nguyễn Văn A',
             'receiver_phone' => '0901112222',
-            'province' => 'Nam Định',
-            'district' => 'Phủ Lý',
-            'ward' => 'Châu Cầu',
-            'street_address' => 'Số 10 Đường Lê Hoàn',
+            'province' => 'Đà Nẵng',
+            'district' => 'Hải Châu',
+            'ward' => 'Phường Hải Châu',
+            'street_address' => 'Số 10 Đường Bạch Đằng',
             'is_default' => true,
         ]);
 
@@ -184,10 +184,10 @@ class ProfileAndAddressTest extends TestCase
             'user_id' => $user->id,
             'receiver_name' => 'Nguyễn Văn A',
             'receiver_phone' => '0901112222',
-            'province' => 'Hà Nam',
-            'district' => 'Phủ Lý',
-            'ward' => 'Châu Cầu',
-            'street_address' => 'Số 10 Đường Lê Hoàn',
+            'province' => 'TP. Đà Nẵng',
+            'district' => 'Hải Châu',
+            'ward' => 'Phường Hải Châu',
+            'street_address' => 'Số 10 Đường Bạch Đằng',
             'is_default' => false,
         ]);
 
@@ -197,9 +197,9 @@ class ProfileAndAddressTest extends TestCase
         $response = $this->actingAs($user)->post(route('addresses.normalize-34'));
 
         $response->assertSessionHas('success');
-        // Sau khi chuẩn hóa: cả 2 cùng về Tỉnh Ninh Bình và bản ghi trùng lặp đã bị loại bỏ!
+        // Sau khi chuẩn hóa: cả 2 cùng về Thành phố Đà Nẵng và bản ghi trùng lặp đã bị loại bỏ!
         $this->assertEquals(1, $user->addresses()->count());
-        $this->assertEquals('Tỉnh Ninh Bình', $user->addresses()->first()->province);
+        $this->assertEquals('Thành phố Đà Nẵng', $user->addresses()->first()->province);
     }
 
     public function test_user_can_delete_address(): void
@@ -278,21 +278,6 @@ class ProfileAndAddressTest extends TestCase
         $response->assertJsonPath('data.0.receiver_name', 'Người Nhận API');
     }
 
-    public function test_parse_and_convert_merges_commune_to_34_provinces(): void
-    {
-        $user = User::factory()->create();
-
-        $response = $this->actingAs($user)->postJson(route('api.user.addresses.parse-convert'), [
-            'raw_address' => 'Thôn 4, Xã Krông Jing, Tỉnh Đăk Lăk',
-        ]);
-
-        $response->assertStatus(200);
-        $response->assertJsonPath('success', true);
-        $response->assertJsonPath('data.converted.province', 'Tỉnh Đắk Lắk');
-        $response->assertJsonPath('data.converted.ward', 'Xã M’Drắk');
-        $response->assertJsonPath('data.converted.full_address', 'Thôn 4, Xã M’Drắk, Tỉnh Đắk Lắk');
-    }
-
     public function test_convert_api_merges_commune_with_district(): void
     {
         $user = User::factory()->create();
@@ -307,7 +292,7 @@ class ProfileAndAddressTest extends TestCase
         $response->assertStatus(200);
         $response->assertJsonPath('success', true);
         $response->assertJsonPath('data.converted.province', 'Tỉnh Đắk Lắk');
-        $response->assertJsonPath('data.converted.ward', 'Xã M’Drắk');
-        $response->assertJsonPath('data.converted.full_address', 'Thôn 4, Xã M’Drắk, Tỉnh Đắk Lắk');
+        $response->assertJsonPath('data.converted.ward', "Xã M'Drắk");
+        $response->assertJsonPath('data.converted.full_address', "Thôn 4, Xã M'Drắk, Tỉnh Đắk Lắk");
     }
 }

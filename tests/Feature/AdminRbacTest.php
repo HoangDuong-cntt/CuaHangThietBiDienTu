@@ -96,7 +96,7 @@ class AdminRbacTest extends TestCase
     {
         $dashboardResponse = $this->actingAs($this->adminUser)->get(route('admin.dashboard'));
         $dashboardResponse->assertStatus(200);
-        $dashboardResponse->assertSee('Trung tâm Điều hành &amp; Giám sát', false);
+        $dashboardResponse->assertSee('Dashboard Báo cáo &amp; Tổng kết', false);
 
         $rolesResponse = $this->actingAs($this->adminUser)->get(route('admin.roles.index'));
         $rolesResponse->assertStatus(200);
@@ -115,7 +115,9 @@ class AdminRbacTest extends TestCase
 
         // Accessing role-matrix without manage_roles permission triggers 403
         $rolesResponse = $this->actingAs($this->staffUser)->get(route('admin.roles.index'));
-        $rolesResponse->assertStatus(403);
+        $rolesResponse->assertStatus(403)
+            ->assertSee('Bạn Không Có Quyền Truy Cập')
+            ->assertSee('Lỗi 403');
     }
 
     public function test_admin_can_update_rbac_matrix(): void

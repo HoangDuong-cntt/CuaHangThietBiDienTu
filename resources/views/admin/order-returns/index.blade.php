@@ -309,13 +309,14 @@
                                         <label class="block text-xs font-semibold text-slate-700 mb-1">Chi nhánh nhận hàng trả</label>
                                         <select name="received_branch_id" required class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
                                             @foreach ($branches as $branch)
-                                                <option value="{{ $branch->id }}">{{ $branch->name }}</option>
+                                                <option value="{{ $branch->id }}" @selected((int) old('received_branch_id') === $branch->id)>{{ $branch->name }}</option>
                                             @endforeach
                                         </select>
                                     </div>
                                     <div class="md:col-span-5">
                                         <label class="block text-xs font-semibold text-slate-700 mb-1">Ghi chú tiếp nhận</label>
                                         <input name="admin_note"
+                                               value="{{ old('admin_note') }}"
                                                required
                                                minlength="3"
                                                maxlength="1000"
@@ -331,13 +332,19 @@
                                 </div>
                             </form>
 
-                            <form action="{{ route('admin.order-returns.status', $returnRequest->id) }}" method="POST" class="flex justify-end">
+                            <form action="{{ route('admin.order-returns.status', $returnRequest->id) }}" method="POST" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
                                 @csrf
                                 @method('PATCH')
                                 <input type="hidden" name="status" value="rejected">
-                                <input type="hidden" name="admin_note" value="Không thể tiếp nhận hàng trả">
+                                <input name="admin_note"
+                                       required
+                                       minlength="3"
+                                       maxlength="1000"
+                                       placeholder="Nhập lý do từ chối nếu không thể tiếp nhận hàng trả..."
+                                       class="flex-1 !min-h-[38px] !h-[38px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
                                 <button type="submit"
-                                        class="inline-flex h-[36px] items-center justify-center rounded-xl border border-rose-200 bg-rose-50 px-4 text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors cursor-pointer">
+                                        onclick="return confirm('Xác nhận từ chối yêu cầu trả hàng này trước khi nhận?')"
+                                        class="inline-flex h-[38px] shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 px-4 text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors cursor-pointer">
                                     Từ chối trước khi nhận
                                 </button>
                             </form>
@@ -354,14 +361,17 @@
                                             <div class="grid gap-3 md:grid-cols-2">
                                                 <div>
                                                     <label class="block text-xs font-semibold text-slate-700 mb-1">Hướng xử lý</label>
+                                                    @php
+                                                        $selectedDisposition = old("items.{$returnItem->id}.disposition");
+                                                    @endphp
                                                     <select name="items[{{ $returnItem->id }}][disposition]" required class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
                                                         @if ($returnItem->orderItem->used_device_unit_id)
-                                                            <option value="used_device_qc">Chuyển sang quy trình QC Like New</option>
+                                                            <option value="used_device_qc" @selected($selectedDisposition === 'used_device_qc')>Chuyển sang quy trình QC Like New</option>
                                                         @else
-                                                            <option value="restock">Đạt kiểm tra, nhập kho chi nhánh nhận</option>
+                                                            <option value="restock" @selected($selectedDisposition === 'restock')>Đạt kiểm tra, nhập kho chi nhánh nhận</option>
                                                         @endif
-                                                        <option value="service">Giữ riêng để sửa chữa</option>
-                                                        <option value="write_off">Không đủ điều kiện bán lại</option>
+                                                        <option value="service" @selected($selectedDisposition === 'service')>Giữ riêng để sửa chữa</option>
+                                                        <option value="write_off" @selected($selectedDisposition === 'write_off')>Không đủ điều kiện bán lại</option>
                                                     </select>
                                                 </div>
                                                 <div>
@@ -371,7 +381,7 @@
                                                            accept="image/jpeg,image/png,image/webp"
                                                            multiple
                                                            required
-                                                           class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs">
+                                                           class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-amber-100 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-amber-900 hover:file:bg-amber-200">
                                                 </div>
                                                 <div class="md:col-span-2">
                                                     <label class="block text-xs font-semibold text-slate-700 mb-1">Ghi chú kiểm tra</label>
@@ -381,7 +391,7 @@
                                                               maxlength="1000"
                                                               required
                                                               placeholder="Mô tả ngoại hình, chức năng, phụ kiện kèm theo..."
-                                                              class="w-full !rounded-xl !p-3 !text-xs border-slate-300 bg-white"></textarea>
+                                                              class="w-full !rounded-xl !p-3 !text-xs border-slate-300 bg-white">{{ old("items.{$returnItem->id}.inspection_note") }}</textarea>
                                                 </div>
                                             </div>
                                         </div>
@@ -392,12 +402,20 @@
                                     </button>
                                 </form>
                             @else
+                                @php
+                                    $dispositionLabels = [
+                                        'restock' => 'Nhập kho bán lại',
+                                        'used_device_qc' => 'Chuyển QC Like New',
+                                        'service' => 'Giữ sửa chữa',
+                                        'write_off' => 'Không đủ điều kiện bán lại',
+                                    ];
+                                @endphp
                                 <div class="grid gap-3 md:grid-cols-2">
                                     @foreach ($returnRequest->items as $returnItem)
                                         <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs space-y-2">
                                             <p class="text-slate-800">
                                                 <strong>{{ $returnItem->orderItem->product_name }}:</strong>
-                                                <span class="rounded bg-white border border-slate-200 px-1.5 py-0.5 font-mono font-semibold">{{ $returnItem->inspection_disposition }}</span>
+                                                <span class="rounded bg-white border border-slate-200 px-1.5 py-0.5 font-semibold text-slate-700">{{ $dispositionLabels[$returnItem->inspection_disposition] ?? $returnItem->inspection_disposition }}</span>
                                                 — {{ $returnItem->inspection_note }}
                                             </p>
                                             <div class="flex flex-wrap gap-2">
@@ -460,23 +478,29 @@
                                         </div>
                                         <div>
                                             <label class="block text-xs font-semibold text-slate-700 mb-1">Cách hoàn tiền</label>
-                                            <select name="refund_method" required class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
-                                                <option value="bank_transfer">Chuyển khoản (phương thức gốc hoặc hoàn thủ công)</option>
+                                            <select name="refund_method"
+                                                    required
+                                                    onchange="const ref = this.closest('form').querySelector('[name=refund_reference]'); if (ref) { ref.required = this.value === 'bank_transfer'; }"
+                                                    class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
+                                                <option value="bank_transfer" @selected(old('refund_method', 'bank_transfer') === 'bank_transfer')>Chuyển khoản (phương thức gốc hoặc hoàn thủ công)</option>
                                                 @if ($returnRequest->order->payment_method === 'cod')
-                                                    <option value="cash">Tiền mặt (đơn COD)</option>
+                                                    <option value="cash" @selected(old('refund_method') === 'cash')>Tiền mặt (đơn COD)</option>
                                                 @endif
                                             </select>
                                         </div>
                                         <div>
                                             <label class="block text-xs font-semibold text-slate-700 mb-1">Mã giao dịch chuyển khoản (bắt buộc nếu chuyển khoản)</label>
                                             <input name="refund_reference"
+                                                   value="{{ old('refund_reference') }}"
                                                    maxlength="100"
+                                                   @if (old('refund_method', 'bank_transfer') === 'bank_transfer') required @endif
                                                    placeholder="VD: VCB-REF-20261217"
                                                    class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
                                         </div>
                                         <div>
                                             <label class="block text-xs font-semibold text-slate-700 mb-1">Ghi chú đối soát</label>
                                             <input name="admin_note"
+                                                   value="{{ old('admin_note') }}"
                                                    maxlength="1000"
                                                    placeholder="Ghi chú thêm (nếu có)..."
                                                    class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
@@ -506,18 +530,6 @@
                             @endif
                         </div>
                     @endif
-                @elseif ($returnRequest->status === \App\Models\OrderReturnRequest::STATUS_REFUNDED)
-                    <p class="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
-                        Đã ghi nhận hoàn {{ number_format($returnRequest->refund_amount, 0, ',', '.') }} ₫
-                        qua {{ $returnRequest->refund_method === 'bank_transfer' ? 'chuyển khoản' : 'tiền mặt' }}
-                        @if ($returnRequest->refund_reference)
-                            · Mã giao dịch {{ $returnRequest->refund_reference }}
-                        @endif
-                        @if ((int) $returnRequest->loyalty_points_refunded > 0)
-                            · Đã tự động hoàn {{ number_format($returnRequest->loyalty_points_refunded, 0, ',', '.') }} điểm hội viên
-                        @endif
-                    </p>
-                @endif
             </section>
         @empty
             <div class="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 shadow-xs">
