@@ -40,6 +40,8 @@ DROP TABLE IF EXISTS `order_items`;
 DROP TABLE IF EXISTS `orders`;
 DROP TABLE IF EXISTS `cart_items`;
 DROP TABLE IF EXISTS `carts`;
+DROP TABLE IF EXISTS `tech_articles`;
+DROP TABLE IF EXISTS `tech_news_sources`;
 DROP TABLE IF EXISTS `marketing_videos`;
 DROP TABLE IF EXISTS `marketing_campaign_products`;
 DROP TABLE IF EXISTS `marketing_campaigns`;
@@ -424,6 +426,72 @@ CREATE TABLE `marketing_videos` (
   KEY `idx_marketing_videos_youtube_id` (`youtube_id`),
   KEY `idx_marketing_videos_active_sort` (`is_active`, `sort_order`),
   CONSTRAINT `fk_marketing_videos_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `tech_news_sources` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `name` VARCHAR(120) NOT NULL,
+  `feed_url` VARCHAR(500) NOT NULL,
+  `feed_url_hash` CHAR(64) NOT NULL,
+  `default_category_label` VARCHAR(60) NOT NULL DEFAULT 'TIN CÔNG NGHỆ',
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `sort_order` INT UNSIGNED NOT NULL DEFAULT 0,
+  `last_synced_at` TIMESTAMP NULL DEFAULT NULL,
+  `last_sync_status` VARCHAR(20) NULL DEFAULT NULL,
+  `last_sync_count` INT UNSIGNED NOT NULL DEFAULT 0,
+  `last_error` VARCHAR(500) NULL DEFAULT NULL,
+  `created_at` TIMESTAMP NULL DEFAULT NULL,
+  `updated_at` TIMESTAMP NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `tech_news_sources_feed_url_hash_unique` (`feed_url_hash`),
+  KEY `tech_news_sources_is_active_index` (`is_active`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `tech_articles` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `article_type` VARCHAR(20) NOT NULL DEFAULT 'shop',
+  `source_id` BIGINT UNSIGNED NULL DEFAULT NULL,
+  `source_name` VARCHAR(120) NOT NULL DEFAULT 'Góc công nghệ D&D',
+  `slug` VARCHAR(180) NULL DEFAULT NULL,
+  `external_url` VARCHAR(700) NULL DEFAULT NULL,
+  `external_url_hash` CHAR(64) NULL DEFAULT NULL,
+  `title` VARCHAR(255) NOT NULL,
+  `excerpt` TEXT NULL,
+  `content_html` LONGTEXT NULL,
+  `sections` JSON NULL,
+  `takeaways` JSON NULL,
+  `recommended_filters` JSON NULL,
+  `topic` VARCHAR(40) NULL DEFAULT NULL,
+  `category_label` VARCHAR(60) NOT NULL DEFAULT 'TIN CÔNG NGHỆ',
+  `tag_label` VARCHAR(80) NULL DEFAULT NULL,
+  `read_time` VARCHAR(40) NULL DEFAULT NULL,
+  `author_name` VARCHAR(100) NULL DEFAULT NULL,
+  `image_url` VARCHAR(500) NULL DEFAULT NULL,
+  `is_pinned` TINYINT(1) NOT NULL DEFAULT 0,
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `is_manually_edited` TINYINT(1) NOT NULL DEFAULT 0,
+  `sort_order` INT UNSIGNED NOT NULL DEFAULT 0,
+  `published_at` TIMESTAMP NULL DEFAULT NULL,
+  `created_by` BIGINT UNSIGNED NULL DEFAULT NULL,
+  `updated_by` BIGINT UNSIGNED NULL DEFAULT NULL,
+  `deleted_at` TIMESTAMP NULL DEFAULT NULL,
+  `created_at` TIMESTAMP NULL DEFAULT NULL,
+  `updated_at` TIMESTAMP NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `tech_articles_slug_unique` (`slug`),
+  UNIQUE KEY `tech_articles_external_url_hash_unique` (`external_url_hash`),
+  KEY `tech_articles_article_type_index` (`article_type`),
+  KEY `tech_articles_source_id_foreign` (`source_id`),
+  KEY `tech_articles_topic_index` (`topic`),
+  KEY `tech_articles_is_pinned_index` (`is_pinned`),
+  KEY `tech_articles_is_active_index` (`is_active`),
+  KEY `tech_articles_published_at_index` (`published_at`),
+  KEY `tech_articles_created_by_foreign` (`created_by`),
+  KEY `tech_articles_updated_by_foreign` (`updated_by`),
+  KEY `idx_tech_articles_showcase` (`article_type`, `is_active`, `deleted_at`, `is_pinned`, `sort_order`),
+  CONSTRAINT `tech_articles_source_id_foreign` FOREIGN KEY (`source_id`) REFERENCES `tech_news_sources` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `tech_articles_created_by_foreign` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `tech_articles_updated_by_foreign` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `homepage_sections` (
@@ -4320,7 +4388,7 @@ CREATE TABLE `permissions` (
 
 LOCK TABLES `permissions` WRITE;
 /*!40000 ALTER TABLE `permissions` DISABLE KEYS */;
-INSERT INTO `permissions` VALUES (1,'view_dashboard','Tổng quan','Xem Dashboard & báo cáo doanh thu','2026-12-11 14:53:00','2026-12-11 14:53:00'),(2,'quick_lookup','Bán hàng & CSKH','Tra cứu nhanh sản phẩm & tồn kho (CSKH)','2026-12-11 14:53:00','2026-12-11 14:53:00'),(3,'manage_orders','Bán hàng & CSKH','Quản lý đơn hàng, xử lý trạng thái & in hóa đơn','2026-12-11 14:53:00','2026-12-11 14:53:00'),(4,'manage_loyalty','Bán hàng & CSKH','Quản lý hội viên, quy tắc & điều chỉnh điểm thưởng','2026-12-11 14:53:00','2026-12-11 14:53:00'),(5,'manage_reviews','Bán hàng & CSKH','Kiểm duyệt, phản hồi & ẩn/hiện đánh giá sản phẩm','2026-12-11 14:53:00','2026-12-11 14:53:00'),(6,'manage_warranty_devices','Bảo hành & Hậu mãi','Quản lý thiết bị bảo hành & mã kích hoạt bảo hành','2026-12-11 14:53:00','2026-12-11 14:53:00'),(7,'manage_warranty_policies','Bảo hành & Hậu mãi','Quản lý chính sách bảo hành sản phẩm','2026-12-11 14:53:00','2026-12-11 14:53:00'),(8,'manage_products','Sản phẩm & Kho','Quản lý danh sách sản phẩm & kiểm tra chất lượng dữ liệu','2026-12-11 14:53:00','2026-12-11 14:53:00'),(9,'create_products','Sản phẩm & Kho','Thêm mới sản phẩm (bao gồm nhập Excel tạo mới)','2026-12-11 14:53:00','2026-12-11 14:53:00'),(10,'edit_products','Sản phẩm & Kho','Chỉnh sửa sản phẩm (bao gồm nhập Excel cập nhật)','2026-12-11 14:53:00','2026-12-11 14:53:00'),(11,'manage_categories','Sản phẩm & Kho','Quản lý danh mục sản phẩm & thương hiệu','2026-12-11 14:53:00','2026-12-11 14:53:00'),(12,'manage_specifications','Sản phẩm & Kho','Quản lý nhóm & thông số kỹ thuật sản phẩm','2026-12-11 14:53:00','2026-12-11 14:53:00'),(13,'view_inventory','Sản phẩm & Kho','Xem cảnh báo tồn kho sắp hết hàng','2026-12-11 14:53:00','2026-12-11 14:53:00'),(14,'manage_campaigns','Tiếp thị & Thu cũ','Quản lý chiến dịch Hot Sale & suất ưu đãi','2026-12-11 14:53:00','2026-12-11 14:53:00'),(15,'manage_coupons','Tiếp thị & Thu cũ','Tạo, chỉnh sửa & quản lý Voucher giảm giá','2026-12-11 14:53:00','2026-12-11 14:53:00'),(16,'manage_banners','Tiếp thị & Thu cũ','Quản lý Banner quảng cáo & bố cục, lối tắt trang chủ','2026-12-11 14:53:00','2026-12-11 14:53:00'),(17,'manage_videos','Tiếp thị & Thu cũ','Quản lý Video Shorts & Review sản phẩm','2026-12-11 14:53:00','2026-12-11 14:53:00'),(18,'manage_trade_in','Tiếp thị & Thu cũ','Quản lý bảng giá & duyệt phiếu Thu cũ đổi mới','2026-12-11 14:53:00','2026-12-11 14:53:00'),(19,'manage_users','Hệ thống & Nhân sự','Quản lý tài khoản nhân sự & gán vai trò','2026-12-11 14:53:00','2026-12-11 14:53:00'),(20,'manage_roles','Hệ thống & Nhân sự','Cấu hình vai trò & ma trận phân quyền RBAC','2026-12-11 14:53:00','2026-12-11 14:53:00'),(21,'manage_branches','Hệ thống & Nhân sự','Quản lý chi nhánh cửa hàng & tồn kho từng chi nhánh','2026-12-11 14:53:00','2026-12-11 14:53:00'),(22,'manage_store_settings','Hệ thống & Nhân sự','Cấu hình địa chỉ cửa hàng & chính sách vận chuyển','2026-12-11 14:53:00','2026-12-11 14:53:00');
+INSERT INTO `permissions` VALUES (1,'view_dashboard','Tổng quan','Xem Dashboard & báo cáo doanh thu','2026-12-11 14:53:00','2026-12-11 14:53:00'),(2,'quick_lookup','Bán hàng & CSKH','Tra cứu nhanh sản phẩm & tồn kho (CSKH)','2026-12-11 14:53:00','2026-12-11 14:53:00'),(3,'manage_orders','Bán hàng & CSKH','Quản lý đơn hàng, xử lý trạng thái & in hóa đơn','2026-12-11 14:53:00','2026-12-11 14:53:00'),(4,'manage_loyalty','Bán hàng & CSKH','Quản lý hội viên, quy tắc & điều chỉnh điểm thưởng','2026-12-11 14:53:00','2026-12-11 14:53:00'),(5,'manage_reviews','Bán hàng & CSKH','Kiểm duyệt, phản hồi & ẩn/hiện đánh giá sản phẩm','2026-12-11 14:53:00','2026-12-11 14:53:00'),(6,'manage_warranty_devices','Bảo hành & Hậu mãi','Quản lý thiết bị bảo hành & mã kích hoạt bảo hành','2026-12-11 14:53:00','2026-12-11 14:53:00'),(7,'manage_warranty_policies','Bảo hành & Hậu mãi','Quản lý chính sách bảo hành sản phẩm','2026-12-11 14:53:00','2026-12-11 14:53:00'),(8,'manage_products','Sản phẩm & Kho','Quản lý danh sách sản phẩm & kiểm tra chất lượng dữ liệu','2026-12-11 14:53:00','2026-12-11 14:53:00'),(9,'create_products','Sản phẩm & Kho','Thêm mới sản phẩm (bao gồm nhập Excel tạo mới)','2026-12-11 14:53:00','2026-12-11 14:53:00'),(10,'edit_products','Sản phẩm & Kho','Chỉnh sửa sản phẩm (bao gồm nhập Excel cập nhật)','2026-12-11 14:53:00','2026-12-11 14:53:00'),(11,'manage_categories','Sản phẩm & Kho','Quản lý danh mục sản phẩm & thương hiệu','2026-12-11 14:53:00','2026-12-11 14:53:00'),(12,'manage_specifications','Sản phẩm & Kho','Quản lý nhóm & thông số kỹ thuật sản phẩm','2026-12-11 14:53:00','2026-12-11 14:53:00'),(13,'view_inventory','Sản phẩm & Kho','Xem cảnh báo tồn kho sắp hết hàng','2026-12-11 14:53:00','2026-12-11 14:53:00'),(14,'manage_campaigns','Tiếp thị & Thu cũ','Quản lý chiến dịch Hot Sale & suất ưu đãi','2026-12-11 14:53:00','2026-12-11 14:53:00'),(15,'manage_coupons','Tiếp thị & Thu cũ','Tạo, chỉnh sửa & quản lý Voucher giảm giá','2026-12-11 14:53:00','2026-12-11 14:53:00'),(16,'manage_banners','Tiếp thị & Thu cũ','Quản lý Banner quảng cáo & bố cục, lối tắt trang chủ','2026-12-11 14:53:00','2026-12-11 14:53:00'),(17,'manage_videos','Tiếp thị & Thu cũ','Quản lý Video Shorts & Review sản phẩm','2026-12-11 14:53:00','2026-12-11 14:53:00'),(18,'manage_trade_in','Tiếp thị & Thu cũ','Quản lý bảng giá & duyệt phiếu Thu cũ đổi mới','2026-12-11 14:53:00','2026-12-11 14:53:00'),(19,'manage_users','Hệ thống & Nhân sự','Quản lý tài khoản nhân sự & gán vai trò','2026-12-11 14:53:00','2026-12-11 14:53:00'),(20,'manage_roles','Hệ thống & Nhân sự','Cấu hình vai trò & ma trận phân quyền RBAC','2026-12-11 14:53:00','2026-12-11 14:53:00'),(21,'manage_branches','Hệ thống & Nhân sự','Quản lý chi nhánh cửa hàng & tồn kho từng chi nhánh','2026-12-11 14:53:00','2026-12-11 14:53:00'),(22,'manage_store_settings','Hệ thống & Nhân sự','Cấu hình địa chỉ cửa hàng & chính sách vận chuyển','2026-12-11 14:53:00','2026-12-11 14:53:00'),(23,'manage_tech_news','Tiếp thị & Thu cũ','Quản lý bài viết Góc công nghệ & nguồn tin công nghệ RSS/API','2026-12-18 14:25:00','2026-12-18 14:25:00');
 /*!40000 ALTER TABLE `permissions` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -4347,7 +4415,7 @@ CREATE TABLE `role_has_permissions` (
 
 LOCK TABLES `role_has_permissions` WRITE;
 /*!40000 ALTER TABLE `role_has_permissions` DISABLE KEYS */;
-INSERT INTO `role_has_permissions` VALUES (1,1),(1,2),(1,3),(1,4),(1,5),(1,6),(1,7),(1,8),(1,9),(1,10),(1,11),(1,12),(1,13),(1,14),(1,15),(1,16),(1,17),(1,18),(1,19),(1,20),(1,21),(1,22),(2,1),(2,2),(2,3),(2,4),(2,5),(2,15),(2,18),(3,1),(3,2),(3,8),(3,9),(3,10),(3,11),(3,12),(3,13),(3,21),(4,2),(4,6),(4,7),(5,1),(5,2),(5,5),(5,14),(5,15),(5,16),(5,17);
+INSERT INTO `role_has_permissions` VALUES (1,1),(1,2),(1,3),(1,4),(1,5),(1,6),(1,7),(1,8),(1,9),(1,10),(1,11),(1,12),(1,13),(1,14),(1,15),(1,16),(1,17),(1,18),(1,19),(1,20),(1,21),(1,22),(2,1),(2,2),(2,3),(2,4),(2,5),(2,15),(2,18),(3,1),(3,2),(3,8),(3,9),(3,10),(3,11),(3,12),(3,13),(3,21),(4,2),(4,6),(4,7),(5,1),(5,2),(5,5),(5,14),(5,15),(5,16),(5,17),(1,23),(5,23);
 /*!40000 ALTER TABLE `role_has_permissions` ENABLE KEYS */;
 UNLOCK TABLES;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;

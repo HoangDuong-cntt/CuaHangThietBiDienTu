@@ -127,6 +127,11 @@ class RbacMatrix
                 'description' => 'Quản lý Video Shorts & Review sản phẩm',
             ],
             [
+                'name' => 'manage_tech_news',
+                'group_name' => 'Tiếp thị & Thu cũ',
+                'description' => 'Quản lý bài viết Góc công nghệ & nguồn tin công nghệ RSS/API',
+            ],
+            [
                 'name' => 'manage_trade_in',
                 'group_name' => 'Tiếp thị & Thu cũ',
                 'description' => 'Quản lý bảng giá & duyệt phiếu Thu cũ đổi mới',
@@ -213,6 +218,7 @@ class RbacMatrix
                     'manage_coupons',
                     'manage_banners',
                     'manage_videos',
+                    'manage_tech_news',
                     'manage_reviews',
                 ],
             ],

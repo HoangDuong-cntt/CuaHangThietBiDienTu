@@ -1488,65 +1488,33 @@
 
                 <div id="tech-news-slider" class="relative overflow-hidden py-1">
                     <div id="tech-news-track" class="flex transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] -mx-3 will-change-transform">
-                        <div class="tech-news-slide w-full sm:w-1/2 lg:w-1/3 shrink-0 px-3" data-curated-slide="true">
-                            <a href="{{ route('tech-corner.show', 'minimalist-workspace') }}" class="tilt-card rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-md transition-all group flex flex-col h-full" data-tilt>
-                                <div class="h-48 bg-[#F8FAFC] overflow-hidden relative shrink-0">
-                                    <img src="{{ asset('images/blog-workspace.jpg') }}" alt="Gọn một góc bàn. Rộng một khoảng sáng tạo." class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out" onerror="this.src='/images/placeholder.svg'">
-                                    <span class="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-white/90 backdrop-blur-xs text-[10px] font-bold text-slate-700 border border-slate-200/80 shadow-2xs">Góc công nghệ D&amp;D</span>
-                                </div>
-                                <div class="p-5 flex-1 flex flex-col justify-between gap-3">
-                                    <div class="space-y-2">
-                                        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">GÓC LÀM VIỆC</span>
-                                        <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors leading-snug line-clamp-2">Gọn một góc bàn. Rộng một khoảng sáng tạo.</h3>
-                                        <p class="text-xs text-slate-600 line-clamp-2 leading-relaxed">Cách sắp xếp lại bàn làm việc tối giản với màn hình rời, bàn phím không dây và ánh sáng dịu.</p>
+                        @foreach(($techCornerShopArticles ?? []) as $shopArticle)
+                            @php
+                                $shopImgRaw = (string) ($shopArticle['image'] ?? 'images/blog-workspace.jpg');
+                                $shopImgSrc = (str_starts_with($shopImgRaw, 'http://') || str_starts_with($shopImgRaw, 'https://') || str_starts_with($shopImgRaw, '/'))
+                                    ? $shopImgRaw
+                                    : asset($shopImgRaw);
+                            @endphp
+                            <div class="tech-news-slide w-full sm:w-1/2 lg:w-1/3 shrink-0 px-3" data-curated-slide="true">
+                                <a href="{{ route('tech-corner.show', $shopArticle['slug']) }}" class="tilt-card rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-md transition-all group flex flex-col h-full" data-tilt>
+                                    <div class="h-48 bg-[#F8FAFC] overflow-hidden relative shrink-0">
+                                        <img src="{{ $shopImgSrc }}" alt="{{ $shopArticle['title'] }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out" onerror="this.src='/images/placeholder.svg'">
+                                        <span class="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-white/90 backdrop-blur-xs text-[10px] font-bold text-slate-700 border border-slate-200/80 shadow-2xs">{{ $shopArticle['source_name'] ?? 'Góc công nghệ D&D' }}</span>
                                     </div>
-                                    <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-500 font-medium flex items-center justify-between">
-                                        <span>5 phút đọc &bull; Cảm hứng mỗi ngày</span>
-                                        <span>&nearr;</span>
+                                    <div class="p-5 flex-1 flex flex-col justify-between gap-3">
+                                        <div class="space-y-2">
+                                            <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">{{ $shopArticle['category_label'] ?? 'GÓC CÔNG NGHỆ' }}</span>
+                                            <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors leading-snug line-clamp-2">{{ $shopArticle['title'] }}</h3>
+                                            <p class="text-xs text-slate-600 line-clamp-2 leading-relaxed">{{ $shopArticle['excerpt'] ?? '' }}</p>
+                                        </div>
+                                        <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-500 font-medium flex items-center justify-between">
+                                            <span>{{ $shopArticle['read_time'] ?? '5 phút đọc' }} &bull; {{ $shopArticle['tag_label'] ?? 'Cảm hứng mỗi ngày' }}</span>
+                                            <span>&nearr;</span>
+                                        </div>
                                     </div>
-                                </div>
-                            </a>
-                        </div>
-
-                        <div class="tech-news-slide w-full sm:w-1/2 lg:w-1/3 shrink-0 px-3" data-curated-slide="true">
-                            <a href="{{ route('tech-corner.show', 'choosing-your-first-computer') }}" class="tilt-card rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-md transition-all group flex flex-col h-full" data-tilt>
-                                <div class="h-48 bg-[#F8FAFC] overflow-hidden relative shrink-0">
-                                    <img src="{{ asset('images/blog-first-laptop.jpg') }}" alt="Chọn máy tính đầu tiên: Bắt đầu từ điều bạn cần." class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out" onerror="this.src='/images/placeholder.svg'">
-                                    <span class="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-white/90 backdrop-blur-xs text-[10px] font-bold text-slate-700 border border-slate-200/80 shadow-2xs">Góc công nghệ D&amp;D</span>
-                                </div>
-                                <div class="p-5 flex-1 flex flex-col justify-between gap-3">
-                                    <div class="space-y-2">
-                                        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">TƯ VẤN CHỌN MUA</span>
-                                        <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors leading-snug line-clamp-2">Chọn máy tính đầu tiên: Bắt đầu từ điều bạn cần.</h3>
-                                        <p class="text-xs text-slate-600 line-clamp-2 leading-relaxed">Xác định đúng nhu cầu học tập, di chuyển hay đồ họa để chọn đúng máy ngay từ đầu.</p>
-                                    </div>
-                                    <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-500 font-medium flex items-center justify-between">
-                                        <span>7 phút đọc &bull; Hướng dẫn chọn mua</span>
-                                        <span>&nearr;</span>
-                                    </div>
-                                </div>
-                            </a>
-                        </div>
-
-                        <div class="tech-news-slide w-full sm:w-1/2 lg:w-1/3 shrink-0 px-3" data-curated-slide="true">
-                            <a href="{{ route('tech-corner.show', 'everyday-battery-care') }}" class="tilt-card rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-md transition-all group flex flex-col h-full" data-tilt>
-                                <div class="h-48 bg-[#F8FAFC] overflow-hidden relative shrink-0">
-                                    <img src="{{ asset('images/blog-battery-habits.jpg') }}" alt="Pin bền hơn từ những thói quen nhỏ mỗi ngày." class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out" onerror="this.src='/images/placeholder.svg'">
-                                    <span class="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-white/90 backdrop-blur-xs text-[10px] font-bold text-slate-700 border border-slate-200/80 shadow-2xs">Góc công nghệ D&amp;D</span>
-                                </div>
-                                <div class="p-5 flex-1 flex flex-col justify-between gap-3">
-                                    <div class="space-y-2">
-                                        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">MẸO HAY MỖI NGÀY</span>
-                                        <h3 class="font-bold text-sm text-slate-900 group-hover:text-blue-600 transition-colors leading-snug line-clamp-2">Pin bền hơn từ những thói quen nhỏ mỗi ngày.</h3>
-                                        <p class="text-xs text-slate-600 line-clamp-2 leading-relaxed">Những mẹo sạc và bảo vệ pin đơn giản giúp thiết bị duy trì hiệu năng lâu dài.</p>
-                                    </div>
-                                    <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-500 font-medium flex items-center justify-between">
-                                        <span>4 phút đọc &bull; Sử dụng thông minh</span>
-                                        <span>&nearr;</span>
-                                    </div>
-                                </div>
-                            </a>
-                        </div>
+                                </a>
+                            </div>
+                        @endforeach
                     </div>
                 </div>
 
