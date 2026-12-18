@@ -109,7 +109,7 @@
                         <tr>
                             <td colspan="5" class="px-6 py-12 text-center">
                                 <p class="text-sm font-bold text-slate-700">Chưa có phiếu điều chuyển liên chi nhánh nào</p>
-                                <p class="text-xs text-slate-500 mt-1">Khi khách đặt cọc chuyển máy từ chi nhánh khác trên trang /may-cu, phiếu sẽ xuất hiện tại đây.</p>
+                                <p class="text-xs text-slate-500 mt-1">Khi khách đặt cọc chuyển máy từ chi nhánh khác trên trang /like-new, phiếu sẽ xuất hiện tại đây.</p>
                             </td>
                         </tr>
                     @endforelse

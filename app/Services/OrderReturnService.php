@@ -158,9 +158,7 @@ class OrderReturnService
             ->where('status', OrderReturnRequest::STATUS_REFUNDED)
             ->sum('loyalty_points_refunded');
         $remainingRedeemPoints = max(0, $pointsRedeemed - $alreadyRefundedPoints);
-        $pointsToRefund = $subtotalCents > 0
-            ? min($remainingRedeemPoints, (int) round($pointsRedeemed * $returnedGrossCents / $subtotalCents))
-            : 0;
+        $pointsToRefund = $this->calculatePointsToRefund($order, $returnRequest, $subtotalCents, $returnedGrossCents, $pointsRedeemed, $remainingRedeemPoints);
 
         $earnedPoints = (int) DB::table('loyalty_point_transactions')
             ->where('order_id', $order->id)
@@ -203,5 +201,57 @@ class OrderReturnService
     public function fromMinorUnits(int $amount): string
     {
         return intdiv($amount, 100).'.'.str_pad((string) ($amount % 100), 2, '0', STR_PAD_LEFT);
+    }
+
+    private function calculatePointsToRefund(
+        Order $order,
+        OrderReturnRequest $returnRequest,
+        int $subtotalCents,
+        int $returnedGrossCents,
+        int $pointsRedeemed,
+        int $remainingRedeemPoints,
+    ): int {
+        if ($remainingRedeemPoints <= 0) {
+            return 0;
+        }
+
+        $orderHasItemLevelPoints = $order->items()->where('loyalty_points_used', '>', 0)->exists();
+        if (! $orderHasItemLevelPoints) {
+            return $subtotalCents > 0
+                ? min($remainingRedeemPoints, (int) round($pointsRedeemed * $returnedGrossCents / $subtotalCents))
+                : 0;
+        }
+
+        $pointsToRefund = 0;
+
+        foreach ($returnRequest->items as $returnItem) {
+            $orderItem = $returnItem->orderItem;
+            if ($orderItem === null || (int) $orderItem->quantity <= 0 || (int) $orderItem->loyalty_points_used <= 0) {
+                continue;
+            }
+
+            $totalItemQty = (int) $orderItem->quantity;
+            $totalItemPoints = (int) $orderItem->loyalty_points_used;
+            $alreadyReturnedQty = (int) OrderReturnRequestItem::query()
+                ->where('order_item_id', $orderItem->id)
+                ->whereHas('returnRequest', static function ($query) use ($returnRequest): void {
+                    $query->where('status', OrderReturnRequest::STATUS_REFUNDED)
+                        ->where('id', '!=', $returnRequest->id);
+                })
+                ->sum('quantity');
+
+            $remainingQty = max(0, $totalItemQty - $alreadyReturnedQty);
+            $qtyReturning = min((int) $returnItem->quantity, $remainingQty);
+
+            if ($qtyReturning <= 0) {
+                continue;
+            }
+
+            $refundedSoFar = (int) floor($totalItemPoints * $alreadyReturnedQty / $totalItemQty);
+            $refundedUpToNow = (int) floor($totalItemPoints * ($alreadyReturnedQty + $qtyReturning) / $totalItemQty);
+            $pointsToRefund += max(0, $refundedUpToNow - $refundedSoFar);
+        }
+
+        return min($remainingRedeemPoints, $pointsToRefund);
     }
 }

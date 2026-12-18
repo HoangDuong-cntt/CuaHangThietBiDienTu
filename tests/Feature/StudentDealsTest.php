@@ -270,7 +270,7 @@ class StudentDealsTest extends TestCase
 
         $this->assertDatabaseHas('marketing_shortcuts', [
             'title' => 'Đặc Quyền HSSV',
-            'link_url' => '/uu-dai-hssv',
+            'link_url' => '/student-deals',
         ]);
 
         $this->assertDatabaseHas('marketing_shortcuts', [
@@ -281,7 +281,7 @@ class StudentDealsTest extends TestCase
         $response = $this->get(route('home'));
 
         $response->assertOk();
-        $response->assertSee('href="/uu-dai-hssv"', false);
+        $response->assertSee('href="/student-deals"', false);
         $response->assertSee('href="#ai-chat"', false);
         $response->assertSee('a[href="#ai-chat"]', false);
     }

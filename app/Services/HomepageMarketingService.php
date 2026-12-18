@@ -104,7 +104,7 @@ class HomepageMarketingService
     }
 
     /**
-     * Lấy chiến dịch Back to School (/uu-dai-hssv) từ cache mảng thuần.
+     * Lấy chiến dịch Back to School (/student-deals) từ cache mảng thuần.
      */
     public function getBackToSchoolCampaign(): ?MarketingCampaign
     {

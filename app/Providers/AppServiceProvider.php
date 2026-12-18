@@ -26,6 +26,7 @@ use App\Support\PasswordPolicy;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Carbon;
@@ -148,6 +149,10 @@ class AppServiceProvider extends ServiceProvider
             $bannerCouponsMap = $request->attributes->get('resolved_banner_coupons');
             $bannerCategorySlugsMap = $request->attributes->get('resolved_banner_category_slugs');
 
+            $bannerService = app(BannerService::class);
+            $sideLeftAll = $bannerGroups[Banner::PLACEMENT_SIDE_LEFT] ?? new Collection;
+            $sideRightAll = $bannerGroups[Banner::PLACEMENT_SIDE_RIGHT] ?? new Collection;
+
             $view->with([
                 'activeBanners' => $activeBanners,
                 'bannerGroups' => $bannerGroups,
@@ -156,6 +161,8 @@ class AppServiceProvider extends ServiceProvider
                 'topBarBanners' => $bannerGroups[Banner::PLACEMENT_TOP_BAR] ?? collect(),
                 'popupBanner' => ($bannerGroups[Banner::PLACEMENT_POPUP] ?? collect())->first(),
                 'floatingBanner' => ($bannerGroups[Banner::PLACEMENT_FLOATING_CORNER] ?? collect())->first(),
+                'sideLeftBanners' => $bannerService->resolveSideBannersForRequest($request, $sideLeftAll, 3),
+                'sideRightBanners' => $bannerService->resolveSideBannersForRequest($request, $sideRightAll, 3),
             ]);
         });
 

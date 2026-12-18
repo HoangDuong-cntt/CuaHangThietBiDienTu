@@ -87,7 +87,7 @@
             <a href="{{ route('like-new.index') }}" target="_blank" rel="noopener"
                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 transition-colors">
                 <i class="fa-solid fa-arrow-up-right-from-square text-slate-400"></i>
-                <span>Xem trang /may-cu</span>
+                <span>Xem trang /like-new</span>
             </a>
             <a href="{{ route('admin.branch-transfers.index') }}"
                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-bold text-amber-800 transition-colors">
@@ -121,7 +121,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
             </div>
             <p class="text-2xl font-black text-emerald-700 mt-1.5 tabular-nums">{{ $stats['available'] }}</p>
-            <p class="text-[11px] text-slate-500 mt-0.5">Hiển thị trên /may-cu</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">Hiển thị trên /like-new</p>
         </a>
 
         <a href="{{ route('admin.used-devices.index', ['status' => 'locked']) }}"
@@ -519,7 +519,7 @@
                     <div class="sm:col-span-2">
                         <label class="inline-flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
                             <input type="checkbox" name="is_published" value="1" checked class="rounded border-slate-300 text-blue-600">
-                            <span>Đăng công khai lên trang /may-cu ngay nếu chọn "Sẵn sàng bán"</span>
+                            <span>Đăng công khai lên trang /like-new ngay nếu chọn "Sẵn sàng bán"</span>
                         </label>
                     </div>
                 </div>
@@ -659,7 +659,7 @@
                         <div class="sm:col-span-2">
                             <label class="inline-flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
                                 <input type="checkbox" name="is_published" value="1" :checked="activeUnit?.is_published" class="rounded border-slate-300 text-blue-600">
-                                <span>Hiển thị công khai trên trang /may-cu (chỉ có hiệu lực khi trạng thái là Sẵn sàng bán)</span>
+                                <span>Hiển thị công khai trên trang /like-new (chỉ có hiệu lực khi trạng thái là Sẵn sàng bán)</span>
                             </label>
                         </div>
                     </div>
@@ -732,7 +732,7 @@
 
                 <label class="inline-flex items-center gap-2 cursor-pointer font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl w-full">
                     <input type="checkbox" name="auto_publish" value="1" checked class="rounded border-emerald-300 text-emerald-600">
-                    <span>Tự động mở bán lên trang /may-cu ngay sau khi lưu phiếu QC Đạt chuẩn</span>
+                    <span>Tự động mở bán lên trang /like-new ngay sau khi lưu phiếu QC Đạt chuẩn</span>
                 </label>
 
                 <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
