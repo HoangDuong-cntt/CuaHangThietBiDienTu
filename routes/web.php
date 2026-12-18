@@ -390,10 +390,12 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         return redirect()->route($targetRoute);
     })->name('entry');
 
-    // Dashboard tổng quan
-    Route::get('/dashboard', [DashboardController::class, 'index'])
-        ->middleware('permission:view_dashboard')
-        ->name('dashboard');
+    // Dashboard tổng quan & Xuất báo cáo tổng kết
+    Route::middleware('permission:view_dashboard')->group(function () {
+        Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+        Route::get('/dashboard/export-csv', [DashboardController::class, 'exportCsv'])->name('dashboard.export-csv');
+        Route::get('/dashboard/export-pdf', [DashboardController::class, 'exportPdf'])->name('dashboard.export-pdf');
+    });
 
     // Tra cứu nhanh thông tin sản phẩm cho CSKH & Nhân viên bán hàng
     Route::middleware('permission:quick_lookup')->group(function () {
