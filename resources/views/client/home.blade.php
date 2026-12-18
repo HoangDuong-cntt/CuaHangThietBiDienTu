@@ -38,7 +38,7 @@
                 'subtitle' => 'Màn hình OLED sắc nét, chip flagship vượt trội, thu cũ đổi mới trợ giá cao.',
                 'image_url' => asset('images/banners/hero-flagship-phone.jpg'),
                 'mobile_image_url' => null,
-                'link_url' => route('shop.index', ['category' => 'dien-thoai']),
+                'link_url' => route('shop.index', ['category' => 'smartphones']),
                 'open_in_new_tab' => false,
                 'cta_text' => 'Khám phá điện thoại',
                 'show_overlay' => true,
@@ -53,7 +53,7 @@
                 'subtitle' => 'Khung nhôm nguyên khối kết nối đa thiết bị, giao nhanh trong 2 giờ.',
                 'image_url' => asset('images/catalog/accessories-kit.jpg'),
                 'mobile_image_url' => null,
-                'link_url' => route('shop.index', ['category' => 'phu-kien']),
+                'link_url' => route('shop.index', ['category' => 'accessories']),
                 'open_in_new_tab' => false,
                 'cta_text' => 'Khám phá phụ kiện',
                 'show_overlay' => true,
@@ -68,7 +68,7 @@
                 'subtitle' => 'Màn hình sắc nét chuẩn màu chuyên nghiệp, tặng ưu đãi bút và bàn phím rời.',
                 'image_url' => asset('images/catalog/tablet-pro.jpg'),
                 'mobile_image_url' => null,
-                'link_url' => route('shop.index', ['category' => 'may-tinh-bang']),
+                'link_url' => route('shop.index', ['category' => 'tablets']),
                 'open_in_new_tab' => false,
                 'cta_text' => 'Khám phá tablet',
                 'show_overlay' => true,
@@ -79,11 +79,11 @@
 
     $categoryIconMap = [
         'laptop' => 'fa-solid fa-laptop',
-        'dien-thoai' => 'fa-solid fa-mobile-screen-button',
-        'may-tinh-bang' => 'fa-solid fa-tablet-screen-button',
-        'laptop-do-hoa' => 'fa-solid fa-desktop',
-        'am-thanh' => 'fa-solid fa-headphones',
-        'phu-kien' => 'fa-solid fa-keyboard',
+        'smartphones' => 'fa-solid fa-mobile-screen-button',
+        'tablets' => 'fa-solid fa-tablet-screen-button',
+        'workstation-laptops' => 'fa-solid fa-desktop',
+        'audio' => 'fa-solid fa-headphones',
+        'accessories' => 'fa-solid fa-keyboard',
     ];
     $hasSideColumn = $heroSideBanners->isNotEmpty();
 
@@ -996,7 +996,7 @@
                         <h3 class="font-bold text-xs text-slate-800 group-hover:text-blue-600 transition-colors">Máy tính xách tay</h3>
                     </a>
 
-                    <a href="{{ route('shop.index', ['category' => 'dien-thoai']) }}"
+                    <a href="{{ route('shop.index', ['category' => 'smartphones']) }}"
                        class="tilt-card group p-5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-blue-300 shadow-2xs transition-all flex flex-col items-center text-center"
                        data-tilt>
                         <div class="w-12 h-12 rounded-xl bg-slate-50 group-hover:bg-blue-600 text-slate-600 group-hover:text-white flex items-center justify-center text-xl mb-3 transition-colors shadow-2xs">
@@ -1005,7 +1005,7 @@
                         <h3 class="font-bold text-xs text-slate-800 group-hover:text-blue-600 transition-colors">Điện thoại</h3>
                     </a>
 
-                    <a href="{{ route('shop.index', ['category' => 'may-tinh-bang']) }}"
+                    <a href="{{ route('shop.index', ['category' => 'tablets']) }}"
                        class="tilt-card group p-5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-blue-300 shadow-2xs transition-all flex flex-col items-center text-center"
                        data-tilt>
                         <div class="w-12 h-12 rounded-xl bg-slate-50 group-hover:bg-blue-600 text-slate-600 group-hover:text-white flex items-center justify-center text-xl mb-3 transition-colors shadow-2xs">
@@ -1014,7 +1014,7 @@
                         <h3 class="font-bold text-xs text-slate-800 group-hover:text-blue-600 transition-colors">Máy tính bảng</h3>
                     </a>
 
-                    <a href="{{ route('shop.index', ['category' => 'laptop-do-hoa']) }}"
+                    <a href="{{ route('shop.index', ['category' => 'workstation-laptops']) }}"
                        class="tilt-card group p-5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-blue-300 shadow-2xs transition-all flex flex-col items-center text-center"
                        data-tilt>
                         <div class="w-12 h-12 rounded-xl bg-slate-50 group-hover:bg-blue-600 text-slate-600 group-hover:text-white flex items-center justify-center text-xl mb-3 transition-colors shadow-2xs">
@@ -1023,7 +1023,7 @@
                         <h3 class="font-bold text-xs text-slate-800 group-hover:text-blue-600 transition-colors">Màn hình</h3>
                     </a>
 
-                    <a href="{{ route('shop.index', ['category' => 'am-thanh']) }}"
+                    <a href="{{ route('shop.index', ['category' => 'audio']) }}"
                        class="tilt-card group p-5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-blue-300 shadow-2xs transition-all flex flex-col items-center text-center"
                        data-tilt>
                         <div class="w-12 h-12 rounded-xl bg-slate-50 group-hover:bg-blue-600 text-slate-600 group-hover:text-white flex items-center justify-center text-xl mb-3 transition-colors shadow-2xs">
@@ -1032,7 +1032,7 @@
                         <h3 class="font-bold text-xs text-slate-800 group-hover:text-blue-600 transition-colors">Âm thanh</h3>
                     </a>
 
-                    <a href="{{ route('shop.index', ['category' => 'phu-kien']) }}"
+                    <a href="{{ route('shop.index', ['category' => 'accessories']) }}"
                        class="tilt-card group p-5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-blue-300 shadow-2xs transition-all flex flex-col items-center text-center"
                        data-tilt>
                         <div class="w-12 h-12 rounded-xl bg-slate-50 group-hover:bg-blue-600 text-slate-600 group-hover:text-white flex items-center justify-center text-xl mb-3 transition-colors shadow-2xs">
@@ -1318,7 +1318,7 @@
                                     </div>
 
                                     <div class="flex flex-wrap gap-1.5 pt-0.5">
-                                        <a href="{{ route('shop.index', ['category' => 'laptop-do-hoa']) }}"
+                                        <a href="{{ route('shop.index', ['category' => 'workstation-laptops']) }}"
                                            class="px-3 py-1 rounded-full bg-slate-800 hover:bg-blue-600 text-slate-200 hover:text-white font-medium text-[10px] border border-slate-700 transition-colors">
                                             Màn hình chuẩn màu
                                         </a>
@@ -1334,7 +1334,7 @@
                                 </div>
 
                                 <div class="pt-1 text-right">
-                                    <a href="{{ route('shop.index', ['category' => 'laptop-do-hoa']) }}" class="text-xs font-semibold text-blue-400 hover:text-blue-300 inline-flex items-center justify-end gap-1 transition-colors">
+                                    <a href="{{ route('shop.index', ['category' => 'workstation-laptops']) }}" class="text-xs font-semibold text-blue-400 hover:text-blue-300 inline-flex items-center justify-end gap-1 transition-colors">
                                         <span>Khám phá 3 lựa chọn dành cho bạn</span>
                                         <span class="text-xs">&rarr;</span>
                                     </a>

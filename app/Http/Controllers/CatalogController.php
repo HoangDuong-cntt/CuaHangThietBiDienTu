@@ -8,11 +8,29 @@ use App\Services\CampaignPricingService;
 use App\Services\CustomerCollectionService;
 use App\Services\ProductFilterService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class CatalogController extends Controller
 {
+    /**
+     * Ánh xạ slug danh mục tiếng Việt cũ sang slug tiếng Anh chuẩn để redirect 301 tương thích ngược.
+     *
+     * @var array<string, string>
+     */
+    public const LEGACY_CATEGORY_SLUGS = [
+        'dien-thoai' => 'smartphones',
+        'dien-thoai-android' => 'android-phones',
+        'laptop-van-phong' => 'office-laptops',
+        'laptop-do-hoa' => 'workstation-laptops',
+        'may-tinh-bang' => 'tablets',
+        'am-thanh' => 'audio',
+        'tai-nghe-loa' => 'headphones-speakers',
+        'phu-kien' => 'accessories',
+        'chuot-ban-phim' => 'mice-keyboards',
+    ];
+
     public function __construct(
         protected ProductFilterService $filterService,
         protected CustomerCollectionService $collectionService
@@ -27,11 +45,11 @@ class CatalogController extends Controller
         $facets = $this->filterService->getFilterFacets();
         $cardCounts = $this->filterService->countActiveProductsBySlugs([
             'laptop',
-            'dien-thoai',
-            'may-tinh-bang',
-            'laptop-do-hoa',
-            'am-thanh',
-            'phu-kien',
+            'smartphones',
+            'tablets',
+            'workstation-laptops',
+            'audio',
+            'accessories',
         ]);
 
         $categoryCards = [
@@ -43,33 +61,33 @@ class CatalogController extends Controller
             ],
             [
                 'name' => 'Điện thoại',
-                'slug' => 'dien-thoai',
+                'slug' => 'smartphones',
                 'icon' => 'fa-solid fa-mobile-screen-button',
-                'count' => $cardCounts['dien-thoai'] ?? 0,
+                'count' => $cardCounts['smartphones'] ?? 0,
             ],
             [
                 'name' => 'Máy tính bảng',
-                'slug' => 'may-tinh-bang',
+                'slug' => 'tablets',
                 'icon' => 'fa-solid fa-tablet-screen-button',
-                'count' => $cardCounts['may-tinh-bang'] ?? 0,
+                'count' => $cardCounts['tablets'] ?? 0,
             ],
             [
                 'name' => 'Màn hình & Trạm',
-                'slug' => 'laptop-do-hoa',
+                'slug' => 'workstation-laptops',
                 'icon' => 'fa-solid fa-desktop',
-                'count' => $cardCounts['laptop-do-hoa'] ?? 0,
+                'count' => $cardCounts['workstation-laptops'] ?? 0,
             ],
             [
                 'name' => 'Âm thanh',
-                'slug' => 'am-thanh',
+                'slug' => 'audio',
                 'icon' => 'fa-solid fa-headphones',
-                'count' => $cardCounts['am-thanh'] ?? 0,
+                'count' => $cardCounts['audio'] ?? 0,
             ],
             [
                 'name' => 'Phụ kiện',
-                'slug' => 'phu-kien',
+                'slug' => 'accessories',
                 'icon' => 'fa-solid fa-keyboard',
-                'count' => $cardCounts['phu-kien'] ?? 0,
+                'count' => $cardCounts['accessories'] ?? 0,
             ],
         ];
 
@@ -98,7 +116,7 @@ class CatalogController extends Controller
     /**
      * Trang Cửa Hàng / Danh Mục Sản Phẩm (Shop/Catalog)
      */
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
         // 1. RÀNG BUỘC BẢO MẬT PHÂN TRANG (page phải là số nguyên dương >= 1)
         if ($request->has('page')) {
@@ -109,15 +127,35 @@ class CatalogController extends Controller
         }
 
         // 2. RÀNG BUỘC BẢO MẬT DANH MỤC (Phải hợp lệ và tồn tại trong CSDL)
+        $resolvedCategorySlug = null;
         if ($request->filled('category')) {
             $catSlug = (string) $request->query('category');
             if (! preg_match('/^[a-zA-Z0-9\-_]+$/', $catSlug)) {
                 abort(400, 'Tham số danh mục chứa ký tự không hợp lệ.');
             }
 
-            $categoryExists = Category::where('slug', $catSlug)->exists();
-            if (! $categoryExists) {
-                abort(404, 'Danh mục thiết bị "'.e($catSlug).'" không tồn tại trong hệ thống.');
+            if (isset(self::LEGACY_CATEGORY_SLUGS[$catSlug])) {
+                $canonicalSlug = self::LEGACY_CATEGORY_SLUGS[$catSlug];
+                if (Category::where('slug', $canonicalSlug)->exists()) {
+                    return redirect()->route(
+                        'shop.index',
+                        array_merge($request->query(), ['category' => $canonicalSlug]),
+                        301
+                    );
+                }
+            }
+
+            if (Category::where('slug', $catSlug)->exists()) {
+                $resolvedCategorySlug = $catSlug;
+            } else {
+                $englishToLegacy = array_flip(self::LEGACY_CATEGORY_SLUGS);
+                $legacySlug = $englishToLegacy[$catSlug] ?? null;
+
+                if ($legacySlug !== null && Category::where('slug', $legacySlug)->exists()) {
+                    $resolvedCategorySlug = $legacySlug;
+                } else {
+                    abort(404, 'Danh mục thiết bị "'.e($catSlug).'" không tồn tại trong hệ thống.');
+                }
             }
         }
 
@@ -166,6 +204,10 @@ class CatalogController extends Controller
             'q', 'category', 'category_id', 'brands',
             'min_price', 'max_price', 'weight', 'battery', 'screen', 'sort',
         ]);
+
+        if ($resolvedCategorySlug !== null) {
+            $filters['category'] = $resolvedCategorySlug;
+        }
 
         $products = $this->filterService->filter($filters, 12);
 
@@ -224,6 +266,10 @@ class CatalogController extends Controller
             'q', 'category', 'category_id', 'brands',
             'min_price', 'max_price', 'weight', 'battery', 'screen', 'sort',
         ]);
+
+        if ($resolvedCategorySlug !== null) {
+            $filters['category'] = $resolvedCategorySlug;
+        }
 
         $products = $this->filterService->filter($filters, 12);
 

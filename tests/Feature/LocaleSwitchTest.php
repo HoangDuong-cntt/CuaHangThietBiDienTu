@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Middleware\SetLocaleMiddleware;
+use App\Models\Category;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
@@ -110,5 +111,54 @@ class LocaleSwitchTest extends TestCase
             ->assertJsonPath('translations.Siêu hội công nghệ cuối tuần', 'Weekend Super Tech Sale');
 
         Http::assertSentCount(1);
+    }
+
+    public function test_legacy_vietnamese_urls_permanently_redirect_to_english_routes(): void
+    {
+        $this->get('/uu-dai-hssv')->assertStatus(301)->assertRedirect('/student-deals');
+        $this->get('/may-cu')->assertStatus(301)->assertRedirect('/like-new');
+        $this->get('/may-cu/iphone-15-pro')->assertStatus(301)->assertRedirect(route('like-new.show', ['slug' => 'iphone-15-pro']));
+        $this->get('/thu-cu-doi-moi')->assertStatus(301)->assertRedirect('/trade-in');
+
+        $this->get('/student-deals')->assertOk();
+        $this->get('/like-new')->assertOk();
+        $this->get('/trade-in')->assertOk();
+
+        // Legacy Vietnamese category query slug redirects 301 to English slug
+        Category::create([
+            'name' => 'Điện Thoại',
+            'slug' => 'smartphones',
+            'is_visible' => true,
+            'sort_order' => 1,
+        ]);
+
+        $this->get('/shop?category=dien-thoai')
+            ->assertStatus(301)
+            ->assertRedirect(route('shop.index', ['category' => 'smartphones']));
+    }
+
+    public function test_email_and_pdf_templates_render_bilingual_content_by_locale(): void
+    {
+        app()->setLocale('en');
+        $enHtml = view('mail.student-verification-otp', [
+            'studentName' => 'Test Student',
+            'schoolName' => 'HCMUS',
+            'otpCode' => '123456',
+            'expiresMinutes' => 10,
+        ])->render();
+
+        $this->assertStringContainsString('<html lang="en">', $enHtml);
+        $this->assertStringContainsString('School Email Verification Code', $enHtml);
+
+        app()->setLocale('vi');
+        $viHtml = view('mail.student-verification-otp', [
+            'studentName' => 'Test Student',
+            'schoolName' => 'HCMUS',
+            'otpCode' => '123456',
+            'expiresMinutes' => 10,
+        ])->render();
+
+        $this->assertStringContainsString('<html lang="vi">', $viHtml);
+        $this->assertStringContainsString('Mã xác minh email trường học', $viHtml);
     }
 }

@@ -64,7 +64,7 @@ class HotSaleRealtimeSoldCountTest extends TestCase
 
         $campaign = MarketingCampaign::query()->create([
             'name' => 'Hot Sale Cuối Tuần',
-            'slug' => 'hot-sale-cuoi-tuan-'.uniqid(),
+            'slug' => 'weekend-hot-sale-'.uniqid(),
             'badge_text' => 'HOT SALE CUỐI TUẦN',
             'theme_color' => 'rose',
             'starts_at' => now()->subHour(),

@@ -155,10 +155,10 @@ class ProductImage extends Model
         return match (true) {
             str_contains($catSlug, 'gaming') || str_contains($catName, 'gaming') => '/images/catalog/laptop-dark.jpg',
             str_contains($catSlug, 'laptop') || str_contains($parentSlug, 'laptop') => '/images/catalog/laptop-silver.jpg',
-            str_contains($catSlug, 'iphone') || str_contains($catSlug, 'dien-thoai') || str_contains($parentSlug, 'dien-thoai') => '/images/catalog/phone-flagship.jpg',
+            str_contains($catSlug, 'iphone') || str_contains($catSlug, 'smartphone') || str_contains($catSlug, 'android-phone') || str_contains($catSlug, 'dien-thoai') || str_contains($parentSlug, 'smartphone') || str_contains($parentSlug, 'dien-thoai') => '/images/catalog/phone-flagship.jpg',
             str_contains($catSlug, 'tablet') || str_contains($catSlug, 'may-tinh-bang') => '/images/catalog/tablet-pro.jpg',
-            str_contains($catSlug, 'tai-nghe') || str_contains($catSlug, 'am-thanh') || str_contains($parentSlug, 'am-thanh') => '/images/catalog/audio-headphones.jpg',
-            str_contains($catSlug, 'chuot') || str_contains($catSlug, 'phu-kien') || str_contains($parentSlug, 'phu-kien') => '/images/catalog/accessories-kit.jpg',
+            str_contains($catSlug, 'headphone') || str_contains($catSlug, 'audio') || str_contains($catSlug, 'tai-nghe') || str_contains($catSlug, 'am-thanh') || str_contains($parentSlug, 'audio') || str_contains($parentSlug, 'am-thanh') => '/images/catalog/audio-headphones.jpg',
+            str_contains($catSlug, 'mice') || str_contains($catSlug, 'accessor') || str_contains($catSlug, 'chuot') || str_contains($catSlug, 'phu-kien') || str_contains($parentSlug, 'accessor') || str_contains($parentSlug, 'phu-kien') => '/images/catalog/accessories-kit.jpg',
             default => '/images/catalog/laptop-silver.jpg',
         };
     }

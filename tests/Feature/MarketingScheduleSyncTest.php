@@ -165,7 +165,7 @@ class MarketingScheduleSyncTest extends TestCase
         $this->seed(CouponSeeder::class);
 
         $this->assertDatabaseHas('marketing_campaigns', [
-            'slug' => 'hot-sale-cuoi-tuan',
+            'slug' => 'weekend-hot-sale',
             'campaign_type' => MarketingCampaign::TYPE_HOT_SALE,
             'schedule_mode' => MarketingCampaign::MODE_AUTO,
             'is_annual_recurring' => false,
@@ -176,7 +176,7 @@ class MarketingScheduleSyncTest extends TestCase
             'campaign_type' => MarketingCampaign::TYPE_BACK_TO_SCHOOL,
             'schedule_mode' => MarketingCampaign::MODE_AUTO,
             'is_annual_recurring' => true,
-            'link_url' => '/uu-dai-hssv',
+            'link_url' => '/student-deals',
         ]);
 
         $category = Category::create([
@@ -197,7 +197,7 @@ class MarketingScheduleSyncTest extends TestCase
             'is_active' => true,
         ]);
 
-        $hotSale = MarketingCampaign::where('slug', 'hot-sale-cuoi-tuan')->firstOrFail();
+        $hotSale = MarketingCampaign::where('slug', 'weekend-hot-sale')->firstOrFail();
         $hotSale->campaignProducts()->create(['product_id' => $product->id, 'sort_order' => 1]);
 
         $backToSchool = MarketingCampaign::where('slug', 'back-to-school')->firstOrFail();
@@ -210,22 +210,22 @@ class MarketingScheduleSyncTest extends TestCase
 
         Banner::factory()->topBar()->create([
             'title' => 'Topbar Back To School Tân Sinh Viên Test',
-            'link_url' => '/uu-dai-hssv',
+            'link_url' => '/student-deals',
             'is_active' => true,
         ]);
 
         Banner::factory()->heroSide()->create([
             'title' => 'Ưu Đãi Học Sinh Sinh Viên Quanh Năm',
-            'link_url' => '/uu-dai-hssv',
+            'link_url' => '/student-deals',
             'is_active' => true,
         ]);
 
-        // 1. Khi Back to School đang chạy: trang chủ hiện Hot Sale + shortcut HSSV + cả 2 banner; /uu-dai-hssv hiện sự kiện Back to School & countdown
+        // 1. Khi Back to School đang chạy: trang chủ hiện Hot Sale + shortcut HSSV + cả 2 banner; /student-deals hiện sự kiện Back to School & countdown
         $this->get(route('home'))
             ->assertOk()
             ->assertSee('HOT SALE CUỐI TUẦN')
             ->assertSee('MacBook Pro M4 Hot Sale Test')
-            ->assertSee('href="/uu-dai-hssv"', false)
+            ->assertSee('href="/student-deals"', false)
             ->assertSee('Topbar Back To School Tân Sinh Viên Test')
             ->assertSee('Ưu Đãi Học Sinh Sinh Viên Quanh Năm');
 
@@ -237,7 +237,7 @@ class MarketingScheduleSyncTest extends TestCase
             ->assertSee('data-edu-countdown-end="'.$backToSchool->expires_at->toIso8601String().'"', false)
             ->assertSee('Kho Voucher HSSV Quanh Năm');
 
-        // 2. Admin chuyển Back to School sang force_off -> trang /uu-dai-hssv VẪN MỞ phần HSSV quanh năm, chỉ ẩn khối & banner thời vụ Back to School; shortcut HSSV vẫn hiện trên trang chủ
+        // 2. Admin chuyển Back to School sang force_off -> trang /student-deals VẪN MỞ phần HSSV quanh năm, chỉ ẩn khối & banner thời vụ Back to School; shortcut HSSV vẫn hiện trên trang chủ
         $this->actingAs($this->adminUser)
             ->patch(route('admin.marketing.campaigns.schedule-mode', $backToSchool), [
                 'schedule_mode' => MarketingCampaign::MODE_FORCE_OFF,
@@ -258,7 +258,7 @@ class MarketingScheduleSyncTest extends TestCase
 
         $this->get(route('home'))
             ->assertOk()
-            ->assertSee('href="/uu-dai-hssv"', false)
+            ->assertSee('href="/student-deals"', false)
             ->assertSee('Ưu Đãi Học Sinh Sinh Viên Quanh Năm')
             ->assertDontSee('Topbar Back To School Tân Sinh Viên Test');
 
@@ -377,7 +377,7 @@ class MarketingScheduleSyncTest extends TestCase
         $startsAt = Carbon::parse('2026-12-25 09:00:00', 'Asia/Ho_Chi_Minh');
         $expiresAt = Carbon::parse('2026-12-25 21:00:00', 'Asia/Ho_Chi_Minh');
 
-        $hotSale = MarketingCampaign::where('slug', 'hot-sale-cuoi-tuan')->firstOrFail();
+        $hotSale = MarketingCampaign::where('slug', 'weekend-hot-sale')->firstOrFail();
         $hotSale->update([
             'starts_at' => $startsAt,
             'expires_at' => $expiresAt,
@@ -395,7 +395,7 @@ class MarketingScheduleSyncTest extends TestCase
             'is_active' => true,
         ]);
 
-        // Mốc 1: Trước giờ mở (08:59) -> Cron tự chuyển cả 2 sang tắt (upcoming); /uu-dai-hssv vẫn mở phần HSSV quanh năm + thông báo sắp diễn ra
+        // Mốc 1: Trước giờ mở (08:59) -> Cron tự chuyển cả 2 sang tắt (upcoming); /student-deals vẫn mở phần HSSV quanh năm + thông báo sắp diễn ra
         $this->travelTo(Carbon::parse('2026-12-25 08:59:00', 'Asia/Ho_Chi_Minh'));
         $this->artisan('marketing:sync-schedules')->assertExitCode(0);
 
@@ -426,7 +426,7 @@ class MarketingScheduleSyncTest extends TestCase
             ->assertSee('id="bts-event"', false)
             ->assertSee('Sự kiện Back to School kết thúc sau:');
 
-        // Mốc 3: Sau giờ kết thúc (21:01) -> Cron tự chuyển cả 2 sang tắt (ended) & xóa cache; /uu-dai-hssv ẩn Back to School, giữ HSSV quanh năm
+        // Mốc 3: Sau giờ kết thúc (21:01) -> Cron tự chuyển cả 2 sang tắt (ended) & xóa cache; /student-deals ẩn Back to School, giữ HSSV quanh năm
         $this->travelTo(Carbon::parse('2026-12-25 21:01:00', 'Asia/Ho_Chi_Minh'));
         $this->artisan('marketing:sync-schedules')->assertExitCode(0);
 

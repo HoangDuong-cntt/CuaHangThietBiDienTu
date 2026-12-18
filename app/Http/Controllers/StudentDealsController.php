@@ -25,7 +25,7 @@ class StudentDealsController extends Controller
     ) {}
 
     /**
-     * Trang Đặc quyền Ưu đãi Học sinh - Sinh viên (/uu-dai-hssv).
+     * Trang Đặc quyền Ưu đãi Học sinh - Sinh viên (/student-deals).
      * Mã giảm giá HSSV chỉ được mở khóa và hiển thị khi tài khoản đã xác minh D&D Student.
      */
     public function index(Request $request): View
@@ -61,28 +61,28 @@ class StudentDealsController extends Controller
             : collect();
 
         $laptopProducts = $this->loadProductsByCategorySlugs(
-            ['laptop-van-phong', 'laptop-gaming', 'laptop-do-hoa', 'laptop'],
+            ['office-laptops', 'laptop-gaming', 'workstation-laptops', 'laptop', 'laptop-van-phong', 'laptop-do-hoa'],
             12,
             500000,
             1000000
         );
 
         $mobileTabletProducts = $this->loadProductsByCategorySlugs(
-            ['may-tinh-bang', 'iphone', 'dien-thoai-android', 'dien-thoai'],
+            ['tablets', 'iphone', 'android-phones', 'smartphones', 'may-tinh-bang', 'dien-thoai-android', 'dien-thoai'],
             12,
             300000,
             500000
         );
 
         $audioProducts = $this->loadProductsByCategorySlugs(
-            ['tai-nghe-loa', 'am-thanh'],
+            ['headphones-speakers', 'audio', 'tai-nghe-loa', 'am-thanh'],
             12,
             100000,
             300000
         );
 
         $accessoryProducts = $this->loadProductsByCategorySlugs(
-            ['chuot-ban-phim', 'phu-kien'],
+            ['mice-keyboards', 'accessories', 'chuot-ban-phim', 'phu-kien'],
             12,
             100000,
             200000
@@ -105,9 +105,9 @@ class StudentDealsController extends Controller
                 'filter_mode' => 'category',
                 'filters' => [
                     ['key' => 'all', 'label' => 'Tất cả'],
-                    ['key' => 'laptop-van-phong', 'label' => 'Văn phòng - Mỏng nhẹ'],
+                    ['key' => 'office-laptops', 'label' => 'Văn phòng - Mỏng nhẹ'],
                     ['key' => 'laptop-gaming', 'label' => 'Laptop Gaming'],
-                    ['key' => 'laptop-do-hoa', 'label' => 'Đồ họa - Máy trạm'],
+                    ['key' => 'workstation-laptops', 'label' => 'Đồ họa - Máy trạm'],
                 ],
                 'products' => $laptopProducts,
                 'thumb_url' => $laptopProducts[0]['image_url'] ?? '/images/banners/hero-laptop-ai.jpg',
@@ -123,14 +123,14 @@ class StudentDealsController extends Controller
                 'banner_note' => 'Hỗ trợ ghi chú học tập · Thu cũ đổi mới trợ giá cao',
                 'banner_image' => '/images/banners/edu-vertical-mobile-tablet.jpg',
                 'perk_strip' => 'Đặc quyền D&D Student: Giảm thêm đến 500.000đ cho Tablet & Smartphone chính hãng',
-                'shop_url' => '/shop?category=may-tinh-bang',
+                'shop_url' => '/shop?category=tablets',
                 'theme' => 'indigo',
                 'filter_mode' => 'category',
                 'filters' => [
                     ['key' => 'all', 'label' => 'Tất cả'],
-                    ['key' => 'may-tinh-bang', 'label' => 'Máy tính bảng'],
+                    ['key' => 'tablets', 'label' => 'Máy tính bảng'],
                     ['key' => 'iphone', 'label' => 'iPhone'],
-                    ['key' => 'dien-thoai-android', 'label' => 'Android Flagship'],
+                    ['key' => 'android-phones', 'label' => 'Android Flagship'],
                 ],
                 'products' => $mobileTabletProducts,
                 'thumb_url' => $mobileTabletProducts[0]['image_url'] ?? '/images/banners/hero-flagship-phone.jpg',
@@ -146,7 +146,7 @@ class StudentDealsController extends Controller
                 'banner_note' => 'Tai nghe chống ồn học online · Loa di động chính hãng',
                 'banner_image' => '/images/banners/edu-vertical-audio.jpg',
                 'perk_strip' => 'Đặc quyền D&D Student: Giảm thêm đến 300.000đ cho Tai nghe chống ồn & Loa di động',
-                'shop_url' => '/shop?category=am-thanh',
+                'shop_url' => '/shop?category=audio',
                 'theme' => 'emerald',
                 'filter_mode' => 'brand',
                 'filters' => $this->buildBrandFilters($audioProducts),
@@ -164,7 +164,7 @@ class StudentDealsController extends Controller
                 'banner_note' => 'Chuột công thái học · Bàn phím cơ · Sạc nhanh & Hub kết nối',
                 'banner_image' => '/images/banners/edu-vertical-accessories.jpg',
                 'perk_strip' => 'Đặc quyền D&D Student: Giảm trực tiếp cho chuột, bàn phím & phụ kiện học tập',
-                'shop_url' => '/shop?category=phu-kien',
+                'shop_url' => '/shop?category=accessories',
                 'theme' => 'slate',
                 'filter_mode' => 'brand',
                 'filters' => $this->buildBrandFilters($accessoryProducts),

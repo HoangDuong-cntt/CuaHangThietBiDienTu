@@ -21,7 +21,7 @@ use Illuminate\View\View;
 class LikeNewController extends Controller
 {
     /**
-     * Trang danh sách máy cũ Like New quản lý theo IMEI (/may-cu) với bộ lọc đặc thù.
+     * Trang danh sách máy cũ Like New quản lý theo IMEI (/like-new) với bộ lọc đặc thù.
      */
     public function index(Request $request): View
     {

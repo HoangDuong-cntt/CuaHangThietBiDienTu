@@ -44,7 +44,7 @@ class HomepageMarketingSeeder extends Seeder
                 'icon_class' => 'fa-solid fa-arrows-rotate',
                 'badge_text' => 'TRỢ GIÁ 3TR',
                 'badge_color' => 'amber',
-                'link_url' => '/thu-cu-doi-moi',
+                'link_url' => '/trade-in',
                 'sort_order' => 2,
                 'is_active' => true,
             ],
@@ -53,7 +53,7 @@ class HomepageMarketingSeeder extends Seeder
                 'icon_class' => 'fa-solid fa-mobile-screen-button',
                 'badge_text' => 'QC 8/8',
                 'badge_color' => 'blue',
-                'link_url' => '/may-cu',
+                'link_url' => '/like-new',
                 'sort_order' => 3,
                 'is_active' => true,
             ],
@@ -62,7 +62,7 @@ class HomepageMarketingSeeder extends Seeder
                 'icon_class' => 'fa-solid fa-graduation-cap',
                 'badge_text' => '-500K',
                 'badge_color' => 'emerald',
-                'link_url' => '/uu-dai-hssv',
+                'link_url' => '/student-deals',
                 'sort_order' => 4,
                 'is_active' => true,
             ],
@@ -94,7 +94,7 @@ class HomepageMarketingSeeder extends Seeder
         }
 
         $campaign = MarketingCampaign::updateOrCreate(
-            ['slug' => 'hot-sale-cuoi-tuan'],
+            ['slug' => 'weekend-hot-sale'],
             [
                 'name' => 'HOT SALE CUỐI TUẦN',
                 'campaign_type' => MarketingCampaign::TYPE_HOT_SALE,
@@ -127,7 +127,7 @@ class HomepageMarketingSeeder extends Seeder
                 'badge_text' => 'CHÀO TÂN SINH VIÊN · 01/08 – 31/10',
                 'subtitle' => 'Sự kiện mùa tựu trường dành riêng Tân sinh viên năm nhất: giảm thêm 10% tối đa 1,5 Triệu & voucher giảm thẳng 1 Triệu.',
                 'theme_color' => 'blue',
-                'link_url' => '/uu-dai-hssv',
+                'link_url' => '/student-deals',
                 'starts_at' => $btsStartsAt,
                 'expires_at' => $btsExpiresAt,
                 'is_active' => $btsPreview->shouldBeActiveAt(now()),
