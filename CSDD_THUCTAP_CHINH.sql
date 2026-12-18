@@ -46,6 +46,7 @@ DROP TABLE IF EXISTS `marketing_campaigns`;
 DROP TABLE IF EXISTS `marketing_shortcuts`;
 DROP TABLE IF EXISTS `homepage_sections`;
 DROP TABLE IF EXISTS `banners`;
+DROP TABLE IF EXISTS `shipping_rules`;
 DROP TABLE IF EXISTS `coupons`;
 DROP TABLE IF EXISTS `ai_chat_logs`;
 DROP TABLE IF EXISTS `recently_viewed`;
@@ -304,6 +305,16 @@ CREATE TABLE `coupons` (
   UNIQUE KEY `coupons_code_unique` (`code`),
   KEY `coupons_student_tier_index` (`student_tier`),
   KEY `coupons_campaign_id_foreign` (`campaign_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `shipping_rules` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `name` VARCHAR(255) NOT NULL,
+  `base_fee` DECIMAL(15, 2) NOT NULL DEFAULT 30000,
+  `free_shipping_threshold` DECIMAL(15, 2) NULL DEFAULT NULL,
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `banners` (
@@ -588,6 +599,8 @@ CREATE TABLE `order_return_requests` (
   `status` VARCHAR(30) NOT NULL DEFAULT 'requested',
   `request_type` VARCHAR(30) NOT NULL DEFAULT 'change_of_mind',
   `reason` TEXT NOT NULL,
+  `evidence_photos` JSON NULL DEFAULT NULL,
+  `customer_tracking_code` VARCHAR(100) NULL DEFAULT NULL,
   `admin_note` TEXT NULL DEFAULT NULL,
   `reviewed_by` BIGINT UNSIGNED NULL DEFAULT NULL,
   `reviewed_at` TIMESTAMP NULL DEFAULT NULL,
@@ -597,10 +610,12 @@ CREATE TABLE `order_return_requests` (
   `refund_amount` DECIMAL(15, 2) NULL DEFAULT NULL,
   `refund_shipping_fee` DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
   `loyalty_points_refunded` INT UNSIGNED NOT NULL DEFAULT 0,
+  `loyalty_points_clawed_back` INT UNSIGNED NOT NULL DEFAULT 0,
   `refund_method` VARCHAR(30) NULL DEFAULT NULL,
   `refund_reference` VARCHAR(100) NULL DEFAULT NULL,
   `refunded_by` BIGINT UNSIGNED NULL DEFAULT NULL,
   `refunded_at` TIMESTAMP NULL DEFAULT NULL,
+  `cancelled_at` TIMESTAMP NULL DEFAULT NULL,
   `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
@@ -5017,130 +5032,5 @@ INSERT INTO `used_device_qc_reports` (`id`, `used_device_unit_id`, `inspector_id
 (9, 9, 1, '{"audio":true,"screen":true,"cameras":true,"biometrics":true,"connectivity":true,"buttons_frame":true,"original_parts":true,"charging_battery":true}', 'passed_with_notes', 'Đã hoàn tất quy trình kiểm định kỹ thuật 8 bước tại D&D Lab. Mọi chức năng phần cứng hoạt động ổn định 100%.', '2026-12-10 22:03:21'),
 (10, 10, 1, '{"audio":true,"screen":true,"cameras":true,"biometrics":true,"connectivity":true,"buttons_frame":true,"original_parts":true,"charging_battery":true}', 'passed', 'Đã hoàn tất quy trình kiểm định kỹ thuật 8 bước tại D&D Lab. Ngoại hình xuất sắc, pin cao.', '2026-12-10 22:03:21'),
 (11, 11, 1, '{"audio":true,"screen":true,"cameras":true,"biometrics":true,"connectivity":true,"buttons_frame":true,"original_parts":true,"charging_battery":true}', 'passed', 'Đã hoàn tất quy trình kiểm định kỹ thuật 8 bước tại D&D Lab. Mọi chức năng phần cứng hoạt động ổn định 100%.', '2026-12-11 22:03:21');
-
--- =========================================================================
--- BỔ SUNG CÁC BẢNG CÒN THIẾU (SANCTUM, TỒN KHO & ĐỔI TRẢ ĐƠN HÀNG)
--- =========================================================================
-SET FOREIGN_KEY_CHECKS = 0;
-
-CREATE TABLE `personal_access_tokens` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `tokenable_type` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `tokenable_id` bigint unsigned NOT NULL,
-  `name` text COLLATE utf8mb4_unicode_ci NOT NULL,
-  `token` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `abilities` text COLLATE utf8mb4_unicode_ci,
-  `last_used_at` timestamp NULL DEFAULT NULL,
-  `expires_at` timestamp NULL DEFAULT NULL,
-  `created_at` timestamp NULL DEFAULT NULL,
-  `updated_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `personal_access_tokens_token_unique` (`token`),
-  KEY `personal_access_tokens_tokenable_type_tokenable_id_index` (`tokenable_type`,`tokenable_id`),
-  KEY `personal_access_tokens_expires_at_index` (`expires_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE `stock_movements` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `branch_id` bigint unsigned DEFAULT NULL,
-  `product_variant_id` bigint unsigned NOT NULL,
-  `user_id` bigint unsigned DEFAULT NULL,
-  `type` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'restock',
-  `quantity_before` int NOT NULL DEFAULT '0',
-  `quantity_change` int NOT NULL DEFAULT '0',
-  `quantity_after` int NOT NULL DEFAULT '0',
-  `unit_cost` decimal(15,2) DEFAULT NULL,
-  `note` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  KEY `stock_movements_user_id_foreign` (`user_id`),
-  KEY `stock_movements_branch_id_created_at_index` (`branch_id`,`created_at`),
-  KEY `stock_movements_product_variant_id_created_at_index` (`product_variant_id`,`created_at`),
-  CONSTRAINT `stock_movements_branch_id_foreign` FOREIGN KEY (`branch_id`) REFERENCES `branches` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `stock_movements_product_variant_id_foreign` FOREIGN KEY (`product_variant_id`) REFERENCES `product_variants` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `stock_movements_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE `order_return_requests` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `order_id` bigint unsigned NOT NULL,
-  `user_id` bigint unsigned NOT NULL,
-  `status` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'requested',
-  `request_type` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'change_of_mind',
-  `reason` text COLLATE utf8mb4_unicode_ci NOT NULL,
-  `evidence_photos` json DEFAULT NULL,
-  `customer_tracking_code` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `admin_note` text COLLATE utf8mb4_unicode_ci,
-  `reviewed_by` bigint unsigned DEFAULT NULL,
-  `reviewed_at` timestamp NULL DEFAULT NULL,
-  `received_by` bigint unsigned DEFAULT NULL,
-  `received_at` timestamp NULL DEFAULT NULL,
-  `refund_amount` decimal(15,2) DEFAULT NULL,
-  `refund_shipping_fee` decimal(15,2) NOT NULL DEFAULT '0.00',
-  `loyalty_points_refunded` int unsigned NOT NULL DEFAULT '0',
-  `loyalty_points_clawed_back` int unsigned NOT NULL DEFAULT '0',
-  `refund_method` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `refund_reference` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `refunded_by` bigint unsigned DEFAULT NULL,
-  `refunded_at` timestamp NULL DEFAULT NULL,
-  `cancelled_at` timestamp NULL DEFAULT NULL,
-  `created_at` timestamp NULL DEFAULT NULL,
-  `updated_at` timestamp NULL DEFAULT NULL,
-  `received_branch_id` bigint unsigned DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  KEY `order_return_requests_user_id_foreign` (`user_id`),
-  KEY `order_return_requests_reviewed_by_foreign` (`reviewed_by`),
-  KEY `order_return_requests_received_by_foreign` (`received_by`),
-  KEY `order_return_requests_refunded_by_foreign` (`refunded_by`),
-  KEY `order_return_requests_order_id_status_index` (`order_id`,`status`),
-  KEY `order_return_requests_status_index` (`status`),
-  KEY `order_return_requests_received_branch_id_foreign` (`received_branch_id`),
-  CONSTRAINT `order_return_requests_order_id_foreign` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `order_return_requests_received_branch_id_foreign` FOREIGN KEY (`received_branch_id`) REFERENCES `branches` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `order_return_requests_received_by_foreign` FOREIGN KEY (`received_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `order_return_requests_refunded_by_foreign` FOREIGN KEY (`refunded_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `order_return_requests_reviewed_by_foreign` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `order_return_requests_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE `order_return_request_items` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `order_return_request_id` bigint unsigned NOT NULL,
-  `order_item_id` bigint unsigned NOT NULL,
-  `quantity` int unsigned NOT NULL,
-  `created_at` timestamp NULL DEFAULT NULL,
-  `updated_at` timestamp NULL DEFAULT NULL,
-  `inspection_disposition` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `inspection_note` text COLLATE utf8mb4_unicode_ci,
-  `inspection_photos` json DEFAULT NULL,
-  `inspected_by` bigint unsigned DEFAULT NULL,
-  `inspected_at` timestamp NULL DEFAULT NULL,
-  `restocked_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `return_request_item_unique` (`order_return_request_id`,`order_item_id`),
-  KEY `order_return_request_items_order_item_id_foreign` (`order_item_id`),
-  KEY `order_return_request_items_inspected_by_foreign` (`inspected_by`),
-  CONSTRAINT `order_return_request_items_inspected_by_foreign` FOREIGN KEY (`inspected_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `order_return_request_items_order_item_id_foreign` FOREIGN KEY (`order_item_id`) REFERENCES `order_items` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `order_return_request_items_order_return_request_id_foreign` FOREIGN KEY (`order_return_request_id`) REFERENCES `order_return_requests` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE `order_return_request_histories` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `order_return_request_id` bigint unsigned NOT NULL,
-  `actor_id` bigint unsigned DEFAULT NULL,
-  `event` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `from_status` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `to_status` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `note` text COLLATE utf8mb4_unicode_ci,
-  `created_at` timestamp NULL DEFAULT NULL,
-  `updated_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  KEY `order_return_request_histories_actor_id_foreign` (`actor_id`),
-  KEY `return_request_history_timeline_index` (`order_return_request_id`,`created_at`),
-  KEY `order_return_request_histories_event_index` (`event`),
-  CONSTRAINT `order_return_request_histories_actor_id_foreign` FOREIGN KEY (`actor_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `order_return_request_histories_order_return_request_id_foreign` FOREIGN KEY (`order_return_request_id`) REFERENCES `order_return_requests` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;

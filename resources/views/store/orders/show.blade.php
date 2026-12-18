@@ -442,15 +442,17 @@
                             $remainingQty = $remainingReturnableQuantities[$item->id] ?? 0;
                         @endphp
                         @if ($remainingQty > 0)
-                            <label class="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200/80 bg-white p-3 text-sm cursor-pointer">
-                                <input type="checkbox" class="rounded border-slate-300" name="items[{{ $index }}][selected]" value="1" @checked(old('items.'.$index.'.selected'))>
-                                <input type="hidden" name="items[{{ $index }}][order_item_id]" value="{{ $item->id }}">
-                                <span class="min-w-0 flex-1 font-medium text-slate-800">{{ $item->product_name }} · Còn có thể trả {{ $remainingQty }} / Đã mua {{ $item->quantity }}</span>
-                                <span class="inline-flex items-center gap-2">
+                            <div class="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200/80 bg-white p-3 text-sm">
+                                <label class="flex min-w-0 flex-1 items-center gap-3 cursor-pointer">
+                                    <input type="checkbox" class="rounded border-slate-300" name="items[{{ $index }}][selected]" value="1" @checked(old('items.'.$index.'.selected'))>
+                                    <input type="hidden" name="items[{{ $index }}][order_item_id]" value="{{ $item->id }}">
+                                    <span class="min-w-0 flex-1 font-medium text-slate-800">{{ $item->product_name }} · Còn có thể trả {{ $remainingQty }} / Đã mua {{ $item->quantity }}</span>
+                                </label>
+                                <div class="inline-flex items-center gap-2 shrink-0">
                                     <span class="text-xs text-slate-500">SL trả</span>
-                                    <input class="w-20 !min-h-[36px] !h-[36px] !py-1 !px-2.5 !rounded-lg !text-xs border-slate-300 bg-white" type="number" name="items[{{ $index }}][quantity]" min="1" max="{{ $remainingQty }}" value="{{ min($remainingQty, (int) old('items.'.$index.'.quantity', 1)) }}">
-                                </span>
-                            </label>
+                                    <input class="w-20 !min-h-[36px] !h-[36px] !py-1 !px-2.5 !rounded-lg !text-xs border-slate-300 bg-white" type="number" name="items[{{ $index }}][quantity]" min="1" max="{{ $remainingQty }}" value="{{ max(1, min($remainingQty, (int) old('items.'.$index.'.quantity', 1))) }}">
+                                </div>
+                            </div>
                         @endif
                     @endforeach
                 </div>
@@ -460,11 +462,12 @@
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Ảnh minh chứng tình trạng sản phẩm (không bắt buộc, tối đa 5 ảnh, 5 MB/ảnh)</label>
-                    <input class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs" type="file" name="evidence_photos[]" accept="image/jpeg,image/png,image/webp" multiple>
+                    <input class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-amber-100 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-amber-900 hover:file:bg-amber-200" type="file" name="evidence_photos[]" accept="image/jpeg,image/png,image/webp" multiple>
                 </div>
                 <button class="inline-flex h-[40px] items-center justify-center rounded-xl bg-blue-600 px-5 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition-colors cursor-pointer" type="submit">Gửi yêu cầu trả hàng</button>
             </form>
-        @endif</section>
+        @endif
+    </section>
 </div>
 
 @auth
