@@ -45,6 +45,14 @@
                 <span>Bố cục &amp; Lối tắt</span>
             </a>
 
+            @if(auth()->user()?->hasPermission('manage_store_settings'))
+                <a href="{{ route('admin.settings.store.edit', ['tab' => 'seasonal']) }}"
+                   class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold">
+                    <i class="fa-regular fa-snowflake text-sky-500"></i>
+                    <span>Giao diện theo mùa</span>
+                </a>
+            @endif
+
             <button type="button" @click="openCreate()"
                     class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-xs cursor-pointer">
                 <i class="fa-solid fa-bolt"></i>

@@ -84,6 +84,12 @@
                                 </p>
                             @endif
                             <strong>{{ number_format($unitPrice, 0, ',', '.') }} ₫</strong>
+                            @if (! empty($item['is_campaign_price']) && ($item['campaign_remaining_slots'] ?? null) !== null)
+                                <div class="mt-1 inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700 border border-rose-200">
+                                    <span>🔥 {{ $item['campaign_name'] ?? 'Hot Sale' }}</span>
+                                    <span>· Tối đa {{ (int) $item['campaign_remaining_slots'] }} suất</span>
+                                </div>
+                            @endif
                             @if (! $usedUnit && $item['quantity'] > $variant->stock_quantity)
                                 <span class="stock-warning">Chỉ còn {{ $variant->stock_quantity }} sản phẩm trong kho.</span>
                             @endif
