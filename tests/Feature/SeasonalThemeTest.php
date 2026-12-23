@@ -124,6 +124,8 @@ class SeasonalThemeTest extends TestCase
         $homeResponse->assertSee('data-seasonal-theme="noel"', false);
         $homeResponse->assertSee('seasonal-effects-layer', false);
         $homeResponse->assertSee('seasonal-snow-particle', false);
+        $homeResponse->assertSee('data-seasonal-mascot="santa"', false);
+        $homeResponse->assertSee('data-seasonal-mascot="snowman"', false);
         $homeResponse->assertDontSee('seasonal-petal-particle', false);
 
         $admin = $this->createAdminUser();
@@ -147,6 +149,8 @@ class SeasonalThemeTest extends TestCase
         $response->assertSee('data-seasonal-theme="tet"', false);
         $response->assertSee('seasonal-effects-layer', false);
         $response->assertSee('seasonal-petal-particle', false);
+        $response->assertSee('data-seasonal-mascot="lion-left"', false);
+        $response->assertSee('data-seasonal-mascot="lion-right"', false);
         $response->assertSee('Tết An Khang — Sắm Tech Sang Tại D&D!');
     }
 
