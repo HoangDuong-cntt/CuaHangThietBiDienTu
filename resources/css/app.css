@@ -1190,6 +1190,37 @@ input[type="number"].price-number-input::-webkit-outer-spin-button {
     z-index: 15;
 }
 
+.seasonal-fixed-mascots {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 18;
+    display: none;
+}
+
+@media (min-width: 1400px) {
+    .seasonal-fixed-mascots {
+        display: block;
+    }
+}
+
+.seasonal-corner-mascot {
+    position: fixed;
+    pointer-events: none;
+    filter: drop-shadow(0 6px 14px rgba(15, 23, 42, 0.14));
+}
+
+.seasonal-corner-mascot--left {
+    left: 12px;
+    top: 204px;
+}
+
+.seasonal-corner-mascot--right {
+    right: 12px;
+    bottom: 104px;
+}
+
 @media (max-width: 639px) {
     .seasonal-ornaments {
         display: none;
