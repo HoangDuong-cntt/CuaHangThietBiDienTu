@@ -728,11 +728,17 @@ window.DndAI = (function() {
         if (isSending || cooldownRemaining > 0) return;
 
         const input = document.getElementById('ai-chat-input');
+        const sendBtn = document.getElementById('ai-chat-send-btn');
         const message = input.value.trim();
         if (!message) return;
 
         isSending = true;
         input.value = '';
+        input.disabled = true;
+        if (sendBtn) {
+            sendBtn.disabled = true;
+            sendBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        }
 
         // Hiển thị tin nhắn người dùng
         appendUserMessage(message);
@@ -777,6 +783,13 @@ window.DndAI = (function() {
             appendBotMessage('Không thể kết nối đến máy chủ AI. Vui lòng kiểm tra lại đường truyền!');
         } finally {
             isSending = false;
+            if (cooldownRemaining <= 0) {
+                input.disabled = false;
+                if (sendBtn) {
+                    sendBtn.disabled = false;
+                    sendBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                }
+            }
         }
 
         scrollToBottom();

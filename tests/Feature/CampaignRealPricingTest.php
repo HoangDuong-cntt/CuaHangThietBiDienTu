@@ -323,6 +323,85 @@ class CampaignRealPricingTest extends TestCase
         $this->assertSame(20000000.0, $afterSoldOut['final_price']);
     }
 
+    public function test_cart_blocks_adding_or_updating_beyond_remaining_hot_sale_slots_with_validation_message(): void
+    {
+        [$product, $variant128] = $this->createProductWithVariant(basePrice: 20000000, salePrice: null);
+        $variant256 = ProductVariant::create([
+            'product_id' => $product->id,
+            'sku' => 'VAR-256-'.uniqid(),
+            'color_name' => 'Đen',
+            'storage' => '256GB',
+            'price' => 23000000,
+            'stock_quantity' => 20,
+            'is_active' => true,
+        ]);
+
+        $campaign = MarketingCampaign::create([
+            'name' => 'Deal Giới Hạn 1 Suất',
+            'slug' => 'deal-gioi-han-1-suat',
+            'campaign_type' => MarketingCampaign::TYPE_HOT_SALE,
+            'theme_color' => 'rose',
+            'starts_at' => now()->subHour(),
+            'expires_at' => now()->addHour(),
+            'is_active' => true,
+            'sort_order' => 1,
+        ]);
+
+        $campaignItem = MarketingCampaignProduct::create([
+            'campaign_id' => $campaign->id,
+            'product_id' => $product->id,
+            'discount_type' => MarketingCampaign::DISCOUNT_FIXED_AMOUNT,
+            'discount_value' => 3000000,
+            'stock_limit' => 1,
+            'sold_count' => 0,
+            'sort_order' => 1,
+        ]);
+
+        // 1. Khách vãng lai thêm cái thứ 1 -> thành công, cái thứ 2 -> báo lỗi 422
+        $this->postJson(route('cart.add'), ['variant_id' => $variant128->id, 'quantity' => 1])
+            ->assertOk()
+            ->assertJsonPath('cart_count', 1);
+
+        $this->postJson(route('cart.add'), ['variant_id' => $variant128->id, 'quantity' => 1])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('quantity');
+
+        // 2. Khách đã đăng nhập thêm 1 cái -> OK; bấm thêm cái 2 / tăng lên 2 / thêm biến thể khác cùng SP -> 422
+        $this->flushSession();
+        $user = User::factory()->create(['is_active' => true]);
+        $this->actingAs($user)
+            ->postJson(route('cart.add'), ['variant_id' => $variant128->id, 'quantity' => 1])
+            ->assertOk()
+            ->assertJsonPath('cart_count', 1);
+
+        $this->actingAs($user)
+            ->postJson(route('cart.add'), ['variant_id' => $variant128->id, 'quantity' => 1])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('quantity');
+
+        $this->actingAs($user)
+            ->postJson(route('cart.add'), ['variant_id' => $variant256->id, 'quantity' => 1])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('quantity');
+
+        $this->actingAs($user)
+            ->patchJson(route('cart.items.update', $variant128->id), ['quantity' => 3])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('quantity');
+
+        $this->assertDatabaseHas('cart_items', [
+            'product_variant_id' => $variant128->id,
+            'quantity' => 1,
+        ]);
+
+        // 3. Khi suất Hot Sale đã bán hết (sold_count = stock_limit), sản phẩm quay về giá thường và mua được số lượng nhiều
+        $campaignItem->update(['sold_count' => 1]);
+        $this->actingAs($user)
+            ->patchJson(route('cart.items.update', $variant128->id), ['quantity' => 3])
+            ->assertOk()
+            ->assertJsonPath('cart_count', 3);
+    }
+
     /**
      * @return array{0: Product, 1: ProductVariant}
      */

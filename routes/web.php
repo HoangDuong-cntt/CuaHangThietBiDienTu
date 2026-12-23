@@ -151,7 +151,7 @@ Route::prefix('api')->group(function () {
 
     // Dịch giao diện tự động (VI -> EN) có cache server
     Route::post('/ui/translate', [LocaleController::class, 'translate'])
-        ->middleware('throttle:60,1')
+        ->middleware('throttle:ui-translate')
         ->name('api.ui.translate');
 });
 
@@ -701,10 +701,11 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::post('/staff/{id}/demote', [StaffController::class, 'demote'])->name('staff.demote');
     });
 
-    // Cấu hình Địa chỉ Cửa hàng & Vận chuyển
+    // Cấu hình Địa chỉ Cửa hàng, Vận chuyển & Giao diện theo mùa
     Route::middleware('permission:manage_store_settings')->group(function () {
         Route::get('/settings/store', [StoreSettingController::class, 'edit'])->name('settings.store.edit');
         Route::put('/settings/store', [StoreSettingController::class, 'update'])->name('settings.store.update');
+        Route::put('/settings/store/seasonal', [StoreSettingController::class, 'updateSeasonal'])->name('settings.store.seasonal.update');
     });
 
     // Quản lý Đa chi nhánh & Tồn kho chi nhánh

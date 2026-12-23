@@ -67,6 +67,14 @@ class StoreSetting extends Model
     }
 
     /**
+     * Xóa cache cấu hình cửa hàng.
+     */
+    public static function clearCache(): void
+    {
+        Cache::forget(self::CACHE_KEY);
+    }
+
+    /**
      * Trả về thông tin địa chỉ kho xuất hàng hiện tại của cửa hàng.
      *
      * @return array{name: string, phone: string, province: string, ward: string, street_address: string, full_address: string}

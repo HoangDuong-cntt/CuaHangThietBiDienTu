@@ -67,24 +67,20 @@
                 @csrf
 
                 <!-- Email Field -->
-                <div>
-                    <label for="email" class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                        Địa chỉ Email
-                    </label>
-                    <input type="email"
-                           id="email"
-                           name="email"
-                           value="{{ old('email') }}"
-                           required
-                           autofocus
-                           autocomplete="email"
-                           placeholder="name@email.com"
-                           class="w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm bg-white hover:border-slate-300 focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10 outline-none transition-all placeholder:text-slate-400
-                                  {{ $errors->has('email') ? 'border-rose-400 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/10' : 'border-slate-200' }}">
-                    @error('email')
-                        <p class="text-[11px] text-rose-600 font-medium mt-1">{{ $message }}</p>
-                    @enderror
-                </div>
+                <x-email-state-input
+                    id="email"
+                    name="email"
+                    label="Địa chỉ Email"
+                    :value="old('email', '')"
+                    :required="true"
+                    :autofocus="true"
+                    autocomplete="email"
+                    placeholder="name@email.com"
+                    help-text="Nhập email đã đăng ký tài khoản tại D&D."
+                    bad-text="Địa chỉ email chưa đúng định dạng"
+                    ok-text="Email hợp lệ, hãy nhập mật khẩu"
+                    :error="$errors->first('email')"
+                />
 
                 <!-- Password Field (Native type="password" - ALWAYS MASKED) -->
                 <div>
