@@ -712,6 +712,7 @@ CREATE TABLE `order_return_request_items` (
   `order_return_request_id` BIGINT UNSIGNED NOT NULL,
   `order_item_id` BIGINT UNSIGNED NOT NULL,
   `quantity` INT UNSIGNED NOT NULL,
+  `unit_evidences` JSON NULL DEFAULT NULL,
   `inspection_disposition` VARCHAR(30) NULL DEFAULT NULL,
   `inspection_note` TEXT NULL DEFAULT NULL,
   `inspection_photos` JSON NULL DEFAULT NULL,

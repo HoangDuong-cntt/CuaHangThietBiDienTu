@@ -444,6 +444,25 @@ class OrderReturnRequestController extends Controller
         return Storage::disk('local')->response($photoPath);
     }
 
+    public function unitEvidencePhoto(
+        Request $request,
+        int $returnRequestId,
+        int $returnItemId,
+        int $unitIndex,
+        int $photoIndex,
+    ): StreamedResponse {
+        $this->authorizeStaff($request);
+
+        $returnItem = OrderReturnRequestItem::query()
+            ->where('order_return_request_id', $returnRequestId)
+            ->findOrFail($returnItemId);
+        $photoPath = $returnItem->unit_evidences[$unitIndex]['photos'][$photoIndex] ?? null;
+
+        abort_unless(is_string($photoPath) && Storage::disk('local')->exists($photoPath), 404);
+
+        return Storage::disk('local')->response($photoPath);
+    }
+
     public function evidencePhoto(Request $request, int $returnRequestId, int $photoIndex): StreamedResponse
     {
         $this->authorizeStaff($request);

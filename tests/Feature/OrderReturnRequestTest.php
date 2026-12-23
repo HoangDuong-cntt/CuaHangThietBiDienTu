@@ -645,6 +645,112 @@ class OrderReturnRequestTest extends TestCase
             ->assertSee('Tiền mặt tại chi nhánh (COD)');
     }
 
+    public function test_returning_five_identical_units_separates_evidences_and_imeis_per_unit(): void
+    {
+        $customer = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'admin']);
+        [$order, $orderItem] = $this->createDeliveredOrder($customer, [
+            'subtotal' => 5000,
+            'shipping_fee' => 100,
+            'total_amount' => 5100,
+        ]);
+        $orderItem->forceFill([
+            'quantity' => 5,
+            'total_price' => 5000,
+        ])->save();
+
+        $devices = collect(range(1, 5))->map(static fn (int $idx): Device => Device::factory()->create([
+            'product_variant_id' => $orderItem->product_variant_id,
+            'order_id' => $order->id,
+            'order_item_id' => $orderItem->id,
+            'user_id' => $customer->id,
+            'warranty_code' => 'BH-TEST-50'.$idx,
+            'imei' => '35891209870050'.$idx,
+            'status' => 'active',
+        ]));
+
+        // Trang chi tiết đơn hàng & /my-returns hiển thị chọn mã bảo hành và nút Đánh giá ngay chữ trắng
+        $this->actingAs($customer)
+            ->get(route('orders.show', $order->order_code))
+            ->assertOk()
+            ->assertSee('Chọn mã bảo hành của máy')
+            ->assertSee('BH-TEST-501')
+            ->assertSee('<span class="!text-white">Đánh giá ngay</span>', false);
+
+        $this->actingAs($customer)
+            ->get(route('orders.returns.index'))
+            ->assertOk()
+            ->assertSee('Chọn mã bảo hành của máy')
+            ->assertSee('BH-TEST-501');
+
+        // Chặn nếu chọn trùng cùng 1 IMEI cho 2 máy khác nhau
+        $duplicatePayload = [
+            'request_type' => OrderReturnRequest::TYPE_DEFECTIVE,
+            'reason' => 'Trả 5 máy lỗi khác nhau.',
+            'items' => [[
+                'selected' => '1',
+                'order_item_id' => $orderItem->id,
+                'quantity' => 2,
+                'units' => [
+                    ['device_id' => $devices[0]->id, 'note' => 'Máy 1 lỗi màn'],
+                    ['device_id' => $devices[0]->id, 'note' => 'Máy 2 trùng IMEI'],
+                ],
+            ]],
+        ];
+        $this->actingAs($customer)
+            ->post(route('orders.returns.store', $order->order_code), $duplicatePayload)
+            ->assertSessionHasErrors('items');
+
+        $unitsPayload = [];
+        foreach ($devices as $idx => $dev) {
+            $unitsPayload[] = [
+                'device_id' => $dev->id,
+                'note' => 'Lỗi riêng máy #'.($idx + 1),
+                'photos' => [UploadedFile::fake()->create('unit-'.($idx + 1).'.jpg', 80, 'image/jpeg')],
+            ];
+        }
+
+        $this->actingAs($customer)
+            ->post(route('orders.returns.store', $order->order_code), [
+                'request_type' => OrderReturnRequest::TYPE_DEFECTIVE,
+                'reason' => '5 máy cùng model gặp lỗi từng chiếc riêng biệt.',
+                'items' => [[
+                    'selected' => '1',
+                    'order_item_id' => $orderItem->id,
+                    'quantity' => 5,
+                    'units' => $unitsPayload,
+                ]],
+            ])
+            ->assertRedirect(route('orders.show', $order->order_code));
+
+        $returnRequest = $order->returnRequests()->firstOrFail();
+        $returnItem = $returnRequest->items()->firstOrFail();
+
+        $this->assertCount(5, $returnItem->unit_evidences);
+        $this->assertSame('BH-TEST-501', $returnItem->unit_evidences[0]['warranty_code']);
+        $this->assertSame('358912098700501', $returnItem->unit_evidences[0]['imei_or_serial']);
+        $this->assertSame('Lỗi riêng máy #5', $returnItem->unit_evidences[4]['note']);
+        Storage::disk('local')->assertExists($returnItem->unit_evidences[0]['photos'][0]);
+        Storage::disk('local')->assertExists($returnItem->unit_evidences[4]['photos'][0]);
+
+        $this->actingAs($customer)
+            ->get(route('orders.returns.unit-evidence', [$order->order_code, $returnRequest->id, $returnItem->id, 4, 0]))
+            ->assertOk();
+
+        $this->actingAs($admin)
+            ->get(route('admin.order-returns.unit-evidence', [$returnRequest->id, $returnItem->id, 2, 0]))
+            ->assertOk();
+
+        $this->actingAs($admin)
+            ->get(route('admin.order-returns.index', ['q' => $order->order_code]))
+            ->assertOk()
+            ->assertSee('Máy #1')
+            ->assertSee('Máy #5')
+            ->assertSee('BH-TEST-501')
+            ->assertSee('358912098700501')
+            ->assertSee('Lỗi riêng máy #5');
+    }
+
     /**
      * @param  array<string, mixed>  $orderAttributes
      * @return array{0: Order, 1: OrderItem}
