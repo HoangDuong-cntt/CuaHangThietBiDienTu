@@ -357,51 +357,111 @@
 
             <section class="form-section">
                 <h2>Đổi điểm hội viên</h2>
-                <p class="text-xs text-slate-500 mb-3">
-                    Bạn có <strong class="text-slate-800">{{ number_format($availablePoints, 0, ',', '.') }} điểm</strong>.
-                    Tối đa đơn này dùng {{ number_format($maximumRedeemablePoints, 0, ',', '.') }} điểm (tính 10% theo từng sản phẩm rồi cộng vào đơn), mỗi điểm giảm {{ number_format($pointValueVnd, 0, ',', '.') }} ₫.
-                </p>
-                <label class="block text-xs font-bold text-slate-700 mb-1.5" for="points_to_use">Số điểm muốn dùng</label>
-                <div class="flex flex-col sm:flex-row gap-2">
-                    <input
-                        id="points_to_use"
-                        name="points_to_use"
-                        type="number"
-                        min="0"
-                        max="{{ $maximumRedeemablePoints }}"
-                        step="1"
-                        value="{{ $pointsToUse }}"
-                        inputmode="numeric"
-                        data-available-points="{{ $availablePoints }}"
-                        data-max-points="{{ $maximumRedeemablePoints }}"
-                        data-point-value="{{ $pointValueVnd }}"
-                        class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
-                    >
-                    @if ($maximumRedeemablePoints > 0)
-                        <button
-                            type="button"
-                            data-apply-max-points
-                            class="shrink-0 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                        >
-                            Dùng tối đa ({{ number_format($maximumRedeemablePoints, 0, ',', '.') }})
-                        </button>
-                    @endif
-                </div>
-                <div
-                    data-points-suggestion
-                    class="hidden mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+                <input
+                    id="points_to_use"
+                    name="points_to_use"
+                    type="hidden"
+                    value="{{ $pointsToUse > 0 && $maximumRedeemablePoints > 0 ? min($pointsToUse, $maximumRedeemablePoints) : 0 }}"
+                    data-available-points="{{ $availablePoints }}"
+                    data-max-points="{{ $maximumRedeemablePoints }}"
+                    data-point-value="{{ $pointValueVnd }}"
                 >
-                    @if ($maximumRedeemablePoints > 0)
-                        Gợi ý: Bạn có thể nhập từ <strong>1</strong> đến <strong>{{ number_format($maximumRedeemablePoints, 0, ',', '.') }} điểm</strong>
-                        (giảm tối đa <strong>{{ number_format($maximumRedeemablePoints * $pointValueVnd, 0, ',', '.') }} ₫</strong>,
-                        trong số dư <strong>{{ number_format($availablePoints, 0, ',', '.') }} điểm</strong>).
-                    @elseif ($availablePoints <= 0)
-                        Bạn hiện có <strong>0 điểm</strong> khả dụng nên chưa thể áp dụng giảm giá bằng điểm.
-                    @else
-                        Đơn hàng hiện tại có mức giảm tối đa bằng điểm là <strong>0 điểm</strong>.
-                    @endif
+                <div class="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3">
+                    <div class="min-w-0 space-y-0.5">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-sm font-bold text-slate-900">
+                                Dùng {{ number_format($maximumRedeemablePoints, 0, ',', '.') }} điểm hội viên
+                            </span>
+                            @if ($maximumRedeemablePoints > 0)
+                                <span class="inline-flex items-center rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-xs font-bold text-emerald-700">
+                                    -{{ number_format($maximumRedeemablePoints * $pointValueVnd, 0, ',', '.') }} ₫
+                                </span>
+                            @endif
+                        </div>
+                        <p class="text-xs text-slate-500">
+                            Bạn có <strong class="text-slate-700">{{ number_format($availablePoints, 0, ',', '.') }} điểm</strong>
+                            · Tối đa {{ $maximumRedemptionPercent ?? 5 }}%/sản phẩm ({{ number_format($pointValueVnd, 0, ',', '.') }} ₫/điểm).
+                        </p>
+                    </div>
+                    <label class="loyalty-switch {{ $maximumRedeemablePoints <= 0 ? 'is-disabled' : '' }}" aria-label="Bật/tắt dùng điểm hội viên">
+                        <input
+                            type="checkbox"
+                            role="switch"
+                            data-points-toggle
+                            @checked($pointsToUse > 0 && $maximumRedeemablePoints > 0)
+                            @disabled($maximumRedeemablePoints <= 0)
+                            class="loyalty-switch-input"
+                        >
+                        <span class="loyalty-switch-track" aria-hidden="true">
+                            <span class="loyalty-switch-thumb"></span>
+                        </span>
+                    </label>
+                    <style>
+                        .loyalty-switch {
+                            position: relative;
+                            display: inline-flex;
+                            align-items: center;
+                            flex-shrink: 0;
+                            cursor: pointer;
+                            user-select: none;
+                        }
+                        .loyalty-switch.is-disabled {
+                            cursor: not-allowed;
+                            opacity: 0.55;
+                        }
+                        .loyalty-switch-input {
+                            position: absolute;
+                            opacity: 0;
+                            width: 1px;
+                            height: 1px;
+                            pointer-events: none;
+                        }
+                        .loyalty-switch-track {
+                            position: relative;
+                            display: inline-block;
+                            width: 48px;
+                            height: 26px;
+                            border-radius: 9999px;
+                            background-color: #cbd5e1;
+                            transition: background-color 0.2s ease;
+                            box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.12);
+                        }
+                        .loyalty-switch-thumb {
+                            position: absolute;
+                            top: 3px;
+                            left: 3px;
+                            width: 20px;
+                            height: 20px;
+                            border-radius: 9999px;
+                            background-color: #ffffff;
+                            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+                            transition: transform 0.2s ease;
+                        }
+                        .loyalty-switch-input:checked + .loyalty-switch-track {
+                            background-color: #16a34a;
+                        }
+                        .loyalty-switch-input:checked + .loyalty-switch-track .loyalty-switch-thumb {
+                            transform: translateX(22px);
+                        }
+                        .loyalty-switch-input:focus-visible + .loyalty-switch-track {
+                            outline: 2px solid #16a34a;
+                            outline-offset: 2px;
+                        }
+                    </style>
                 </div>
-                <p data-points-preview class="hidden text-xs text-emerald-700 font-medium mt-1.5" role="status"></p>
+                @if ($maximumRedeemablePoints <= 0)
+                    <div
+                        data-points-suggestion
+                        class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+                    >
+                        @if ($availablePoints <= 0)
+                            Bạn hiện có <strong>0 điểm</strong> khả dụng nên chưa thể áp dụng giảm giá bằng điểm.
+                        @else
+                            Đơn hàng hiện tại có mức giảm tối đa bằng điểm là <strong>0 điểm</strong>.
+                        @endif
+                    </div>
+                @endif
+                <p data-points-preview class="hidden text-xs text-emerald-700 font-medium mt-2" role="status"></p>
                 <p data-points-error class="hidden text-xs text-rose-600 mt-1.5" role="alert"></p>
                 @error('points_to_use')
                     <p class="text-xs text-rose-600 mt-1" role="alert">{{ $message }}</p>
@@ -472,6 +532,7 @@
             </div>
             <form class="coupon-form" action="{{ route('checkout.coupon.apply') }}" method="POST">
                 @csrf
+                <input type="hidden" name="use_loyalty_points" value="{{ $pointsToUse > 0 && $maximumRedeemablePoints > 0 ? '1' : '0' }}" data-coupon-use-points>
                 <label class="field-label" for="coupon_code">Mã voucher ưu đãi</label>
                 <div class="coupon-form-row">
                     <input
@@ -746,10 +807,11 @@
     const shippingZoneBadgeEl = document.querySelector('[data-shipping-zone-badge]');
     const checkoutTotalEl = document.querySelector('[data-checkout-total]');
     const pointsInputEl = document.getElementById('points_to_use');
+    const pointsToggleEl = document.querySelector('[data-points-toggle]');
+    const couponUsePointsEl = document.querySelector('[data-coupon-use-points]');
     const pointsSuggestionEl = document.querySelector('[data-points-suggestion]');
     const pointsPreviewEl = document.querySelector('[data-points-preview]');
     const pointsErrorEl = document.querySelector('[data-points-error]');
-    const applyMaxPointsBtn = document.querySelector('[data-apply-max-points]');
     const checkoutFormEl = pointsInputEl?.closest('form');
     const loyaltyDiscountRowEl = document.querySelector('[data-loyalty-discount-row]');
     const loyaltyDiscountEl = document.querySelector('[data-loyalty-discount]');
@@ -828,9 +890,9 @@
             } else {
                 const parsed = parseInt(raw, 10);
                 if (parsed > availablePoints) {
-                    errorMessage = `Số điểm nhập (${fmt(parsed)}) vượt quá số dư khả dụng (${fmt(availablePoints)} điểm).`;
+                    errorMessage = `Số điểm nhập (${fmt(parsed)}) vượt quá số dư khả dụng (${fmt(availablePoints)} điểm). Vui lòng nhập tối đa ${fmt(Math.min(availablePoints, maxPoints))} điểm.`;
                 } else if (parsed > maxPoints) {
-                    errorMessage = `Số điểm nhập (${fmt(parsed)}) vượt quá giới hạn tối đa của đơn (${fmt(maxPoints)} điểm).`;
+                    errorMessage = `Số điểm nhập (${fmt(parsed)}) vượt quá giới hạn tối đa của đơn (${fmt(maxPoints)} điểm). Vui lòng nhập từ 0 đến ${fmt(maxPoints)} điểm.`;
                 } else {
                     validPoints = parsed;
                 }
@@ -861,26 +923,14 @@
     syncFulfillmentUI();
     validatePointsInput();
 
-    pointsInputEl?.addEventListener('focus', () => {
-        pointsSuggestionEl?.classList.remove('hidden');
-    });
-
-    pointsInputEl?.addEventListener('input', () => {
-        pointsSuggestionEl?.classList.remove('hidden');
-        validatePointsInput();
-        updateSummaryTotals();
-    });
-
-    pointsInputEl?.addEventListener('blur', () => {
-        validatePointsInput();
-        updateSummaryTotals();
-    });
-
-    applyMaxPointsBtn?.addEventListener('click', () => {
+    pointsToggleEl?.addEventListener('change', () => {
         if (!pointsInputEl) return;
         const maxPoints = parseInt(pointsInputEl.dataset.maxPoints || '0', 10) || 0;
-        pointsInputEl.value = String(maxPoints);
-        pointsSuggestionEl?.classList.remove('hidden');
+        const isEnabled = pointsToggleEl.checked && maxPoints > 0;
+        pointsInputEl.value = isEnabled ? String(maxPoints) : '0';
+        if (couponUsePointsEl) {
+            couponUsePointsEl.value = isEnabled ? '1' : '0';
+        }
         validatePointsInput();
         updateSummaryTotals();
     });

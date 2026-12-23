@@ -519,6 +519,11 @@
                                                         Thu hồi -{{ number_format($refundSummary['points_to_clawback']) }} điểm
                                                     </span>
                                                 @endif
+                                                @if (($refundSummary['clawback_deduction_cents'] ?? 0) > 0)
+                                                    <span class="rounded-lg bg-rose-50 border border-rose-200 px-2.5 py-1 text-rose-800 font-semibold">
+                                                        Khấu trừ {{ number_format($refundSummary['clawback_shortfall_points']) }} điểm đã tiêu (-{{ number_format($refundSummary['clawback_deduction_cents'] / 100, 0, ',', '.') }} ₫)
+                                                    </span>
+                                                @endif
                                             </div>
                                         @endif
                                     </div>
@@ -528,7 +533,7 @@
                                             <label class="block text-xs font-semibold text-slate-700 mb-1">Số tiền hoàn thực trả</label>
                                             <input type="number"
                                                    name="refund_amount"
-                                                   min="1"
+                                                   min="0"
                                                    max="{{ $returnRequest->order->total_amount }}"
                                                    step="0.01"
                                                    value="{{ old('refund_amount', $refundSummary['refund_amount'] ?? '') }}"
