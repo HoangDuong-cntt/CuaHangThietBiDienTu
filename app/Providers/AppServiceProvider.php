@@ -21,6 +21,7 @@ use App\Services\HomepageMarketingService;
 use App\Services\InventoryAlertService;
 use App\Services\MarketingVideoService;
 use App\Services\OrderReturnService;
+use App\Services\SeasonalThemeService;
 use App\Services\TechCornerService;
 use App\Support\PasswordPolicy;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -125,6 +126,7 @@ class AppServiceProvider extends ServiceProvider
                 'headerUnreadNotificationsCount' => (int) ($headerNotifs['unread'] ?? 0),
                 'headerRecentNotifications' => $headerNotifs['recent'] ?? collect(),
                 'storePhone' => StoreSetting::originAddress()['phone'],
+                'seasonalTheme' => app(SeasonalThemeService::class)->resolve(),
             ]);
         });
 
@@ -424,6 +426,14 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(60)
                 ->by($key)
                 ->response($limitResponse('tải thông tin sản phẩm AI'));
+        });
+
+        RateLimiter::for('ui-translate', static function (Request $request) use ($limitResponse): Limit {
+            $key = (string) ($request->user()?->getKey() ?: $request->ip());
+
+            return Limit::perMinute(15)
+                ->by($key)
+                ->response($limitResponse('dịch giao diện'));
         });
 
         RateLimiter::for('coupon-check', static function (Request $request) use ($limitResponse): Limit {

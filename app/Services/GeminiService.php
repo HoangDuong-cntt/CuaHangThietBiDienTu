@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AiChatLog;
 use App\Models\Product;
 use App\Support\HtmlSanitizer;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -15,12 +16,41 @@ class GeminiService
 
     protected string $model;
 
+    protected ?string $fallbackModel;
+
+    protected bool $lastCallRateLimited = false;
+
     protected string $baseUrl = 'https://generativelanguage.googleapis.com/v1beta/models';
 
     public function __construct()
     {
         $this->apiKey = Config::get('services.gemini.api_key');
-        $this->model = Config::get('services.gemini.model', 'gemini-1.5-flash');
+        $this->model = (string) Config::get('services.gemini.model', 'gemini-2.5-flash-lite');
+        $this->fallbackModel = Config::get('services.gemini.fallback_model');
+    }
+
+    protected function resolvedApiKey(): ?string
+    {
+        $configured = Config::get('services.gemini.api_key');
+
+        if ($configured !== null) {
+            return $configured !== '' ? (string) $configured : null;
+        }
+
+        return ! empty($this->apiKey) ? (string) $this->apiKey : null;
+    }
+
+    /**
+     * Lấy danh sách tối đa 2 model từ cấu hình: model chính và 1 model dự phòng.
+     *
+     * @return list<string>
+     */
+    protected function resolvedModels(): array
+    {
+        $primary = trim((string) (Config::get('services.gemini.model') ?: $this->model));
+        $fallback = trim((string) (Config::get('services.gemini.fallback_model') ?: ($this->fallbackModel ?? '')));
+
+        return array_values(array_unique(array_filter([$primary, $fallback])));
     }
 
     /**
@@ -87,16 +117,36 @@ class GeminiService
     protected function resolveSummary(array $context): array
     {
         $prompt = $this->buildSummaryPrompt($context);
+        $cacheKey = 'gemini:summary:'.sha1($prompt);
+        $hasApiKey = ! empty($this->resolvedApiKey());
+
+        if ($hasApiKey) {
+            $cached = Cache::get($cacheKey);
+            if (is_array($cached) && isset($cached['pros'], $cached['cons'], $cached['target_users'])) {
+                return [
+                    'pros' => (array) $cached['pros'],
+                    'cons' => (array) $cached['cons'],
+                    'target_users' => (string) $cached['target_users'],
+                ];
+            }
+        }
+
         $response = $this->callGemini($prompt, true);
 
         if ($response !== null) {
             $parsed = $this->parseJson($response);
             if (isset($parsed['pros'], $parsed['cons'], $parsed['target_users'])) {
-                return [
-                    'pros' => (array) $parsed['pros'],
-                    'cons' => (array) $parsed['cons'],
+                $summary = [
+                    'pros' => array_values((array) $parsed['pros']),
+                    'cons' => array_values((array) $parsed['cons']),
                     'target_users' => (string) $parsed['target_users'],
                 ];
+
+                if ($hasApiKey) {
+                    Cache::put($cacheKey, $summary, now()->addHours(12));
+                }
+
+                return $summary;
             }
         }
 
@@ -190,11 +240,35 @@ PROMPT;
 
         $context .= "Định dạng câu trả lời gọn gàng bằng tiếng Việt thuần, dùng gạch đầu dòng '-' khi liệt kê, hạn chế dùng ký tự Markdown '**'.\n";
         $prompt = "{$context}\n\nKhách hỏi: \"{$userMessage}\"\n\nTrả lời khách hàng bằng tiếng Việt thân thiện, chuyên nghiệp:";
+        $cacheKey = 'gemini:chat:'.sha1($prompt);
+        $hasApiKey = ! empty($this->resolvedApiKey());
 
-        $aiReply = $this->callGemini($prompt, false)
-            ?? ($product !== null
-                ? $this->buildProductFallbackReply($product)
-                : 'Cảm ơn bạn đã quan tâm đến D&D.! Hiện tại hệ thống tư vấn D&D AI đang bận một chút, bạn có thể tham khảo bảng thông số kỹ thuật bên dưới hoặc để lại câu hỏi nhé!');
+        $aiReply = null;
+        if ($hasApiKey) {
+            $cached = Cache::get($cacheKey);
+            if (is_string($cached) && trim($cached) !== '') {
+                $aiReply = $cached;
+            }
+        }
+
+        if ($aiReply === null) {
+            $aiReply = $this->callGemini($prompt, false);
+            if ($hasApiKey && is_string($aiReply) && trim($aiReply) !== '') {
+                Cache::put($cacheKey, $aiReply, now()->addMinutes(10));
+            }
+        }
+
+        if ($aiReply === null) {
+            if ($this->lastCallRateLimited) {
+                $aiReply = $product !== null
+                    ? "Hệ thống tư vấn D&D AI tại D&D. hiện đang quá tải lượt hỏi miễn phí trong phút này. Trong lúc chờ, bạn có thể tham khảo nhanh thông tin sau:\n\n".$this->buildProductFallbackReply($product)
+                    : 'Hệ thống tư vấn D&D AI tại D&D. hiện đang tạm quá tải do giới hạn lượt hỏi miễn phí mỗi phút. Bạn vui lòng chờ khoảng 1 phút rồi thử lại hoặc xem thông số sản phẩm bên dưới nhé!';
+            } else {
+                $aiReply = $product !== null
+                    ? $this->buildProductFallbackReply($product)
+                    : 'Cảm ơn bạn đã quan tâm đến D&D.! Hiện tại hệ thống tư vấn D&D AI đang bận một chút, bạn có thể tham khảo bảng thông số kỹ thuật bên dưới hoặc để lại câu hỏi nhé!';
+            }
+        }
 
         // Lưu vào bảng ai_chat_logs
         try {
@@ -241,8 +315,25 @@ PROMPT;
 
         $safeName = e($productName);
         $safeBrand = e((string) $brand);
-        $generated = $this->callGemini($prompt, false)
-            ?? "<p><strong>{$safeName}</strong> là thiết bị công nghệ chính hãng từ {$safeBrand}, mang lại hiệu năng tối ưu và trải nghiệm đỉnh cao cho người dùng.</p>";
+        $cacheKey = 'gemini:desc:'.sha1($prompt);
+        $hasApiKey = ! empty($this->resolvedApiKey());
+
+        $generated = null;
+        if ($hasApiKey) {
+            $cached = Cache::get($cacheKey);
+            if (is_string($cached) && trim($cached) !== '') {
+                $generated = $cached;
+            }
+        }
+
+        if ($generated === null) {
+            $generated = $this->callGemini($prompt, false);
+            if ($hasApiKey && is_string($generated) && trim($generated) !== '') {
+                Cache::put($cacheKey, $generated, now()->addHours(12));
+            }
+        }
+
+        $generated ??= "<p><strong>{$safeName}</strong> là thiết bị công nghệ chính hãng từ {$safeBrand}, mang lại hiệu năng tối ưu và trải nghiệm đỉnh cao cho người dùng.</p>";
 
         return (string) HtmlSanitizer::clean($generated);
     }
@@ -252,20 +343,22 @@ PROMPT;
      */
     protected function callGemini(string $prompt, bool $expectJson = false): ?string
     {
-        if (empty($this->apiKey)) {
+        $this->lastCallRateLimited = false;
+        $apiKey = $this->resolvedApiKey();
+
+        if (empty($apiKey)) {
             return null;
         }
 
-        $modelsToTry = array_unique([
-            $this->model,
-            'gemini-3.5-flash-lite',
-            'gemini-flash-lite-latest',
-            'gemini-3.8-flash',
-        ]);
+        $modelsToTry = $this->resolvedModels();
+
+        if ($modelsToTry === []) {
+            return null;
+        }
 
         foreach ($modelsToTry as $modelName) {
             try {
-                $url = "{$this->baseUrl}/{$modelName}:generateContent?key={$this->apiKey}";
+                $url = "{$this->baseUrl}/{$modelName}:generateContent?key={$apiKey}";
 
                 $payload = [
                     'contents' => [
@@ -290,13 +383,29 @@ PROMPT;
 
                 if ($response->successful()) {
                     $data = $response->json();
+                    $text = $data['candidates'][0]['content']['parts'][0]['text'] ?? null;
 
-                    return $data['candidates'][0]['content']['parts'][0]['text'] ?? null;
+                    if (is_string($text) && trim($text) !== '') {
+                        $this->lastCallRateLimited = false;
+
+                        return $text;
+                    }
+
+                    continue;
                 }
 
-                Log::warning("Gemini model {$modelName} trả về {$response->status()}, đang thử model tiếp theo...");
+                $status = $response->status();
+                if ($status === 429) {
+                    $this->lastCallRateLimited = true;
+                }
+
+                Log::warning("Gemini model {$modelName} trả về {$status}.");
+
+                if (in_array($status, [401, 403], true)) {
+                    break;
+                }
             } catch (\Throwable $e) {
-                Log::warning("Gemini model {$modelName} timeout/lỗi: {$e->getMessage()}, đang thử model tiếp theo...");
+                Log::warning("Gemini model {$modelName} timeout/lỗi: {$e->getMessage()}");
             }
         }
 
