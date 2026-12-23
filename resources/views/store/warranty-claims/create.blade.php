@@ -35,12 +35,61 @@
                     1. Chọn thiết bị cần bảo hành <span class="text-rose-600">*</span>
                 </label>
                 <select id="device_id" name="device_id" required class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm">
-                    @foreach ($devices as $device)
-                        <option value="{{ $device->id }}" @selected((int) old('device_id', $selectedDeviceId) === $device->id)>
-                            {{ $device->variant?->product?->name }} ({{ $device->variant?->sku }}) — Mã BH: {{ $device->warranty_code }} — Hạn đến {{ $device->warranty_expires_at->format('d/m/Y') }}
-                        </option>
+                    @foreach ($groupedDevices as $orderLabel => $orderDevices)
+                        <optgroup label="Đơn hàng: {{ $orderLabel }}">
+                            @foreach ($orderDevices as $device)
+                                @php
+                                    $unitInfo = $unitIndexes[$device->id] ?? null;
+                                    $unitTag = ($unitInfo && $unitInfo['total'] > 1) ? " [Máy #{$unitInfo['position']}/{$unitInfo['total']}]" : '';
+                                    $openClaim = $device->serviceRequests->first();
+                                    $identifierLabel = collect([
+                                        $device->imei ? 'IMEI: '.$device->imei : null,
+                                        $device->serial_number ? 'SN: '.$device->serial_number : null,
+                                        $device->warranty_code ? 'Mã BH: '.$device->warranty_code : null,
+                                    ])->filter()->implode(' · ');
+                                @endphp
+                                <option value="{{ $device->id }}" @selected((int) old('device_id', $selectedDeviceId) === $device->id) @disabled($openClaim !== null)>
+                                    {{ $device->variant?->product?->name }} ({{ $device->variant?->sku }}){{ $unitTag }} — {{ $identifierLabel }} — Hạn {{ $device->warranty_expires_at->format('d/m/Y') }}{{ $openClaim ? ' [Đang BH: '.$openClaim->ticket_code.']' : '' }}
+                                </option>
+                            @endforeach
+                        </optgroup>
                     @endforeach
                 </select>
+                <p class="mt-1.5 text-xs text-slate-500">
+                    Mỗi máy trong đơn hàng được cấp 1 Mã BH riêng. Các máy đang có phiếu bảo hành chưa hoàn tất sẽ tạm khóa để tránh gửi trùng.
+                </p>
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-2 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <div>
+                    <label for="reported_imei" class="block text-xs font-semibold text-slate-700 mb-1">
+                        IMEI thực tế của máy bị lỗi (khuyến khích)
+                    </label>
+                    <input
+                        id="reported_imei"
+                        name="reported_imei"
+                        type="text"
+                        value="{{ old('reported_imei') }}"
+                        placeholder="Bấm *#06# trên máy để xem (nếu chưa có)"
+                        class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono"
+                    >
+                </div>
+                <div>
+                    <label for="reported_serial" class="block text-xs font-semibold text-slate-700 mb-1">
+                        Số Serial thực tế (không bắt buộc)
+                    </label>
+                    <input
+                        id="reported_serial"
+                        name="reported_serial"
+                        type="text"
+                        value="{{ old('reported_serial') }}"
+                        placeholder="Xem trong Cài đặt > Giới thiệu"
+                        class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono"
+                    >
+                </div>
+                <p class="sm:col-span-2 text-xs text-slate-500">
+                    Đặc biệt hữu ích khi bạn mua nhiều máy giống nhau cùng lúc — giúp cửa hàng đối chiếu chính xác máy cần bảo hành khi tiếp nhận.
+                </p>
             </div>
 
             <div>

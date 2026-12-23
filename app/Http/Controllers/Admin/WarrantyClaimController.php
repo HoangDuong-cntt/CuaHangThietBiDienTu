@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Device;
 use App\Models\ServiceRequest;
 use App\Models\ServiceRequestHistory;
 use App\Notifications\WarrantyRequestReviewedNotification;
+use App\Services\DeviceRegistrationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -53,19 +55,66 @@ class WarrantyClaimController extends Controller
         $serviceRequest->load([
             'user',
             'device.variant.product',
+            'device.order',
+            'device.orderItem',
             'branch',
             'reviewer',
             'histories.actor',
         ]);
 
+        $unitIndex = null;
+        $siblingSummary = null;
+        $device = $serviceRequest->device;
+
+        if ($device !== null && $device->order_item_id !== null) {
+            $siblings = Device::query()
+                ->where('order_item_id', $device->order_item_id)
+                ->whereNull('replaces_device_id')
+                ->with(['serviceRequests' => static fn ($query) => $query
+                    ->where('service_type', 'warranty')
+                    ->whereNotIn('status', ['completed', 'cancelled'])
+                    ->where('warranty_approval_status', '!=', 'rejected')])
+                ->orderBy('id')
+                ->get();
+
+            $position = $siblings->search(static fn (Device $item): bool => $item->id === $device->id);
+            if ($position !== false) {
+                $unitIndex = [
+                    'position' => $position + 1,
+                    'total' => $siblings->count(),
+                ];
+            }
+
+            $siblingSummary = [
+                'total' => $siblings->count(),
+                'active' => $siblings->where('status', 'active')->count(),
+                'returned' => $siblings->where('status', 'returned')->count(),
+                'open_claims' => $siblings->filter(static fn (Device $item): bool => $item->serviceRequests->isNotEmpty())->count(),
+            ];
+        }
+
         return view('admin.warranty-claims.show', [
             'claim' => $serviceRequest,
+            'unitIndex' => $unitIndex,
+            'siblingSummary' => $siblingSummary,
         ]);
     }
 
     public function approve(Request $request, ServiceRequest $serviceRequest): RedirectResponse
     {
-        $claim = $this->reviewClaim($request, $serviceRequest, true);
+        $validated = $request->validate([
+            'imei' => ['nullable', 'string', 'max:30'],
+            'serial_number' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $claim = $this->reviewClaim(
+            $request,
+            $serviceRequest,
+            true,
+            null,
+            $validated['imei'] ?? null,
+            $validated['serial_number'] ?? null,
+        );
 
         return redirect()
             ->route('admin.warranty-claims.show', $claim)
@@ -93,10 +142,12 @@ class WarrantyClaimController extends Controller
         ServiceRequest $serviceRequest,
         bool $approved,
         ?string $rejectionReason = null,
+        ?string $confirmedImei = null,
+        ?string $confirmedSerial = null,
     ): ServiceRequest {
         abort_unless($serviceRequest->service_type === 'warranty', 404);
 
-        $updatedClaim = DB::transaction(function () use ($request, $serviceRequest, $approved, $rejectionReason): ServiceRequest {
+        $updatedClaim = DB::transaction(function () use ($request, $serviceRequest, $approved, $rejectionReason, $confirmedImei, $confirmedSerial): ServiceRequest {
             $lockedClaim = ServiceRequest::query()
                 ->lockForUpdate()
                 ->findOrFail($serviceRequest->id);
@@ -107,12 +158,54 @@ class WarrantyClaimController extends Controller
                 ]);
             }
 
+            $normalizedImei = DeviceRegistrationService::normalizeImei($confirmedImei);
+            $normalizedSerial = DeviceRegistrationService::normalizeSerial($confirmedSerial);
+
+            if ($approved && $lockedClaim->device_id !== null && ($normalizedImei !== null || $normalizedSerial !== null)) {
+                $lockedDevice = Device::query()->lockForUpdate()->find($lockedClaim->device_id);
+                if ($lockedDevice !== null) {
+                    $deviceUpdates = [];
+
+                    if ($normalizedImei !== null && $lockedDevice->imei !== $normalizedImei) {
+                        $duplicateImei = Device::query()
+                            ->where('imei', $normalizedImei)
+                            ->where('id', '!=', $lockedDevice->id)
+                            ->exists();
+                        if ($duplicateImei) {
+                            throw ValidationException::withMessages([
+                                'imei' => "IMEI {$normalizedImei} đã được gán cho một thiết bị khác.",
+                            ]);
+                        }
+                        $deviceUpdates['imei'] = $normalizedImei;
+                    }
+
+                    if ($normalizedSerial !== null && $lockedDevice->serial_number !== $normalizedSerial) {
+                        $duplicateSerial = Device::query()
+                            ->where('serial_number', $normalizedSerial)
+                            ->where('id', '!=', $lockedDevice->id)
+                            ->exists();
+                        if ($duplicateSerial) {
+                            throw ValidationException::withMessages([
+                                'serial_number' => "Số Serial {$normalizedSerial} đã được gán cho một thiết bị khác.",
+                            ]);
+                        }
+                        $deviceUpdates['serial_number'] = $normalizedSerial;
+                    }
+
+                    if ($deviceUpdates !== []) {
+                        $lockedDevice->forceFill($deviceUpdates)->save();
+                    }
+                }
+            }
+
             $previousStatus = $lockedClaim->status;
             $nextStatus = $approved ? 'accepted' : 'cancelled';
 
             $lockedClaim->forceFill([
                 'warranty_approval_status' => $approved ? 'approved' : 'rejected',
                 'status' => $nextStatus,
+                'imei' => $normalizedImei ?? $lockedClaim->imei,
+                'serial_number' => $normalizedSerial ?? $lockedClaim->serial_number,
                 'rejection_reason' => $approved ? null : $rejectionReason,
                 'reviewed_by' => $request->user()->getKey(),
                 'reviewed_at' => now(),

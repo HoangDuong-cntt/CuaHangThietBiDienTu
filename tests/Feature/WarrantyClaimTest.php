@@ -182,4 +182,78 @@ class WarrantyClaimTest extends TestCase
 
         $this->assertDatabaseCount('service_requests', 0);
     }
+
+    public function test_customer_cannot_submit_duplicate_open_warranty_claim_for_same_device(): void
+    {
+        $user = User::factory()->create();
+        $device = $this->createDeviceForUser($user);
+
+        ServiceRequest::query()->create([
+            'ticket_code' => 'BH-OPEN001',
+            'user_id' => $user->id,
+            'device_id' => $device->id,
+            'service_type' => 'warranty',
+            'issue_category' => 'screen_display',
+            'service_method' => 'ship_in',
+            'status' => 'pending_intake',
+            'warranty_approval_status' => 'pending',
+            'device_name' => 'iPhone 16 Pro',
+            'customer_phone' => '0901234567',
+            'description' => 'Màn hình bị sọc.',
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('warranty-claims.store'), [
+                'device_id' => $device->id,
+                'issue_category' => 'battery_charging',
+                'service_method' => 'ship_in',
+                'customer_phone' => '0901234567',
+                'description' => 'Pin chai.',
+            ])
+            ->assertSessionHasErrors('device_id');
+
+        $this->assertDatabaseCount('service_requests', 1);
+    }
+
+    public function test_admin_can_assign_imei_when_approving_warranty_claim_and_prevents_duplicates(): void
+    {
+        Notification::fake();
+
+        $user = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'admin']);
+        $firstDevice = $this->createDeviceForUser($user);
+        $secondDevice = $this->createDeviceForUser($user);
+
+        $firstDevice->forceFill(['imei' => '358912098700111'])->save();
+
+        $claim = ServiceRequest::query()->create([
+            'ticket_code' => 'BH-IMEI001',
+            'user_id' => $user->id,
+            'device_id' => $secondDevice->id,
+            'service_type' => 'warranty',
+            'issue_category' => 'screen_display',
+            'service_method' => 'ship_in',
+            'status' => 'pending_intake',
+            'warranty_approval_status' => 'pending',
+            'device_name' => 'iPhone 16 Pro',
+            'imei' => '358912098700222',
+            'customer_phone' => '0901234567',
+            'description' => 'Lỗi cảm ứng.',
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.warranty-claims.approve', $claim), [
+                'imei' => '358912098700111',
+            ])
+            ->assertSessionHasErrors('imei');
+
+        $this->actingAs($admin)
+            ->post(route('admin.warranty-claims.approve', $claim), [
+                'imei' => '358912098700222',
+            ])
+            ->assertRedirect(route('admin.warranty-claims.show', $claim));
+
+        $this->assertSame('358912098700222', $secondDevice->fresh()->imei);
+        $this->assertSame('approved', $claim->fresh()->warranty_approval_status);
+    }
 }

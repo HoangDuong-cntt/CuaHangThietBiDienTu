@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderReturnRequest;
+use App\Models\ServiceRequest;
 use App\Models\User;
 use App\Notifications\AdminOperationalNotification;
 use App\Notifications\LowStockAlertNotification;
@@ -134,6 +135,13 @@ class NotificationController extends Controller
             ? OrderReturnRequest::query()->whereIn('status', OrderReturnService::IN_PROGRESS_STATUSES)->count()
             : 0;
 
+        $pendingWarrantyClaimsCount = $user->hasPermission('manage_warranty_devices') && Schema::hasTable('service_requests')
+            ? ServiceRequest::query()
+                ->where('service_type', 'warranty')
+                ->where('warranty_approval_status', 'pending')
+                ->count()
+            : 0;
+
         return response()->json([
             'unread_count' => $unreadCount,
             'items' => $items,
@@ -141,6 +149,7 @@ class NotificationController extends Controller
                 'low_stock_count' => $lowStockCount,
                 'pending_orders_count' => $pendingOrdersCount,
                 'pending_returns_count' => $pendingReturnsCount,
+                'pending_warranty_claims_count' => $pendingWarrantyClaimsCount,
             ],
             'updated_at' => now()->toIso8601String(),
         ])->header('Cache-Control', 'no-store, no-cache, must-revalidate');

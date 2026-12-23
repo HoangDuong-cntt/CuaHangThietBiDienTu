@@ -7,8 +7,10 @@ use App\Models\Branch;
 use App\Models\Device;
 use App\Models\ServiceRequest;
 use App\Models\ServiceRequestHistory;
+use App\Services\DeviceRegistrationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -36,9 +38,22 @@ class WarrantyClaimController extends Controller
         $devices = $request->user()->devices()
             ->where('status', 'active')
             ->whereDate('warranty_expires_at', '>=', today())
-            ->with('variant.product')
-            ->latest()
+            ->with([
+                'variant.product',
+                'order',
+                'orderItem',
+                'serviceRequests' => static fn ($query) => $query
+                    ->where('service_type', 'warranty')
+                    ->whereNotIn('status', ['completed', 'cancelled'])
+                    ->where('warranty_approval_status', '!=', 'rejected')
+                    ->latest('id'),
+            ])
+            ->orderByDesc('order_id')
+            ->orderBy('order_item_id')
+            ->orderBy('id')
             ->get();
+
+        $unitIndexes = $this->computeUnitIndexes($devices);
 
         $requestedDeviceId = filter_var(
             $request->query('device_id'),
@@ -46,9 +61,14 @@ class WarrantyClaimController extends Controller
             ['options' => ['min_range' => 1]],
         );
 
-        $selectedDeviceId = $requestedDeviceId !== false && $devices->contains('id', $requestedDeviceId)
+        $eligibleDevices = $devices->filter(
+            static fn (Device $device): bool => $device->serviceRequests->isEmpty(),
+        );
+
+        $selectedDeviceId = $requestedDeviceId !== false
+            && $eligibleDevices->contains('id', $requestedDeviceId)
             ? $requestedDeviceId
-            : $devices->first()?->id;
+            : $eligibleDevices->first()?->id;
 
         $branches = Branch::query()
             ->where('is_active', true)
@@ -56,8 +76,14 @@ class WarrantyClaimController extends Controller
             ->orderBy('name')
             ->get();
 
+        $groupedDevices = $devices->groupBy(
+            static fn (Device $device): string => $device->order?->order_code ?? 'Khác',
+        );
+
         return view('store.warranty-claims.create', [
             'devices' => $devices,
+            'groupedDevices' => $groupedDevices,
+            'unitIndexes' => $unitIndexes,
             'selectedDeviceId' => $selectedDeviceId,
             'branches' => $branches,
             'defaultBranchId' => $branches->first()?->id,
@@ -70,6 +96,8 @@ class WarrantyClaimController extends Controller
     {
         $validated = $request->validate([
             'device_id' => ['required', 'integer'],
+            'reported_imei' => ['nullable', 'string', 'max:30'],
+            'reported_serial' => ['nullable', 'string', 'max:100'],
             'issue_category' => ['required', Rule::in(array_keys(ServiceRequest::ISSUE_CATEGORIES))],
             'service_method' => ['required', Rule::in(array_keys(ServiceRequest::WARRANTY_METHODS))],
             'branch_id' => [
@@ -106,6 +134,18 @@ class WarrantyClaimController extends Controller
             ]);
         }
 
+        $existingOpenClaim = $device->serviceRequests()
+            ->where('service_type', 'warranty')
+            ->whereNotIn('status', ['completed', 'cancelled'])
+            ->where('warranty_approval_status', '!=', 'rejected')
+            ->first();
+
+        if ($existingOpenClaim !== null) {
+            throw ValidationException::withMessages([
+                'device_id' => "Thiết bị này đang có phiếu bảo hành {$existingOpenClaim->ticket_code} chưa hoàn tất. Vui lòng chọn máy khác.",
+            ]);
+        }
+
         $claim = DB::transaction(function () use ($request, $validated, $device): ServiceRequest {
             do {
                 $ticketCode = 'BH-'.strtoupper(Str::random(7));
@@ -119,6 +159,8 @@ class WarrantyClaimController extends Controller
             $productName = $device->variant?->product?->name ?? 'Thiết bị';
             $sku = $device->variant?->sku;
             $deviceName = $sku ? "{$productName} ({$sku})" : $productName;
+            $imei = $device->imei ?: DeviceRegistrationService::normalizeImei($validated['reported_imei'] ?? null);
+            $serialNumber = $device->serial_number ?: DeviceRegistrationService::normalizeSerial($validated['reported_serial'] ?? null);
 
             $serviceRequest = ServiceRequest::query()->create([
                 'ticket_code' => $ticketCode,
@@ -132,8 +174,8 @@ class WarrantyClaimController extends Controller
                 'status' => 'pending_intake',
                 'warranty_approval_status' => 'pending',
                 'device_name' => $deviceName,
-                'serial_number' => $device->serial_number,
-                'imei' => $device->imei,
+                'serial_number' => $serialNumber,
+                'imei' => $imei,
                 'customer_phone' => trim($validated['customer_phone']),
                 'description' => $description,
             ]);
@@ -152,6 +194,38 @@ class WarrantyClaimController extends Controller
         return redirect()
             ->route('warranty-claims.show', $claim->ticket_code)
             ->with('success', "Đã gửi phiếu yêu cầu bảo hành {$claim->ticket_code}. Vui lòng chờ quản trị viên xét duyệt.");
+    }
+
+    /**
+     * @param  Collection<int, Device>  $devices
+     * @return array<int, array{position: int, total: int}>
+     */
+    private function computeUnitIndexes($devices): array
+    {
+        $orderItemIds = $devices->pluck('order_item_id')->filter()->unique()->values();
+        if ($orderItemIds->isEmpty()) {
+            return [];
+        }
+
+        $siblingGroups = Device::query()
+            ->whereIn('order_item_id', $orderItemIds)
+            ->whereNull('replaces_device_id')
+            ->orderBy('id')
+            ->get(['id', 'order_item_id'])
+            ->groupBy('order_item_id');
+
+        $indexes = [];
+        foreach ($siblingGroups as $siblings) {
+            $total = $siblings->count();
+            foreach ($siblings->values() as $position => $sibling) {
+                $indexes[$sibling->id] = [
+                    'position' => $position + 1,
+                    'total' => $total,
+                ];
+            }
+        }
+
+        return $indexes;
     }
 
     public function show(Request $request, ServiceRequest $serviceRequest): View
