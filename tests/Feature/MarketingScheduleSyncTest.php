@@ -335,21 +335,36 @@ class MarketingScheduleSyncTest extends TestCase
         $expireOrders = $events->first(
             static fn (ScheduledEvent $event): bool => str_contains((string) $event->command, 'orders:expire-unpaid')
         );
-        $loyaltyMaintenance = $events->first(
-            static fn (ScheduledEvent $event): bool => $event->description === 'loyalty-points-maintenance'
+        $loyaltyActivation = $events->first(
+            static fn (ScheduledEvent $event): bool => str_contains((string) $event->command, 'loyalty:activate-points')
+        );
+        $techNewsSync = $events->first(
+            static fn (ScheduledEvent $event): bool => str_contains((string) $event->command, 'tech-news:sync')
         );
 
         $this->assertNotNull($marketingSync, 'marketing:sync-schedules phải được đăng ký trong routes/console.php');
         $this->assertSame('* * * * *', $marketingSync->expression);
         $this->assertTrue($marketingSync->withoutOverlapping);
+        $this->assertSame(5, $marketingSync->expiresAt);
+        $this->assertTrue($marketingSync->runInBackground);
 
         $this->assertNotNull($expireOrders, 'orders:expire-unpaid phải được đăng ký trong routes/console.php');
         $this->assertSame('* * * * *', $expireOrders->expression);
         $this->assertTrue($expireOrders->withoutOverlapping);
+        $this->assertSame(5, $expireOrders->expiresAt);
+        $this->assertTrue($expireOrders->runInBackground);
 
-        $this->assertNotNull($loyaltyMaintenance, 'loyalty-points-maintenance phải được đăng ký trong routes/console.php');
-        $this->assertSame('* * * * *', $loyaltyMaintenance->expression);
-        $this->assertTrue($loyaltyMaintenance->withoutOverlapping);
+        $this->assertNotNull($loyaltyActivation, 'loyalty:activate-points phải được đăng ký trong routes/console.php');
+        $this->assertSame('* * * * *', $loyaltyActivation->expression);
+        $this->assertTrue($loyaltyActivation->withoutOverlapping);
+        $this->assertSame(5, $loyaltyActivation->expiresAt);
+        $this->assertTrue($loyaltyActivation->runInBackground);
+
+        $this->assertNotNull($techNewsSync, 'tech-news:sync phải được đăng ký trong routes/console.php');
+        $this->assertSame('*/10 * * * *', $techNewsSync->expression);
+        $this->assertTrue($techNewsSync->withoutOverlapping);
+        $this->assertSame(10, $techNewsSync->expiresAt);
+        $this->assertTrue($techNewsSync->runInBackground);
     }
 
     public function test_cron_time_travel_lifecycle_auto_activates_and_deactivates_hot_sale_and_back_to_school(): void

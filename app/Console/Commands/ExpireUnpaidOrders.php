@@ -49,7 +49,11 @@ class ExpireUnpaidOrders extends Command
                         continue;
                     }
 
-                    $expiredOrder = Order::query()->with('user')->findOrFail($order->id);
+                    $expiredOrder = Order::query()->with('user')->find($order->id);
+                    if (! $expiredOrder) {
+                        continue;
+                    }
+
                     if ($expiredOrder->user !== null) {
                         $expiredOrder->user->notify(new OrderStatusUpdatedNotification($expiredOrder));
                         if ($expiredOrder->user->email !== null) {
