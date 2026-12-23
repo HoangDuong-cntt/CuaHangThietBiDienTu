@@ -161,4 +161,34 @@ class LocaleSwitchTest extends TestCase
         $this->assertStringContainsString('<html lang="vi">', $viHtml);
         $this->assertStringContainsString('Mã xác minh email trường học', $viHtml);
     }
+
+    public function test_ui_translate_api_falls_back_to_google_gtx_when_gemini_key_is_missing(): void
+    {
+        Cache::flush();
+        Config::set('services.gemini.api_key', '');
+
+        Http::fake([
+            'translate.googleapis.com/*' => Http::response([
+                [
+                    ["Curated technology.\n§§§\nSecure Payment", "Tinh chọn công nghệ.\n§§§\nThanh toán an toàn"],
+                ],
+            ], 200),
+        ]);
+
+        $this->postJson(route('api.ui.translate'), [
+            'target' => 'en',
+            'texts' => [
+                'Tinh chọn công nghệ.',
+                'Thanh toán an toàn',
+            ],
+        ])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('translations', [
+                'Tinh chọn công nghệ.' => 'Curated technology.',
+                'Thanh toán an toàn' => 'Secure Payment',
+            ]);
+
+        Http::assertSentCount(1);
+    }
 }
