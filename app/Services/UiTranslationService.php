@@ -60,7 +60,7 @@ class UiTranslationService
             return $results;
         }
 
-        foreach (array_chunk($missing, 35) as $chunk) {
+        foreach (array_chunk($missing, 60) as $chunk) {
             $translatedChunk = $this->translateChunkWithGemini($chunk);
 
             if (empty($translatedChunk)) {
@@ -120,11 +120,13 @@ Input JSON:
 PROMPT;
 
         $modelsToTry = array_values(array_unique(array_filter([
-            (string) Config::get('services.gemini.model', 'gemini-3.5-flash-lite'),
-            'gemini-3.5-flash-lite',
-            'gemini-flash-lite-latest',
-            'gemini-3.8-flash',
+            trim((string) Config::get('services.gemini.model', '')),
+            trim((string) Config::get('services.gemini.fallback_model', '')),
         ])));
+
+        if ($modelsToTry === []) {
+            return [];
+        }
 
         foreach ($modelsToTry as $modelName) {
             try {
@@ -147,7 +149,12 @@ PROMPT;
                     ]);
 
                 if (! $response->successful()) {
-                    Log::warning("UiTranslationService: Gemini {$modelName} returned {$response->status()}");
+                    $status = $response->status();
+                    Log::warning("UiTranslationService: Gemini {$modelName} returned {$status}");
+
+                    if (in_array($status, [401, 403], true)) {
+                        break;
+                    }
 
                     continue;
                 }

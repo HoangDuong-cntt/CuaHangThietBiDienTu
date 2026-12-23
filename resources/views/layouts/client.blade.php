@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ app()->getLocale() }}" class="h-full bg-white">
+<html lang="{{ app()->getLocale() }}" data-seasonal-theme="{{ $seasonalTheme['key'] ?? 'default' }}" class="h-full bg-white">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -396,10 +396,14 @@
                     </div>
 
                     <!-- Giỏ hàng Button with live badge -->
-                    <a href="{{ route('cart.index') }}" class="px-3.5 py-2 text-sm font-semibold text-slate-700 hover:text-blue-600 rounded-full hover:bg-slate-100 transition-colors flex items-center gap-2 relative" title="Giỏ hàng">
-                        <i class="fa-solid fa-cart-shopping text-slate-500 text-base"></i>
+                    <a href="{{ route('cart.index') }}"
+                       data-u442-cart
+                       aria-label="Giỏ hàng, {{ $cartCount ?? 0 }} sản phẩm"
+                       class="u442-cart px-3.5 py-2 text-sm font-semibold text-slate-700 hover:text-blue-600 rounded-full hover:bg-slate-100 transition-colors flex items-center gap-2 relative"
+                       title="Giỏ hàng">
+                        <i class="u442-cart-ic fa-solid fa-cart-shopping text-slate-500 text-base" aria-hidden="true"></i>
                         <span class="hidden sm:inline">Giỏ hàng</span>
-                        <span class="min-w-[20px] h-[20px] px-1.5 bg-blue-600 text-[11px] font-bold text-white rounded-full flex items-center justify-center ml-0.5 tabular-nums" data-cart-count>{{ $cartCount ?? 0 }}</span>
+                        <span class="u442-bd min-w-[20px] h-[20px] px-1.5 bg-blue-600 text-[11px] font-bold text-white rounded-full flex items-center justify-center ml-0.5 tabular-nums" data-cart-count>{{ $cartCount ?? 0 }}</span>
                     </a>
 
                     <!-- Bộ chọn ngôn ngữ VI / EN -->
@@ -464,6 +468,8 @@
             :right-banners="$sideRightBanners ?? collect()"
             :coupons-map="$bannerCouponsMap ?? []"
         />
+
+        <x-seasonal-effects :theme="$seasonalTheme ?? []" />
 
         <main class="relative z-10">
             @yield('content')
@@ -1511,7 +1517,9 @@
         window.showToast = showToast;
 
         // AJAX Add to Cart Handler
-        async function addToCart(variantId, quantity = 1) {
+        async function addToCart(variantId, quantity = 1, sourceEl = null) {
+            const triggerEl = sourceEl || (window.event && window.event.currentTarget instanceof Element ? window.event.currentTarget : null);
+
             try {
                 const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
                 const res = await fetch('/cart/add', {
@@ -1540,14 +1548,16 @@
                 }
 
                 const badges = document.querySelectorAll('[data-cart-count]');
-                badges.forEach(badge => {
-                    if (typeof data.cart_count !== 'undefined') {
-                        badge.textContent = data.cart_count;
-                    } else {
-                        const current = parseInt(badge.textContent.trim(), 10) || 0;
-                        badge.textContent = current + quantity;
-                    }
-                });
+                const current = badges.length > 0 ? (parseInt(badges[0].textContent.trim(), 10) || 0) : 0;
+                const nextCount = typeof data.cart_count !== 'undefined' ? Number(data.cart_count) : current + quantity;
+
+                if (window.DndAddToCartEffect && typeof window.DndAddToCartEffect.trigger === 'function') {
+                    window.DndAddToCartEffect.trigger(triggerEl, nextCount);
+                } else {
+                    badges.forEach(badge => {
+                        badge.textContent = nextCount;
+                    });
+                }
 
                 showToast(data.message || 'Đã thêm sản phẩm vào giỏ hàng!', 'success');
             } catch (err) {
@@ -1556,6 +1566,8 @@
         }
         window.addToCart = addToCart;
     </script>
+
+    <x-add-to-cart-effects />
 
     <!-- Global Toast Container -->
     <div id="toast-container" class="fixed bottom-6 right-6 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>

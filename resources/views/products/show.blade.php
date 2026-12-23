@@ -1038,16 +1038,18 @@
                 return;
             }
 
-            // Update badge
+            // Fly product photo to cart and update badge on impact
             const badges = document.querySelectorAll('[data-cart-count]');
-            badges.forEach(badge => {
-                if (typeof data.cart_count !== 'undefined') {
-                    badge.textContent = data.cart_count;
-                } else {
-                    const current = parseInt(badge.textContent.trim(), 10) || 0;
-                    badge.textContent = current + 1;
-                }
-            });
+            const current = badges.length > 0 ? (parseInt(badges[0].textContent.trim(), 10) || 0) : 0;
+            const nextCount = typeof data.cart_count !== 'undefined' ? Number(data.cart_count) : current + 1;
+
+            if (window.DndAddToCartEffect && typeof window.DndAddToCartEffect.trigger === 'function') {
+                window.DndAddToCartEffect.trigger(btn, nextCount, '#mainProductImage');
+            } else {
+                badges.forEach(badge => {
+                    badge.textContent = nextCount;
+                });
+            }
 
             window.showToast(`Đã thêm ${currentVariant.sku || 'sản phẩm'} vào giỏ hàng!`, 'success');
         } catch (e) {
@@ -1065,12 +1067,13 @@
         }
 
         const btn = document.getElementById('btnBuyNow');
+        const originalText = btn.innerHTML;
         btn.innerHTML = '<span>Đang chuyển sang giỏ hàng...</span>';
         btn.disabled = true;
 
         try {
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-            await fetch('/cart/add', {
+            const res = await fetch('/cart/add', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -1082,6 +1085,20 @@
                     quantity: 1
                 })
             });
+
+            if (res.redirected) {
+                window.location.href = res.url;
+                return;
+            }
+
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                const msg = Object.values(data.errors || {}).flat()[0] || data.message || 'Không thể thêm sản phẩm vào giỏ hàng.';
+                window.showToast(msg, 'error');
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+                return;
+            }
 
             window.location.href = cartUrl;
         } catch (e) {
