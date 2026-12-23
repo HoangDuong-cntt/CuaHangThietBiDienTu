@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
@@ -61,6 +62,10 @@ class UiTranslationService
 
         foreach (array_chunk($missing, 35) as $chunk) {
             $translatedChunk = $this->translateChunkWithGemini($chunk);
+
+            if (empty($translatedChunk)) {
+                $translatedChunk = $this->translateChunkWithGoogleGtx($chunk);
+            }
 
             foreach ($chunk as $index => $originalText) {
                 $translated = $translatedChunk[$index] ?? null;
@@ -166,6 +171,105 @@ PROMPT;
         }
 
         return [];
+    }
+
+    /**
+     * Fallback dịch qua Google Translate public GTX endpoint khi Gemini chưa cấu hình hoặc lỗi.
+     *
+     * @param  list<string>  $chunk
+     * @return array<int, string>
+     */
+    private function translateChunkWithGoogleGtx(array $chunk): array
+    {
+        $output = [];
+        $offset = 0;
+
+        foreach (array_chunk($chunk, 10) as $subChunk) {
+            $subList = array_values($subChunk);
+            $joined = implode("\n§§§\n", $subList);
+            $translatedJoined = $this->translateSingleWithGoogleGtx($joined);
+
+            if ($translatedJoined !== null) {
+                $parts = preg_split('/\s*§§§\s*/u', $translatedJoined);
+                if (is_array($parts) && count($parts) === count($subList)) {
+                    foreach ($parts as $idx => $part) {
+                        $clean = trim($part);
+                        if ($clean !== '') {
+                            $output[$offset + $idx] = $clean;
+                        }
+                    }
+                    $offset += count($subList);
+
+                    continue;
+                }
+            }
+
+            $responses = Http::pool(fn ($pool) => array_map(
+                fn (string $singleText) => $pool->timeout(5)->get('https://translate.googleapis.com/translate_a/single', [
+                    'client' => 'gtx',
+                    'sl' => 'vi',
+                    'tl' => 'en',
+                    'dt' => 't',
+                    'q' => $singleText,
+                ]),
+                $subList
+            ));
+
+            foreach ($subList as $idx => $singleText) {
+                $response = $responses[$idx] ?? null;
+                if ($response instanceof Response) {
+                    $translatedSingle = $this->extractGoogleGtxText($response);
+                    if ($translatedSingle !== null) {
+                        $output[$offset + $idx] = $translatedSingle;
+                    }
+                }
+            }
+
+            $offset += count($subList);
+        }
+
+        return $output;
+    }
+
+    private function translateSingleWithGoogleGtx(string $text): ?string
+    {
+        try {
+            $response = Http::timeout(6)
+                ->get('https://translate.googleapis.com/translate_a/single', [
+                    'client' => 'gtx',
+                    'sl' => 'vi',
+                    'tl' => 'en',
+                    'dt' => 't',
+                    'q' => $text,
+                ]);
+
+            return $this->extractGoogleGtxText($response);
+        } catch (\Throwable $e) {
+            Log::warning("UiTranslationService: Google GTX fallback error: {$e->getMessage()}");
+
+            return null;
+        }
+    }
+
+    private function extractGoogleGtxText(Response $response): ?string
+    {
+        if (! $response->successful()) {
+            return null;
+        }
+
+        $payload = $response->json();
+        if (! is_array($payload) || ! isset($payload[0]) || ! is_array($payload[0])) {
+            return null;
+        }
+
+        $translated = '';
+        foreach ($payload[0] as $segment) {
+            if (is_array($segment) && isset($segment[0]) && is_string($segment[0])) {
+                $translated .= $segment[0];
+            }
+        }
+
+        return trim($translated) !== '' ? trim($translated) : null;
     }
 
     private function cacheKey(string $target, string $text): string
