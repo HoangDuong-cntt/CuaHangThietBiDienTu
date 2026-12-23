@@ -328,15 +328,40 @@
 
                                 @foreach ($returnRequest->items as $returnItem)
                                     @php
-                                        $activeDevices = $returnItem->orderItem->devices
+                                        $allLineDevices = $returnItem->orderItem->devices
+                                            ->whereNull('replaces_device_id')
+                                            ->values();
+                                        $activeDevices = $allLineDevices
                                             ->where('status', 'active')
-                                            ->whereNull('replaces_device_id');
+                                            ->values();
+                                        $totalLineDevices = $allLineDevices->count();
+                                        $allUnidentified = $activeDevices->isNotEmpty()
+                                            && $activeDevices->every(static fn ($d): bool => blank($d->imei) && blank($d->serial_number));
                                         $usedUnit = $returnItem->orderItem->usedUnit;
                                     @endphp
                                     @if ($activeDevices->isNotEmpty() || $usedUnit !== null)
-                                        <fieldset class="rounded-xl border border-blue-200 bg-white p-3 space-y-2.5">
+                                        <fieldset class="rounded-xl border border-blue-200 bg-white p-3 space-y-2.5"
+                                                  x-data="{
+                                                      requiredQty: {{ (int) $returnItem->quantity }},
+                                                      selectedCount: 0,
+                                                      updateCount() {
+                                                          this.selectedCount = this.$el.querySelectorAll('input[type=checkbox]:checked').length;
+                                                      },
+                                                      autoSelectEligible() {
+                                                          const boxes = Array.from(this.$el.querySelectorAll('input[type=checkbox]'));
+                                                          boxes.forEach(cb => cb.checked = false);
+                                                          const preferred = boxes.filter(cb => cb.dataset.hasOpenClaim === '0');
+                                                          const fallback = boxes.filter(cb => cb.dataset.hasOpenClaim === '1');
+                                                          [...preferred, ...fallback].slice(0, this.requiredQty).forEach(cb => cb.checked = true);
+                                                          this.updateCount();
+                                                      },
+                                                      clearSelection() {
+                                                          this.$el.querySelectorAll('input[type=checkbox]').forEach(cb => cb.checked = false);
+                                                          this.updateCount();
+                                                      }
+                                                  }">
                                             <legend class="px-1.5 text-xs font-bold text-slate-700">
-                                                Đối soát IMEI/Serial: {{ $returnItem->orderItem->product_name }} ({{ $returnItem->quantity }} máy)
+                                                Đối soát thiết bị: {{ $returnItem->orderItem->product_name }} (Cần khóa {{ $returnItem->quantity }}/{{ $activeDevices->count() }} máy đang hoạt động)
                                             </legend>
                                             @if ($usedUnit !== null)
                                                 <p class="text-xs text-slate-600">
@@ -344,19 +369,75 @@
                                                 </p>
                                             @endif
                                             @if ($activeDevices->isNotEmpty())
+                                                <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                                                    <span class="font-semibold" :class="selectedCount === requiredQty ? 'text-emerald-700' : 'text-amber-700'">
+                                                        Đã chọn <span x-text="selectedCount">0</span> / {{ $returnItem->quantity }} máy
+                                                    </span>
+                                                    <div class="flex flex-wrap items-center gap-1.5">
+                                                        <button type="button"
+                                                                @click="autoSelectEligible()"
+                                                                class="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 font-semibold text-blue-700 hover:bg-blue-100 cursor-pointer">
+                                                            Chọn nhanh {{ $returnItem->quantity }} máy hợp lệ
+                                                        </button>
+                                                        <button type="button"
+                                                                x-show="selectedCount > 0"
+                                                                @click="clearSelection()"
+                                                                class="rounded-md border border-slate-200 bg-white px-2 py-1 font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">
+                                                            Bỏ chọn
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                                @if ($allUnidentified)
+                                                    <p class="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800">
+                                                        Các máy trong dòng hàng này chưa được gán IMEI/Serial riêng. Bạn có thể bấm <strong>“Chọn nhanh {{ $returnItem->quantity }} máy hợp lệ”</strong> hoặc bỏ trống để hệ thống tự động khóa các mã BH không có phiếu bảo hành mở.
+                                                    </p>
+                                                @endif
                                                 <div class="grid gap-2 sm:grid-cols-2">
                                                     @foreach ($activeDevices as $device)
-                                                        <label class="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs hover:bg-slate-50 cursor-pointer">
-                                                            <input type="checkbox" name="items[{{ $returnItem->id }}][device_ids][]" value="{{ $device->id }}" class="rounded border-slate-300">
-                                                            <span class="font-mono font-semibold text-slate-700">IMEI {{ $device->imei ?: $device->serial_number ?: $device->warranty_code }}</span>
+                                                        @php
+                                                            $unitPosition = $allLineDevices->search(static fn ($d): bool => $d->id === $device->id);
+                                                            $unitLabel = ($unitPosition !== false && $totalLineDevices > 1)
+                                                                ? 'Máy #'.($unitPosition + 1).'/'.$totalLineDevices
+                                                                : null;
+                                                            $openClaim = $device->relationLoaded('serviceRequests') ? $device->serviceRequests->first() : null;
+                                                        @endphp
+                                                        <label class="flex items-start gap-2 rounded-lg border px-3 py-2 text-xs cursor-pointer {{ $openClaim ? 'border-amber-300 bg-amber-50/60' : 'border-slate-200 hover:bg-slate-50' }}">
+                                                            <input type="checkbox"
+                                                                   name="items[{{ $returnItem->id }}][device_ids][]"
+                                                                   value="{{ $device->id }}"
+                                                                   data-has-open-claim="{{ $openClaim ? '1' : '0' }}"
+                                                                   @change="updateCount()"
+                                                                   class="mt-0.5 rounded border-slate-300">
+                                                            <span class="flex flex-col gap-0.5 min-w-0">
+                                                                <span class="font-semibold text-slate-800">
+                                                                    @if ($unitLabel)
+                                                                        <span class="mr-1 rounded bg-indigo-50 border border-indigo-200 px-1.5 py-0.2 text-[10px] font-bold text-indigo-700">{{ $unitLabel }}</span>
+                                                                    @endif
+                                                                    <span class="font-mono">Mã BH: {{ $device->warranty_code ?: '—' }}</span>
+                                                                </span>
+                                                                <span class="text-[11px] text-slate-600 font-mono">
+                                                                    @if ($device->imei)
+                                                                        IMEI: {{ $device->imei }}
+                                                                    @elseif ($device->serial_number)
+                                                                        SN: {{ $device->serial_number }}
+                                                                    @else
+                                                                        <span class="font-sans text-slate-400">Chưa gán IMEI/Serial</span>
+                                                                    @endif
+                                                                </span>
+                                                                @if ($openClaim)
+                                                                    <span class="inline-flex w-fit rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                                                                        Đang có phiếu BH: {{ $openClaim->ticket_code }}
+                                                                    </span>
+                                                                @endif
+                                                            </span>
                                                         </label>
                                                     @endforeach
                                                 </div>
                                             @endif
                                             <div>
-                                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Quét / nhập IMEI-Serial thực tế để chống tráo máy (tùy chọn)</label>
+                                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Quét / nhập IMEI-Serial hoặc Mã BH thực tế để chống tráo máy (tùy chọn)</label>
                                                 <input name="items[{{ $returnItem->id }}][scanned_imei]"
-                                                       placeholder="Quét mã vạch hoặc nhập IMEI/Serial trên máy khách gửi về..."
+                                                       placeholder="Quét mã vạch hoặc nhập IMEI/Serial/Mã BH trên máy khách gửi về..."
                                                        class="w-full !min-h-[36px] !h-[36px] !py-1 !px-3 !rounded-lg !text-xs border-slate-300 bg-slate-50 font-mono">
                                             </div>
                                         </fieldset>

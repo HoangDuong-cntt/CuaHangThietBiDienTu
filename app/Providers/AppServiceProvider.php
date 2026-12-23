@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\OrderReturnRequest;
 use App\Models\ProductVariant;
 use App\Models\Review;
+use App\Models\ServiceRequest;
 use App\Models\StoreSetting;
 use App\Notifications\AdminOperationalNotification;
 use App\Notifications\LowStockAlertNotification;
@@ -220,6 +221,7 @@ class AppServiceProvider extends ServiceProvider
             $sidebarLowStockCount = 0;
             $sidebarPendingOrdersCount = 0;
             $sidebarPendingReturnsCount = 0;
+            $sidebarPendingWarrantyClaimsCount = 0;
 
             if ($user !== null && $user->isStaff()) {
                 $allowedCategories = [];
@@ -274,6 +276,13 @@ class AppServiceProvider extends ServiceProvider
                     $allowedCategories[] = 'student_verification';
                 }
 
+                if ($user->hasPermission('manage_warranty_devices') && Schema::hasTable('service_requests')) {
+                    $sidebarPendingWarrantyClaimsCount = ServiceRequest::query()
+                        ->where('service_type', 'warranty')
+                        ->where('warranty_approval_status', 'pending')
+                        ->count();
+                }
+
                 if (Schema::hasTable('notifications') && ($allowedCategories !== [] || $user->hasPermission('view_inventory'))) {
                     $notifQuery = $user->notifications()
                         ->where(function ($query) use ($allowedCategories, $user): void {
@@ -305,6 +314,7 @@ class AppServiceProvider extends ServiceProvider
                 'sidebarLowStockCount' => $sidebarLowStockCount,
                 'sidebarPendingOrdersCount' => $sidebarPendingOrdersCount,
                 'sidebarPendingReturnsCount' => $sidebarPendingReturnsCount,
+                'sidebarPendingWarrantyClaimsCount' => $sidebarPendingWarrantyClaimsCount,
             ]);
         });
     }

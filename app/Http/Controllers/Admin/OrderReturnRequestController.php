@@ -42,7 +42,20 @@ class OrderReturnRequestController extends Controller
         $search = trim((string) $request->query('q', ''));
 
         $query = OrderReturnRequest::query()
-            ->with(['order.user', 'receivedBranch', 'items.orderItem.usedUnit', 'items.orderItem.devices', 'histories.actor']);
+            ->with([
+                'order.user',
+                'receivedBranch',
+                'items.orderItem.usedUnit',
+                'items.orderItem.devices' => static fn ($deviceQuery) => $deviceQuery
+                    ->whereNull('replaces_device_id')
+                    ->orderBy('id')
+                    ->with(['serviceRequests' => static fn ($srQuery) => $srQuery
+                        ->where('service_type', 'warranty')
+                        ->whereNotIn('status', ['completed', 'cancelled'])
+                        ->where('warranty_approval_status', '!=', 'rejected')
+                        ->latest('id')]),
+                'histories.actor',
+            ]);
 
         if ($statusFilter === 'received_pending_inspect') {
             $query->where('status', OrderReturnRequest::STATUS_RECEIVED)
@@ -215,6 +228,10 @@ class OrderReturnRequestController extends Controller
                         ->where('order_item_id', $orderItem->id)
                         ->where('status', 'active')
                         ->whereNull('replaces_device_id')
+                        ->with(['serviceRequests' => static fn ($srQuery) => $srQuery
+                            ->where('service_type', 'warranty')
+                            ->whereNotIn('status', ['completed', 'cancelled'])
+                            ->where('warranty_approval_status', '!=', 'rejected')])
                         ->orderBy('id')
                         ->lockForUpdate()
                         ->get();
@@ -222,6 +239,23 @@ class OrderReturnRequestController extends Controller
                         'intval',
                         $validated['items'][$returnItem->id]['device_ids'] ?? [],
                     );
+
+                    $allUnidentified = $activeDevices->isNotEmpty()
+                        && $activeDevices->every(static fn (Device $device): bool => blank($device->imei) && blank($device->serial_number));
+
+                    if ($deviceIds === [] && $scannedIdentifier === '' && $allUnidentified) {
+                        $devicesWithoutOpenClaims = $activeDevices->filter(
+                            static fn (Device $device): bool => $device->serviceRequests->isEmpty(),
+                        );
+
+                        if ($devicesWithoutOpenClaims->count() >= (int) $returnItem->quantity) {
+                            $deviceIds = $devicesWithoutOpenClaims
+                                ->take((int) $returnItem->quantity)
+                                ->pluck('id')
+                                ->map(static fn ($id): int => (int) $id)
+                                ->all();
+                        }
+                    }
 
                     if ($scannedIdentifier !== '' && $activeDevices->isNotEmpty()) {
                         $matchedDevice = $activeDevices->first(
@@ -243,17 +277,21 @@ class OrderReturnRequestController extends Controller
                                 'items' => 'IMEI/Serial đối soát không khớp với thiết bị đang được chọn.',
                             ]);
                         }
+
+                        if ($deviceIds === [] && (int) $returnItem->quantity === 1) {
+                            $deviceIds = [(int) $matchedDevice->id];
+                        }
                     }
 
                     if ($activeDevices->isNotEmpty() && count($deviceIds) !== (int) $returnItem->quantity) {
                         throw ValidationException::withMessages([
-                            'items' => 'Chọn đúng IMEI của từng thiết bị khách đã gửi trả.',
+                            'items' => 'Chọn đúng '.$returnItem->quantity.' thiết bị khách đã gửi trả (nếu máy chưa có IMEI, hãy bấm "Chọn nhanh").',
                         ]);
                     }
 
                     if ($deviceIds !== [] && $activeDevices->whereIn('id', $deviceIds)->count() !== count($deviceIds)) {
                         throw ValidationException::withMessages([
-                            'items' => 'IMEI đã chọn không thuộc sản phẩm này hoặc không còn hoạt động.',
+                            'items' => 'Thiết bị đã chọn không thuộc sản phẩm này hoặc không còn hoạt động.',
                         ]);
                     }
 

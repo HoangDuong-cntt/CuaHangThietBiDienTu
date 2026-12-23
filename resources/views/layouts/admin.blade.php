@@ -158,6 +158,8 @@
                             'route' => 'admin.warranty-claims.index',
                             'active' => request()->routeIs('admin.warranty-claims.*'),
                             'permission' => 'manage_warranty_devices',
+                            'badge_key' => 'pending_warranty_claims',
+                            'badge_count' => $sidebarPendingWarrantyClaimsCount ?? 0,
                             'icon' => 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z',
                         ],
                         [
@@ -873,6 +875,7 @@
                                 updateSidebarBadge('low_stock', Number(data.badges.low_stock_count || 0));
                                 updateSidebarBadge('pending_orders', Number(data.badges.pending_orders_count || 0));
                                 updateSidebarBadge('pending_returns', Number(data.badges.pending_returns_count || 0));
+                                updateSidebarBadge('pending_warranty_claims', Number(data.badges.pending_warranty_claims_count || 0));
                             }
                         } catch (_) {
                             // Bỏ qua lỗi mạng tạm thời
