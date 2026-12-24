@@ -29,6 +29,7 @@ class LoginController extends Controller
 
         return view('auth.login', [
             'title' => 'Đăng nhập tài khoản',
+            'turnstileEnabled' => $this->turnstileService->isEnabled(),
             'turnstileSiteKey' => $this->turnstileService->siteKey(),
         ]);
     }
@@ -47,17 +48,19 @@ class LoginController extends Controller
                 ->withErrors(['email' => "Bạn đã đăng nhập sai quá nhiều lần. Vui lòng thử lại sau {$seconds} giây."]);
         }
 
-        $verification = $this->turnstileService->verify(
-            (string) $request->input('cf-turnstile-response', ''),
-            $request->ip()
-        );
+        if ($this->turnstileService->isEnabled()) {
+            $verification = $this->turnstileService->verify(
+                (string) $request->input('cf-turnstile-response', ''),
+                $request->ip()
+            );
 
-        if (! $verification['success']) {
-            return back()
-                ->withInput($request->only('email', 'remember'))
-                ->withErrors([
-                    'cf-turnstile-response' => $verification['message'] ?? 'Xác minh chống bot thất bại. Vui lòng thử lại.',
-                ]);
+            if (! $verification['success']) {
+                return back()
+                    ->withInput($request->only('email', 'remember'))
+                    ->withErrors([
+                        'cf-turnstile-response' => $verification['message'] ?? 'Xác minh chống bot thất bại. Vui lòng thử lại.',
+                    ]);
+            }
         }
 
         $credentials = $request->only('email', 'password');

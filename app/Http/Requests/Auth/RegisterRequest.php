@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Services\TurnstileService;
 use App\Support\PasswordPolicy;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Password;
@@ -31,7 +32,9 @@ class RegisterRequest extends FormRequest
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'phone' => ['required', 'string', 'regex:/^(0[3|5|7|8|9])[0-9]{8}$/'],
             'password' => ['required', 'string', 'confirmed', Password::defaults()],
-            'cf-turnstile-response' => ['required', 'string'],
+            'cf-turnstile-response' => app(TurnstileService::class)->isEnabled()
+                ? ['required', 'string']
+                : ['nullable', 'string'],
         ];
     }
 

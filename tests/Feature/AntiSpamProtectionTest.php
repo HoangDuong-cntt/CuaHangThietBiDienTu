@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
@@ -280,5 +281,72 @@ class AntiSpamProtectionTest extends TestCase
             ->postJson(route('reviews.store'), [])
             ->assertStatus(429)
             ->assertJsonPath('success', false);
+    }
+
+    public function test_rate_limit_modal_replaces_429_page_and_persists_countdown_across_page_reloads(): void
+    {
+        $this->assertFileDoesNotExist(resource_path('views/errors/429.blade.php'));
+
+        $baseTime = Carbon::create(2026, 12, 24, 14, 0, 0, 'Asia/Ho_Chi_Minh');
+        Carbon::setTestNow($baseTime);
+
+        try {
+            // Kích hoạt rate limit order-lookup (12 lần/phút)
+            for ($i = 1; $i <= 12; $i++) {
+                $this->withServerVariables(['REMOTE_ADDR' => '10.10.50.1'])
+                    ->from(route('orders.track.form'))
+                    ->post(route('orders.track'), [
+                        'order_code' => "STSPAM{$i}",
+                        'receiver_phone' => '0900000000',
+                    ])
+                    ->assertSessionHasErrors('tracking');
+            }
+
+            $blockedResponse = $this->withServerVariables(['REMOTE_ADDR' => '10.10.50.1'])
+                ->from(route('orders.track.form'))
+                ->post(route('orders.track'), [
+                    'order_code' => 'STSPAM13',
+                    'receiver_phone' => '0900000000',
+                ]);
+
+            $blockedResponse
+                ->assertStatus(429)
+                ->assertSee('id="dd-rate-limit-modal"', false)
+                ->assertSee('data-active="1"', false)
+                ->assertSee('Chậm lại một nhịp nhé!')
+                ->assertSee('rate-limit-retry-btn', false);
+
+            // Giả lập user tải lại trang (F5 / mở lại /orders/track hoặc trang chủ) sau 25 giây -> vẫn phải bị khóa với thời gian còn lại giảm đúng 25s
+            Carbon::setTestNow($baseTime->copy()->addSeconds(25));
+
+            $reloadedPage = $this->withServerVariables(['REMOTE_ADDR' => '10.10.50.1'])
+                ->get(route('orders.track.form'));
+
+            $reloadedPage
+                ->assertOk()
+                ->assertSee('id="dd-rate-limit-modal"', false)
+                ->assertSee('data-active="1"', false)
+                ->assertSee('data-server-now="'.$baseTime->copy()->addSeconds(25)->getTimestamp().'"', false);
+
+            $homeWhileLocked = $this->withServerVariables(['REMOTE_ADDR' => '10.10.50.1'])
+                ->get(route('home'));
+
+            $homeWhileLocked
+                ->assertOk()
+                ->assertSee('id="dd-rate-limit-modal"', false)
+                ->assertSee('data-active="1"', false);
+
+            // Sau khi hết thời gian khóa -> mở khóa bình thường khi tải lại trang
+            Carbon::setTestNow($baseTime->copy()->addSeconds(65));
+
+            $unlockedPage = $this->withServerVariables(['REMOTE_ADDR' => '10.10.50.1'])
+                ->get(route('orders.track.form'));
+
+            $unlockedPage
+                ->assertOk()
+                ->assertSee('data-active="0"', false);
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 }

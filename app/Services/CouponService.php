@@ -15,7 +15,7 @@ class CouponService
     /**
      * Thẩm định mã giảm giá qua 6 tầng và tính toán số tiền giảm chính xác.
      */
-    public function validateAndCalculate(string $code, float $subtotal, ?int $userId = null): CouponCalculationResult
+    public function validateAndCalculate(string $code, float $subtotal, ?int $userId = null, bool $lockForUpdate = false): CouponCalculationResult
     {
         $normalizedCode = strtoupper(trim($code));
 
@@ -30,7 +30,11 @@ class CouponService
         }
 
         // TẦNG 1: Kiểm tra tồn tại & trạng thái hoạt động
-        $coupon = Coupon::with('campaign')->where('code', $normalizedCode)->first();
+        $couponQuery = Coupon::with('campaign')->where('code', $normalizedCode);
+        if ($lockForUpdate) {
+            $couponQuery->lockForUpdate();
+        }
+        $coupon = $couponQuery->first();
 
         if (! $coupon) {
             return new CouponCalculationResult(
@@ -297,7 +301,8 @@ class CouponService
     }
 
     /**
-     * Hoàn trả lượt dùng khi đơn hàng bị hủy bỏ (Voucher Rollback).
+     * Hoàn trả lượt dùng khi đơn hàng bị hủy bỏ / hết hạn (Voucher Rollback).
+     * Đảm bảo idempotent: chỉ trừ đúng lượt sử dụng gắn với đơn hàng này và làm mới cache Redis.
      */
     public function rollbackCoupon(Order $order): void
     {
@@ -305,19 +310,44 @@ class CouponService
             return;
         }
 
-        DB::transaction(function () use ($order): void {
+        $couponIdToInvalidate = null;
+
+        DB::transaction(function () use ($order, &$couponIdToInvalidate): void {
             $coupon = Coupon::query()->lockForUpdate()->find($order->coupon_id);
 
-            if ($coupon && $coupon->used_count > 0) {
-                $coupon->decrement('used_count');
+            $deletedCount = CouponUsage::query()
+                ->where('coupon_id', $order->coupon_id)
+                ->where('order_id', $order->id)
+                ->delete();
+
+            if ($deletedCount === 0 && $order->user_id !== null) {
+                $legacyUsage = CouponUsage::query()
+                    ->where('coupon_id', $order->coupon_id)
+                    ->where('user_id', $order->user_id)
+                    ->whereNull('order_id')
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($legacyUsage !== null) {
+                    $legacyUsage->delete();
+                    $deletedCount = 1;
+                }
             }
 
-            CouponUsage::where('order_id', $order->id)
-                ->orWhere(function ($q) use ($order) {
-                    $q->where('coupon_id', $order->coupon_id)
-                        ->where('user_id', $order->user_id);
-                })
-                ->delete();
+            if ($coupon !== null && $deletedCount > 0) {
+                $decrementBy = min((int) $coupon->used_count, $deletedCount);
+                if ($decrementBy > 0) {
+                    $coupon->decrement('used_count', $decrementBy);
+                }
+
+                $couponIdToInvalidate = (int) $coupon->id;
+            }
         });
+
+        if ($couponIdToInvalidate !== null) {
+            DB::afterCommit(static function () use ($couponIdToInvalidate): void {
+                app(AtomicCouponService::class)->invalidate($couponIdToInvalidate);
+            });
+        }
     }
 }
