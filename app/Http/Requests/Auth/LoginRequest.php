@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Services\TurnstileService;
 use Illuminate\Foundation\Http\FormRequest;
 
 class LoginRequest extends FormRequest
@@ -26,7 +27,9 @@ class LoginRequest extends FormRequest
             'email' => ['required', 'string', 'email'],
             'password' => ['required', 'string'],
             'remember' => ['nullable', 'boolean'],
-            'cf-turnstile-response' => ['required', 'string'],
+            'cf-turnstile-response' => app(TurnstileService::class)->isEnabled()
+                ? ['required', 'string']
+                : ['nullable', 'string'],
         ];
     }
 

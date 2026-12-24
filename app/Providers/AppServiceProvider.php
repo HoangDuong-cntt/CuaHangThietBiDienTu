@@ -22,6 +22,7 @@ use App\Services\HomepageMarketingService;
 use App\Services\InventoryAlertService;
 use App\Services\MarketingVideoService;
 use App\Services\OrderReturnService;
+use App\Services\RateLimitLockService;
 use App\Services\SeasonalThemeService;
 use App\Services\TechCornerService;
 use App\Support\PasswordPolicy;
@@ -134,6 +135,7 @@ class AppServiceProvider extends ServiceProvider
                 'headerRecentNotifications' => $headerNotifs['recent'] ?? collect(),
                 'storePhone' => StoreSetting::originAddress()['phone'],
                 'seasonalTheme' => app(SeasonalThemeService::class)->resolve(),
+                'activeRateLimitLock' => app(RateLimitLockService::class)->activeFor($request),
             ]);
         });
 
@@ -380,24 +382,46 @@ class AppServiceProvider extends ServiceProvider
                 $retryAfter = max(1, (int) ($headers['Retry-After'] ?? 60));
                 $message = "Bạn đang {$actionLabel} quá nhanh. Vui lòng thử lại sau {$retryAfter} giây.";
 
+                $previousUrl = (string) url()->previous();
+                $sameOriginPrevious = $previousUrl !== ''
+                    && str_starts_with($previousUrl, $request->getSchemeAndHttpHost());
+
+                $backUrl = match (true) {
+                    $request->routeIs('orders.track') => route('orders.track.form'),
+                    $request->routeIs('warranty.lookup') => route('warranty.form'),
+                    $request->routeIs('register.post') => route('register'),
+                    $request->routeIs('login.post') => route('login'),
+                    $request->routeIs('password.email') => route('password.request'),
+                    $request->routeIs('checkout.store') => route('checkout.create'),
+                    $sameOriginPrevious && ($request->isMethod('POST') || $previousUrl !== $request->fullUrl()) => $previousUrl,
+                    default => route('home'),
+                };
+
+                $lock = app(RateLimitLockService::class)->record(
+                    request: $request,
+                    actionLabel: $actionLabel,
+                    message: $message,
+                    retryAfter: $retryAfter,
+                    backUrl: $backUrl,
+                );
+
                 if ($request->expectsJson() || $request->is('api/*')) {
                     return response()->json([
                         'success' => false,
-                        'message' => $message,
-                        'retry_after' => $retryAfter,
+                        'message' => $lock['message'],
+                        'action_label' => $lock['action_label'],
+                        'retry_after' => $lock['retry_after'],
+                        'total_seconds' => $lock['total_seconds'],
+                        'unlock_at' => $lock['unlock_at'],
+                        'server_now' => $lock['server_now'],
+                        'back_url' => $lock['back_url'],
+                        'lock_screen' => true,
                     ], 429, $headers);
                 }
 
-                $previousUrl = url()->previous();
-                $backUrl = ($previousUrl !== '' && $previousUrl !== $request->fullUrl())
-                    ? $previousUrl
-                    : route('home');
-
-                return response()->view('errors.429', [
-                    'message' => $message,
-                    'actionLabel' => $actionLabel,
-                    'retryAfter' => $retryAfter,
-                    'backUrl' => $backUrl,
+                return response()->view('components.rate-limit-overlay-host', [
+                    'rateLimitLock' => $lock,
+                    'isRateLimitOverlayHost' => true,
                 ], 429, $headers);
             };
         };

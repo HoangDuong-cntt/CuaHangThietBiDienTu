@@ -29,6 +29,7 @@ class RegisterController extends Controller
 
         return view('auth.register', [
             'title' => 'Đăng ký tài khoản',
+            'turnstileEnabled' => $this->turnstileService->isEnabled(),
             'turnstileSiteKey' => $this->turnstileService->siteKey(),
         ]);
     }
@@ -38,17 +39,19 @@ class RegisterController extends Controller
      */
     public function register(RegisterRequest $request): RedirectResponse
     {
-        $verification = $this->turnstileService->verify(
-            (string) $request->input('cf-turnstile-response', ''),
-            $request->ip(),
-        );
+        if ($this->turnstileService->isEnabled()) {
+            $verification = $this->turnstileService->verify(
+                (string) $request->input('cf-turnstile-response', ''),
+                $request->ip(),
+            );
 
-        if (! $verification['success']) {
-            return back()
-                ->withInput($request->except(['password', 'password_confirmation', 'cf-turnstile-response']))
-                ->withErrors([
-                    'cf-turnstile-response' => $verification['message'] ?? 'Xác minh chống bot thất bại. Vui lòng thử lại.',
-                ]);
+            if (! $verification['success']) {
+                return back()
+                    ->withInput($request->except(['password', 'password_confirmation', 'cf-turnstile-response']))
+                    ->withErrors([
+                        'cf-turnstile-response' => $verification['message'] ?? 'Xác minh chống bot thất bại. Vui lòng thử lại.',
+                    ]);
+            }
         }
 
         $user = User::create([

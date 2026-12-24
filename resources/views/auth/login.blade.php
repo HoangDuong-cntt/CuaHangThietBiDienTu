@@ -123,22 +123,25 @@
 
                 <!-- Cloudflare Turnstile Verification -->
                 @php
+                    $isTurnstileEnabled = $turnstileEnabled ?? (bool) config('services.turnstile.enabled', true);
                     $resolvedTurnstileSiteKey = $turnstileSiteKey ?? config('services.turnstile.site_key');
                 @endphp
-                <div class="pt-1">
-                    <div class="flex justify-center rounded-2xl border p-2.5 bg-slate-50/70 {{ $errors->has('cf-turnstile-response') ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200/80' }}">
-                        <div class="cf-turnstile"
-                             data-sitekey="{{ $resolvedTurnstileSiteKey }}"
-                             data-theme="light"
-                             data-language="vi"></div>
+                @if ($isTurnstileEnabled)
+                    <div class="pt-1">
+                        <div class="flex justify-center rounded-2xl border p-2.5 bg-slate-50/70 {{ $errors->has('cf-turnstile-response') ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200/80' }}">
+                            <div class="cf-turnstile"
+                                 data-sitekey="{{ $resolvedTurnstileSiteKey }}"
+                                 data-theme="light"
+                                 data-language="vi"></div>
+                        </div>
+                        @error('cf-turnstile-response')
+                            <p class="text-[11px] text-rose-600 font-medium mt-1.5 flex items-center gap-1.5" role="alert">
+                                <i class="fa-solid fa-circle-exclamation shrink-0"></i>
+                                <span>{{ $message }}</span>
+                            </p>
+                        @enderror
                     </div>
-                    @error('cf-turnstile-response')
-                        <p class="text-[11px] text-rose-600 font-medium mt-1.5 flex items-center gap-1.5" role="alert">
-                            <i class="fa-solid fa-circle-exclamation shrink-0"></i>
-                            <span>{{ $message }}</span>
-                        </p>
-                    @enderror
-                </div>
+                @endif
 
                 <!-- Submit Button -->
                 <button type="submit" class="w-full py-3 px-5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold tracking-wide transition-all shadow-md shadow-blue-600/20 active:scale-[0.99] cursor-pointer mt-1">
@@ -163,9 +166,11 @@
     </div>
 </div>
 
+@if (($turnstileEnabled ?? (bool) config('services.turnstile.enabled', true)))
 @push('scripts')
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 @endpush
+@endif
 
 <script>
 function togglePasswordVisibility(inputId, btn) {

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Branch;
+use App\Models\BranchInventory;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
@@ -10,6 +12,7 @@ use App\Models\ProductImage;
 use App\Models\ProductVariant;
 use App\Models\SpecificationGroup;
 use App\Services\AtomicStockService;
+use App\Services\InventoryAlertService;
 use App\Support\HtmlSanitizer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -18,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -124,6 +128,9 @@ class ProductManagementController extends Controller
             return $product;
         });
 
+        app(AtomicStockService::class)->invalidateAllBranchesForVariants($product->variants()->pluck('id')->all());
+        app(InventoryAlertService::class)->clearCache();
+
         return redirect()->route('admin.products.edit', $product)
             ->with('success', "Đã tạo sản phẩm [{$product->name}] thành công.");
     }
@@ -151,7 +158,8 @@ class ProductManagementController extends Controller
             $this->syncSpecifications($product, $request, $validated['specifications'] ?? []);
         });
 
-        app(AtomicStockService::class)->invalidateVariants($product->variants()->pluck('id')->all());
+        app(AtomicStockService::class)->invalidateAllBranchesForVariants($product->variants()->pluck('id')->all());
+        app(InventoryAlertService::class)->clearCache();
 
         return redirect()->route('admin.products.edit', $product)
             ->with('success', "Đã cập nhật sản phẩm [{$product->name}] thành công.");
@@ -454,6 +462,7 @@ class ProductManagementController extends Controller
                 'is_active' => $request->boolean("variants.{$index}.is_active"),
             ]);
             $product->variants()->save($variant);
+            $this->syncVariantBranchInventory($variant, (int) $variantData['stock_quantity']);
 
             $colorKey = $this->normalizeColorKey($variant->color_name);
             if ($colorKey !== '') {
@@ -639,6 +648,113 @@ class ProductManagementController extends Controller
                 'value_numeric' => is_numeric($value) ? $value : null,
             ]);
         }
+    }
+
+    private function syncVariantBranchInventory(ProductVariant $variant, int $targetStock): void
+    {
+        if (! Schema::hasTable('branches') || ! Schema::hasTable('branch_inventories')) {
+            return;
+        }
+
+        $activeBranches = Branch::query()
+            ->active()
+            ->orderByDesc('is_default')
+            ->orderBy('id')
+            ->get();
+
+        if ($activeBranches->isEmpty()) {
+            return;
+        }
+
+        $targetStock = max(0, $targetStock);
+        $lowStockThreshold = max(0, (int) ($variant->low_stock_threshold ?? 5));
+        $primaryBranch = $activeBranches->first();
+        $activeBranchIds = $activeBranches->pluck('id')->all();
+
+        $inventories = BranchInventory::query()
+            ->where('product_variant_id', $variant->id)
+            ->whereIn('branch_id', $activeBranchIds)
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('branch_id');
+
+        $currentSum = (int) $inventories->sum('stock_quantity');
+
+        if ($inventories->isNotEmpty() && $currentSum === $targetStock) {
+            $variant->syncTotalStockQuantity();
+
+            return;
+        }
+
+        if ($targetStock === 0) {
+            if ($inventories->isEmpty()) {
+                BranchInventory::query()->updateOrCreate(
+                    [
+                        'branch_id' => $primaryBranch->id,
+                        'product_variant_id' => $variant->id,
+                    ],
+                    [
+                        'stock_quantity' => 0,
+                        'low_stock_threshold' => $lowStockThreshold,
+                    ]
+                );
+            } else {
+                foreach ($inventories as $inventory) {
+                    if ((int) $inventory->stock_quantity !== 0) {
+                        $inventory->update(['stock_quantity' => 0]);
+                    }
+                }
+            }
+
+            $variant->syncTotalStockQuantity();
+
+            return;
+        }
+
+        if ($currentSum < $targetStock) {
+            $delta = $targetStock - $currentSum;
+            $primaryInventory = $inventories->get($primaryBranch->id);
+
+            if ($primaryInventory) {
+                $primaryInventory->update([
+                    'stock_quantity' => (int) $primaryInventory->stock_quantity + $delta,
+                ]);
+            } else {
+                BranchInventory::query()->updateOrCreate(
+                    [
+                        'branch_id' => $primaryBranch->id,
+                        'product_variant_id' => $variant->id,
+                    ],
+                    [
+                        'stock_quantity' => $delta,
+                        'low_stock_threshold' => $lowStockThreshold,
+                    ]
+                );
+            }
+
+            $variant->syncTotalStockQuantity();
+
+            return;
+        }
+
+        // Keep up to $targetStock prioritizing default/primary active branches and trim excess to 0.
+        $remainingToKeep = $targetStock;
+        foreach ($activeBranches as $branch) {
+            /** @var BranchInventory|null $inventory */
+            $inventory = $inventories->get($branch->id);
+            if (! $inventory) {
+                continue;
+            }
+
+            $keep = min((int) $inventory->stock_quantity, $remainingToKeep);
+            $remainingToKeep -= $keep;
+
+            if ((int) $inventory->stock_quantity !== $keep) {
+                $inventory->update(['stock_quantity' => $keep]);
+            }
+        }
+
+        $variant->syncTotalStockQuantity();
     }
 
     private function specificationGroups(): Collection

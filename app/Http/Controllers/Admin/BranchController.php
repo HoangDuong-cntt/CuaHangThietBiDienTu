@@ -7,6 +7,7 @@ use App\Models\Branch;
 use App\Models\BranchInventory;
 use App\Models\ProductVariant;
 use App\Services\AtomicStockService;
+use App\Services\InventoryAlertService;
 use App\Services\VietnamAddressService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -177,6 +178,7 @@ class BranchController extends Controller
         });
 
         app(AtomicStockService::class)->invalidateBranchVariants($branch->id, array_keys($validated['stocks']));
+        app(InventoryAlertService::class)->clearCache();
 
         return back()->with('success', "Đã cập nhật tồn kho cho chi nhánh {$branch->name}.");
     }

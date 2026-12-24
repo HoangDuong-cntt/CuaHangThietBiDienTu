@@ -186,16 +186,55 @@
                             <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Sản phẩm khách yêu cầu trả</h3>
                             <ul class="divide-y divide-slate-200/70">
                                 @foreach ($returnRequest->items as $returnItem)
-                                    <li class="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0 text-sm">
-                                        <span class="font-semibold text-slate-800">
-                                            {{ $returnItem->orderItem->product_name }}
-                                            @if ($returnItem->orderItem->used_device_unit_id)
-                                                <span class="ml-1 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">Like New</span>
-                                            @endif
-                                        </span>
-                                        <span class="rounded-lg bg-white border border-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-700 shrink-0">
-                                            × {{ $returnItem->quantity }}
-                                        </span>
+                                    <li class="py-2 first:pt-0 last:pb-0 space-y-2 text-sm">
+                                        <div class="flex items-center justify-between gap-3">
+                                            <span class="font-semibold text-slate-800">
+                                                {{ $returnItem->orderItem->product_name }}
+                                                @if ($returnItem->orderItem->used_device_unit_id)
+                                                    <span class="ml-1 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">Like New</span>
+                                                @endif
+                                            </span>
+                                            <span class="rounded-lg bg-white border border-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-700 shrink-0">
+                                                × {{ $returnItem->quantity }}
+                                            </span>
+                                        </div>
+                                        @if (! empty($returnItem->unit_evidences))
+                                            <div class="space-y-1.5 pl-2.5 border-l-2 border-amber-300 text-xs">
+                                                @foreach ($returnItem->unit_evidences as $unitIdx => $unit)
+                                                    <div class="rounded-lg border border-slate-200 bg-white p-2 space-y-1">
+                                                        <div class="flex flex-wrap items-center gap-2">
+                                                            <span class="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-900">
+                                                                Máy #{{ $unit['unit_index'] ?? ($unitIdx + 1) }}
+                                                            </span>
+                                                            @if (! empty($unit['warranty_code']))
+                                                                <span class="rounded bg-blue-50 border border-blue-200 px-1.5 py-0.5 font-mono font-bold text-blue-800">Mã BH: {{ $unit['warranty_code'] }}</span>
+                                                            @endif
+                                                            @if (! empty($unit['imei_or_serial']) && $unit['imei_or_serial'] !== ($unit['warranty_code'] ?? null))
+                                                                <span class="font-mono font-bold text-slate-800">IMEI/SN: {{ $unit['imei_or_serial'] }}</span>
+                                                            @endif
+                                                            @if (! empty($unit['note']))
+                                                                <span class="text-slate-600">— {{ $unit['note'] }}</span>
+                                                            @endif
+                                                        </div>
+                                                        @if (! empty($unit['photos']))
+                                                            <div class="flex flex-wrap gap-1.5">
+                                                                @foreach ($unit['photos'] as $uPhotoIdx => $uPhotoPath)
+                                                                    @php
+                                                                        $unitEvidenceUrl = route('admin.order-returns.unit-evidence', [$returnRequest->id, $returnItem->id, $unitIdx, $uPhotoIdx]);
+                                                                    @endphp
+                                                                    <a href="{{ $unitEvidenceUrl }}"
+                                                                       target="_blank"
+                                                                       rel="noopener"
+                                                                       class="inline-flex items-center rounded border border-blue-200 bg-blue-50 px-2 py-0.5 font-semibold text-blue-700 hover:bg-blue-100">
+                                                                        {{ \App\Models\OrderReturnRequest::isVideoEvidencePath($uPhotoPath) ? 'Video' : 'Ảnh' }} {{ $uPhotoIdx + 1 }}
+                                                                    </a>
+                                                                @endforeach
+                                                            </div>
+                                                        @endif
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        @endif
                                     </li>
                                 @endforeach
                             </ul>

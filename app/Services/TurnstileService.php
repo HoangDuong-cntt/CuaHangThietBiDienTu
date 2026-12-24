@@ -8,6 +8,11 @@ use Throwable;
 
 class TurnstileService
 {
+    public function isEnabled(): bool
+    {
+        return (bool) config('services.turnstile.enabled', true);
+    }
+
     public function siteKey(): string
     {
         return trim((string) config('services.turnstile.site_key', ''));
@@ -30,6 +35,14 @@ class TurnstileService
      */
     public function verify(?string $token, ?string $remoteIp = null): array
     {
+        if (! $this->isEnabled()) {
+            return [
+                'success' => true,
+                'message' => null,
+                'error_codes' => [],
+            ];
+        }
+
         $cleanToken = trim((string) $token);
 
         if ($cleanToken === '') {

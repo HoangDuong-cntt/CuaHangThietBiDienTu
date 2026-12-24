@@ -287,4 +287,42 @@ class TurnstileRegisterTest extends TestCase
                 && $request['remoteip'] === '198.51.100.30';
         });
     }
+
+    public function test_login_and_register_hide_and_bypass_turnstile_when_disabled(): void
+    {
+        config(['services.turnstile.enabled' => false]);
+
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertDontSee('class="cf-turnstile"', false)
+            ->assertDontSee('challenges.cloudflare.com/turnstile/v0/api.js', false);
+
+        $this->get(route('register'))
+            ->assertOk()
+            ->assertDontSee('class="cf-turnstile"', false)
+            ->assertDontSee('challenges.cloudflare.com/turnstile/v0/api.js', false);
+
+        Http::fake([
+            'api.pwnedpasswords.com/*' => Http::response('', 200),
+        ]);
+
+        $this->post(route('register.post'), [
+            'name' => 'No Turnstile User',
+            'email' => 'noturnstile@example.com',
+            'phone' => '0901234567',
+            'password' => 'Strong#Pass2026!',
+            'password_confirmation' => 'Strong#Pass2026!',
+        ])->assertRedirect('/');
+
+        $this->assertDatabaseHas('users', ['email' => 'noturnstile@example.com']);
+        $this->post(route('logout'));
+
+        $this->post(route('login.post'), [
+            'email' => 'noturnstile@example.com',
+            'password' => 'Strong#Pass2026!',
+        ])->assertRedirect('/');
+
+        $this->assertAuthenticated();
+        Http::assertNothingSent();
+    }
 }

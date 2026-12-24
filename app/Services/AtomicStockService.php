@@ -9,6 +9,7 @@ use App\Models\ProductVariant;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class AtomicStockService
@@ -365,6 +366,39 @@ LUA;
         }
 
         $this->invalidateKeys($keys);
+    }
+
+    /**
+     * Xóa toàn bộ cache tồn kho (cấp biến thể và cấp từng chi nhánh) cho danh sách biến thể.
+     *
+     * @param  array<int, int|string>  $variantIds
+     */
+    public function invalidateAllBranchesForVariants(array $variantIds): void
+    {
+        if (! $this->isEnabled()) {
+            return;
+        }
+
+        $cleanIds = $this->normalizeVariantIds($variantIds);
+        if ($cleanIds === []) {
+            return;
+        }
+
+        $keys = [];
+        foreach ($cleanIds as $variantId) {
+            $keys[] = $this->stockKey($variantId, null);
+        }
+
+        if (Schema::hasTable('branches')) {
+            $branchIds = Branch::query()->pluck('id')->all();
+            foreach ($branchIds as $branchId) {
+                foreach ($cleanIds as $variantId) {
+                    $keys[] = $this->stockKey($variantId, (int) $branchId);
+                }
+            }
+        }
+
+        $this->invalidateKeys(array_values(array_unique($keys)));
     }
 
     /**
