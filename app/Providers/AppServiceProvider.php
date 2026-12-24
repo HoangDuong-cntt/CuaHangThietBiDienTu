@@ -513,12 +513,17 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
-        RateLimiter::for('reviews-submit', static function (Request $request) use ($limitResponse): Limit {
+        RateLimiter::for('reviews-submit', static function (Request $request) use ($limitResponse): array {
             $key = ($request->user()?->getKey() ?: 'guest').'|'.$request->ip();
 
-            return Limit::perMinute(6)
-                ->by($key)
-                ->response($limitResponse('gửi đánh giá sản phẩm'));
+            return [
+                Limit::perMinute(3)
+                    ->by('reviews-minute:'.$key)
+                    ->response($limitResponse('gửi đánh giá sản phẩm')),
+                Limit::perHour(10)
+                    ->by('reviews-hour:'.$key)
+                    ->response($limitResponse('gửi đánh giá sản phẩm')),
+            ];
         });
 
         RateLimiter::for('cart-actions', static function (Request $request) use ($limitResponse): Limit {

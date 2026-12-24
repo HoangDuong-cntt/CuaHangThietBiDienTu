@@ -269,7 +269,7 @@ class AntiSpamProtectionTest extends TestCase
             ])
             ->assertStatus(429);
 
-        for ($i = 1; $i <= 6; $i++) {
+        for ($i = 1; $i <= 3; $i++) {
             $this->actingAs($user)
                 ->withServerVariables(['REMOTE_ADDR' => '10.10.40.2'])
                 ->postJson(route('reviews.store'), [])
