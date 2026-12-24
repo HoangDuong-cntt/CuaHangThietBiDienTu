@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Services\DashboardReportService;
 use App\Services\InventoryAlertService;
+use App\Services\ProductSpreadsheetService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -16,6 +17,7 @@ class DashboardController extends Controller
     public function __construct(
         private readonly DashboardReportService $reportService,
         private readonly InventoryAlertService $inventoryAlertService,
+        private readonly ProductSpreadsheetService $spreadsheetService,
     ) {}
 
     /**
@@ -155,6 +157,117 @@ class DashboardController extends Controller
             fclose($out);
         }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    /**
+     * Xuất báo cáo tổng kết kỳ dạng Excel (.xlsx) chuẩn nhiều sheet.
+     */
+    public function exportExcel(Request $request): Response
+    {
+        $filters = $this->reportService->resolveFilters($request);
+        $report = $this->reportService->buildReport($filters);
+        $detailedOrders = $this->reportService->getDetailedOrdersForExport($filters);
+        $kpis = $report['kpis'];
+
+        $kpiRows = [
+            ['BÁO CÁO TỔNG KẾT KINH DOANH - D&D STORE', '', '', ''],
+            ['Kỳ báo cáo', $filters['period_label'], '', ''],
+            ['Chi nhánh', $filters['branch_name'], '', ''],
+            ['Ngưỡng tồn kho lâu ngày', $filters['aging_days'].' ngày', '', ''],
+            ['Xuất lúc', now()->format('d/m/Y H:i:s'), '', ''],
+            ['', '', '', ''],
+            ['Chỉ số KPI', 'Kỳ hiện tại', 'Kỳ trước', 'Tăng/Giảm (%)'],
+            ['Doanh thu thuần (VNĐ)', $kpis['net_revenue']['value'], $kpis['net_revenue']['previous'], $kpis['net_revenue']['delta'] ?? '0'],
+            ['Doanh thu gộp (VNĐ)', $kpis['net_revenue']['gross_revenue'], '', ''],
+            ['Tổng tiền hoàn trả (VNĐ)', $kpis['net_revenue']['refunded_amount'], '', ''],
+            ['Tổng số đơn hàng', $kpis['orders']['total'], $kpis['orders']['previous'], $kpis['orders']['delta'] ?? '0'],
+            ['Đơn hoàn thành / đã giao', $kpis['orders']['completed'], '', ''],
+            ['Đơn đã hủy', $kpis['orders']['cancelled'], '', $kpis['orders']['cancel_rate'].'%'],
+            ['Giá trị đơn trung bình AOV (VNĐ)', $kpis['aov']['value'], $kpis['aov']['previous'], $kpis['aov']['delta'] ?? '0'],
+            ['Tổng giảm giá Voucher & Điểm (VNĐ)', $kpis['discounts']['total'], $kpis['discounts']['previous'], $kpis['discounts']['delta'] ?? '0'],
+            ['Yêu cầu đổi/trả hàng', $kpis['returns_warranty']['return_requests'], $kpis['returns_warranty']['previous_returns'], $kpis['returns_warranty']['delta'] ?? '0'],
+            ['Yêu cầu bảo hành', $kpis['returns_warranty']['warranty_claims'], '', ''],
+            ['Khách hàng mới', $kpis['customers']['new_customers'], $kpis['customers']['previous'], $kpis['customers']['delta'] ?? '0'],
+        ];
+
+        $revenueRows = [['Thời gian', 'Số đơn', 'Doanh thu gộp (VNĐ)', 'Hoàn trả (VNĐ)', 'Doanh thu thuần (VNĐ)']];
+        foreach ($report['charts']['revenue_series']['rows'] as $row) {
+            $revenueRows[] = [
+                $row['date_key'],
+                $row['orders_count'],
+                $row['gross_revenue'],
+                $row['refunded_amount'],
+                $row['net_revenue'],
+            ];
+        }
+
+        $topProductRows = [['SKU', 'Tên sản phẩm', 'Số lượng bán', 'Doanh thu (VNĐ)', 'Tồn kho còn lại']];
+        foreach ($report['top_products'] as $product) {
+            $topProductRows[] = [
+                $product['sku'],
+                $product['name'],
+                $product['qty_sold'],
+                $product['revenue'],
+                $product['stock_remaining'],
+            ];
+        }
+
+        $agingRows = [['SKU', 'Tên sản phẩm', 'Biến thể', 'Tồn kho', 'Giá trị tồn ước tính (VNĐ)', 'Lần bán cuối', 'Số ngày tồn đọng']];
+        foreach ($report['aging_stock'] as $item) {
+            $agingRows[] = [
+                $item['sku'],
+                $item['product_name'],
+                $item['variant_label'],
+                $item['stock_quantity'],
+                $item['inventory_value'],
+                $item['never_sold'] ? 'Chưa từng bán' : ($item['last_sold_at'] ?? ''),
+                $item['days_idle'],
+            ];
+        }
+
+        $orderRows = [[
+            'Mã đơn',
+            'Khách hàng',
+            'Ngày đặt',
+            'Chi nhánh',
+            'Phương thức thanh toán',
+            'Trạng thái thanh toán',
+            'Trạng thái đơn',
+            'Tiền hàng (VNĐ)',
+            'Giảm giá Voucher (VNĐ)',
+            'Giảm giá Điểm (VNĐ)',
+            'Doanh thu thực nhận (VNĐ)',
+        ]];
+        foreach ($detailedOrders as $orderRow) {
+            $orderRows[] = [
+                $orderRow['order_code'],
+                $orderRow['receiver_name'],
+                $orderRow['created_at'],
+                $orderRow['branch_name'],
+                $orderRow['payment_method'],
+                $orderRow['payment_status'],
+                $orderRow['status'],
+                $orderRow['subtotal'],
+                $orderRow['discount_amount'],
+                $orderRow['loyalty_discount_amount'],
+                $orderRow['total_amount'],
+            ];
+        }
+
+        $contents = $this->spreadsheetService->exportWorkbook([
+            'Tong quan KPI' => $kpiRows,
+            'Doanh thu' => $revenueRows,
+            'Top san pham' => $topProductRows,
+            'Ton kho lau ngay' => $agingRows,
+            'Chi tiet don hang' => $orderRows,
+        ]);
+
+        $filename = 'business-summary-report-'.$filters['date_from'].'-to-'.$filters['date_to'].'.xlsx';
+
+        return response($contents, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
         ]);
     }
 

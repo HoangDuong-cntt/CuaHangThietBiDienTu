@@ -11,6 +11,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderReturnRequest;
 use App\Models\Permission;
+use App\Models\ProductVariant;
 use App\Models\Review;
 use App\Models\Role;
 use App\Models\ServiceRequest;
@@ -151,6 +152,11 @@ class DashboardReportService
             $branchId = null;
         }
 
+        $agingDays = (int) $request->query('aging_days', 60);
+        if (! in_array($agingDays, [30, 60, 90], true)) {
+            $agingDays = 60;
+        }
+
         return [
             'preset' => $preset,
             'preset_label' => self::PRESETS[$preset],
@@ -162,6 +168,7 @@ class DashboardReportService
             'date_to' => $to->toDateString(),
             'branch_id' => $branchId,
             'branch_name' => $branch?->name ?? 'Tất cả chi nhánh',
+            'aging_days' => $agingDays,
             'period_label' => $preset === 'all'
                 ? 'Toàn bộ lịch sử (từ '.$from->format('d/m/Y').')'
                 : $from->format('d/m/Y').' – '.$to->format('d/m/Y'),
@@ -292,6 +299,7 @@ class DashboardReportService
                 'category_revenues' => $this->buildCategoryRevenues($from, $to, $branchId),
             ],
             'top_products' => $this->buildTopProducts($from, $to, $branchId, $currentMetrics['gross_revenue']),
+            'aging_stock' => $this->getAgingStockProducts((int) ($filters['aging_days'] ?? 60), 10, $branchId),
             'branch_performance' => $this->buildBranchPerformance($from, $to),
             'stock_movements_summary' => $this->buildStockMovementsSummary($from, $to, $branchId),
             'like_new_summary' => $this->buildLikeNewSummary($from, $to, $branchId),
@@ -299,6 +307,82 @@ class DashboardReportService
             'marketing_summary' => $this->buildMarketingSummary($from, $to, $verifiedStudents, $verifiedFreshmen),
             'system_summary' => $this->buildSystemSummary(),
         ];
+    }
+
+    /**
+     * Lấy danh sách sản phẩm/biến thể tồn kho lâu ngày chưa phát sinh bán hàng.
+     *
+     * @return list<array{
+     *     variant_id: int,
+     *     product_id: int,
+     *     sku: string,
+     *     product_name: string,
+     *     variant_label: string,
+     *     stock_quantity: int,
+     *     unit_price: float,
+     *     inventory_value: float,
+     *     last_sold_at: ?string,
+     *     days_idle: int,
+     *     never_sold: bool
+     * }>
+     */
+    public function getAgingStockProducts(int $daysThreshold = 60, int $limit = 10, ?int $branchId = null): array
+    {
+        $cutoff = now()->subDays(max(1, $daysThreshold));
+
+        $query = ProductVariant::query()
+            ->with(['product:id,name,slug,is_active'])
+            ->where('is_active', true)
+            ->whereHas('product', static fn (Builder $q): Builder => $q->where('is_active', true))
+            ->where(static function (Builder $sub) use ($cutoff): void {
+                $sub->where(static function (Builder $q) use ($cutoff): void {
+                    $q->whereNotNull('last_sold_at')->where('last_sold_at', '<=', $cutoff);
+                })->orWhere(static function (Builder $q) use ($cutoff): void {
+                    $q->whereNull('last_sold_at')->where('created_at', '<=', $cutoff);
+                });
+            });
+
+        if ($branchId !== null) {
+            $query->whereHas('branchInventories', static function (Builder $q) use ($branchId): void {
+                $q->where('branch_id', $branchId)->where('stock_quantity', '>', 0);
+            })->withSum(
+                ['branchInventories as scoped_stock_quantity' => static fn (Builder $q): Builder => $q->where('branch_id', $branchId)],
+                'stock_quantity',
+            );
+        } else {
+            $query->where('stock_quantity', '>', 0);
+        }
+
+        $variants = $query
+            ->orderByRaw('COALESCE(last_sold_at, created_at) ASC')
+            ->orderByDesc('stock_quantity')
+            ->limit($limit)
+            ->get();
+
+        return $variants->map(static function (ProductVariant $variant) use ($branchId): array {
+            $stockQty = $branchId !== null
+                ? (int) ($variant->scoped_stock_quantity ?? 0)
+                : (int) $variant->stock_quantity;
+            $unitPrice = (float) $variant->current_price;
+            $refDate = $variant->last_sold_at ?? $variant->created_at ?? now();
+            $variantLabel = collect([$variant->color_name, $variant->ram, $variant->storage])
+                ->filter(static fn (mixed $v): bool => is_string($v) && trim($v) !== '')
+                ->implode(' / ');
+
+            return [
+                'variant_id' => (int) $variant->id,
+                'product_id' => (int) $variant->product_id,
+                'sku' => (string) $variant->sku,
+                'product_name' => (string) ($variant->product?->name ?? 'Sản phẩm #'.$variant->product_id),
+                'variant_label' => $variantLabel !== '' ? $variantLabel : 'Mặc định',
+                'stock_quantity' => $stockQty,
+                'unit_price' => $unitPrice,
+                'inventory_value' => round($stockQty * $unitPrice, 2),
+                'last_sold_at' => $variant->last_sold_at?->format('d/m/Y'),
+                'days_idle' => (int) max(0, $refDate->diffInDays(now())),
+                'never_sold' => $variant->last_sold_at === null,
+            ];
+        })->values()->all();
     }
 
     /**
