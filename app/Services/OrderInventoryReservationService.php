@@ -202,6 +202,7 @@ class OrderInventoryReservationService
         }
 
         $this->usedUnitInventoryService->releaseOrderUnits($order);
+        app(CouponService::class)->rollbackCoupon($order);
 
         $newItems = $order->items()->whereNull('used_device_unit_id')->orderBy('product_variant_id')->get();
 

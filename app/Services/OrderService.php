@@ -29,6 +29,7 @@ class OrderService
         private readonly LoyaltyPointCalculator $loyaltyPointCalculator,
         private readonly LoyaltySettings $loyaltySettings,
         private readonly AtomicStockService $atomicStockService,
+        private readonly AtomicCouponService $atomicCouponService,
         private readonly OrderInventoryReservationService $inventoryReservationService,
         private readonly CampaignStockService $campaignStockService,
         private readonly CampaignPricingService $campaignPricingService,
@@ -56,6 +57,7 @@ class OrderService
             : null;
         $reservation = ['reserved' => false, 'branch_id' => null, 'items' => []];
         $reservedBranchId = null;
+        $couponReservation = ['reserved' => false, 'coupon_id' => null, 'code' => null, 'key' => null];
 
         if ($this->atomicStockService->isEnabled()) {
             [$reservation, $reservedBranchId] = $this->reserveStockBeforeTransaction(
@@ -63,6 +65,18 @@ class OrderService
                 $checkoutData,
                 $preferredBranchId,
             );
+        }
+
+        if (isset($checkoutData['coupon_code']) && trim((string) $checkoutData['coupon_code']) !== '') {
+            try {
+                $couponReservation = $this->atomicCouponService->reserve((string) $checkoutData['coupon_code']);
+            } catch (\Throwable $e) {
+                if ($reservation['reserved']) {
+                    $this->atomicStockService->release($reservation);
+                }
+
+                throw $e;
+            }
         }
 
         try {
@@ -183,6 +197,7 @@ class OrderService
                         $checkoutData['coupon_code'],
                         $this->fromMinorUnits($subtotalMinorUnits),
                         (int) $user->getKey(),
+                        lockForUpdate: true,
                     );
 
                     if (! $couponResult->isValid || $couponResult->couponId === null) {
@@ -437,6 +452,14 @@ class OrderService
                 }
             }
 
+            if ($couponReservation['reserved']) {
+                if ($this->isCouponQuotaMismatchException($e) && $couponReservation['coupon_id'] !== null) {
+                    $this->atomicCouponService->invalidate((int) $couponReservation['coupon_id']);
+                } else {
+                    $this->atomicCouponService->release($couponReservation);
+                }
+            }
+
             throw $e;
         }
     }
@@ -470,10 +493,14 @@ class OrderService
             'quantity' => $cartItem->quantity,
         ]);
 
+        $pickupBranchId = isset($checkoutData['pickup_branch_id']) && $checkoutData['pickup_branch_id'] !== ''
+            ? (int) $checkoutData['pickup_branch_id']
+            : $preferredBranchId;
+
         $branch = $this->shippingService->resolveBestBranch(
             $address['province'],
             $itemsForBranch,
-            $preferredBranchId,
+            $fulfillmentType === 'store_pickup' ? $pickupBranchId : $preferredBranchId,
             $this->branchInventoryService,
         );
 
@@ -483,6 +510,17 @@ class OrderService
             $reservation,
             $reservation['reserved'] ? $branch?->id : null,
         ];
+    }
+
+    private function isCouponQuotaMismatchException(\Throwable $e): bool
+    {
+        if (! $e instanceof ValidationException) {
+            return false;
+        }
+
+        $couponMessage = (string) ($e->errors()['coupon_code'][0] ?? '');
+
+        return str_contains($couponMessage, 'hết lượt sử dụng');
     }
 
     private function isStockMismatchException(\Throwable $e): bool

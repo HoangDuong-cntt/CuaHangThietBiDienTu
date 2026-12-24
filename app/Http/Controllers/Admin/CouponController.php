@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreCouponRequest;
 use App\Models\Coupon;
 use App\Models\MarketingCampaign;
+use App\Services\AtomicCouponService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -107,6 +108,7 @@ class CouponController extends Controller
             : (! empty($validated['campaign_id']) ? (int) $validated['campaign_id'] : null);
 
         $coupon = Coupon::create($validated);
+        app(AtomicCouponService::class)->invalidate((int) $coupon->id);
 
         return redirect()->route('admin.coupons.index')
             ->with('success', "Đã tạo mã giảm giá [{$coupon->code}] thành công!");
@@ -129,6 +131,7 @@ class CouponController extends Controller
             : null;
 
         $coupon->update($validated);
+        app(AtomicCouponService::class)->invalidate((int) $coupon->id);
 
         return redirect()->route('admin.coupons.index')
             ->with('success', "Đã cập nhật mã giảm giá [{$coupon->code}] thành công!");
@@ -141,6 +144,7 @@ class CouponController extends Controller
     {
         $coupon = Coupon::findOrFail($id);
         $coupon->update(['is_active' => ! $coupon->is_active]);
+        app(AtomicCouponService::class)->invalidate((int) $coupon->id);
 
         $statusText = $coupon->is_active ? 'Kích hoạt' : 'Tạm tắt';
 
@@ -160,6 +164,7 @@ class CouponController extends Controller
         }
 
         $coupon->delete();
+        app(AtomicCouponService::class)->invalidate($id);
 
         return redirect()->route('admin.coupons.index')
             ->with('success', "Đã xóa mã giảm giá [{$coupon->code}] thành công!");

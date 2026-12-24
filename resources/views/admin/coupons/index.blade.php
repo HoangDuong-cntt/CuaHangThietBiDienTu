@@ -16,6 +16,7 @@
         max_discount_amount: '',
         usage_limit: '',
         usage_limit_per_user: '1',
+        used_count: 0,
         starts_at: '',
         expires_at: '',
         is_active: true,
@@ -35,6 +36,7 @@
             max_discount_amount: '',
             usage_limit: '',
             usage_limit_per_user: '1',
+            used_count: 0,
             starts_at: '{{ now()->format('Y-m-d\TH:i') }}',
             expires_at: '{{ now()->addMonth()->format('Y-m-d\TH:i') }}',
             is_active: true,
@@ -60,6 +62,7 @@
             max_discount_amount: coupon.max_discount_amount ? fmt(coupon.max_discount_amount) : '',
             usage_limit: coupon.usage_limit || '',
             usage_limit_per_user: coupon.usage_limit_per_user || '1',
+            used_count: Number(coupon.used_count || 0),
             starts_at: coupon.starts_at ? coupon.starts_at.substring(0, 16) : '',
             expires_at: coupon.expires_at ? coupon.expires_at.substring(0, 16) : '',
             is_active: Boolean(coupon.is_active),
@@ -536,6 +539,17 @@
                                            min="1"
                                            placeholder="Để trống = Vô hạn" 
                                            class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-900 font-mono text-xs focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+                                    <p x-show="isEdit" x-cloak class="mt-1 text-[11px] text-slate-500">
+                                        Đã dùng: <strong class="font-mono text-slate-700" x-text="formData.used_count"></strong> lượt
+                                        <template x-if="formData.usage_limit">
+                                            <span>
+                                                • Còn lại:
+                                                <strong class="font-mono"
+                                                        :class="Math.max(0, Number(formData.usage_limit) - Number(formData.used_count)) > 0 ? 'text-emerald-600' : 'text-rose-600'"
+                                                        x-text="Math.max(0, Number(formData.usage_limit) - Number(formData.used_count))"></strong> lượt
+                                            </span>
+                                        </template>
+                                    </p>
                                 </div>
 
                                 <div>
