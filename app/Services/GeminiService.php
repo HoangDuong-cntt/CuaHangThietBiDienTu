@@ -240,7 +240,10 @@ PROMPT;
 
         $context .= "Định dạng câu trả lời gọn gàng bằng tiếng Việt thuần, dùng gạch đầu dòng '-' khi liệt kê, hạn chế dùng ký tự Markdown '**'.\n";
         $prompt = "{$context}\n\nKhách hỏi: \"{$userMessage}\"\n\nTrả lời khách hàng bằng tiếng Việt thân thiện, chuyên nghiệp:";
-        $cacheKey = 'gemini:chat:'.sha1($prompt);
+        $priceFingerprint = $product !== null
+            ? $product->id.'|'.$product->current_price.'|'.$product->updated_at?->getTimestamp()
+            : 'catalog';
+        $cacheKey = 'gemini:chat:'.sha1($prompt.'|ctx:'.$priceFingerprint);
         $hasApiKey = ! empty($this->resolvedApiKey());
 
         $aiReply = null;

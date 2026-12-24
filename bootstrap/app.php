@@ -19,7 +19,12 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->trustProxies(at: '*');
+        $trustedProxies = env('TRUSTED_PROXIES', '*');
+        $middleware->trustProxies(
+            at: $trustedProxies === '*'
+                ? '*'
+                : array_values(array_filter(array_map('trim', explode(',', (string) $trustedProxies)))),
+        );
         $middleware->append(SecurityHeadersMiddleware::class);
         $middleware->web(append: [
             NormalizeMoneyInputsMiddleware::class,
@@ -27,7 +32,8 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->validateCsrfTokens(except: [
-            'api/*',
+            'api/payments/sepay/webhook',
+            'api/payments/momo/ipn',
         ]);
 
         $middleware->alias([

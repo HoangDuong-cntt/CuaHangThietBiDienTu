@@ -109,7 +109,7 @@ class SepayPaymentService
             $reservationExpired = $order->status === 'pending'
                 && $order->payment_status === 'unpaid'
                 && $this->inventoryReservationService->isExpired($order);
-            $lateCancelledOrder = $order->status === 'cancelled'
+            $lateCancelledOrder = in_array($order->status, ['cancelled', 'expired'], true)
                 && $order->payment_status === 'unpaid';
             $pendingUnpaidOrder = $order->status === 'pending'
                 && $order->payment_status === 'unpaid';
@@ -152,6 +152,7 @@ class SepayPaymentService
                     'status' => 'cancelled',
                     'payment_status' => 'refund_pending',
                     'cancel_reason' => $reason,
+                    'version' => ((int) $order->version) + 1,
                 ]);
                 OrderStatusHistory::query()->create([
                     'order_id' => $order->id,
@@ -160,12 +161,16 @@ class SepayPaymentService
                 ]);
                 $state = 'late_payment';
             } elseif ($lateCancelledOrder) {
-                $order->update(['payment_status' => 'refund_pending']);
+                $order->update([
+                    'payment_status' => 'refund_pending',
+                    'version' => ((int) $order->version) + 1,
+                ]);
                 $state = 'late_payment';
             } else {
                 $order->update([
                     'payment_status' => 'paid',
                     'status' => 'confirmed',
+                    'version' => ((int) $order->version) + 1,
                 ]);
                 $state = 'processed';
 

@@ -426,6 +426,19 @@ class AppServiceProvider extends ServiceProvider
             };
         };
 
+        RateLimiter::for('auth-login', static function (Request $request) use ($limitResponse): array {
+            $email = strtolower(trim((string) $request->input('email', '')));
+
+            return [
+                Limit::perMinute(20)
+                    ->by((string) $request->ip())
+                    ->response($limitResponse('đăng nhập')),
+                Limit::perMinute(5)
+                    ->by($email.'|'.$request->ip())
+                    ->response($limitResponse('đăng nhập')),
+            ];
+        });
+
         RateLimiter::for('auth-register', static function (Request $request) use ($limitResponse): array {
             $email = strtolower(trim((string) $request->input('email', '')));
 

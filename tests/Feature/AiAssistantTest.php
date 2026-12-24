@@ -87,6 +87,23 @@ class AiAssistantTest extends TestCase
         $this->assertStringNotContainsString('SmartTech', $reply);
     }
 
+    private function createAdminUser(): User
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $adminRole = Role::query()->where('name', 'admin')->first();
+
+        return User::query()->create([
+            'name' => 'Admin AI Tester',
+            'email' => 'admin_ai_'.uniqid().'@dnd.vn',
+            'phone' => '0909000999',
+            'password' => Hash::make('password123'),
+            'role' => 'admin',
+            'role_id' => $adminRole?->id,
+            'is_active' => true,
+            'email_verified_at' => now(),
+        ]);
+    }
+
     public function test_ai_summary_prompt_uses_dnd_branding(): void
     {
         $product = Product::factory()->create([
@@ -110,7 +127,7 @@ class AiAssistantTest extends TestCase
             ], 200),
         ]);
 
-        $response = $this->postJson("/api/ai/summary/{$product->id}");
+        $response = $this->actingAs($this->createAdminUser())->postJson("/api/ai/summary/{$product->id}");
 
         $response->assertOk()
             ->assertJsonPath('success', true);
@@ -140,7 +157,7 @@ class AiAssistantTest extends TestCase
             ], 200),
         ]);
 
-        $response = $this->postJson('/api/ai/generate-description', [
+        $response = $this->actingAs($this->createAdminUser())->postJson('/api/ai/generate-description', [
             'product_name' => 'MacBook Air 13 inch M4',
             'brand' => 'Apple',
             'specs' => [
@@ -166,7 +183,7 @@ class AiAssistantTest extends TestCase
     {
         config(['services.gemini.api_key' => null]);
 
-        $fallbackResponse = $this->postJson('/api/ai/summary-preview', [
+        $fallbackResponse = $this->actingAs($this->createAdminUser())->postJson('/api/ai/summary-preview', [
             'product_name' => 'Ultrabook Demo 1kg',
             'weight_grams' => 1150,
             'battery_wh' => 75,
@@ -185,19 +202,7 @@ class AiAssistantTest extends TestCase
 
     public function test_admin_product_forms_render_ai_action_buttons(): void
     {
-        $this->seed(RolePermissionSeeder::class);
-        $adminRole = Role::where('name', 'admin')->first();
-
-        $admin = User::create([
-            'name' => 'Admin AI Tester',
-            'email' => 'admin_ai_test@dnd.vn',
-            'phone' => '0909000999',
-            'password' => Hash::make('password123'),
-            'role' => 'admin',
-            'role_id' => $adminRole?->id,
-            'is_active' => true,
-            'email_verified_at' => now(),
-        ]);
+        $admin = $this->createAdminUser();
 
         $product = Product::factory()->create([
             'name' => 'MacBook Pro AI Test',

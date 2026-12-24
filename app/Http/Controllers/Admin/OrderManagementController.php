@@ -108,6 +108,25 @@ class OrderManagementController extends Controller
 
         $result = DB::transaction(function () use ($orderRecord, $validated, $clientVersion): array {
             $orderId = (int) $orderRecord->id;
+            $lockedOrder = Order::query()
+                ->with(['user', 'branch', 'items.variant.product'])
+                ->lockForUpdate()
+                ->find($orderId);
+
+            if ($lockedOrder === null) {
+                return ['outcome' => 'not_found', 'order' => null];
+            }
+
+            if ((int) $lockedOrder->version !== $clientVersion) {
+                return ['outcome' => 'conflict', 'order' => $lockedOrder];
+            }
+
+            if ($lockedOrder->status !== 'pending' || $lockedOrder->payment_status !== 'unpaid') {
+                throw ValidationException::withMessages([
+                    'status' => 'Chỉ có thể chỉnh sửa sản phẩm và giá khi đơn hàng đang ở trạng thái Chờ xác nhận và chưa thanh toán.',
+                ]);
+            }
+
             $existingItems = OrderItem::query()
                 ->where('order_id', $orderId)
                 ->get()
@@ -274,11 +293,14 @@ class OrderManagementController extends Controller
             'cancel_reason.required_if' => 'Vui lòng nhập lý do hủy đơn hàng.',
         ]);
 
+        $wasReleased = false;
+
         $order = DB::transaction(function () use (
             $request,
             $orderCode,
             $validated,
             $deviceRegistrationService,
+            &$wasReleased,
         ): Order {
             $order = Order::query()
                 ->with(['branch', 'pickupBranch', 'items'])
@@ -327,9 +349,12 @@ class OrderManagementController extends Controller
             }
 
             if (in_array($nextStatus, [OrderStatusFlow::STATUS_CANCELLED, OrderStatusFlow::STATUS_EXPIRED], true)) {
-                app(OrderInventoryReservationService::class)->release($order);
+                $wasReleased = app(OrderInventoryReservationService::class)->release($order);
 
-                app(CampaignStockService::class)->restoreForOrder($order);
+                if (! $wasReleased) {
+                    app(CampaignStockService::class)->restoreForOrder($order);
+                    app(LoyaltyLedgerService::class)->refundOrderRedemptions($order);
+                }
 
                 $order->paymentTransactions()
                     ->where('status', 'pending')
@@ -396,7 +421,7 @@ class OrderManagementController extends Controller
             return $order;
         }, attempts: 3);
 
-        if (in_array($order->status, [OrderStatusFlow::STATUS_CANCELLED, OrderStatusFlow::STATUS_EXPIRED], true)) {
+        if ($wasReleased && in_array($order->status, [OrderStatusFlow::STATUS_CANCELLED, OrderStatusFlow::STATUS_EXPIRED], true)) {
             app(AtomicStockService::class)->restoreOrderStock($order);
         }
 
@@ -523,7 +548,12 @@ class OrderManagementController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if (! in_array($order->payment_method, ['vnpay', 'paypal', 'momo', 'bank_transfer'], true)
+            $hasOnlineSuccessfulTransaction = $order->paymentTransactions()
+                ->where('status', 'success')
+                ->whereIn('gateway', ['vnpay', 'paypal', 'momo', 'sepay'])
+                ->exists();
+
+            if ((! in_array($order->payment_method, ['vnpay', 'paypal', 'momo', 'bank_transfer'], true) && ! $hasOnlineSuccessfulTransaction)
                 || $order->status !== 'cancelled'
                 || ! in_array($order->payment_status, ['paid', 'refund_pending'], true)) {
                 throw ValidationException::withMessages([

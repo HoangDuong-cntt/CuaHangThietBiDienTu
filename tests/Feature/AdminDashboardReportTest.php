@@ -187,7 +187,7 @@ class AdminDashboardReportTest extends TestCase
         $csvContent = $csvResponse->streamedContent();
         $this->assertStringStartsWith("\xEF\xBB\xBF", $csvContent);
         $this->assertStringContainsString('BÁO CÁO TỔNG KẾT KINH DOANH', $csvContent);
-        $this->assertStringContainsString('5. DANH SÁCH CHI TIẾT ĐƠN HÀNG TRONG KỲ', $csvContent);
+        $this->assertStringContainsString('6. DANH SÁCH CHI TIẾT ĐƠN HÀNG TRONG KỲ', $csvContent);
         $this->assertStringContainsString('ORD-CSV-EXPORT-01', $csvContent);
         $this->assertStringContainsString('Khách Xuất CSV', $csvContent);
 

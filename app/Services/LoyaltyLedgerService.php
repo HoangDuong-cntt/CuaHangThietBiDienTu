@@ -365,7 +365,12 @@ class LoyaltyLedgerService
                 ->where('points', '<', 0)
                 ->with('allocations.creditTransaction')
                 ->get();
-            $remainingPoints = min($points, abs((int) $redemptions->sum('points')));
+            $alreadyRefundedTotal = (int) $membership->transactions()
+                ->where('order_id', $order->id)
+                ->where('type', 'refund')
+                ->where('points', '>', 0)
+                ->sum('points');
+            $remainingPoints = min($points, max(0, abs((int) $redemptions->sum('points')) - $alreadyRefundedTotal));
             $refundedPoints = 0;
 
             foreach ($redemptions as $redemption) {
@@ -379,7 +384,18 @@ class LoyaltyLedgerService
                         continue;
                     }
 
-                    $pointsFromAllocation = min((int) $allocation->points, $remainingPoints);
+                    $alreadyRefundedForSource = (int) $membership->transactions()
+                        ->where('order_id', $order->id)
+                        ->where('source_transaction_id', $allocation->credit_transaction_id)
+                        ->where('type', 'refund')
+                        ->where('points', '>', 0)
+                        ->sum('points');
+                    $availableToRefund = max(0, (int) $allocation->points - $alreadyRefundedForSource);
+                    if ($availableToRefund === 0) {
+                        continue;
+                    }
+
+                    $pointsFromAllocation = min($availableToRefund, $remainingPoints);
                     $membership->transactions()->create([
                         'order_id' => $order->id,
                         'source_transaction_id' => $allocation->credit_transaction_id,
@@ -424,7 +440,20 @@ class LoyaltyLedgerService
                 return abs((int) $existing->points);
             }
 
-            $actualClawback = min($points, (int) $membership->available_points);
+            $totalEarned = (int) $membership->transactions()
+                ->where('order_id', $order->id)
+                ->where('type', 'earn')
+                ->where('bucket', 'available')
+                ->where('points', '>', 0)
+                ->sum('points');
+            $alreadyClawedBack = abs((int) $membership->transactions()
+                ->where('order_id', $order->id)
+                ->where('type', 'return_clawback')
+                ->where('points', '<', 0)
+                ->sum('points'));
+            $remainingEarnableClawback = max(0, $totalEarned - $alreadyClawedBack);
+
+            $actualClawback = min($points, $remainingEarnableClawback, (int) $membership->available_points);
             if ($actualClawback <= 0) {
                 return 0;
             }

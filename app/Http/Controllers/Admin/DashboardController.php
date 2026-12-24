@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\DashboardExcelExporter;
 use App\Services\DashboardReportService;
 use App\Services\InventoryAlertService;
-use App\Services\ProductSpreadsheetService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -17,7 +17,7 @@ class DashboardController extends Controller
     public function __construct(
         private readonly DashboardReportService $reportService,
         private readonly InventoryAlertService $inventoryAlertService,
-        private readonly ProductSpreadsheetService $spreadsheetService,
+        private readonly DashboardExcelExporter $excelExporter,
     ) {}
 
     /**
@@ -44,7 +44,7 @@ class DashboardController extends Controller
     }
 
     /**
-     * Xuất báo cáo tổng kết kỳ dạng CSV (UTF-8 BOM, mở chuẩn Excel tiếng Việt).
+     * Xuất báo cáo tổng kết kỳ dạng CSV (UTF-8 BOM, format số dễ đọc tiếng Việt).
      */
     public function exportCsv(Request $request): StreamedResponse
     {
@@ -53,7 +53,18 @@ class DashboardController extends Controller
         $detailedOrders = $this->reportService->getDetailedOrdersForExport($filters);
         $filename = 'business-summary-report-'.$filters['date_from'].'-to-'.$filters['date_to'].'.csv';
 
-        return response()->streamDownload(static function () use ($report, $filters, $detailedOrders): void {
+        $fmtMoney = static fn (mixed $value): string => number_format((float) $value, 0, ',', '.').' ₫';
+        $fmtInt = static fn (mixed $value): string => number_format((int) $value, 0, ',', '.');
+        $fmtDelta = static function (mixed $delta): string {
+            if ($delta === null || $delta === '') {
+                return '—';
+            }
+            $num = (float) $delta;
+
+            return ($num > 0 ? '+' : '').number_format($num, 1, ',', '.').'%';
+        };
+
+        return response()->streamDownload(static function () use ($report, $filters, $detailedOrders, $fmtMoney, $fmtInt, $fmtDelta): void {
             $out = fopen('php://output', 'w');
             if ($out === false) {
                 return;
@@ -62,69 +73,107 @@ class DashboardController extends Controller
             // UTF-8 BOM để Excel hiển thị đúng tiếng Việt
             fwrite($out, "\xEF\xBB\xBF");
 
-            fputcsv($out, ['BÁO CÁO TỔNG KẾT KINH DOANH - D&D STORE']);
+            fputcsv($out, ['BÁO CÁO TỔNG KẾT KINH DOANH — D&D STORE']);
             fputcsv($out, ['Kỳ báo cáo', $filters['period_label']]);
             fputcsv($out, ['Chi nhánh', $filters['branch_name']]);
-            fputcsv($out, ['Xuất lúc', now()->format('d/m/Y H:i:s')]);
+            fputcsv($out, ['Ngưỡng tồn kho lâu ngày', ($filters['aging_days'] ?? 60).' ngày']);
+            fputcsv($out, ['Thời gian xuất', now()->format('d/m/Y H:i:s')]);
             fputcsv($out, []);
 
             $kpis = $report['kpis'];
-            fputcsv($out, ['1. TỔNG QUAN CHỈ SỐ KPI']);
-            fputcsv($out, ['Chỉ số', 'Kỳ hiện tại', 'Kỳ trước', 'Tăng/Giảm (%)']);
-            fputcsv($out, ['Doanh thu thuần (VNĐ)', $kpis['net_revenue']['value'], $kpis['net_revenue']['previous'], $kpis['net_revenue']['delta'] ?? '0']);
-            fputcsv($out, ['Doanh thu gộp (VNĐ)', $kpis['net_revenue']['gross_revenue'], '', '']);
-            fputcsv($out, ['Tổng tiền hoàn trả (VNĐ)', $kpis['net_revenue']['refunded_amount'], '', '']);
-            fputcsv($out, ['Tổng số đơn hàng', $kpis['orders']['total'], $kpis['orders']['previous'], $kpis['orders']['delta'] ?? '0']);
-            fputcsv($out, ['Đơn hoàn thành / đã giao', $kpis['orders']['completed'], '', '']);
-            fputcsv($out, ['Đơn đã hủy', $kpis['orders']['cancelled'], '', $kpis['orders']['cancel_rate'].'%']);
-            fputcsv($out, ['Giá trị đơn trung bình AOV (VNĐ)', $kpis['aov']['value'], $kpis['aov']['previous'], $kpis['aov']['delta'] ?? '0']);
-            fputcsv($out, ['Tổng giảm giá Voucher & Điểm (VNĐ)', $kpis['discounts']['total'], $kpis['discounts']['previous'], $kpis['discounts']['delta'] ?? '0']);
-            fputcsv($out, ['Yêu cầu đổi/trả hàng', $kpis['returns_warranty']['return_requests'], $kpis['returns_warranty']['previous_returns'], $kpis['returns_warranty']['delta'] ?? '0']);
-            fputcsv($out, ['Yêu cầu bảo hành', $kpis['returns_warranty']['warranty_claims'], '', '']);
-            fputcsv($out, ['Khách hàng mới', $kpis['customers']['new_customers'], $kpis['customers']['previous'], $kpis['customers']['delta'] ?? '0']);
+            fputcsv($out, ['=== 1. TỔNG QUAN CHỈ SỐ KPI ===']);
+            fputcsv($out, ['Chỉ số KPI', 'Kỳ hiện tại', 'Kỳ trước', 'Tăng / Giảm']);
+            fputcsv($out, ['Doanh thu thuần', $fmtMoney($kpis['net_revenue']['value']), $fmtMoney($kpis['net_revenue']['previous']), $fmtDelta($kpis['net_revenue']['delta'])]);
+            fputcsv($out, ['Doanh thu gộp', $fmtMoney($kpis['net_revenue']['gross_revenue']), '—', '—']);
+            fputcsv($out, ['Tổng tiền hoàn trả', $fmtMoney($kpis['net_revenue']['refunded_amount']), '—', '—']);
+            fputcsv($out, ['Tổng số đơn hàng', $fmtInt($kpis['orders']['total']), $fmtInt($kpis['orders']['previous']), $fmtDelta($kpis['orders']['delta'])]);
+            fputcsv($out, ['Đơn hoàn thành / đã giao', $fmtInt($kpis['orders']['completed']), '—', '—']);
+            fputcsv($out, ['Đơn đã hủy', $fmtInt($kpis['orders']['cancelled']), '—', number_format((float) $kpis['orders']['cancel_rate'], 1, ',', '.').'%']);
+            fputcsv($out, ['Giá trị đơn trung bình (AOV)', $fmtMoney($kpis['aov']['value']), $fmtMoney($kpis['aov']['previous']), $fmtDelta($kpis['aov']['delta'])]);
+            fputcsv($out, ['Tổng giảm giá Voucher & Điểm', $fmtMoney($kpis['discounts']['total']), $fmtMoney($kpis['discounts']['previous']), $fmtDelta($kpis['discounts']['delta'])]);
+            fputcsv($out, ['Yêu cầu đổi / trả hàng', $fmtInt($kpis['returns_warranty']['return_requests']), $fmtInt($kpis['returns_warranty']['previous_returns']), $fmtDelta($kpis['returns_warranty']['delta'])]);
+            fputcsv($out, ['Yêu cầu bảo hành', $fmtInt($kpis['returns_warranty']['warranty_claims']), '—', '—']);
+            fputcsv($out, ['Khách hàng mới', $fmtInt($kpis['customers']['new_customers']), $fmtInt($kpis['customers']['previous']), $fmtDelta($kpis['customers']['delta'])]);
             fputcsv($out, []);
 
-            fputcsv($out, ['2. DOANH THU THEO THỜI GIAN']);
-            fputcsv($out, ['Thời gian', 'Số đơn', 'Doanh thu gộp (VNĐ)', 'Hoàn trả (VNĐ)', 'Doanh thu thuần (VNĐ)']);
+            fputcsv($out, ['=== 2. DOANH THU THEO THỜI GIAN ===']);
+            fputcsv($out, ['Mốc thời gian', 'Số đơn', 'Doanh thu gộp', 'Hoàn trả', 'Doanh thu thuần']);
+            $revOrders = 0;
+            $revGross = 0.0;
+            $revRefund = 0.0;
+            $revNet = 0.0;
             foreach ($report['charts']['revenue_series']['rows'] as $row) {
+                $revOrders += (int) $row['orders_count'];
+                $revGross += (float) $row['gross_revenue'];
+                $revRefund += (float) $row['refunded_amount'];
+                $revNet += (float) $row['net_revenue'];
                 fputcsv($out, [
                     $row['date_key'],
-                    $row['orders_count'],
-                    $row['gross_revenue'],
-                    $row['refunded_amount'],
-                    $row['net_revenue'],
+                    $fmtInt($row['orders_count']),
+                    $fmtMoney($row['gross_revenue']),
+                    $fmtMoney($row['refunded_amount']),
+                    $fmtMoney($row['net_revenue']),
                 ]);
             }
+            fputcsv($out, ['TỔNG CỘNG', $fmtInt($revOrders), $fmtMoney($revGross), $fmtMoney($revRefund), $fmtMoney($revNet)]);
             fputcsv($out, []);
 
-            fputcsv($out, ['3. TOP SẢN PHẨM BÁN CHẠY']);
-            fputcsv($out, ['SKU', 'Tên sản phẩm', 'Số lượng bán', 'Doanh thu (VNĐ)', 'Tồn kho còn lại']);
-            foreach ($report['top_products'] as $product) {
+            fputcsv($out, ['=== 3. TOP SẢN PHẨM BÁN CHẠY ===']);
+            fputcsv($out, ['Hạng', 'SKU', 'Tên sản phẩm', 'Số lượng bán', 'Doanh thu', 'Tồn kho còn lại']);
+            $prodQty = 0;
+            $prodRev = 0.0;
+            $prodStock = 0;
+            foreach ($report['top_products'] as $idx => $product) {
+                $prodQty += (int) $product['qty_sold'];
+                $prodRev += (float) $product['revenue'];
+                $prodStock += (int) $product['stock_remaining'];
                 fputcsv($out, [
+                    '#'.($idx + 1),
                     $product['sku'],
                     $product['name'],
-                    $product['qty_sold'],
-                    $product['revenue'],
-                    $product['stock_remaining'],
+                    $fmtInt($product['qty_sold']),
+                    $fmtMoney($product['revenue']),
+                    $fmtInt($product['stock_remaining']),
                 ]);
             }
+            fputcsv($out, ['', '', 'TỔNG CỘNG', $fmtInt($prodQty), $fmtMoney($prodRev), $fmtInt($prodStock)]);
             fputcsv($out, []);
 
-            fputcsv($out, ['4. HIỆU SUẤT THEO CHI NHÁNH']);
-            fputcsv($out, ['Mã CN', 'Tên chi nhánh', 'Số đơn', 'Doanh thu (VNĐ)', 'Máy Like New sẵn bán', 'SKU cảnh báo tồn']);
+            fputcsv($out, ['=== 4. SẢN PHẨM TỒN KHO LÂU NGÀY (> '.($filters['aging_days'] ?? 60).' NGÀY) ===']);
+            fputcsv($out, ['SKU', 'Tên sản phẩm', 'Biến thể', 'Tồn kho', 'Giá trị tồn ước tính', 'Lần bán cuối', 'Số ngày tồn đọng']);
+            $agingQty = 0;
+            $agingVal = 0.0;
+            foreach ($report['aging_stock'] ?? [] as $item) {
+                $agingQty += (int) $item['stock_quantity'];
+                $agingVal += (float) $item['inventory_value'];
+                fputcsv($out, [
+                    $item['sku'],
+                    $item['product_name'],
+                    $item['variant_label'],
+                    $fmtInt($item['stock_quantity']),
+                    $fmtMoney($item['inventory_value']),
+                    $item['never_sold'] ? 'Chưa từng bán' : ($item['last_sold_at'] ?? '—'),
+                    $fmtInt($item['days_idle']).' ngày',
+                ]);
+            }
+            fputcsv($out, ['', 'TỔNG CỘNG', '', $fmtInt($agingQty), $fmtMoney($agingVal), '', '']);
+            fputcsv($out, []);
+
+            fputcsv($out, ['=== 5. HIỆU SUẤT THEO CHI NHÁNH ===']);
+            fputcsv($out, ['Mã CN', 'Tên chi nhánh', 'Số đơn', 'Doanh thu', 'Máy Like New sẵn bán', 'SKU cảnh báo tồn']);
             foreach ($report['branch_performance'] as $branch) {
                 fputcsv($out, [
                     $branch['code'],
                     $branch['name'],
-                    $branch['orders_count'],
-                    $branch['revenue'],
-                    $branch['like_new_available'],
-                    $branch['low_stock_skus'],
+                    $fmtInt($branch['orders_count']),
+                    $fmtMoney($branch['revenue']),
+                    $fmtInt($branch['like_new_available']),
+                    $fmtInt($branch['low_stock_skus']),
                 ]);
             }
             fputcsv($out, []);
 
-            fputcsv($out, ['5. DANH SÁCH CHI TIẾT ĐƠN HÀNG TRONG KỲ']);
+            fputcsv($out, ['=== 6. DANH SÁCH CHI TIẾT ĐƠN HÀNG TRONG KỲ ===']);
             fputcsv($out, [
                 'Mã đơn',
                 'Khách hàng',
@@ -133,12 +182,20 @@ class DashboardController extends Controller
                 'Phương thức thanh toán',
                 'Trạng thái thanh toán',
                 'Trạng thái đơn',
-                'Tiền hàng (VNĐ)',
-                'Giảm giá Voucher (VNĐ)',
-                'Giảm giá Điểm (VNĐ)',
-                'Doanh thu thực nhận (VNĐ)',
+                'Tiền hàng',
+                'Giảm giá Voucher',
+                'Giảm giá Điểm',
+                'Doanh thu thực nhận',
             ]);
+            $orderSub = 0.0;
+            $orderDisc = 0.0;
+            $orderLoyalty = 0.0;
+            $orderTotal = 0.0;
             foreach ($detailedOrders as $orderRow) {
+                $orderSub += (float) $orderRow['subtotal'];
+                $orderDisc += (float) $orderRow['discount_amount'];
+                $orderLoyalty += (float) $orderRow['loyalty_discount_amount'];
+                $orderTotal += (float) $orderRow['total_amount'];
                 fputcsv($out, [
                     $orderRow['order_code'],
                     $orderRow['receiver_name'],
@@ -147,12 +204,13 @@ class DashboardController extends Controller
                     $orderRow['payment_method'],
                     $orderRow['payment_status'],
                     $orderRow['status'],
-                    $orderRow['subtotal'],
-                    $orderRow['discount_amount'],
-                    $orderRow['loyalty_discount_amount'],
-                    $orderRow['total_amount'],
+                    $fmtMoney($orderRow['subtotal']),
+                    $fmtMoney($orderRow['discount_amount']),
+                    $fmtMoney($orderRow['loyalty_discount_amount']),
+                    $fmtMoney($orderRow['total_amount']),
                 ]);
             }
+            fputcsv($out, ['TỔNG CỘNG', $fmtInt(count($detailedOrders)).' đơn', '', '', '', '', '', $fmtMoney($orderSub), $fmtMoney($orderDisc), $fmtMoney($orderLoyalty), $fmtMoney($orderTotal)]);
 
             fclose($out);
         }, $filename, [
@@ -161,107 +219,14 @@ class DashboardController extends Controller
     }
 
     /**
-     * Xuất báo cáo tổng kết kỳ dạng Excel (.xlsx) chuẩn nhiều sheet.
+     * Xuất báo cáo tổng kết kỳ dạng Excel (.xlsx) có style, format số và công thức SUM.
      */
     public function exportExcel(Request $request): Response
     {
         $filters = $this->reportService->resolveFilters($request);
         $report = $this->reportService->buildReport($filters);
         $detailedOrders = $this->reportService->getDetailedOrdersForExport($filters);
-        $kpis = $report['kpis'];
-
-        $kpiRows = [
-            ['BÁO CÁO TỔNG KẾT KINH DOANH - D&D STORE', '', '', ''],
-            ['Kỳ báo cáo', $filters['period_label'], '', ''],
-            ['Chi nhánh', $filters['branch_name'], '', ''],
-            ['Ngưỡng tồn kho lâu ngày', $filters['aging_days'].' ngày', '', ''],
-            ['Xuất lúc', now()->format('d/m/Y H:i:s'), '', ''],
-            ['', '', '', ''],
-            ['Chỉ số KPI', 'Kỳ hiện tại', 'Kỳ trước', 'Tăng/Giảm (%)'],
-            ['Doanh thu thuần (VNĐ)', $kpis['net_revenue']['value'], $kpis['net_revenue']['previous'], $kpis['net_revenue']['delta'] ?? '0'],
-            ['Doanh thu gộp (VNĐ)', $kpis['net_revenue']['gross_revenue'], '', ''],
-            ['Tổng tiền hoàn trả (VNĐ)', $kpis['net_revenue']['refunded_amount'], '', ''],
-            ['Tổng số đơn hàng', $kpis['orders']['total'], $kpis['orders']['previous'], $kpis['orders']['delta'] ?? '0'],
-            ['Đơn hoàn thành / đã giao', $kpis['orders']['completed'], '', ''],
-            ['Đơn đã hủy', $kpis['orders']['cancelled'], '', $kpis['orders']['cancel_rate'].'%'],
-            ['Giá trị đơn trung bình AOV (VNĐ)', $kpis['aov']['value'], $kpis['aov']['previous'], $kpis['aov']['delta'] ?? '0'],
-            ['Tổng giảm giá Voucher & Điểm (VNĐ)', $kpis['discounts']['total'], $kpis['discounts']['previous'], $kpis['discounts']['delta'] ?? '0'],
-            ['Yêu cầu đổi/trả hàng', $kpis['returns_warranty']['return_requests'], $kpis['returns_warranty']['previous_returns'], $kpis['returns_warranty']['delta'] ?? '0'],
-            ['Yêu cầu bảo hành', $kpis['returns_warranty']['warranty_claims'], '', ''],
-            ['Khách hàng mới', $kpis['customers']['new_customers'], $kpis['customers']['previous'], $kpis['customers']['delta'] ?? '0'],
-        ];
-
-        $revenueRows = [['Thời gian', 'Số đơn', 'Doanh thu gộp (VNĐ)', 'Hoàn trả (VNĐ)', 'Doanh thu thuần (VNĐ)']];
-        foreach ($report['charts']['revenue_series']['rows'] as $row) {
-            $revenueRows[] = [
-                $row['date_key'],
-                $row['orders_count'],
-                $row['gross_revenue'],
-                $row['refunded_amount'],
-                $row['net_revenue'],
-            ];
-        }
-
-        $topProductRows = [['SKU', 'Tên sản phẩm', 'Số lượng bán', 'Doanh thu (VNĐ)', 'Tồn kho còn lại']];
-        foreach ($report['top_products'] as $product) {
-            $topProductRows[] = [
-                $product['sku'],
-                $product['name'],
-                $product['qty_sold'],
-                $product['revenue'],
-                $product['stock_remaining'],
-            ];
-        }
-
-        $agingRows = [['SKU', 'Tên sản phẩm', 'Biến thể', 'Tồn kho', 'Giá trị tồn ước tính (VNĐ)', 'Lần bán cuối', 'Số ngày tồn đọng']];
-        foreach ($report['aging_stock'] as $item) {
-            $agingRows[] = [
-                $item['sku'],
-                $item['product_name'],
-                $item['variant_label'],
-                $item['stock_quantity'],
-                $item['inventory_value'],
-                $item['never_sold'] ? 'Chưa từng bán' : ($item['last_sold_at'] ?? ''),
-                $item['days_idle'],
-            ];
-        }
-
-        $orderRows = [[
-            'Mã đơn',
-            'Khách hàng',
-            'Ngày đặt',
-            'Chi nhánh',
-            'Phương thức thanh toán',
-            'Trạng thái thanh toán',
-            'Trạng thái đơn',
-            'Tiền hàng (VNĐ)',
-            'Giảm giá Voucher (VNĐ)',
-            'Giảm giá Điểm (VNĐ)',
-            'Doanh thu thực nhận (VNĐ)',
-        ]];
-        foreach ($detailedOrders as $orderRow) {
-            $orderRows[] = [
-                $orderRow['order_code'],
-                $orderRow['receiver_name'],
-                $orderRow['created_at'],
-                $orderRow['branch_name'],
-                $orderRow['payment_method'],
-                $orderRow['payment_status'],
-                $orderRow['status'],
-                $orderRow['subtotal'],
-                $orderRow['discount_amount'],
-                $orderRow['loyalty_discount_amount'],
-                $orderRow['total_amount'],
-            ];
-        }
-
-        $contents = $this->spreadsheetService->exportWorkbook([
-            'Tong quan KPI' => $kpiRows,
-            'Doanh thu' => $revenueRows,
-            'Top san pham' => $topProductRows,
-            'Ton kho lau ngay' => $agingRows,
-            'Chi tiet don hang' => $orderRows,
-        ]);
+        $contents = $this->excelExporter->export($report, $filters, $detailedOrders);
 
         $filename = 'business-summary-report-'.$filters['date_from'].'-to-'.$filters['date_to'].'.xlsx';
 

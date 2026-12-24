@@ -82,7 +82,11 @@ class PaymentController extends Controller
         $order = $result['order']
             ?? $this->orderForTransactionReference('momo', $request->query('orderId'));
 
-        return $this->paymentRedirect($order, 'MoMo chưa xác nhận thanh toán thành công.');
+        return $this->paymentRedirect(
+            $order,
+            'MoMo chưa xác nhận thanh toán thành công.',
+            ! $result['accepted'] && $order?->payment_status !== 'paid',
+        );
     }
 
     public function retry(Request $request, string $orderCode): RedirectResponse

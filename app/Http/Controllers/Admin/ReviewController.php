@@ -91,17 +91,17 @@ class ReviewController extends Controller
     public function bulkApprove(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'ids' => ['nullable', 'array'],
+            'ids' => ['required', 'array', 'min:1'],
             'ids.*' => ['integer', 'exists:reviews,id'],
+        ], [
+            'ids.required' => 'Vui lòng chọn ít nhất 1 đánh giá chờ duyệt để phê duyệt.',
+            'ids.min' => 'Vui lòng chọn ít nhất 1 đánh giá chờ duyệt để phê duyệt.',
         ]);
 
-        $query = Review::query()->where('status', 'pending');
-
-        if (! empty($validated['ids'])) {
-            $query->whereIn('id', $validated['ids']);
-        }
-
-        $approvedCount = $query->update(['status' => 'approved']);
+        $approvedCount = Review::query()
+            ->where('status', 'pending')
+            ->whereIn('id', $validated['ids'])
+            ->update(['status' => 'approved']);
 
         if ($approvedCount === 0) {
             return back()->with('status', 'Không có đánh giá chờ duyệt nào cần phê duyệt.');

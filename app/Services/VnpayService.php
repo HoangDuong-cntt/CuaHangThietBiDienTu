@@ -150,6 +150,25 @@ class VnpayService
                 ! in_array($lockedTransaction->status, ['pending', 'expired'], true)
                 || $order->payment_status === 'paid'
             ) {
+                $isPaid = ($parameters['vnp_ResponseCode'] ?? null) === '00'
+                    && ($parameters['vnp_TransactionStatus'] ?? null) === '00';
+
+                if ($isPaid && $order->payment_status === 'paid' && $lockedTransaction->status !== 'success') {
+                    $lockedTransaction->update([
+                        'status' => 'success',
+                        'gateway_response' => array_merge(
+                            $this->safeResponse($parameters),
+                            ['duplicate_payment' => true],
+                        ),
+                    ]);
+
+                    OrderStatusHistory::query()->create([
+                        'order_id' => $order->id,
+                        'status' => $order->status,
+                        'description' => 'Phát hiện giao dịch thanh toán VNPay trùng lặp ('.$lockedTransaction->transaction_ref.'). Cần kiểm tra hoàn tiền dư cho khách.',
+                    ]);
+                }
+
                 return [
                     'response_code' => '02',
                     'message' => 'Order already confirmed',
@@ -192,7 +211,7 @@ class VnpayService
             $shouldExpireOrder = $shouldExpireOrder
                 || ($isPaid && $order->status === 'pending' && ! $reservationCommitted);
             $shouldRequestRefund = $isPaid
-                && ($order->status === 'cancelled' || $shouldExpireOrder);
+                && (in_array($order->status, ['cancelled', 'expired'], true) || $shouldExpireOrder);
 
             $lockedTransaction->update([
                 'status' => $isPaid ? 'success' : 'failed',
@@ -208,6 +227,7 @@ class VnpayService
                 $order->update([
                     'status' => 'cancelled',
                     'cancel_reason' => $reason,
+                    'version' => ((int) $order->version) + 1,
                 ]);
                 $order->paymentTransactions()
                     ->where('status', 'pending')

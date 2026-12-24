@@ -465,9 +465,14 @@ class CartService
         DB::transaction(function () use ($cart, $guestItems, $guestUsed, $hasGuestNew, $hasGuestUsed): void {
             if ($hasGuestNew) {
                 foreach ($guestItems as $variantId => $quantity) {
+                    $guestQty = (int) $quantity;
+                    if ($guestQty <= 0) {
+                        continue;
+                    }
+
                     $variant = ProductVariant::query()->find((int) $variantId);
 
-                    if ($variant === null) {
+                    if ($variant === null || ! $variant->is_active || (int) $variant->stock_quantity <= 0) {
                         continue;
                     }
 
@@ -475,7 +480,7 @@ class CartService
                         ->where('product_variant_id', $variant->id)
                         ->whereNull('used_device_unit_id')
                         ->first();
-                    $mergedQuantity = ($item?->quantity ?? 0) + (int) $quantity;
+                    $mergedQuantity = min(($item?->quantity ?? 0) + $guestQty, (int) $variant->stock_quantity);
                     $campaignItem = app(CampaignPricingService::class)->activeCampaignProductForProduct((int) $variant->product_id);
                     $remainingSlots = $campaignItem?->remainingSlots();
                     if ($remainingSlots !== null) {
