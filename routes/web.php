@@ -2,6 +2,7 @@
 
 use App\Enums\SocialProvider;
 use App\Http\Controllers\Admin\AdminNotificationController as LowStockNotificationController;
+use App\Http\Controllers\Admin\AiMonitoringController;
 use App\Http\Controllers\Admin\BannerController;
 use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\BranchTransferController as AdminBranchTransferController;
@@ -409,6 +410,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     // Dashboard tổng quan & Xuất báo cáo tổng kết
     Route::middleware('permission:view_dashboard')->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+        Route::get('/dashboard/export-excel', [DashboardController::class, 'exportExcel'])->name('dashboard.export-excel');
         Route::get('/dashboard/export-csv', [DashboardController::class, 'exportCsv'])->name('dashboard.export-csv');
         Route::get('/dashboard/export-pdf', [DashboardController::class, 'exportPdf'])->name('dashboard.export-pdf');
     });
@@ -690,6 +692,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
     // Ma trận Phân quyền & Vai trò (RBAC)
     Route::middleware('permission:manage_roles')->group(function () {
+        Route::get('/ai-monitoring', [AiMonitoringController::class, 'index'])->name('ai-monitoring.index');
         Route::get('/roles', [RolePermissionController::class, 'index'])->name('roles.index');
         Route::post('/roles/matrix', [RolePermissionController::class, 'updateMatrix'])->name('roles.update-matrix');
         Route::post('/roles', [RolePermissionController::class, 'storeRole'])->name('roles.store');

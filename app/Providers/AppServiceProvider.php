@@ -67,7 +67,13 @@ class AppServiceProvider extends ServiceProvider
         ProductVariant::observe(ProductVariantObserver::class);
         Review::observe(ReviewObserver::class);
 
-        if (str_contains(request()->getHost(), 'ngrok') || str_starts_with((string) config('app.url'), 'https://')) {
+        $requestHost = request()->getHost();
+        if (
+            str_contains($requestHost, 'ngrok')
+            || str_contains($requestHost, 'trycloudflare.com')
+            || strtolower((string) request()->header('x-forwarded-proto')) === 'https'
+            || str_starts_with((string) config('app.url'), 'https://')
+        ) {
             URL::forceScheme('https');
         }
 

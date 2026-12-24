@@ -13,6 +13,7 @@
         'date_from' => $filters['preset'] === 'custom' ? $filters['date_from'] : null,
         'date_to' => $filters['preset'] === 'custom' ? $filters['date_to'] : null,
         'branch_id' => $filters['branch_id'],
+        'aging_days' => $filters['aging_days'] ?? 60,
     ], static fn ($v): bool => $v !== null && $v !== '');
     $fmtVnd = static fn ($v): string => number_format((float) $v, 0, ',', '.').' đ';
     $canSeeSystemTab = auth()->user()->hasPermission('manage_users') || auth()->user()->hasPermission('manage_roles');
@@ -78,10 +79,16 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
+            <a href="{{ route('admin.dashboard.export-excel', $exportParams) }}"
+               class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition-all">
+                <i class="fa-solid fa-file-excel"></i>
+                <span>Xuất Excel (.xlsx)</span>
+            </a>
+
             <a href="{{ route('admin.dashboard.export-csv', $exportParams) }}"
                class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 hover:border-emerald-200 text-xs font-semibold shadow-2xs transition-all">
-                <i class="fa-solid fa-file-excel text-emerald-600"></i>
-                <span>Xuất Excel (CSV)</span>
+                <i class="fa-solid fa-file-csv text-emerald-600"></i>
+                <span>Xuất CSV</span>
             </a>
 
             <a href="{{ route('admin.dashboard.export-pdf', $exportParams) }}"
@@ -469,6 +476,82 @@
                         <div class="py-12 text-center text-xs text-slate-400">Chưa có sản phẩm bán ra trong kỳ đã chọn.</div>
                     @endforelse
                 </div>
+            </div>
+        </div>
+
+        <!-- Aging / Slow-moving Stock -->
+        <div class="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h3 class="text-sm font-bold text-slate-900">Sản phẩm Tồn kho lâu ngày</h3>
+                    <p class="text-[11px] text-slate-500">
+                        Biến thể đang còn hàng nhưng chưa phát sinh bán trong
+                        <strong class="text-slate-700">{{ $filters['aging_days'] ?? 60 }} ngày</strong> gần nhất
+                    </p>
+                </div>
+                <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100/90 self-start sm:self-auto">
+                    @foreach([30, 60, 90] as $daysOption)
+                        <a href="{{ route('admin.dashboard', array_merge($exportParams, ['aging_days' => $daysOption])) }}"
+                           class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all {{ (int) ($filters['aging_days'] ?? 60) === $daysOption ? 'bg-white text-amber-700 shadow-2xs ring-1 ring-slate-200/80' : 'text-slate-600 hover:text-slate-900' }}">
+                            {{ $daysOption }} ngày
+                        </a>
+                    @endforeach
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                            <th class="px-5 py-3">SKU</th>
+                            <th class="px-5 py-3">Sản phẩm / Biến thể</th>
+                            <th class="px-5 py-3 text-right">Tồn kho</th>
+                            <th class="px-5 py-3 text-right">Giá trị tồn ước tính</th>
+                            <th class="px-5 py-3">Lần bán cuối</th>
+                            <th class="px-5 py-3 text-center">Tồn đọng</th>
+                            <th class="px-5 py-3 text-right">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 text-xs">
+                        @forelse($report['aging_stock'] ?? [] as $item)
+                            <tr class="hover:bg-slate-50/70 transition-colors">
+                                <td class="px-5 py-3 font-mono text-[11px] text-slate-600 whitespace-nowrap">{{ $item['sku'] }}</td>
+                                <td class="px-5 py-3 min-w-[200px]">
+                                    <div class="font-bold text-slate-900">{{ $item['product_name'] }}</div>
+                                    <div class="text-[11px] text-slate-500">{{ $item['variant_label'] }}</div>
+                                </td>
+                                <td class="px-5 py-3 text-right font-mono font-bold text-slate-800 whitespace-nowrap">{{ number_format($item['stock_quantity']) }}</td>
+                                <td class="px-5 py-3 text-right font-mono text-slate-700 whitespace-nowrap">{{ $fmtVnd($item['inventory_value']) }}</td>
+                                <td class="px-5 py-3 whitespace-nowrap">
+                                    @if($item['never_sold'])
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold">Chưa từng bán</span>
+                                    @else
+                                        <span class="font-mono text-[11px] text-slate-600">{{ $item['last_sold_at'] }}</span>
+                                    @endif
+                                </td>
+                                <td class="px-5 py-3 text-center whitespace-nowrap">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold border {{ $item['days_idle'] >= 90 ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-amber-50 text-amber-700 border-amber-200' }}">
+                                        {{ number_format($item['days_idle']) }} ngày
+                                    </span>
+                                </td>
+                                <td class="px-5 py-3 text-right whitespace-nowrap">
+                                    @if(auth()->user()->hasPermission('manage_products'))
+                                        <a href="{{ route('admin.products.edit', $item['product_id']) }}" class="text-xs font-semibold text-blue-600 hover:text-blue-700">
+                                            Sửa &rarr;
+                                        </a>
+                                    @else
+                                        <span class="text-slate-300">—</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="7" class="py-10 text-center text-xs text-slate-400">
+                                    Không có biến thể nào tồn kho quá {{ $filters['aging_days'] ?? 60 }} ngày.
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
             </div>
         </div>
 

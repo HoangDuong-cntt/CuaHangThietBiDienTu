@@ -219,7 +219,7 @@ class CatalogController extends Controller
             }
         }
 
-        $facets = $this->filterService->getFilterFacets();
+        $facets = $this->filterService->getFilterFacets($filters);
         $campaignPricingMap = app(CampaignPricingService::class)->resolveMapForProducts($products->getCollection());
 
         return view('client.shop.index', [
