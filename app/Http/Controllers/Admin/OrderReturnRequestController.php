@@ -616,8 +616,10 @@ class OrderReturnRequestController extends Controller
                 ],
             ]);
 
+            $grossRefundedCents = $summary['already_refunded_cents'] + $refundAmountCents + ($summary['clawback_deduction_cents'] ?? 0);
+
             $order->forceFill([
-                'payment_status' => $orderTotalCents <= $summary['already_refunded_cents'] + $refundAmountCents
+                'payment_status' => $orderTotalCents <= $grossRefundedCents
                     ? 'refunded'
                     : 'partially_refunded',
                 'version' => ((int) $order->version) + 1,

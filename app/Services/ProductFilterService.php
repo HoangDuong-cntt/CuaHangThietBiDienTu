@@ -47,6 +47,8 @@ class ProductFilterService
             if ($category) {
                 // Bao gồm toàn bộ danh mục con/cháu nếu là danh mục cha
                 $query->whereIn('category_id', $this->categoryAndDescendantIds((int) $category->id));
+            } else {
+                $query->whereRaw('1 = 0');
             }
         } elseif (! empty($filters['category_id'])) {
             $query->whereIn('category_id', $this->categoryAndDescendantIds((int) $filters['category_id']));
@@ -54,11 +56,17 @@ class ProductFilterService
 
         // 3. Lọc theo thương hiệu (Brands - hỗ trợ chọn nhiều hãng)
         if (! empty($filters['brands'])) {
-            $brandIds = is_array($filters['brands'])
+            $rawBrandIds = is_array($filters['brands'])
                 ? $filters['brands']
                 : explode(',', (string) $filters['brands']);
+            $brandIds = array_values(array_filter(
+                array_map(static fn (mixed $id): int => is_numeric($id) ? (int) $id : 0, $rawBrandIds),
+                static fn (int $id): bool => $id > 0,
+            ));
 
-            $query->whereIn('brand_id', array_filter($brandIds));
+            if ($brandIds !== []) {
+                $query->whereIn('brand_id', $brandIds);
+            }
         }
 
         // 4. Lọc theo khoảng giá (Price Range)
@@ -68,8 +76,8 @@ class ProductFilterService
                 $minPrice = $minPrice * 1000000;
             }
             $query->where(function (Builder $q) use ($minPrice) {
-                $q->where(fn ($sub) => $sub->whereNotNull('sale_price')->where('sale_price', '>=', $minPrice))
-                    ->orWhere(fn ($sub) => $sub->whereNull('sale_price')->where('base_price', '>=', $minPrice));
+                $q->where(fn ($sub) => $sub->whereNotNull('sale_price')->where('sale_price', '>', 0)->where('sale_price', '>=', $minPrice))
+                    ->orWhere(fn ($sub) => $sub->where(fn ($s) => $s->whereNull('sale_price')->orWhere('sale_price', '<=', 0))->where('base_price', '>=', $minPrice));
             });
         }
 
@@ -79,8 +87,8 @@ class ProductFilterService
                 $maxPrice = $maxPrice * 1000000;
             }
             $query->where(function (Builder $q) use ($maxPrice) {
-                $q->where(fn ($sub) => $sub->whereNotNull('sale_price')->where('sale_price', '<=', $maxPrice))
-                    ->orWhere(fn ($sub) => $sub->whereNull('sale_price')->where('base_price', '<=', $maxPrice));
+                $q->where(fn ($sub) => $sub->whereNotNull('sale_price')->where('sale_price', '>', 0)->where('sale_price', '<=', $maxPrice))
+                    ->orWhere(fn ($sub) => $sub->where(fn ($s) => $s->whereNull('sale_price')->orWhere('sale_price', '<=', 0))->where('base_price', '<=', $maxPrice));
             });
         }
 

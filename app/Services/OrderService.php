@@ -493,6 +493,20 @@ class OrderService
             'quantity' => $cartItem->quantity,
         ]);
 
+        if ($preferredBranchId === null) {
+            $firstUsedBranchId = $cart->items()
+                ->whereNotNull('used_device_unit_id')
+                ->with('usedDeviceUnit:id,branch_id')
+                ->get()
+                ->pluck('usedDeviceUnit.branch_id')
+                ->filter()
+                ->first();
+
+            if ($firstUsedBranchId !== null) {
+                $preferredBranchId = (int) $firstUsedBranchId;
+            }
+        }
+
         $pickupBranchId = isset($checkoutData['pickup_branch_id']) && $checkoutData['pickup_branch_id'] !== ''
             ? (int) $checkoutData['pickup_branch_id']
             : $preferredBranchId;

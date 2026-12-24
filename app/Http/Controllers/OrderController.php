@@ -127,7 +127,9 @@ class OrderController extends Controller
             'cancel_reason.min' => 'Lý do hủy đơn phải có ít nhất 3 ký tự.',
         ]);
 
-        $order = DB::transaction(function () use ($request, $orderCode, $validated): Order {
+        $wasReleased = false;
+
+        $order = DB::transaction(function () use ($request, $orderCode, $validated, &$wasReleased): Order {
             $order = Order::query()
                 ->where('order_code', $orderCode)
                 ->where('user_id', $request->user()->getKey())
@@ -149,7 +151,7 @@ class OrderController extends Controller
                 ]);
             }
 
-            app(OrderInventoryReservationService::class)->release($order);
+            $wasReleased = app(OrderInventoryReservationService::class)->release($order);
 
             $isPaidVnpay = $order->payment_method === 'vnpay'
                 && $order->payment_status === 'paid';
@@ -160,8 +162,10 @@ class OrderController extends Controller
                 'payment_status' => $isPaidVnpay ? 'refund_pending' : $order->payment_status,
                 'version' => ((int) $order->version) + 1,
             ])->save();
-            app(CampaignStockService::class)->restoreForOrder($order);
-            app(LoyaltyLedgerService::class)->refundOrderRedemptions($order);
+            if (! $wasReleased) {
+                app(CampaignStockService::class)->restoreForOrder($order);
+                app(LoyaltyLedgerService::class)->refundOrderRedemptions($order);
+            }
 
             if (
                 in_array($order->payment_method, ['vnpay', 'paypal', 'momo', 'zalopay'], true)
@@ -184,7 +188,9 @@ class OrderController extends Controller
             return $order;
         }, attempts: 3);
 
-        app(AtomicStockService::class)->restoreOrderStock($order, includeBranchKeys: false);
+        if ($wasReleased) {
+            app(AtomicStockService::class)->restoreOrderStock($order, includeBranchKeys: false);
+        }
 
         Mail::to($order->user->email)->queue(new OrderStatusUpdatedMail($order));
 
@@ -224,10 +230,20 @@ class OrderController extends Controller
             'receiver_phone.max' => 'Số điện thoại không được vượt quá 20 ký tự.',
         ]);
 
+        $normalizedPhone = preg_replace('/\D+/', '', (string) $validated['receiver_phone']) ?? '';
+        if (str_starts_with($normalizedPhone, '84') && strlen($normalizedPhone) >= 11) {
+            $normalizedPhone = '0'.substr($normalizedPhone, 2);
+        }
+
         $order = Order::query()
             ->with(['branch', 'pickupBranch', 'items', 'statusHistories'])
-            ->where('order_code', strtoupper($validated['order_code']))
-            ->where('receiver_phone', $validated['receiver_phone'])
+            ->where('order_code', strtoupper(trim((string) $validated['order_code'])))
+            ->where(function ($query) use ($validated, $normalizedPhone): void {
+                $query->where('receiver_phone', trim((string) $validated['receiver_phone']));
+                if ($normalizedPhone !== '') {
+                    $query->orWhereRaw("REPLACE(REPLACE(REPLACE(REPLACE(receiver_phone, ' ', ''), '-', ''), '.', ''), '+84', '0') = ?", [$normalizedPhone]);
+                }
+            })
             ->first();
 
         if ($order === null) {

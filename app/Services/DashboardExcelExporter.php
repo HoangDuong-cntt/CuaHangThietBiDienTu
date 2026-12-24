@@ -477,7 +477,7 @@ class DashboardExcelExporter
             $lastDataRow = $rowNum - 1;
             $heights[$rowNum] = 26;
             $rows[$rowNum] = [
-                $this->cell('TỔNG CỘNG', self::STYLE_TOTAL_LABEL),
+                $this->cell('TỔNG CỘNG (gồm cả hủy/hoàn)', self::STYLE_TOTAL_LABEL),
                 $this->cell(count($detailedOrders).' đơn hàng', self::STYLE_TOTAL_LABEL),
                 $this->cell('', self::STYLE_TOTAL_LABEL),
                 $this->cell('', self::STYLE_TOTAL_LABEL),

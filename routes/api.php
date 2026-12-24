@@ -22,14 +22,12 @@ Route::post('/payments/sepay/webhook', [SepayWebhookController::class, 'receive'
 Route::post('/payments/momo/ipn', [PaymentWebhookController::class, 'momo'])
     ->middleware('throttle:120,1')
     ->name('payments.momo.ipn');
-// Trợ lý AI (Gemini)
+// Trợ lý AI (Gemini) — công khai chỉ gồm xem ngữ cảnh và chat tư vấn
 Route::prefix('ai')->group(function () {
     Route::get('/product-context/{productId}', [AiAssistantController::class, 'productContext'])
         ->whereNumber('productId')
         ->middleware('throttle:ai-read');
     Route::post('/chat', [AiAssistantController::class, 'chat'])->middleware('throttle:ai-assistant');
-    Route::post('/summary/{productId}', [AiAssistantController::class, 'summary'])->middleware('throttle:ai-assistant');
-    Route::post('/generate-description', [AiAssistantController::class, 'generateDescription'])->middleware('throttle:ai-assistant');
 });
 
 // Tìm kiếm, Bộ lọc & So sánh

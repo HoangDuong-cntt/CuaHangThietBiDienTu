@@ -251,7 +251,7 @@ class AdminRbacTest extends TestCase
         ]);
     }
 
-    public function test_admin_storing_staff_with_existing_email_automatically_upgrades_account(): void
+    public function test_admin_storing_staff_with_existing_email_is_rejected_and_does_not_overwrite_account(): void
     {
         $customer = User::create([
             'name' => 'Khách Nhập Trùng Email',
@@ -268,14 +268,13 @@ class AdminRbacTest extends TestCase
             'role_id' => $this->staffRole->id,
         ]);
 
-        $response->assertRedirect(route('admin.staff.index'));
-        $response->assertSessionHas('success');
+        $response->assertSessionHasErrors('email');
 
         $this->assertDatabaseHas('users', [
             'id' => $customer->id,
+            'name' => 'Khách Nhập Trùng Email',
             'email' => 'duplicate_email@test.com',
-            'role' => 'staff',
-            'role_id' => $this->staffRole->id,
+            'role' => 'customer',
         ]);
     }
 

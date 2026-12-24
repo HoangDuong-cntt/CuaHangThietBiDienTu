@@ -84,21 +84,24 @@ class UsedUnitInventoryService
             return;
         }
 
-        UsedDeviceUnit::query()
+        $units = UsedDeviceUnit::query()
             ->whereIn('id', $unitIds)
-            ->where(function ($q) use ($order): void {
-                $q->where('locked_by_order_id', $order->id)
-                    ->orWhere('status', UsedDeviceUnit::STATUS_LOCKED);
-            })
             ->lockForUpdate()
-            ->get()
-            ->each(function (UsedDeviceUnit $unit): void {
-                $unit->forceFill([
-                    'status' => UsedDeviceUnit::STATUS_SOLD,
-                    'locked_until' => null,
-                    'sold_at' => $unit->sold_at ?? now(),
-                ])->save();
-            });
+            ->get();
+
+        foreach ($units as $unit) {
+            if ((int) $unit->locked_by_order_id !== (int) $order->id) {
+                throw ValidationException::withMessages([
+                    'items' => "Máy Like New [{$unit->imei}] hiện không còn thuộc quyền giữ máy của đơn hàng {$order->order_code}.",
+                ]);
+            }
+
+            $unit->forceFill([
+                'status' => UsedDeviceUnit::STATUS_SOLD,
+                'locked_until' => null,
+                'sold_at' => $unit->sold_at ?? now(),
+            ])->save();
+        }
     }
 
     /**

@@ -114,43 +114,8 @@ class StaffController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $email = $request->string('email')->trim()->toString();
-        $existingUser = User::where('email', $email)->first();
 
-        // NẾU TÀI KHOẢN ĐÃ TỒN TẠI: Tự động nâng cấp sang nhân sự thay vì báo lỗi trùng email!
-        if ($existingUser) {
-            $request->validate([
-                'role_id' => ['required', 'exists:roles,id'],
-                'phone' => ['nullable', 'string', 'regex:/^(0[3|5|7|8|9])[0-9]{8}$/'],
-                'password' => ['nullable', 'string', Password::defaults()],
-            ], PasswordPolicy::messages());
-
-            $role = Role::findOrFail($request->integer('role_id'));
-            $this->guardAdminPrivilegeEscalation($request->user(), $role, $existingUser);
-            $systemRole = $role->name === 'admin' ? 'admin' : 'staff';
-
-            $updateData = [
-                'role' => $systemRole,
-                'role_id' => $role->id,
-                'is_active' => true,
-            ];
-
-            if ($request->filled('name')) {
-                $updateData['name'] = $request->string('name')->toString();
-            }
-            if ($request->filled('phone')) {
-                $updateData['phone'] = $request->string('phone')->toString();
-            }
-            if ($request->filled('password')) {
-                $updateData['password'] = Hash::make($request->string('password')->toString());
-            }
-
-            $existingUser->update($updateData);
-
-            return redirect()->route('admin.staff.index')
-                ->with('success', "Tài khoản có sẵn [{$existingUser->email}] đã được nâng cấp thành nhân viên với vai trò [{$role->display_name}] thành công!");
-        }
-
-        // NẾU TÀI KHOẢN CHƯA CÓ: Tạo mới từ đầu
+        $request->merge(['email' => $email]);
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
@@ -160,6 +125,7 @@ class StaffController extends Controller
         ], array_merge(PasswordPolicy::messages(), [
             'name.required' => 'Vui lòng nhập họ và tên nhân viên.',
             'email.required' => 'Vui lòng nhập địa chỉ email.',
+            'email.unique' => 'Email này đã tồn tại trên hệ thống. Vui lòng dùng chức năng nâng cấp tài khoản có sẵn.',
             'phone.required' => 'Vui lòng nhập số điện thoại.',
             'phone.regex' => 'Số điện thoại không hợp lệ (cần 10 số đầu 03, 05, 07, 08, 09).',
             'password.required' => 'Vui lòng nhập mật khẩu khởi tạo.',

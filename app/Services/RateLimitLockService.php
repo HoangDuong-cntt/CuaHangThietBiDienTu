@@ -133,18 +133,18 @@ class RateLimitLockService
      */
     private function cacheKeys(Request $request): array
     {
-        $ip = (string) $request->ip();
         $userId = $request->user()?->getKey();
-
-        $keys = [
-            self::CACHE_PREFIX.sha1('ip|'.$ip),
-        ];
-
         if ($userId !== null) {
-            array_unshift($keys, self::CACHE_PREFIX.sha1('user|'.$userId.'|'.$ip));
+            return [
+                self::CACHE_PREFIX.sha1('user|'.$userId),
+            ];
         }
 
-        return array_values(array_unique($keys));
+        $ip = (string) $request->ip();
+
+        return [
+            self::CACHE_PREFIX.sha1('ip|'.$ip),
+        ];
     }
 
     /**

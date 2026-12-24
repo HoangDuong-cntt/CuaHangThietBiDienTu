@@ -474,10 +474,7 @@ class DashboardReportService
             ])
             ->whereBetween('created_at', [$from, $to])
             ->when($branchId !== null, function (Builder $query) use ($branchId): void {
-                $query->where(function (Builder $sub) use ($branchId): void {
-                    $sub->where('branch_id', $branchId)
-                        ->orWhere('pickup_branch_id', $branchId);
-                });
+                $query->whereRaw('COALESCE(branch_id, pickup_branch_id) = ?', [$branchId]);
             })
             ->get();
     }
@@ -871,7 +868,7 @@ class DashboardReportService
 
         foreach ($buckets as $bucket) {
             $grossVal = round($bucket['gross_revenue'], 2);
-            $netVal = round(max(0.0, $bucket['gross_revenue'] - $bucket['refunded']), 2);
+            $netVal = round($bucket['gross_revenue'] - $bucket['refunded'], 2);
             $labels[] = $bucket['label'];
             $gross[] = $grossVal;
             $net[] = $netVal;
@@ -1066,11 +1063,21 @@ class DashboardReportService
         $productIds = $rows->pluck('product_id')->all();
         $stockByProduct = empty($productIds)
             ? collect()
-            : DB::table('product_variants')
-                ->whereIn('product_id', $productIds)
-                ->groupBy('product_id')
-                ->select(['product_id', DB::raw('SUM(stock_quantity) as stock_total')])
-                ->pluck('stock_total', 'product_id');
+            : ($branchId !== null
+                ? DB::table('branch_inventories')
+                    ->join('product_variants', 'branch_inventories.product_variant_id', '=', 'product_variants.id')
+                    ->where('branch_inventories.branch_id', $branchId)
+                    ->where('product_variants.is_active', true)
+                    ->whereIn('product_variants.product_id', $productIds)
+                    ->groupBy('product_variants.product_id')
+                    ->select(['product_variants.product_id', DB::raw('SUM(branch_inventories.stock_quantity) as stock_total')])
+                    ->pluck('stock_total', 'product_id')
+                : DB::table('product_variants')
+                    ->where('is_active', true)
+                    ->whereIn('product_id', $productIds)
+                    ->groupBy('product_id')
+                    ->select(['product_id', DB::raw('SUM(stock_quantity) as stock_total')])
+                    ->pluck('stock_total', 'product_id'));
 
         $imagesByProduct = empty($productIds)
             ? collect()
@@ -1212,7 +1219,7 @@ class DashboardReportService
         $qcPendingCount = (clone $baseQuery)->where('status', UsedDeviceUnit::STATUS_QC_PENDING)->count();
         $soldUnits = (clone $baseQuery)
             ->where('status', UsedDeviceUnit::STATUS_SOLD)
-            ->whereBetween('updated_at', [$from, $to])
+            ->whereBetween(DB::raw('COALESCE(sold_at, updated_at)'), [$from, $to])
             ->get(['selling_price', 'cost_price']);
 
         $soldRevenue = (float) $soldUnits->sum('selling_price');

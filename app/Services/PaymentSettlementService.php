@@ -48,14 +48,30 @@ class PaymentSettlementService
                 return ['order' => null, 'notify' => false];
             }
 
-            if ($order->status === 'cancelled') {
-                $order->update(['payment_status' => 'refund_pending']);
+            if (in_array($order->status, ['cancelled', 'expired'], true)) {
+                $order->update([
+                    'payment_status' => 'refund_pending',
+                    'version' => ((int) $order->version) + 1,
+                ]);
 
                 return ['order' => $order, 'notify' => true];
             }
 
             if ($order->payment_status === 'paid') {
-                return ['order' => $order, 'notify' => false];
+                $transaction->update([
+                    'gateway_response' => array_merge(
+                        is_array($transaction->gateway_response) ? $transaction->gateway_response : [],
+                        ['duplicate_payment' => true],
+                    ),
+                ]);
+
+                OrderStatusHistory::query()->create([
+                    'order_id' => $order->id,
+                    'status' => $order->status,
+                    'description' => 'Phát hiện giao dịch thanh toán '.strtoupper($transaction->gateway).' trùng lặp ('.$transaction->transaction_ref.'). Cần kiểm tra hoàn tiền dư cho khách.',
+                ]);
+
+                return ['order' => $order, 'notify' => true];
             }
 
             $reservationExpired = $order->status === 'pending'
@@ -105,6 +121,7 @@ class PaymentSettlementService
             $order->update([
                 'payment_status' => 'paid',
                 'status' => 'confirmed',
+                'version' => ((int) $order->version) + 1,
             ]);
 
             OrderStatusHistory::query()->create([

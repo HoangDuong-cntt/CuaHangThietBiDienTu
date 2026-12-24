@@ -181,6 +181,7 @@ class OrderInventoryReservationService
                 'status' => $nextOrderStatus,
                 'payment_status' => 'unpaid',
                 'cancel_reason' => $reason,
+                'version' => ((int) $order->version) + 1,
             ]);
             $order->paymentTransactions()
                 ->where('status', 'pending')
@@ -203,6 +204,8 @@ class OrderInventoryReservationService
 
         $this->usedUnitInventoryService->releaseOrderUnits($order);
         app(CouponService::class)->rollbackCoupon($order);
+        app(CampaignStockService::class)->restoreForOrder($order);
+        app(LoyaltyLedgerService::class)->refundOrderRedemptions($order);
 
         $newItems = $order->items()->whereNull('used_device_unit_id')->orderBy('product_variant_id')->get();
 

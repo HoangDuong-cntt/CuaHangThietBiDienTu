@@ -390,11 +390,14 @@ class ProductManagementController extends Controller
         if ($removedVariants->isNotEmpty()) {
             $lockedVariantId = DB::table('order_items')
                 ->whereIn('product_variant_id', $removedVariants->keys())
-                ->value('product_variant_id');
+                ->value('product_variant_id')
+                ?? DB::table('devices')
+                    ->whereIn('product_variant_id', $removedVariants->keys())
+                    ->value('product_variant_id');
 
             if ($lockedVariantId !== null) {
                 throw ValidationException::withMessages([
-                    'variants' => 'Không thể xóa biến thể đã có trong đơn hàng. Hãy giữ biến thể và tắt trạng thái bán.',
+                    'variants' => 'Không thể xóa biến thể đã có trong đơn hàng hoặc hồ sơ bảo hành thiết bị. Hãy giữ biến thể và tắt trạng thái bán.',
                 ]);
             }
 
@@ -440,10 +443,17 @@ class ProductManagementController extends Controller
                 ? $existingVariants->get((int) $variantId)
                 : new ProductVariant;
 
-            $isLockedInOrder = $variant->exists && DB::table('order_items')
-                ->where('product_variant_id', $variant->id)
-                ->exists();
+            $isLockedInOrder = $variant->exists && (
+                DB::table('order_items')
+                    ->where('product_variant_id', $variant->id)
+                    ->exists()
+                || DB::table('devices')
+                    ->where('product_variant_id', $variant->id)
+                    ->exists()
+            );
 
+            $previousStock = $variant->exists ? (int) $variant->stock_quantity : null;
+            $submittedStock = (int) $variantData['stock_quantity'];
             $skuToSave = $isLockedInOrder ? $variant->sku : $variantData['sku'];
             $colorHex = isset($variantData['color_hex']) && trim((string) $variantData['color_hex']) !== ''
                 ? strtoupper(trim((string) $variantData['color_hex']))
@@ -457,12 +467,14 @@ class ProductManagementController extends Controller
                 'storage' => $variantData['storage'] ?? null,
                 'price' => $variantData['price'],
                 'sale_price' => $variantData['sale_price'] ?? null,
-                'stock_quantity' => $variantData['stock_quantity'],
+                'stock_quantity' => $submittedStock,
                 'low_stock_threshold' => $variantData['low_stock_threshold'],
                 'is_active' => $request->boolean("variants.{$index}.is_active"),
             ]);
             $product->variants()->save($variant);
-            $this->syncVariantBranchInventory($variant, (int) $variantData['stock_quantity']);
+            if ($previousStock === null || $previousStock !== $submittedStock) {
+                $this->syncVariantBranchInventory($variant, $submittedStock);
+            }
 
             $colorKey = $this->normalizeColorKey($variant->color_name);
             if ($colorKey !== '') {

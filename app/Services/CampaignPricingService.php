@@ -39,12 +39,17 @@ class CampaignPricingService
             ->orderBy('id')
             ->get();
 
+        $productPrice = (float) (Product::query()->whereKey($productId)->value('sale_price')
+            ?? Product::query()->whereKey($productId)->value('base_price')
+            ?? 0);
+
         foreach ($liveCampaignIds as $campaignId) {
             foreach ($items as $item) {
                 if (
                     (int) $item->campaign_id === (int) $campaignId
                     && $item->hasAvailableSlots()
                     && $this->hasConfiguredDiscount($item)
+                    && $this->isEffectiveDiscountForPrice($item, $productPrice)
                 ) {
                     return $item;
                 }
@@ -102,10 +107,22 @@ class CampaignPricingService
             ];
         });
 
+        $productPrices = Product::query()
+            ->whereIn('id', $ids)
+            ->get(['id', 'base_price', 'sale_price'])
+            ->mapWithKeys(static fn (Product $p): array => [(int) $p->id => (float) $p->current_price])
+            ->all();
+
         $map = [];
         foreach ($sorted as $item) {
             $pid = (int) $item->product_id;
-            if (! isset($map[$pid]) && $item->hasAvailableSlots() && $this->hasConfiguredDiscount($item)) {
+            $price = $productPrices[$pid] ?? 0.0;
+            if (
+                ! isset($map[$pid])
+                && $item->hasAvailableSlots()
+                && $this->hasConfiguredDiscount($item)
+                && $this->isEffectiveDiscountForPrice($item, $price)
+            ) {
                 $map[$pid] = $item;
             }
         }
@@ -426,6 +443,21 @@ class CampaignPricingService
         $value = $item->effectiveDiscountValue();
 
         return $type !== null && $value !== null && $value > 0;
+    }
+
+    private function isEffectiveDiscountForPrice(MarketingCampaignProduct $item, float $productCurrentPrice): bool
+    {
+        if ($productCurrentPrice <= 0) {
+            return true;
+        }
+
+        if ($item->effectiveDiscountType() === MarketingCampaign::DISCOUNT_FIXED_PRICE) {
+            $fixedPrice = (float) ($item->effectiveDiscountValue() ?? 0);
+
+            return $fixedPrice > 0 && $fixedPrice < $productCurrentPrice;
+        }
+
+        return true;
     }
 
     protected function isItemCurrentlyActive(MarketingCampaignProduct $item, bool $ignoreSlotCheck = false): bool

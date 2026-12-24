@@ -224,6 +224,13 @@ class SocialAuthController extends Controller
             $user = User::query()->where('email', $email)->first();
 
             if ($user !== null) {
+                if ($user->isStaff() || $user->isAdmin()) {
+                    return redirect()->route('login')->with(
+                        'error',
+                        "Tài khoản quản trị [{$email}] không hỗ trợ tự động liên kết qua {$provider->label()}. Vui lòng đăng nhập bằng mật khẩu."
+                    );
+                }
+
                 $conflictingLink = $user->socialAccounts()
                     ->where('provider', $provider->value)
                     ->where('provider_id', '!=', $providerId)

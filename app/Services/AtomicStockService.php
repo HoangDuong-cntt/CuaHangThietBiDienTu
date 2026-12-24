@@ -278,6 +278,10 @@ LUA;
         $quantitiesByVariant = [];
 
         foreach ($order->items as $item) {
+            if ($item->used_device_unit_id !== null) {
+                continue;
+            }
+
             $variantId = (int) ($item->product_variant_id ?? 0);
             $qty = (int) ($item->quantity ?? 0);
 

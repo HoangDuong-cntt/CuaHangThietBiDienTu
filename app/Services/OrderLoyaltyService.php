@@ -110,7 +110,7 @@ class OrderLoyaltyService
             ->where('status', 'completed')
             ->whereNotNull('completed_at')
             ->whereBetween('completed_at', [$cutoff, $asOf])
-            ->selectRaw('COALESCE(SUM(subtotal - discount_amount - loyalty_discount_amount), 0) AS net_spend')
+            ->selectRaw('COALESCE(SUM(CASE WHEN subtotal - discount_amount - loyalty_discount_amount > 0 THEN subtotal - discount_amount - loyalty_discount_amount ELSE 0 END), 0) AS net_spend')
             ->value('net_spend');
 
         return $this->toVnd((string) $netSpend);

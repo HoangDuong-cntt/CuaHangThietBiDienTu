@@ -120,9 +120,12 @@ Route::post('/marketing/videos/{video}/view', [MarketingVideoTrackingController:
 // ENDPOINTS JSON / AJAX NỘI BỘ (AI, TÌM KIẾM, SO SÁNH, WISHLIST, COUPON)
 // =========================================================================
 Route::prefix('api')->group(function () {
-    // Trợ lý AI (Gemini)
+    // Trợ lý AI (Gemini) — chat công khai; các API sinh mô tả / tóm tắt sản phẩm yêu cầu quyền quản trị sản phẩm
     Route::prefix('ai')->middleware('throttle:ai-assistant')->group(function () {
         Route::post('/chat', [AiAssistantController::class, 'chat']);
+    });
+
+    Route::prefix('ai')->middleware(['auth', 'admin', 'permission:manage_products', 'throttle:ai-assistant'])->group(function () {
         Route::post('/summary-preview', [AiAssistantController::class, 'previewSummary']);
         Route::post('/summary/{productId}', [AiAssistantController::class, 'summary']);
         Route::post('/generate-description', [AiAssistantController::class, 'generateDescription']);
@@ -221,7 +224,7 @@ Route::middleware('guest')->group(function () {
     // Đăng nhập
     Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
     Route::post('/login', [LoginController::class, 'login'])
-        ->middleware('antispam')
+        ->middleware(['antispam', 'throttle:auth-login'])
         ->name('login.post');
 
     // Đăng ký
@@ -457,7 +460,6 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::patch('/devices/{device}/identifiers', [DeviceManagementController::class, 'updateIdentifiers'])->name('devices.identifiers.update');
         Route::patch('/devices/{device}/return', [DeviceManagementController::class, 'markReturned'])->name('devices.return');
         Route::post('/devices/{device}/replacement', [DeviceManagementController::class, 'replace'])->name('devices.replace');
-        Route::post('/devices/{device}/service-histories', [DeviceManagementController::class, 'storeServiceHistory'])->name('devices.histories.store');
 
         Route::get('/warranty-claims', [AdminWarrantyClaimController::class, 'index'])->name('warranty-claims.index');
         Route::get('/warranty-claims/{serviceRequest}', [AdminWarrantyClaimController::class, 'show'])->name('warranty-claims.show');
