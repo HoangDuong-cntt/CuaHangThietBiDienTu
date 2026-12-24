@@ -11,6 +11,7 @@ class OrderReturnRequestItem extends Model
         'order_return_request_id',
         'order_item_id',
         'quantity',
+        'unit_evidences',
         'inspection_disposition',
         'inspection_note',
         'inspection_photos',
@@ -23,6 +24,7 @@ class OrderReturnRequestItem extends Model
     {
         return [
             'quantity' => 'integer',
+            'unit_evidences' => 'array',
             'inspection_photos' => 'array',
             'inspected_at' => 'datetime',
             'restocked_at' => 'datetime',

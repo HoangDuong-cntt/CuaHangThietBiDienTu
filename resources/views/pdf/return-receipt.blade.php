@@ -108,7 +108,23 @@
         <tbody>
             @foreach ($returnRequest->items as $returnItem)
                 <tr>
-                    <td>{{ $returnItem->orderItem?->product_name }}</td>
+                    <td>
+                        {{ $returnItem->orderItem?->product_name }}
+                        @if (! empty($returnItem->unit_evidences))
+                            @foreach ($returnItem->unit_evidences as $unitIdx => $unit)
+                                <br>
+                                <small>
+                                    Máy #{{ $unit['unit_index'] ?? ($unitIdx + 1) }}
+                                    @if (! empty($unit['imei_or_serial']))
+                                        ({{ $unit['imei_or_serial'] }})
+                                    @endif
+                                    @if (! empty($unit['note']))
+                                        : {{ $unit['note'] }}
+                                    @endif
+                                </small>
+                            @endforeach
+                        @endif
+                    </td>
                     <td>{{ $returnItem->quantity }}</td>
                     <td>{{ $returnItem->dispositionLabel() }}</td>
                     <td>{{ $returnItem->inspection_note ?? '—' }}</td>

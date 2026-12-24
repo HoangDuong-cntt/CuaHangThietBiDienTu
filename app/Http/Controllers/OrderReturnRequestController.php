@@ -6,6 +6,7 @@ use App\Mail\OrderReturnStatusMail;
 use App\Models\Order;
 use App\Models\OrderReturnRequest;
 use App\Models\OrderReturnRequestHistory;
+use App\Models\OrderReturnRequestItem;
 use App\Notifications\OrderReturnStatusNotification;
 use App\Services\AdminNotificationService;
 use App\Services\OrderReturnService;
@@ -47,7 +48,7 @@ class OrderReturnRequestController extends Controller
         ];
 
         $eligibleOrders = Order::query()
-            ->with(['items', 'returnRequests'])
+            ->with(['items.devices', 'returnRequests'])
             ->where('user_id', $userId)
             ->whereIn('status', ['delivered', 'completed'])
             ->whereIn('payment_status', ['paid', 'partially_refunded'])
@@ -78,6 +79,18 @@ class OrderReturnRequestController extends Controller
                             'product_name' => $item->product_name,
                             'bought_quantity' => (int) $item->quantity,
                             'remaining_quantity' => (int) ($remainingMap[$item->id] ?? 0),
+                            'imei_snapshot' => $item->imei_snapshot,
+                            'devices' => $item->devices
+                                ->where('status', 'active')
+                                ->whereNull('replaces_device_id')
+                                ->values()
+                                ->map(static fn ($device): array => [
+                                    'id' => $device->id,
+                                    'label' => $device->warranty_code
+                                        ? ($device->imei ? $device->warranty_code.' · IMEI: '.$device->imei : $device->warranty_code)
+                                        : ($device->imei ?: $device->serial_number),
+                                ])
+                                ->all(),
                         ])
                         ->all(),
                 ];
@@ -118,9 +131,17 @@ class OrderReturnRequestController extends Controller
             'items.*.selected' => ['nullable', 'boolean'],
             'items.*.order_item_id' => ['required', 'integer', 'distinct'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
+            'items.*.units' => ['nullable', 'array', 'max:20'],
+            'items.*.units.*' => ['nullable', 'array'],
+            'items.*.units.*.device_id' => ['nullable', 'integer'],
+            'items.*.units.*.imei_or_serial' => ['nullable', 'string', 'max:100'],
+            'items.*.units.*.note' => ['nullable', 'string', 'max:500'],
+            'items.*.units.*.photos' => ['nullable', 'array', 'max:5'],
+            'items.*.units.*.photos.*' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,mp4,mov,webm', 'max:20480'],
         ]);
 
         $selectedItems = collect($validated['items'])
+            ->map(static fn (array $item, int|string $key): array => array_merge($item, ['input_key' => $key]))
             ->filter(static fn (array $item): bool => (bool) ($item['selected'] ?? false))
             ->values();
 
@@ -182,6 +203,7 @@ class OrderReturnRequestController extends Controller
                     ->map(static fn (array $item): int => (int) $item['order_item_id'])
                     ->all();
                 $orderItems = $order->items()
+                    ->with(['devices' => static fn ($query) => $query->where('status', 'active')->whereNull('replaces_device_id')])
                     ->whereIn('id', $orderItemIds)
                     ->lockForUpdate()
                     ->get()
@@ -237,9 +259,71 @@ class OrderReturnRequestController extends Controller
                 ]);
 
                 foreach ($selectedItems as $item) {
+                    $orderItemId = (int) $item['order_item_id'];
+                    $orderItem = $orderItems->get($orderItemId);
+                    $qty = (int) $item['quantity'];
+                    $inputKey = $item['input_key'];
+                    $rawUnits = is_array($item['units'] ?? null) ? $item['units'] : [];
+                    $usedDeviceIds = [];
+                    $unitEvidences = [];
+
+                    for ($unitOffset = 0; $unitOffset < $qty; $unitOffset++) {
+                        $unitData = is_array($rawUnits[$unitOffset] ?? null) ? $rawUnits[$unitOffset] : [];
+                        $deviceId = isset($unitData['device_id']) && $unitData['device_id'] !== ''
+                            ? (int) $unitData['device_id']
+                            : null;
+                        $matchedDevice = null;
+                        $imeiOrSerial = trim((string) ($unitData['imei_or_serial'] ?? ''));
+
+                        if ($deviceId !== null) {
+                            $matchedDevice = $orderItem->devices->firstWhere('id', $deviceId);
+                            if ($matchedDevice === null) {
+                                throw ValidationException::withMessages([
+                                    'items' => 'Thiết bị đã chọn không thuộc sản phẩm hoặc không còn hoạt động.',
+                                ]);
+                            }
+                            if (in_array($deviceId, $usedDeviceIds, true)) {
+                                throw ValidationException::withMessages([
+                                    'items' => 'Không được chọn trùng cùng một mã bảo hành / thiết bị cho nhiều máy trong một yêu cầu.',
+                                ]);
+                            }
+                            $usedDeviceIds[] = $deviceId;
+                            if ($imeiOrSerial === '') {
+                                $imeiOrSerial = (string) ($matchedDevice->imei ?: $matchedDevice->serial_number ?: $matchedDevice->warranty_code);
+                            }
+                        }
+
+                        $unitPhotos = [];
+                        $uploadedUnitFiles = $request->file("items.{$inputKey}.units.{$unitOffset}.photos", []);
+                        foreach (is_array($uploadedUnitFiles) ? $uploadedUnitFiles : [] as $unitFile) {
+                            $unitPath = Storage::disk('local')->putFile(
+                                'return-evidences/'.$order->order_code.'/item-'.$orderItemId.'-unit-'.($unitOffset + 1),
+                                $unitFile,
+                            );
+                            if (! is_string($unitPath)) {
+                                throw new RuntimeException('Không thể lưu tệp minh chứng cho từng máy.');
+                            }
+                            $storedEvidencePaths[] = $unitPath;
+                            $unitPhotos[] = $unitPath;
+                        }
+
+                        $unitNote = trim((string) ($unitData['note'] ?? ''));
+                        if ($deviceId !== null || $imeiOrSerial !== '' || $unitNote !== '' || $unitPhotos !== []) {
+                            $unitEvidences[] = [
+                                'unit_index' => $unitOffset + 1,
+                                'device_id' => $deviceId,
+                                'warranty_code' => $matchedDevice?->warranty_code ?: null,
+                                'imei_or_serial' => $imeiOrSerial !== '' ? $imeiOrSerial : null,
+                                'note' => $unitNote !== '' ? $unitNote : null,
+                                'photos' => $unitPhotos,
+                            ];
+                        }
+                    }
+
                     $returnRequest->items()->create([
-                        'order_item_id' => (int) $item['order_item_id'],
-                        'quantity' => (int) $item['quantity'],
+                        'order_item_id' => $orderItemId,
+                        'quantity' => $qty,
+                        'unit_evidences' => $unitEvidences !== [] ? $unitEvidences : null,
                     ]);
                 }
 
@@ -390,6 +474,30 @@ class OrderReturnRequestController extends Controller
             ->firstOrFail();
 
         $photoPath = $returnRequest->evidence_photos[$photoIndex] ?? null;
+
+        abort_unless(is_string($photoPath) && Storage::disk('local')->exists($photoPath), 404);
+
+        return Storage::disk('local')->response($photoPath);
+    }
+
+    public function unitEvidencePhoto(
+        Request $request,
+        string $orderCode,
+        int $returnRequestId,
+        int $returnItemId,
+        int $unitIndex,
+        int $photoIndex,
+    ): StreamedResponse {
+        $returnItem = OrderReturnRequestItem::query()
+            ->whereKey($returnItemId)
+            ->where('order_return_request_id', $returnRequestId)
+            ->whereHas('returnRequest', static function ($query) use ($request, $orderCode): void {
+                $query->where('user_id', $request->user()->getKey())
+                    ->whereHas('order', static fn ($orderQuery) => $orderQuery->where('order_code', $orderCode));
+            })
+            ->firstOrFail();
+
+        $photoPath = $returnItem->unit_evidences[$unitIndex]['photos'][$photoIndex] ?? null;
 
         abort_unless(is_string($photoPath) && Storage::disk('local')->exists($photoPath), 404);
 

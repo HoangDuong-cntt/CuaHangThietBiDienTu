@@ -47,134 +47,342 @@
                     });
                 }
             }"
-            class="rounded-2xl border border-amber-200 bg-amber-50/70 p-5 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                    <h2 class="text-base font-bold text-slate-900">Tạo yêu cầu hoàn hàng / hoàn tiền mới</h2>
-                    <p class="text-xs text-slate-600">Chọn đơn hàng đã nhận, sản phẩm cần trả và đính kèm ảnh/video minh chứng để CSKH xử lý nhanh.</p>
+            class="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50/60 shadow-sm">
+            {{-- Header banner --}}
+            <div class="border-b border-slate-200/80 bg-gradient-to-r from-blue-50 via-indigo-50/60 to-white px-5 py-4 sm:px-6">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-start gap-3">
+                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-xs">
+                            <i class="fa-solid fa-rotate-left text-sm"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-base font-extrabold text-slate-900">Tạo yêu cầu hoàn hàng / hoàn tiền mới</h2>
+                            <p class="mt-0.5 text-xs text-slate-600">Chọn đơn hàng đã nhận, từng máy cần trả và đính kèm minh chứng để CSKH thẩm định nhanh.</p>
+                        </div>
+                    </div>
+                    <a x-show="currentOrder"
+                       :href="currentOrder ? currentOrder.show_url : '#'"
+                       class="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-50 transition">
+                        <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                        <span>Mở chi tiết đơn đang chọn</span>
+                    </a>
                 </div>
-                <a x-show="currentOrder" :href="currentOrder ? currentOrder.show_url : '#'" class="text-xs font-semibold text-blue-700 hover:underline">
-                    Mở chi tiết đơn đang chọn
-                </a>
             </div>
 
-            <form :action="currentOrder ? currentOrder.store_url : '#'" method="POST" enctype="multipart/form-data" class="space-y-4">
+            <form :action="currentOrder ? currentOrder.store_url : '#'" method="POST" enctype="multipart/form-data" class="p-5 sm:p-6 space-y-6">
                 @csrf
                 <input type="hidden" name="condition_check_required" value="1">
 
-                <div class="grid gap-3 md:grid-cols-2">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1" for="my-return-order-select">Chọn đơn hàng đã nhận</label>
+                {{-- Bước 1: Chọn đơn & Nhóm lý do --}}
+                <div class="space-y-3.5">
+                    <div class="flex items-center gap-2.5">
+                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-extrabold !text-white">1</span>
+                        <div>
+                            <p class="text-sm font-bold text-slate-900">Chọn đơn hàng &amp; lý do hoàn hàng</p>
+                            <p class="text-[11px] text-slate-500">Chính sách miễn phí thu hồi và thời hạn đổi ý được cập nhật theo đơn đã chọn</p>
+                        </div>
+                    </div>
+
+                    <div class="rounded-xl border border-slate-200 bg-white p-3.5">
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5" for="my-return-order-select">Đơn hàng đã nhận</label>
                         <select id="my-return-order-select"
                                 x-model="selectedCode"
-                                class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
+                                class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white font-semibold">
                             <template x-for="ord in orders" :key="ord.order_code">
                                 <option :value="ord.order_code" x-text="`${ord.order_code} · ${ord.created_at_label} · ${ord.total_label}`"></option>
                             </template>
                         </select>
                     </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1" for="my-return-type-select">Nhóm lý do hoàn hàng</label>
-                        <select id="my-return-type-select"
-                                name="request_type"
-                                x-model="requestType"
-                                required
-                                class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
-                            <option value="defective">Lỗi phần cứng / DOA (lỗi NSX — ưu tiên, miễn phí thu hồi)</option>
-                            <option value="wrong_item">Giao sai mẫu / sai cấu hình (ưu tiên, miễn phí thu hồi)</option>
-                            <option value="change_of_mind" :disabled="currentOrder && !currentOrder.change_of_mind_allowed"
-                                    x-text="currentOrder && currentOrder.change_of_mind_allowed ? `Đổi ý / Nhu cầu cá nhân (đến ${currentOrder.deadline_label})` : 'Đổi ý / Nhu cầu cá nhân (đã quá 7 ngày)'"></option>
-                        </select>
+
+                    <div class="grid gap-3 sm:grid-cols-3">
+                        <label :class="requestType === 'defective' ? 'border-blue-600 bg-blue-50/50 ring-2 ring-blue-600/15' : 'border-slate-200 bg-white hover:border-slate-300'"
+                               class="relative flex cursor-pointer flex-col justify-between rounded-xl border p-3.5 transition-all">
+                            <input type="radio" name="request_type" value="defective" x-model="requestType" class="sr-only" required>
+                            <div class="flex items-start justify-between gap-2">
+                                <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-rose-100 text-rose-600">
+                                    <i class="fa-solid fa-screwdriver-wrench text-xs"></i>
+                                </span>
+                                <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">Ưu tiên · Freeship</span>
+                            </div>
+                            <div class="mt-2.5">
+                                <p class="text-xs font-bold text-slate-900">Lỗi phần cứng / DOA</p>
+                                <p class="mt-0.5 text-[11px] text-slate-500 leading-snug">Lỗi từ NSX, không lên nguồn, sọc màn hình...</p>
+                            </div>
+                        </label>
+
+                        <label :class="requestType === 'wrong_item' ? 'border-blue-600 bg-blue-50/50 ring-2 ring-blue-600/15' : 'border-slate-200 bg-white hover:border-slate-300'"
+                               class="relative flex cursor-pointer flex-col justify-between rounded-xl border p-3.5 transition-all">
+                            <input type="radio" name="request_type" value="wrong_item" x-model="requestType" class="sr-only" required>
+                            <div class="flex items-start justify-between gap-2">
+                                <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600">
+                                    <i class="fa-solid fa-boxes-stacked text-xs"></i>
+                                </span>
+                                <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">Ưu tiên · Freeship</span>
+                            </div>
+                            <div class="mt-2.5">
+                                <p class="text-xs font-bold text-slate-900">Giao sai mẫu / cấu hình</p>
+                                <p class="mt-0.5 text-[11px] text-slate-500 leading-snug">Sai mẫu, sai màu sắc, sai cấu hình hoặc thiếu món.</p>
+                            </div>
+                        </label>
+
+                        <label :class="currentOrder && !currentOrder.change_of_mind_allowed
+                                    ? 'border-slate-200 bg-slate-100/70 opacity-60 cursor-not-allowed'
+                                    : (requestType === 'change_of_mind' ? 'border-blue-600 bg-blue-50/50 ring-2 ring-blue-600/15 cursor-pointer' : 'border-slate-200 bg-white hover:border-slate-300 cursor-pointer')"
+                               class="relative flex flex-col justify-between rounded-xl border p-3.5 transition-all">
+                            <input type="radio"
+                                   name="request_type"
+                                   value="change_of_mind"
+                                   x-model="requestType"
+                                   :disabled="currentOrder && !currentOrder.change_of_mind_allowed"
+                                   class="sr-only"
+                                   required>
+                            <div class="flex items-start justify-between gap-2">
+                                <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
+                                    <i class="fa-solid fa-repeat text-xs"></i>
+                                </span>
+                                <span class="rounded-full px-2 py-0.5 text-[10px] font-bold"
+                                      :class="currentOrder && currentOrder.change_of_mind_allowed ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-600'"
+                                      x-text="currentOrder && currentOrder.change_of_mind_allowed ? `Đến ${currentOrder.deadline_label}` : 'Quá hạn 7 ngày'"></span>
+                            </div>
+                            <div class="mt-2.5">
+                                <p class="text-xs font-bold text-slate-900">Đổi ý / Nhu cầu cá nhân</p>
+                                <p class="mt-0.5 text-[11px] text-slate-500 leading-snug">Còn nguyên hộp, đủ phụ kiện, chưa trầy xước.</p>
+                            </div>
+                        </label>
+                    </div>
+
+                    <div x-show="requestType === 'defective' || requestType === 'wrong_item'"
+                         class="flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50/90 px-3.5 py-2.5 text-xs text-blue-900">
+                        <i class="fa-solid fa-circle-check mt-0.5 text-blue-600"></i>
+                        <p><strong>Chính sách ưu tiên:</strong> Hỗ trợ kiểm tra ưu tiên và <strong>miễn phí vận chuyển / thu hồi</strong> khi xác nhận lỗi NSX hoặc giao sai sản phẩm.</p>
+                    </div>
+
+                    <div x-show="requestType === 'change_of_mind'" x-cloak
+                         class="rounded-xl border border-amber-300 bg-amber-50/70 p-3.5 text-xs text-slate-700 space-y-2">
+                        <p class="font-bold text-amber-900 flex items-center gap-1.5">
+                            <i class="fa-solid fa-clipboard-check"></i>
+                            Điều kiện đổi ý trong 7 ngày
+                        </p>
+                        <label class="flex items-start gap-2.5 cursor-pointer rounded-lg bg-white p-2.5 border border-amber-200/80">
+                            <input type="checkbox"
+                                   name="condition_confirmed"
+                                   value="1"
+                                   :required="requestType === 'change_of_mind'"
+                                   class="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-blue-600 cursor-pointer">
+                            <span class="leading-relaxed">Tôi xác nhận sản phẩm <strong>còn nguyên hộp, đủ phụ kiện, không trầy xước/cấn móp</strong> và đã <strong>đăng xuất toàn bộ tài khoản cá nhân (iCloud / Google / Samsung)</strong>.</span>
+                        </label>
                     </div>
                 </div>
 
-                <div x-show="requestType === 'defective' || requestType === 'wrong_item'"
-                     class="rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs text-blue-900">
-                    <strong>Chính sách ưu tiên:</strong> Hỗ trợ kiểm tra ưu tiên và <strong>miễn phí vận chuyển / thu hồi</strong> khi xác nhận lỗi NSX hoặc giao sai sản phẩm.
+                {{-- Bước 2: Sản phẩm & từng máy --}}
+                <div class="space-y-3 border-t border-slate-200/80 pt-5" x-if="currentOrder">
+                    <div class="flex items-center gap-2.5">
+                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-extrabold !text-white">2</span>
+                        <div>
+                            <p class="text-sm font-bold text-slate-900">Chọn sản phẩm, số lượng &amp; ảnh/video riêng cho từng máy</p>
+                            <p class="text-[11px] text-slate-500">Chọn đúng mã bảo hành và minh chứng riêng để kỹ thuật viên kiểm tra nhanh từng chiếc</p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3">
+                        <template x-for="(item, idx) in currentOrder.items" :key="item.order_item_id">
+                            <div x-data="{ checked: false, qty: 1 }"
+                                 :class="checked ? 'border-blue-500 bg-white ring-2 ring-blue-500/15 shadow-xs' : 'border-slate-200 bg-white hover:border-slate-300'"
+                                 class="rounded-xl border p-4 space-y-3.5 transition-all">
+                                <div class="flex flex-wrap items-center justify-between gap-3">
+                                    <label class="flex min-w-0 flex-1 items-center gap-3 cursor-pointer">
+                                        <input type="checkbox" class="h-4 w-4 shrink-0 rounded border-slate-300 accent-blue-600 cursor-pointer" x-model="checked" :name="`items[${idx}][selected]`" value="1">
+                                        <input type="hidden" :name="`items[${idx}][order_item_id]`" :value="item.order_item_id">
+                                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
+                                            <i class="fa-solid fa-box-open text-sm"></i>
+                                        </div>
+                                        <div class="min-w-0 flex-1">
+                                            <p class="truncate text-sm font-bold text-slate-900" x-text="item.product_name"></p>
+                                            <p class="mt-0.5 text-[11px] text-slate-500" x-text="`Còn có thể trả ${item.remaining_quantity} / Đã mua ${item.bought_quantity}`"></p>
+                                        </div>
+                                    </label>
+                                    <div class="inline-flex items-center gap-2 shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+                                        <span class="text-[11px] font-semibold text-slate-600">SL trả</span>
+                                        <div class="inline-flex items-center rounded-lg border border-slate-200 bg-white overflow-hidden">
+                                            <button type="button"
+                                                    @click="checked = true; qty = Math.max(1, Number(qty || 1) - 1)"
+                                                    class="flex h-7 w-7 items-center justify-center text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                                                    aria-label="Giảm số lượng">
+                                                <i class="fa-solid fa-minus text-[10px]"></i>
+                                            </button>
+                                            <input class="!w-11 !min-h-[28px] !h-[28px] !p-0 !border-0 !rounded-none text-center !text-xs font-bold text-slate-900 bg-white focus:outline-none"
+                                                   type="number"
+                                                   x-model.number="qty"
+                                                   @change="qty = Math.max(1, Math.min(item.remaining_quantity, Number(qty || 1)))"
+                                                   :name="`items[${idx}][quantity]`"
+                                                   min="1"
+                                                   :max="item.remaining_quantity">
+                                            <button type="button"
+                                                    @click="checked = true; qty = Math.min(item.remaining_quantity, Number(qty || 1) + 1)"
+                                                    class="flex h-7 w-7 items-center justify-center text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                                                    aria-label="Tăng số lượng">
+                                                <i class="fa-solid fa-plus text-[10px]"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div x-show="checked" x-cloak class="space-y-3 border-t border-slate-100 pt-3.5">
+                                    <p class="text-[11px] font-semibold text-blue-800 flex items-center gap-1.5">
+                                        <i class="fa-solid fa-camera"></i>
+                                        Thông tin mã bảo hành &amp; ảnh/video riêng cho từng máy:
+                                    </p>
+                                    <template x-for="uIdx in Array.from({ length: Math.max(1, Math.min(item.remaining_quantity, Number(qty || 1))) }, (_, i) => i)" :key="uIdx">
+                                        <div class="rounded-xl border border-slate-200/90 bg-slate-50/80 p-3.5 space-y-3">
+                                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                                <span class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-2.5 py-0.5 text-[11px] font-bold !text-white" x-text="`Máy #${uIdx + 1}`"></span>
+                                                <span class="text-[11px] font-medium text-slate-500" x-show="qty > 1" x-text="`Thiết bị ${uIdx + 1} / ${qty}`"></span>
+                                            </div>
+                                            <div class="grid gap-3 md:grid-cols-3">
+                                                <div x-show="item.devices && item.devices.length > 0">
+                                                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">Chọn mã bảo hành của máy</label>
+                                                    <select :name="`items[${idx}][units][${uIdx}][device_id]`"
+                                                            class="w-full !min-h-[38px] !h-[38px] !py-1 !px-2.5 !rounded-xl !text-xs border-slate-300 bg-white font-mono">
+                                                        <option value="">-- Chọn mã bảo hành của máy --</option>
+                                                        <template x-for="dev in item.devices" :key="dev.id">
+                                                            <option :value="dev.id" x-text="dev.label"></option>
+                                                        </template>
+                                                    </select>
+                                                </div>
+                                                <div x-show="!item.devices || item.devices.length === 0">
+                                                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">Mã bảo hành / IMEI máy (nếu có)</label>
+                                                    <input type="text"
+                                                           :name="`items[${idx}][units][${uIdx}][imei_or_serial]`"
+                                                           placeholder="Mã bảo hành hoặc IMEI trên máy"
+                                                           class="w-full !min-h-[38px] !h-[38px] !py-1 !px-2.5 !rounded-xl !text-xs border-slate-300 bg-white font-mono">
+                                                </div>
+                                                <div>
+                                                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">Tình trạng / lỗi máy này</label>
+                                                    <input type="text"
+                                                           :name="`items[${idx}][units][${uIdx}][note]`"
+                                                           placeholder="VD: Máy 1 sọc màn hình"
+                                                           class="w-full !min-h-[38px] !h-[38px] !py-1 !px-2.5 !rounded-xl !text-xs border-slate-300 bg-white">
+                                                </div>
+                                                <div>
+                                                    <label class="block text-[11px] font-semibold text-slate-700 mb-1" x-text="`Ảnh / Video Máy #${uIdx + 1}`"></label>
+                                                    <div class="rounded-xl border border-dashed border-slate-300 bg-white px-2.5 py-1.5 hover:border-blue-400 transition">
+                                                        <input type="file"
+                                                               :name="`items[${idx}][units][${uIdx}][photos][]`"
+                                                               accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm"
+                                                               multiple
+                                                               class="!min-h-0 !border-0 !bg-transparent !p-0 text-[11px] text-slate-600 file:mr-2.5 file:rounded-lg file:border-0 file:bg-blue-50 file:px-2.5 file:py-1 file:text-[11px] file:font-semibold file:text-blue-700 hover:file:bg-blue-100 file:cursor-pointer">
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
                 </div>
 
-                <div x-show="requestType === 'change_of_mind'" x-cloak
-                     class="rounded-xl border border-amber-300 bg-white p-3.5 text-xs text-slate-700 space-y-2">
-                    <p class="font-bold text-amber-900">Điều kiện đổi ý trong 7 ngày:</p>
-                    <label class="flex items-start gap-2 cursor-pointer">
-                        <input type="checkbox"
-                               name="condition_confirmed"
-                               value="1"
-                               :required="requestType === 'change_of_mind'"
-                               class="mt-0.5 rounded border-slate-300">
-                        <span>Tôi xác nhận sản phẩm <strong>còn nguyên hộp, đủ phụ kiện, không trầy xước/cấn móp</strong> và đã <strong>đăng xuất toàn bộ tài khoản cá nhân (iCloud / Google / Samsung)</strong>.</span>
-                    </label>
-                </div>
+                {{-- Bước 3: Mô tả & minh chứng --}}
+                <div class="space-y-3 border-t border-slate-200/80 pt-5">
+                    <div class="flex items-center gap-2.5">
+                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-extrabold !text-white">3</span>
+                        <div>
+                            <p class="text-sm font-bold text-slate-900">Mô tả chi tiết &amp; minh chứng bổ sung</p>
+                            <p class="text-[11px] text-slate-500">Nêu rõ tình trạng máy và tải lên ảnh/video hóa đơn hoặc kiện hàng</p>
+                        </div>
+                    </div>
 
-                <div class="space-y-2" x-if="currentOrder">
-                    <p class="text-xs font-bold text-slate-700">Chọn sản phẩm &amp; số lượng cần trả</p>
-                    <template x-for="(item, idx) in currentOrder.items" :key="item.order_item_id">
-                        <div class="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200/80 bg-white p-3 text-sm">
-                            <label class="flex min-w-0 flex-1 items-center gap-3 cursor-pointer">
-                                <input type="checkbox" class="rounded border-slate-300" :name="`items[${idx}][selected]`" value="1">
-                                <input type="hidden" :name="`items[${idx}][order_item_id]`" :value="item.order_item_id">
-                                <span class="min-w-0 flex-1 font-medium text-slate-800" x-text="`${item.product_name} · Còn có thể trả ${item.remaining_quantity} / Đã mua ${item.bought_quantity}`"></span>
-                            </label>
-                            <div class="inline-flex items-center gap-2 shrink-0">
-                                <span class="text-xs text-slate-500">SL trả</span>
-                                <input class="w-20 !min-h-[36px] !h-[36px] !py-1 !px-2.5 !rounded-lg !text-xs border-slate-300 bg-white"
-                                       type="number"
-                                       :name="`items[${idx}][quantity]`"
-                                       min="1"
-                                       :max="item.remaining_quantity"
-                                       value="1">
+                    <div class="grid gap-4 lg:grid-cols-12">
+                        <div class="lg:col-span-7">
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Mô tả chi tiết tình trạng / lý do <span class="text-rose-500">*</span></label>
+                            <textarea class="w-full !rounded-xl !p-3 !text-xs border-slate-300 bg-white leading-relaxed" name="reason" rows="4" minlength="5" maxlength="1000" placeholder="Mô tả tình trạng máy, lỗi gặp phải hoặc phụ kiện kèm theo..." required></textarea>
+                        </div>
+                        <div class="lg:col-span-5">
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Ảnh / Video minh chứng (tối đa 5 tệp)</label>
+                            <div class="flex h-[106px] flex-col justify-center rounded-xl border-2 border-dashed border-slate-300 bg-white p-3.5 hover:border-blue-400 hover:bg-blue-50/20 transition">
+                                <input class="!min-h-0 !border-0 !bg-transparent !p-0 text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-600 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-blue-700 file:cursor-pointer" type="file" name="evidence_photos[]" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple>
+                                <p class="mt-2 text-[11px] text-slate-500">Hỗ trợ JPG, PNG, WEBP, MP4, MOV, WEBM · tối đa 20 MB/tệp</p>
                             </div>
                         </div>
-                    </template>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Mô tả chi tiết tình trạng / lý do</label>
-                    <textarea class="w-full !rounded-xl !p-3 !text-xs border-slate-300 bg-white" name="reason" rows="2" minlength="5" maxlength="1000" placeholder="Mô tả tình trạng máy, lỗi gặp phải hoặc phụ kiện kèm theo..." required></textarea>
-                </div>
-
-                <div class="grid gap-3 md:grid-cols-2">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Ảnh / Video minh chứng (tối đa 5 tệp: JPG, PNG, WEBP, MP4, MOV, WEBM · tối đa 20 MB/tệp)</label>
-                        <input class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs" type="file" name="evidence_photos[]" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Hình thức nhận tiền hoàn mong muốn</label>
-                        <select name="preferred_refund_method"
-                                x-model="preferredRefundMethod"
-                                class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
-                            <option value="bank_transfer">Chuyển khoản ngân hàng</option>
-                            <option value="cash" x-show="currentOrder && currentOrder.payment_method === 'cod'">Nhận tiền mặt tại quầy (đơn COD)</option>
-                        </select>
                     </div>
                 </div>
 
-                <div x-show="preferredRefundMethod === 'bank_transfer'" class="rounded-xl border border-amber-200/80 bg-white p-3.5 space-y-2.5">
-                    <p class="text-xs font-bold text-slate-800">Tài khoản ngân hàng nhận tiền hoàn</p>
-                    <div class="grid gap-2.5 sm:grid-cols-3">
+                {{-- Bước 4: Hình thức nhận hoàn tiền --}}
+                <div class="space-y-3 border-t border-slate-200/80 pt-5">
+                    <div class="flex items-center gap-2.5">
+                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-extrabold !text-white">4</span>
                         <div>
-                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Ngân hàng</label>
-                            <input class="w-full !min-h-[38px] !h-[38px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white" name="refund_bank_name" list="my-returns-bank-list" :required="preferredRefundMethod === 'bank_transfer'" placeholder="VD: Vietcombank, MB Bank">
-                            <datalist id="my-returns-bank-list">
-                                @foreach (array_keys(\App\Models\OrderReturnRequest::popularVietnameseBanks()) as $bankLabel)
-                                    <option value="{{ $bankLabel }}">
-                                @endforeach
-                            </datalist>
+                            <p class="text-sm font-bold text-slate-900">Thông tin nhận tiền hoàn</p>
+                            <p class="text-[11px] text-slate-500">Giúp bộ phận tài chính xử lý chuyển hoàn ngay sau khi kiểm tra đạt</p>
                         </div>
-                        <div>
-                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Số tài khoản</label>
-                            <input class="w-full !min-h-[38px] !h-[38px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white" name="refund_bank_account_number" :required="preferredRefundMethod === 'bank_transfer'" placeholder="VD: 0123456789">
-                        </div>
-                        <div>
-                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tên chủ tài khoản</label>
-                            <input class="w-full !min-h-[38px] !h-[38px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white" name="refund_bank_account_name" :required="preferredRefundMethod === 'bank_transfer'" placeholder="VD: NGUYEN VAN A">
+                    </div>
+
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <label :class="preferredRefundMethod === 'bank_transfer' ? 'border-blue-600 bg-blue-50/50 ring-2 ring-blue-600/15' : 'border-slate-200 bg-white hover:border-slate-300'"
+                               class="flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 transition-all">
+                            <input type="radio" name="preferred_refund_method" value="bank_transfer" x-model="preferredRefundMethod" class="h-4 w-4 accent-blue-600 cursor-pointer">
+                            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-blue-700">
+                                <i class="fa-solid fa-building-columns text-xs"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs font-bold text-slate-900">Chuyển khoản ngân hàng</p>
+                                <p class="text-[11px] text-slate-500">Nhận hoàn tiền qua tài khoản ngân hàng (VietQR)</p>
+                            </div>
+                        </label>
+
+                        <label x-show="currentOrder && currentOrder.payment_method === 'cod'"
+                               x-cloak
+                               :class="preferredRefundMethod === 'cash' ? 'border-blue-600 bg-blue-50/50 ring-2 ring-blue-600/15' : 'border-slate-200 bg-white hover:border-slate-300'"
+                               class="flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 transition-all">
+                            <input type="radio" name="preferred_refund_method" value="cash" x-model="preferredRefundMethod" class="h-4 w-4 accent-blue-600 cursor-pointer">
+                            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
+                                <i class="fa-solid fa-money-bill-wave text-xs"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs font-bold text-slate-900">Nhận tiền mặt tại quầy (đơn COD)</p>
+                                <p class="text-[11px] text-slate-500">Nhận trực tiếp tại chi nhánh khi gửi trả hàng</p>
+                            </div>
+                        </label>
+                    </div>
+
+                    <div x-show="preferredRefundMethod === 'bank_transfer'" class="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                        <p class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                            <i class="fa-solid fa-credit-card text-blue-600"></i>
+                            Tài khoản ngân hàng nhận tiền hoàn
+                        </p>
+                        <div class="grid gap-3 sm:grid-cols-3">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Ngân hàng <span class="text-rose-500">*</span></label>
+                                <input class="w-full !min-h-[38px] !h-[38px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white" name="refund_bank_name" list="my-returns-bank-list" :required="preferredRefundMethod === 'bank_transfer'" placeholder="VD: Vietcombank, MB Bank">
+                                <datalist id="my-returns-bank-list">
+                                    @foreach (array_keys(\App\Models\OrderReturnRequest::popularVietnameseBanks()) as $bankLabel)
+                                        <option value="{{ $bankLabel }}">
+                                    @endforeach
+                                </datalist>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Số tài khoản <span class="text-rose-500">*</span></label>
+                                <input class="w-full !min-h-[38px] !h-[38px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white font-mono" name="refund_bank_account_number" :required="preferredRefundMethod === 'bank_transfer'" placeholder="VD: 0123456789">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tên chủ tài khoản <span class="text-rose-500">*</span></label>
+                                <input class="w-full !min-h-[38px] !h-[38px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white uppercase" name="refund_bank_account_name" :required="preferredRefundMethod === 'bank_transfer'" placeholder="VD: NGUYEN VAN A">
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                <button class="inline-flex h-[40px] items-center justify-center rounded-xl bg-blue-600 px-5 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition-colors cursor-pointer" type="submit">
-                    Gửi yêu cầu hoàn hàng
-                </button>
+                {{-- Footer --}}
+                <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 pt-4">
+                    <p class="text-xs text-slate-500 flex items-center gap-1.5">
+                        <i class="fa-solid fa-shield-halved text-emerald-600"></i>
+                        Yêu cầu sẽ được gửi đến CSKH và cập nhật trạng thái tự động qua email.
+                    </p>
+                    <button class="inline-flex h-[42px] items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 text-xs font-bold !text-white shadow-sm hover:bg-blue-700 transition-colors cursor-pointer" type="submit">
+                        <i class="fa-solid fa-paper-plane text-[11px]"></i>
+                        <span class="!text-white">Gửi yêu cầu hoàn hàng</span>
+                    </button>
+                </div>
             </form>
         </section>
     @endif
@@ -243,9 +451,37 @@
                         </span>
                     </div>
 
-                    <ul class="space-y-1 text-sm text-slate-700">
+                    <ul class="space-y-2 text-sm text-slate-700">
                         @foreach ($returnRequest->items as $returnItem)
-                            <li>{{ $returnItem->orderItem?->product_name }} × <strong>{{ $returnItem->quantity }}</strong></li>
+                            <li class="space-y-1">
+                                <div>{{ $returnItem->orderItem?->product_name }} × <strong>{{ $returnItem->quantity }}</strong></div>
+                                @if (! empty($returnItem->unit_evidences))
+                                    <div class="space-y-1 pl-2 border-l-2 border-amber-200 text-xs">
+                                        @foreach ($returnItem->unit_evidences as $unitIdx => $unit)
+                                            <div class="flex flex-wrap items-center gap-2 rounded bg-slate-50 px-2.5 py-1">
+                                                <strong>Máy #{{ $unit['unit_index'] ?? ($unitIdx + 1) }}</strong>
+                                                @if (! empty($unit['warranty_code']))
+                                                    <span class="font-mono rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[11px] font-semibold text-blue-800">Mã BH: {{ $unit['warranty_code'] }}</span>
+                                                @endif
+                                                @if (! empty($unit['imei_or_serial']) && $unit['imei_or_serial'] !== ($unit['warranty_code'] ?? null))
+                                                    <span class="font-mono rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px]">{{ $unit['imei_or_serial'] }}</span>
+                                                @endif
+                                                @if (! empty($unit['note']))
+                                                    <span class="text-slate-600">— {{ $unit['note'] }}</span>
+                                                @endif
+                                                @foreach ($unit['photos'] ?? [] as $uPhotoIdx => $uPhotoPath)
+                                                    @php
+                                                        $unitFileUrl = route('orders.returns.unit-evidence', [$returnRequest->order->order_code, $returnRequest->id, $returnItem->id, $unitIdx, $uPhotoIdx]);
+                                                    @endphp
+                                                    <a class="text-blue-700 font-semibold hover:underline" href="{{ $unitFileUrl }}" target="_blank" rel="noopener">
+                                                        [{{ \App\Models\OrderReturnRequest::isVideoEvidencePath($uPhotoPath) ? 'Video' : 'Ảnh' }} {{ $uPhotoIdx + 1 }}]
+                                                    </a>
+                                                @endforeach
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                @endif
+                            </li>
                         @endforeach
                     </ul>
 
