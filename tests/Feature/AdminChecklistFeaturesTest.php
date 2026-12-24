@@ -225,20 +225,38 @@ class AdminChecklistFeaturesTest extends TestCase
         try {
             $zip = new ZipArchive;
             $this->assertTrue($zip->open($tmpPath) === true);
-            $this->assertNotFalse($zip->getFromName('xl/workbook.xml'));
+            $workbookXml = (string) $zip->getFromName('xl/workbook.xml');
+            $this->assertStringContainsString('Tổng quan KPI', $workbookXml);
+            $this->assertStringContainsString('Tồn kho lâu ngày', $workbookXml);
+            $this->assertStringContainsString('Chi tiết đơn hàng', $workbookXml);
+            $this->assertStringContainsString('fullCalcOnLoad="1"', $workbookXml);
+
+            $stylesXml = (string) $zip->getFromName('xl/styles.xml');
+            $this->assertStringContainsString('#,##0&quot; ₫&quot;', $stylesXml);
+
             for ($sheet = 1; $sheet <= 5; $sheet++) {
                 $this->assertNotFalse($zip->getFromName("xl/worksheets/sheet{$sheet}.xml"));
             }
             $agingSheetXml = (string) $zip->getFromName('xl/worksheets/sheet4.xml');
             $this->assertStringContainsString('LAP-EXP-OLD', $agingSheetXml);
+            $this->assertStringContainsString('<cols>', $agingSheetXml);
+            $this->assertStringContainsString('<mergeCells', $agingSheetXml);
+            $this->assertStringContainsString('state="frozen"', $agingSheetXml);
+            $this->assertStringContainsString('<autoFilter', $agingSheetXml);
+            $this->assertStringContainsString('t="n"', $agingSheetXml);
+            $this->assertStringContainsString('<f>SUM(', $agingSheetXml);
             $zip->close();
         } finally {
             @unlink($tmpPath);
         }
 
-        $this->actingAs($this->adminUser)
-            ->get(route('admin.dashboard.export-csv', ['preset' => 'month']))
-            ->assertOk();
+        $csvResponse = $this->actingAs($this->adminUser)
+            ->get(route('admin.dashboard.export-csv', ['preset' => 'month', 'aging_days' => 60]));
+        $csvResponse->assertOk();
+        $csvContent = $csvResponse->streamedContent();
+        $this->assertStringContainsString('TỒN KHO LÂU NGÀY', $csvContent);
+        $this->assertStringContainsString('60.000.000 ₫', $csvContent);
+        $this->assertStringContainsString('TỔNG CỘNG', $csvContent);
     }
 
     private function createProduct(string $name, string $sku): Product
