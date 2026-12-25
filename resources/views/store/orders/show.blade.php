@@ -437,6 +437,9 @@
                                 @if ($returnRequest->refund_reference)
                                     · Mã giao dịch {{ $returnRequest->refund_reference }}
                                 @endif
+                                @if ($returnRequest->refund_proof_photo)
+                                    · <a class="underline font-bold text-emerald-900 hover:text-emerald-700" href="{{ route('orders.returns.refund-proof', [$order->order_code, $returnRequest->id]) }}" target="_blank" rel="noopener">Xem ảnh xác nhận thanh toán</a>
+                                @endif
                             </p>
                         @endif
                         <div>

@@ -53,6 +53,7 @@ class OrderReturnRequest extends Model
         'refund_bank_account_number',
         'refund_bank_account_name',
         'refund_reference',
+        'refund_proof_photo',
         'refunded_by',
         'refunded_at',
         'cancelled_at',
