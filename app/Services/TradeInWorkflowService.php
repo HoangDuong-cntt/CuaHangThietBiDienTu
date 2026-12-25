@@ -95,7 +95,7 @@ class TradeInWorkflowService
             }
         }
 
-        return DB::transaction(function () use (
+        $created = DB::transaction(function () use (
             $data,
             $user,
             $customerDevice,
@@ -151,6 +151,10 @@ class TradeInWorkflowService
 
             return $request;
         });
+
+        app(AdminNotificationService::class)->tradeInRequestCreated($created);
+
+        return $created;
     }
 
     /**
@@ -168,6 +172,20 @@ class TradeInWorkflowService
             $oldStatus = $tradeInRequest->status;
             $newStatus = (string) ($data['status'] ?? $oldStatus);
 
+            if ($newStatus !== $oldStatus) {
+                $allowedTransitions = [
+                    TradeInRequest::STATUS_PENDING => [TradeInRequest::STATUS_SCHEDULED, TradeInRequest::STATUS_INSPECTED, TradeInRequest::STATUS_CANCELLED, TradeInRequest::STATUS_REJECTED],
+                    TradeInRequest::STATUS_SCHEDULED => [TradeInRequest::STATUS_INSPECTED, TradeInRequest::STATUS_CANCELLED, TradeInRequest::STATUS_REJECTED],
+                    TradeInRequest::STATUS_INSPECTED => [TradeInRequest::STATUS_QUOTE_ACCEPTED, TradeInRequest::STATUS_QUOTE_REJECTED, TradeInRequest::STATUS_COMPLETED, TradeInRequest::STATUS_CANCELLED, TradeInRequest::STATUS_REJECTED],
+                    TradeInRequest::STATUS_QUOTE_ACCEPTED => [TradeInRequest::STATUS_COMPLETED, TradeInRequest::STATUS_CANCELLED],
+                    TradeInRequest::STATUS_QUOTE_REJECTED => [TradeInRequest::STATUS_INSPECTED, TradeInRequest::STATUS_CANCELLED, TradeInRequest::STATUS_REJECTED],
+                ];
+                $allowedNext = $allowedTransitions[$oldStatus] ?? [];
+                if (! in_array($newStatus, $allowedNext, true)) {
+                    throw new InvalidArgumentException("Không thể chuyển trạng thái phiếu từ [{$oldStatus}] sang [{$newStatus}].");
+                }
+            }
+
             $finalDevicePrice = isset($data['final_device_price']) && $data['final_device_price'] !== ''
                 ? max(0.0, (float) $data['final_device_price'])
                 : ($tradeInRequest->final_device_price !== null ? (float) $tradeInRequest->final_device_price : null);
@@ -177,6 +195,10 @@ class TradeInWorkflowService
                 : ($tradeInRequest->final_bonus !== null ? (float) $tradeInRequest->final_bonus : 0.0);
 
             $finalTotal = $finalDevicePrice !== null ? ($finalDevicePrice + $finalBonus) : $tradeInRequest->final_total;
+
+            if ($newStatus === TradeInRequest::STATUS_INSPECTED && ($finalDevicePrice === null || $finalDevicePrice <= 0)) {
+                throw new InvalidArgumentException('Vui lòng nhập giá thẩm định thực tế lớn hơn 0 đ trước khi chuyển sang Đã thẩm định.');
+            }
 
             $settlementMethod = isset($data['settlement_method']) && in_array($data['settlement_method'], [
                 TradeInRequest::SETTLEMENT_VOUCHER,
@@ -206,7 +228,7 @@ class TradeInWorkflowService
                 && $issuedCouponId === null
                 && (float) $finalTotal > 0
             ) {
-                $coupon = $this->issueSingleUseCoupon((float) $finalTotal);
+                $coupon = $this->issueSingleUseCoupon((float) $finalTotal, $tradeInRequest);
                 $issuedCouponId = $coupon->id;
             }
 
@@ -272,7 +294,7 @@ class TradeInWorkflowService
      */
     public function respondByCustomer(TradeInRequest $tradeInRequest, User $customer, string $action): TradeInRequest
     {
-        return DB::transaction(function () use ($tradeInRequest, $customer, $action): TradeInRequest {
+        $updated = DB::transaction(function () use ($tradeInRequest, $customer, $action): TradeInRequest {
             $oldStatus = $tradeInRequest->status;
 
             if ($action === 'cancel') {
@@ -331,15 +353,19 @@ class TradeInWorkflowService
 
             throw new InvalidArgumentException('Thao tác không hợp lệ.');
         });
+
+        app(AdminNotificationService::class)->tradeInCustomerResponded($updated, $action);
+
+        return $updated;
     }
 
-    protected function issueSingleUseCoupon(float $discountValue): Coupon
+    protected function issueSingleUseCoupon(float $discountValue, ?TradeInRequest $tradeInRequest = null): Coupon
     {
         do {
             $code = 'TI'.strtoupper(Str::random(8));
         } while (Coupon::query()->where('code', $code)->exists());
 
-        return Coupon::create([
+        $payload = [
             'code' => $code,
             'discount_type' => 'fixed_amount',
             'discount_value' => $discountValue,
@@ -351,7 +377,13 @@ class TradeInWorkflowService
             'starts_at' => now(),
             'expires_at' => now()->addDays(30),
             'is_active' => true,
-        ]);
+        ];
+
+        if ($tradeInRequest !== null && Schema::hasColumn('coupons', 'description')) {
+            $payload['description'] = 'Voucher thu cũ phiếu '.$tradeInRequest->request_code.' — '.$tradeInRequest->customer_phone;
+        }
+
+        return Coupon::create($payload);
     }
 
     protected function generateRequestCode(): string

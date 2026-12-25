@@ -6,6 +6,7 @@ use App\DTOs\CouponCalculationResult;
 use App\Models\Coupon;
 use App\Models\CouponUsage;
 use App\Models\Order;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -14,7 +15,7 @@ class CouponService
     /**
      * Thẩm định mã giảm giá qua 6 tầng và tính toán số tiền giảm chính xác.
      */
-    public function validateAndCalculate(string $code, float $subtotal, ?int $userId = null): CouponCalculationResult
+    public function validateAndCalculate(string $code, float $subtotal, ?int $userId = null, bool $lockForUpdate = false): CouponCalculationResult
     {
         $normalizedCode = strtoupper(trim($code));
 
@@ -29,7 +30,11 @@ class CouponService
         }
 
         // TẦNG 1: Kiểm tra tồn tại & trạng thái hoạt động
-        $coupon = Coupon::where('code', $normalizedCode)->first();
+        $couponQuery = Coupon::with('campaign')->where('code', $normalizedCode);
+        if ($lockForUpdate) {
+            $couponQuery->lockForUpdate();
+        }
+        $coupon = $couponQuery->first();
 
         if (! $coupon) {
             return new CouponCalculationResult(
@@ -51,6 +56,66 @@ class CouponService
                 subtotal: $subtotal,
                 finalTotal: $subtotal,
             );
+        }
+
+        // TẦNG 1.25: Kiểm tra chiến dịch gắn kèm (VD: Back to School chỉ chạy 01/08 – 31/10)
+        if ($coupon->campaign_id !== null) {
+            $campaign = $coupon->campaign;
+
+            if (! $campaign || ! $campaign->shouldBeActiveAt(now())) {
+                $campaignName = $campaign?->name ?? 'khuyến mãi đặc biệt';
+
+                return new CouponCalculationResult(
+                    isValid: false,
+                    message: "Mã ưu đãi này chỉ có hiệu lực trong thời gian diễn ra chương trình {$campaignName}.",
+                    couponId: $coupon->id,
+                    code: $coupon->code,
+                    errorCode: 'CAMPAIGN_INACTIVE',
+                    subtotal: $subtotal,
+                    finalTotal: $subtotal,
+                );
+            }
+        }
+
+        // TẦNG 1.5: Kiểm tra điều kiện đối tượng Học sinh - Sinh viên (D&D Student) & Phân tầng Tân sinh viên
+        if ($coupon->is_student_only) {
+            if (! $userId) {
+                return new CouponCalculationResult(
+                    isValid: false,
+                    message: "Mã ưu đãi HSSV [{$coupon->code}] yêu cầu đăng nhập tài khoản đã xác minh Học sinh - Sinh viên.",
+                    couponId: $coupon->id,
+                    code: $coupon->code,
+                    errorCode: 'STUDENT_LOGIN_REQUIRED',
+                    subtotal: $subtotal,
+                    finalTotal: $subtotal,
+                );
+            }
+
+            $user = User::query()->find($userId);
+
+            if (! $user || ! $user->isVerifiedStudent()) {
+                return new CouponCalculationResult(
+                    isValid: false,
+                    message: "Mã [{$coupon->code}] chỉ dành riêng cho tài khoản đã xác minh Học sinh - Sinh viên (D&D Student). Vui lòng xác minh tại trang Ưu đãi HSSV.",
+                    couponId: $coupon->id,
+                    code: $coupon->code,
+                    errorCode: 'STUDENT_VERIFICATION_REQUIRED',
+                    subtotal: $subtotal,
+                    finalTotal: $subtotal,
+                );
+            }
+
+            if ($coupon->isFreshmanOnly() && ! $user->isFreshmanStudent()) {
+                return new CouponCalculationResult(
+                    isValid: false,
+                    message: 'Mã ưu đãi này chỉ áp dụng cho Tân sinh viên (Năm nhất) đã xác minh.',
+                    couponId: $coupon->id,
+                    code: $coupon->code,
+                    errorCode: 'FRESHMAN_VERIFICATION_REQUIRED',
+                    subtotal: $subtotal,
+                    finalTotal: $subtotal,
+                );
+            }
         }
 
         // TẦNG 2: Kiểm tra thời hạn hiệu lực
@@ -171,12 +236,40 @@ class CouponService
     public function consumeCoupon(int $couponId, int $userId, ?int $orderId = null): void
     {
         DB::transaction(function () use ($couponId, $userId, $orderId): void {
-            $coupon = Coupon::query()->lockForUpdate()->findOrFail($couponId);
+            $coupon = Coupon::query()->with('campaign')->lockForUpdate()->findOrFail($couponId);
 
             if (! $coupon->is_active || ! $coupon->isValidTime()) {
                 throw ValidationException::withMessages([
                     'coupon_code' => 'Mã giảm giá không còn hiệu lực.',
                 ]);
+            }
+
+            if ($coupon->campaign_id !== null) {
+                $campaign = $coupon->campaign;
+
+                if (! $campaign || ! $campaign->shouldBeActiveAt(now())) {
+                    $campaignName = $campaign?->name ?? 'khuyến mãi đặc biệt';
+
+                    throw ValidationException::withMessages([
+                        'coupon_code' => "Mã ưu đãi này chỉ có hiệu lực trong thời gian diễn ra chương trình {$campaignName}.",
+                    ]);
+                }
+            }
+
+            if ($coupon->is_student_only) {
+                $user = User::query()->find($userId);
+
+                if (! $user || ! $user->isVerifiedStudent()) {
+                    throw ValidationException::withMessages([
+                        'coupon_code' => "Mã [{$coupon->code}] chỉ dành riêng cho tài khoản đã xác minh Học sinh - Sinh viên.",
+                    ]);
+                }
+
+                if ($coupon->isFreshmanOnly() && ! $user->isFreshmanStudent()) {
+                    throw ValidationException::withMessages([
+                        'coupon_code' => 'Mã ưu đãi này chỉ áp dụng cho Tân sinh viên (Năm nhất) đã xác minh.',
+                    ]);
+                }
             }
 
             if ($coupon->usage_limit !== null && $coupon->used_count >= $coupon->usage_limit) {
@@ -208,7 +301,8 @@ class CouponService
     }
 
     /**
-     * Hoàn trả lượt dùng khi đơn hàng bị hủy bỏ (Voucher Rollback).
+     * Hoàn trả lượt dùng khi đơn hàng bị hủy bỏ / hết hạn (Voucher Rollback).
+     * Đảm bảo idempotent: chỉ trừ đúng lượt sử dụng gắn với đơn hàng này và làm mới cache Redis.
      */
     public function rollbackCoupon(Order $order): void
     {
@@ -216,19 +310,44 @@ class CouponService
             return;
         }
 
-        DB::transaction(function () use ($order): void {
+        $couponIdToInvalidate = null;
+
+        DB::transaction(function () use ($order, &$couponIdToInvalidate): void {
             $coupon = Coupon::query()->lockForUpdate()->find($order->coupon_id);
 
-            if ($coupon && $coupon->used_count > 0) {
-                $coupon->decrement('used_count');
+            $deletedCount = CouponUsage::query()
+                ->where('coupon_id', $order->coupon_id)
+                ->where('order_id', $order->id)
+                ->delete();
+
+            if ($deletedCount === 0 && $order->user_id !== null) {
+                $legacyUsage = CouponUsage::query()
+                    ->where('coupon_id', $order->coupon_id)
+                    ->where('user_id', $order->user_id)
+                    ->whereNull('order_id')
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($legacyUsage !== null) {
+                    $legacyUsage->delete();
+                    $deletedCount = 1;
+                }
             }
 
-            CouponUsage::where('order_id', $order->id)
-                ->orWhere(function ($q) use ($order) {
-                    $q->where('coupon_id', $order->coupon_id)
-                        ->where('user_id', $order->user_id);
-                })
-                ->delete();
+            if ($coupon !== null && $deletedCount > 0) {
+                $decrementBy = min((int) $coupon->used_count, $deletedCount);
+                if ($decrementBy > 0) {
+                    $coupon->decrement('used_count', $decrementBy);
+                }
+
+                $couponIdToInvalidate = (int) $coupon->id;
+            }
         });
+
+        if ($couponIdToInvalidate !== null) {
+            DB::afterCommit(static function () use ($couponIdToInvalidate): void {
+                app(AtomicCouponService::class)->invalidate($couponIdToInvalidate);
+            });
+        }
     }
 }

@@ -59,14 +59,6 @@ class Category extends Model
     }
 
     /**
-     * @return HasMany<MaintenanceReminderPolicy, $this>
-     */
-    public function maintenanceReminderPolicies(): HasMany
-    {
-        return $this->hasMany(MaintenanceReminderPolicy::class);
-    }
-
-    /**
      * @return HasOne<WarrantyPolicy, $this>
      */
     public function warrantyPolicy(): HasOne
@@ -103,10 +95,29 @@ class Category extends Model
     public function getFamilyIds(): array
     {
         $root = $this->getRoot();
+        $ids = [];
+        $queue = [(int) $root->id];
 
-        $ids = [$root->id];
-        $childrenIds = self::where('parent_id', $root->id)->pluck('id')->all();
+        while ($queue !== []) {
+            $currentId = array_shift($queue);
+            if (in_array($currentId, $ids, true)) {
+                continue;
+            }
 
-        return array_values(array_unique(array_merge($ids, $childrenIds)));
+            $ids[] = $currentId;
+            $childIds = self::query()
+                ->where('parent_id', $currentId)
+                ->pluck('id')
+                ->map(static fn ($id): int => (int) $id)
+                ->all();
+
+            foreach ($childIds as $childId) {
+                if (! in_array($childId, $ids, true)) {
+                    $queue[] = $childId;
+                }
+            }
+        }
+
+        return $ids;
     }
 }

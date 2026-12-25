@@ -16,9 +16,13 @@
         max_discount_amount: '',
         usage_limit: '',
         usage_limit_per_user: '1',
+        used_count: 0,
         starts_at: '',
         expires_at: '',
-        is_active: true
+        is_active: true,
+        is_student_only: false,
+        student_tier: 'all_students',
+        campaign_id: ''
     },
     openCreate() {
         this.isEdit = false;
@@ -32,33 +36,47 @@
             max_discount_amount: '',
             usage_limit: '',
             usage_limit_per_user: '1',
+            used_count: 0,
             starts_at: '{{ now()->format('Y-m-d\TH:i') }}',
             expires_at: '{{ now()->addMonth()->format('Y-m-d\TH:i') }}',
-            is_active: true
+            is_active: true,
+            is_student_only: false,
+            student_tier: 'all_students',
+            campaign_id: ''
         };
         this.modalOpen = true;
     },
     openEdit(coupon) {
         this.isEdit = true;
         this.formAction = '/admin/coupons/' + coupon.id;
+        const fmt = (v) => (v !== null && v !== undefined && v !== '' && window.formatVndInput) ? window.formatVndInput(v) : (v || '');
+        const rawDiscountVal = coupon.discount_value;
         this.formData = {
             id: coupon.id,
             code: coupon.code,
             discount_type: coupon.discount_type,
-            discount_value: coupon.discount_value,
-            min_order_amount: coupon.min_order_amount || '0',
-            max_discount_amount: coupon.max_discount_amount || '',
+            discount_value: coupon.discount_type === 'fixed_amount'
+                ? fmt(rawDiscountVal)
+                : (rawDiscountVal !== null && rawDiscountVal !== undefined ? String(Math.round(Number(rawDiscountVal))) : ''),
+            min_order_amount: coupon.min_order_amount ? fmt(coupon.min_order_amount) : '0',
+            max_discount_amount: coupon.max_discount_amount ? fmt(coupon.max_discount_amount) : '',
             usage_limit: coupon.usage_limit || '',
             usage_limit_per_user: coupon.usage_limit_per_user || '1',
+            used_count: Number(coupon.used_count || 0),
             starts_at: coupon.starts_at ? coupon.starts_at.substring(0, 16) : '',
             expires_at: coupon.expires_at ? coupon.expires_at.substring(0, 16) : '',
-            is_active: Boolean(coupon.is_active)
+            is_active: Boolean(coupon.is_active),
+            is_student_only: Boolean(coupon.is_student_only),
+            student_tier: coupon.student_tier || 'all_students',
+            campaign_id: coupon.campaign_id ? String(coupon.campaign_id) : ''
         };
         this.modalOpen = true;
+        this.$nextTick(() => window.syncVndInputs && window.syncVndInputs());
     },
     formatMoney(val) {
-        if (!val || isNaN(val)) return '0 đ';
-        return new Intl.NumberFormat('vi-VN').format(val) + ' đ';
+        const parsed = window.parseVnd ? window.parseVnd(val) : Number(String(val ?? '').replace(/\./g, ''));
+        if (!parsed || Number.isNaN(parsed)) return '0 đ';
+        return new Intl.NumberFormat('vi-VN').format(parsed) + ' đ';
     }
 }">
 
@@ -221,9 +239,27 @@
                             
                             <!-- Coupon Code Pill -->
                             <td class="py-3.5 px-5">
-                                <span class="px-2.5 py-1 rounded-md text-xs font-mono font-bold tracking-wider bg-purple-50 text-purple-700 border border-purple-200 select-all">
-                                    {{ $coupon->code }}
-                                </span>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="px-2.5 py-1 rounded-md text-xs font-mono font-bold tracking-wider bg-purple-50 text-purple-700 border border-purple-200 select-all">
+                                        {{ $coupon->code }}
+                                    </span>
+                                    @if($coupon->is_student_only)
+                                        @if($coupon->isFreshmanOnly())
+                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                                TÂN SINH VIÊN
+                                            </span>
+                                        @else
+                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                HSSV QUANH NĂM
+                                            </span>
+                                        @endif
+                                    @endif
+                                    @if($coupon->campaign)
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                                            {{ $coupon->campaign->name }}
+                                        </span>
+                                    @endif
+                                </div>
                             </td>
 
                             <!-- Discount Type & Value -->
@@ -447,13 +483,14 @@
                                         Mức giảm <span class="text-rose-500">*</span>
                                     </label>
                                     <div class="relative">
-                                        <input type="number" 
-                                               name="discount_value" 
-                                               x-model="formData.discount_value" 
+                                        <input type="text"
+                                               inputmode="numeric"
+                                               data-vnd-input
+                                               :data-vnd-enabled="formData.discount_type === 'fixed_amount' ? '1' : '0'"
+                                               name="discount_value"
+                                               x-model="formData.discount_value"
                                                required
-                                               min="1"
-                                               :max="formData.discount_type === 'percentage' ? 100 : ''"
-                                               placeholder="Nhập số..." 
+                                               :placeholder="formData.discount_type === 'percentage' ? 'VD: 10' : 'VD: 100.000'"
                                                class="w-full px-3 py-2 pr-10 rounded-lg bg-white border border-slate-300 text-slate-900 font-mono text-xs focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
                                         <span class="absolute inset-y-0 right-0 pr-3 flex items-center text-[11px] font-medium text-slate-400 pointer-events-none"
                                               x-text="formData.discount_type === 'percentage' ? '%' : 'VNĐ'"></span>
@@ -467,11 +504,12 @@
                                     <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
                                         Đơn tối thiểu (VNĐ)
                                     </label>
-                                    <input type="number" 
-                                           name="min_order_amount" 
-                                           x-model="formData.min_order_amount" 
-                                           min="0"
-                                           placeholder="0" 
+                                    <input type="text"
+                                           inputmode="numeric"
+                                           data-vnd-input
+                                           name="min_order_amount"
+                                           x-model="formData.min_order_amount"
+                                           placeholder="0"
                                            class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-900 font-mono text-xs focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
                                 </div>
 
@@ -479,11 +517,12 @@
                                     <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
                                         Giảm tối đa (Trần tiền)
                                     </label>
-                                    <input type="number" 
-                                           name="max_discount_amount" 
-                                           x-model="formData.max_discount_amount" 
-                                           min="0"
-                                           placeholder="Để trống = Không trần" 
+                                    <input type="text"
+                                           inputmode="numeric"
+                                           data-vnd-input
+                                           name="max_discount_amount"
+                                           x-model="formData.max_discount_amount"
+                                           placeholder="VD: 500.000 (Trống = Không trần)"
                                            class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-900 font-mono text-xs focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
                                 </div>
                             </div>
@@ -500,6 +539,17 @@
                                            min="1"
                                            placeholder="Để trống = Vô hạn" 
                                            class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-900 font-mono text-xs focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+                                    <p x-show="isEdit" x-cloak class="mt-1 text-[11px] text-slate-500">
+                                        Đã dùng: <strong class="font-mono text-slate-700" x-text="formData.used_count"></strong> lượt
+                                        <template x-if="formData.usage_limit">
+                                            <span>
+                                                • Còn lại:
+                                                <strong class="font-mono"
+                                                        :class="Math.max(0, Number(formData.usage_limit) - Number(formData.used_count)) > 0 ? 'text-emerald-600' : 'text-rose-600'"
+                                                        x-text="Math.max(0, Number(formData.usage_limit) - Number(formData.used_count))"></strong> lượt
+                                            </span>
+                                        </template>
+                                    </p>
                                 </div>
 
                                 <div>
@@ -540,16 +590,57 @@
                             </div>
 
                             <!-- Is Active Checkbox -->
-                            <div class="flex items-center gap-2 pt-1">
-                                <input type="checkbox" 
-                                       id="is_active" 
-                                       name="is_active" 
-                                       value="1" 
-                                       x-model="formData.is_active"
-                                       class="rounded bg-white border-slate-300 text-blue-600 focus:ring-blue-500">
-                                <label for="is_active" class="text-xs text-slate-700 select-none cursor-pointer font-medium">
-                                    Kích hoạt hoạt động ngay sau khi lưu
-                                </label>
+                            <div class="space-y-2 pt-1">
+                                <div class="flex items-center gap-2">
+                                    <input type="checkbox"
+                                           id="is_active"
+                                           name="is_active"
+                                           value="1"
+                                           x-model="formData.is_active"
+                                           class="rounded bg-white border-slate-300 text-blue-600 focus:ring-blue-500">
+                                    <label for="is_active" class="text-xs text-slate-700 select-none cursor-pointer font-medium">
+                                        Kích hoạt hoạt động ngay sau khi lưu
+                                    </label>
+                                </div>
+
+                                <div class="flex items-center gap-2">
+                                    <input type="checkbox"
+                                           id="is_student_only"
+                                           name="is_student_only"
+                                           value="1"
+                                           x-model="formData.is_student_only"
+                                           class="rounded bg-white border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                                    <label for="is_student_only" class="text-xs text-emerald-800 select-none cursor-pointer font-semibold">
+                                        Chỉ dành cho tài khoản đã xác minh HSSV (D&amp;D Student)
+                                    </label>
+                                </div>
+
+                                <div x-show="formData.is_student_only" x-cloak class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-emerald-900 uppercase tracking-wider mb-1">
+                                            Phạm vi HSSV
+                                        </label>
+                                        <select name="student_tier" x-model="formData.student_tier"
+                                                class="w-full px-3 py-2 rounded-lg bg-white border border-emerald-300 text-slate-800 text-xs focus:outline-none focus:border-emerald-500">
+                                            @foreach(($studentTiers ?? \App\Models\Coupon::STUDENT_TIERS) as $tierKey => $tierLabel)
+                                                <option value="{{ $tierKey }}">{{ $tierLabel }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-emerald-900 uppercase tracking-wider mb-1">
+                                            Gắn chiến dịch (tùy chọn)
+                                        </label>
+                                        <select name="campaign_id" x-model="formData.campaign_id"
+                                                class="w-full px-3 py-2 rounded-lg bg-white border border-emerald-300 text-slate-800 text-xs focus:outline-none focus:border-emerald-500">
+                                            <option value="">-- Không gắn chiến dịch (Quanh năm) --</option>
+                                            @foreach(($campaigns ?? collect()) as $camp)
+                                                <option value="{{ $camp->id }}">{{ $camp->name }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
                             </div>
 
                         </div>

@@ -12,6 +12,8 @@ class MarketingCampaignProduct extends Model
         'campaign_id',
         'product_id',
         'promo_badge',
+        'discount_type',
+        'discount_value',
         'stock_limit',
         'sold_count',
         'sort_order',
@@ -25,6 +27,7 @@ class MarketingCampaignProduct extends Model
         return [
             'campaign_id' => 'integer',
             'product_id' => 'integer',
+            'discount_value' => 'decimal:2',
             'stock_limit' => 'integer',
             'sold_count' => 'integer',
             'sort_order' => 'integer',
@@ -55,6 +58,52 @@ class MarketingCampaignProduct extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class, 'product_id');
+    }
+
+    /**
+     * Kiểu giảm giá hiệu lực (ưu tiên cấu hình riêng từng sản phẩm, fallback sang mặc định chiến dịch).
+     */
+    public function effectiveDiscountType(): ?string
+    {
+        if (is_string($this->discount_type) && $this->discount_type !== '' && $this->discount_value !== null) {
+            return $this->discount_type;
+        }
+
+        $campaign = $this->relationLoaded('campaign') ? $this->campaign : $this->campaign()->first();
+        if ($campaign !== null && is_string($campaign->default_discount_type) && $campaign->default_discount_type !== '' && $campaign->default_discount_value !== null) {
+            return $campaign->default_discount_type;
+        }
+
+        return null;
+    }
+
+    /**
+     * Giá trị giảm hiệu lực.
+     */
+    public function effectiveDiscountValue(): ?float
+    {
+        if (is_string($this->discount_type) && $this->discount_type !== '' && $this->discount_value !== null) {
+            return (float) $this->discount_value;
+        }
+
+        $campaign = $this->relationLoaded('campaign') ? $this->campaign : $this->campaign()->first();
+        if ($campaign !== null && is_string($campaign->default_discount_type) && $campaign->default_discount_type !== '' && $campaign->default_discount_value !== null) {
+            return (float) $campaign->default_discount_value;
+        }
+
+        return null;
+    }
+
+    /**
+     * Kiểm tra sản phẩm trong chiến dịch còn suất Flash Sale hay không.
+     */
+    public function hasAvailableSlots(): bool
+    {
+        if ($this->stock_limit === null || $this->stock_limit <= 0) {
+            return true;
+        }
+
+        return $this->sold_count < $this->stock_limit;
     }
 
     /**

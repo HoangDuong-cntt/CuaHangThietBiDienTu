@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Coupon;
+use App\Models\MarketingCampaign;
 use Illuminate\Database\Seeder;
 
 class CouponSeeder extends Seeder
@@ -12,6 +13,10 @@ class CouponSeeder extends Seeder
      */
     public function run(): void
     {
+        $backToSchoolCampaignId = MarketingCampaign::query()
+            ->where('slug', 'back-to-school')
+            ->value('id');
+
         $coupons = [
             [
                 'code' => 'WELCOME50',
@@ -77,6 +82,83 @@ class CouponSeeder extends Seeder
                 'starts_at' => now()->subDays(30),
                 'expires_at' => now()->subDays(5), // Đã hết hạn cách đây 5 ngày để test case hết hạn
                 'is_active' => true,
+            ],
+            // ===== NHÓM VOUCHER HSSV QUANH NĂM (MỌI HSSV ĐÃ XÁC MINH) =====
+            [
+                'code' => 'HSSVLAPTOP500',
+                'discount_type' => 'fixed_amount',
+                'discount_value' => 500000,
+                'min_order_amount' => 12000000,
+                'max_discount_amount' => null,
+                'usage_limit' => 300,
+                'usage_limit_per_user' => 1,
+                'starts_at' => now()->subDay(),
+                'expires_at' => now()->addYear(),
+                'is_active' => true,
+                'is_student_only' => true,
+                'student_tier' => Coupon::TIER_ALL_STUDENTS,
+                'campaign_id' => null,
+            ],
+            [
+                'code' => 'HSSVLAPTOP1TR',
+                'discount_type' => 'fixed_amount',
+                'discount_value' => 1000000,
+                'min_order_amount' => 22000000,
+                'max_discount_amount' => null,
+                'usage_limit' => 200,
+                'usage_limit_per_user' => 1,
+                'starts_at' => now()->subDay(),
+                'expires_at' => now()->addYear(),
+                'is_active' => true,
+                'is_student_only' => true,
+                'student_tier' => Coupon::TIER_ALL_STUDENTS,
+                'campaign_id' => null,
+            ],
+            [
+                'code' => 'HSSVPHUKIEN100',
+                'discount_type' => 'fixed_amount',
+                'discount_value' => 100000,
+                'min_order_amount' => 1000000,
+                'max_discount_amount' => null,
+                'usage_limit' => 500,
+                'usage_limit_per_user' => 2,
+                'starts_at' => now()->subDay(),
+                'expires_at' => now()->addYear(),
+                'is_active' => true,
+                'is_student_only' => true,
+                'student_tier' => Coupon::TIER_ALL_STUDENTS,
+                'campaign_id' => null,
+            ],
+            // ===== NHÓM VOUCHER BACK TO SCHOOL (CHỈ TÂN SINH VIÊN NĂM NHẤT • 01/08 – 31/10) =====
+            [
+                'code' => 'BACKTOSCHOOL10',
+                'discount_type' => 'percentage',
+                'discount_value' => 10,
+                'min_order_amount' => 10000000,
+                'max_discount_amount' => 1500000,
+                'usage_limit' => 200,
+                'usage_limit_per_user' => 1,
+                'starts_at' => now()->subDay(),
+                'expires_at' => now()->addYears(2),
+                'is_active' => true,
+                'is_student_only' => true,
+                'student_tier' => Coupon::TIER_FRESHMAN_ONLY,
+                'campaign_id' => $backToSchoolCampaignId,
+            ],
+            [
+                'code' => 'TANSINHVIEN1TR',
+                'discount_type' => 'fixed_amount',
+                'discount_value' => 1000000,
+                'min_order_amount' => 15000000,
+                'max_discount_amount' => null,
+                'usage_limit' => 200,
+                'usage_limit_per_user' => 1,
+                'starts_at' => now()->subDay(),
+                'expires_at' => now()->addYears(2),
+                'is_active' => true,
+                'is_student_only' => true,
+                'student_tier' => Coupon::TIER_FRESHMAN_ONLY,
+                'campaign_id' => $backToSchoolCampaignId,
             ],
         ];
 

@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\UsedDeviceUnit;
+use App\Services\CampaignPricingService;
 use App\Services\CustomerCollectionService;
 use App\Services\LoyaltyPointCalculator;
 use App\Services\LoyaltySettings;
@@ -21,6 +23,7 @@ class ProductController extends Controller
         private readonly LoyaltyPointCalculator $loyaltyPointCalculator,
         private readonly OrderLoyaltyService $orderLoyaltyService,
         private readonly LoyaltySettings $loyaltySettings,
+        private readonly CampaignPricingService $campaignPricingService,
     ) {}
 
     /**
@@ -66,6 +69,7 @@ class ProductController extends Controller
         };
 
         $products = $query->paginate(16)->withQueryString();
+        $campaignPricingMap = $this->campaignPricingService->resolveMapForProducts($products->getCollection());
 
         $categories = Category::whereNull('parent_id')
             ->with('children')
@@ -82,6 +86,7 @@ class ProductController extends Controller
 
         return view('products.index', compact(
             'products',
+            'campaignPricingMap',
             'categories',
             'brands',
             'currentCategory',
@@ -143,6 +148,25 @@ class ProductController extends Controller
             ?? $product->variants->first(fn ($v): bool => filled($v->color_name) || filled($v->ram) || filled($v->storage))
             ?? $product->variants->first();
 
+        $activeCampaignItem = $this->campaignPricingService->activeCampaignProductForProduct((int) $product->id);
+        $activeCampaignDeal = null;
+        if ($activeCampaignItem !== null) {
+            $productDeal = $this->campaignPricingService->resolveForProduct($product, $activeCampaignItem, false);
+            if ($productDeal['has_campaign_deal']) {
+                $activeCampaignDeal = $productDeal;
+                $product->base_price = number_format($productDeal['original_price'], 2, '.', '');
+                $product->sale_price = number_format($productDeal['final_price'], 2, '.', '');
+
+                foreach ($product->variants as $variant) {
+                    $variantDeal = $this->campaignPricingService->resolveForVariant($variant, $activeCampaignItem, false);
+                    if ($variantDeal['has_campaign_deal']) {
+                        $variant->price = number_format($variantDeal['original_price'], 2, '.', '');
+                        $variant->sale_price = number_format($variantDeal['final_price'], 2, '.', '');
+                    }
+                }
+            }
+        }
+
         $initialPriceVnd = (int) round((float) ($initialVariant?->currentPrice() ?? $product->sale_price ?? $product->base_price));
         $loyaltyMultiplierBasisPoints = $this->orderLoyaltyService->multiplierFor($request->user());
         $loyaltyRules = $this->loyaltySettings->all();
@@ -151,6 +175,12 @@ class ProductController extends Controller
             $loyaltyMultiplierBasisPoints,
             $loyaltyRules['vnd_per_point'],
         );
+
+        $likeNewUnitsQuery = UsedDeviceUnit::query()
+            ->availableForSale()
+            ->where('product_id', $product->id);
+        $likeNewUnitsCount = (clone $likeNewUnitsQuery)->count();
+        $likeNewMinPrice = $likeNewUnitsCount > 0 ? (float) (clone $likeNewUnitsQuery)->min('selling_price') : null;
 
         return view('products.show', compact(
             'product',
@@ -161,6 +191,9 @@ class ProductController extends Controller
             'estimatedLoyaltyPoints',
             'loyaltyMultiplierBasisPoints',
             'loyaltyRules',
+            'likeNewUnitsCount',
+            'likeNewMinPrice',
+            'activeCampaignDeal',
         ));
     }
 }

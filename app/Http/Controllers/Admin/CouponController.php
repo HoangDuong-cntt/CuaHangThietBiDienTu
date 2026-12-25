@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreCouponRequest;
 use App\Models\Coupon;
+use App\Models\MarketingCampaign;
+use App\Services\AtomicCouponService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -16,7 +18,7 @@ class CouponController extends Controller
      */
     public function index(Request $request): View
     {
-        $query = Coupon::query();
+        $query = Coupon::query()->with('campaign:id,name,slug,campaign_type');
 
         // 1. Tìm kiếm theo mã code
         if ($request->filled('search')) {
@@ -76,10 +78,17 @@ class CouponController extends Controller
             'total_used' => (int) Coupon::sum('used_count'),
         ];
 
+        $campaigns = MarketingCampaign::query()
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get(['id', 'name', 'slug', 'campaign_type']);
+
         return view('admin.coupons.index', [
             'title' => 'Quản lý Mã Giảm Giá & Voucher',
             'coupons' => $coupons,
             'stats' => $stats,
+            'campaigns' => $campaigns,
+            'studentTiers' => Coupon::STUDENT_TIERS,
         ]);
     }
 
@@ -90,8 +99,16 @@ class CouponController extends Controller
     {
         $validated = $request->validated();
         $validated['is_active'] = $request->boolean('is_active', true);
+        $validated['is_student_only'] = $request->boolean('is_student_only', false);
+        $validated['student_tier'] = $validated['is_student_only']
+            ? ($validated['student_tier'] ?? Coupon::TIER_ALL_STUDENTS)
+            : Coupon::TIER_ALL_STUDENTS;
+        $validated['campaign_id'] = $validated['is_student_only']
+            ? (! empty($validated['campaign_id']) ? (int) $validated['campaign_id'] : null)
+            : (! empty($validated['campaign_id']) ? (int) $validated['campaign_id'] : null);
 
         $coupon = Coupon::create($validated);
+        app(AtomicCouponService::class)->invalidate((int) $coupon->id);
 
         return redirect()->route('admin.coupons.index')
             ->with('success', "Đã tạo mã giảm giá [{$coupon->code}] thành công!");
@@ -105,8 +122,16 @@ class CouponController extends Controller
         $coupon = Coupon::findOrFail($id);
         $validated = $request->validated();
         $validated['is_active'] = $request->boolean('is_active', true);
+        $validated['is_student_only'] = $request->boolean('is_student_only', false);
+        $validated['student_tier'] = $validated['is_student_only']
+            ? ($validated['student_tier'] ?? Coupon::TIER_ALL_STUDENTS)
+            : Coupon::TIER_ALL_STUDENTS;
+        $validated['campaign_id'] = ! empty($validated['campaign_id'])
+            ? (int) $validated['campaign_id']
+            : null;
 
         $coupon->update($validated);
+        app(AtomicCouponService::class)->invalidate((int) $coupon->id);
 
         return redirect()->route('admin.coupons.index')
             ->with('success', "Đã cập nhật mã giảm giá [{$coupon->code}] thành công!");
@@ -119,6 +144,7 @@ class CouponController extends Controller
     {
         $coupon = Coupon::findOrFail($id);
         $coupon->update(['is_active' => ! $coupon->is_active]);
+        app(AtomicCouponService::class)->invalidate((int) $coupon->id);
 
         $statusText = $coupon->is_active ? 'Kích hoạt' : 'Tạm tắt';
 
@@ -138,6 +164,7 @@ class CouponController extends Controller
         }
 
         $coupon->delete();
+        app(AtomicCouponService::class)->invalidate($id);
 
         return redirect()->route('admin.coupons.index')
             ->with('success', "Đã xóa mã giảm giá [{$coupon->code}] thành công!");

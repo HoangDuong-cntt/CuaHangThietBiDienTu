@@ -1,6 +1,13 @@
 <?php
 
 return [
+    'inventory_reservation' => [
+        'minutes' => [
+            'online' => 15,
+            'cod' => 1440,
+        ],
+    ],
+
     'origin' => [
         'name' => env('STORE_ORIGIN_NAME', 'SmartTech D&D'),
         'phone' => env('STORE_ORIGIN_PHONE', '0901234567'),
@@ -97,9 +104,7 @@ return [
     'loyalty' => [
         'vnd_per_point' => 10000,
         'point_value_vnd' => 100,
-        'maximum_redemption_percent' => 10,
-        'pending_days' => 7,
-        'expiration_months' => 12,
+        'maximum_redemption_percent' => 5,
         'tiers' => [
             ['name' => 'Thành viên', 'threshold_vnd' => 0, 'multiplier_basis_points' => 10000],
             ['name' => 'Bạc', 'threshold_vnd' => 10000000, 'multiplier_basis_points' => 12000],

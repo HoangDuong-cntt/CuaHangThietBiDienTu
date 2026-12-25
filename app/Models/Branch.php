@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Branch extends Model
@@ -49,6 +50,14 @@ class Branch extends Model
     public function inventories(): HasMany
     {
         return $this->hasMany(BranchInventory::class);
+    }
+
+    /**
+     * @return BelongsToMany<WarrantyPolicy, $this>
+     */
+    public function warrantyPolicies(): BelongsToMany
+    {
+        return $this->belongsToMany(WarrantyPolicy::class);
     }
 
     /**

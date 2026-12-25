@@ -7,6 +7,7 @@ use App\Models\Branch;
 use App\Models\BranchInventory;
 use App\Models\ProductVariant;
 use App\Services\AtomicStockService;
+use App\Services\InventoryAlertService;
 use App\Services\VietnamAddressService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,8 +19,6 @@ class BranchController extends Controller
 {
     public function index(Request $request): View
     {
-        abort_unless($request->user()?->isAdmin(), 403, 'Chỉ Quản trị viên (Admin) mới có quyền quản lý chi nhánh.');
-
         $branches = Branch::query()
             ->withCount('orders')
             ->orderByDesc('is_default')
@@ -35,8 +34,6 @@ class BranchController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        abort_unless($request->user()?->isAdmin(), 403);
-
         $validated = $this->validateBranchRequest($request);
 
         $isDefault = $request->boolean('is_default');
@@ -66,8 +63,6 @@ class BranchController extends Controller
 
     public function update(Request $request, Branch $branch): RedirectResponse
     {
-        abort_unless($request->user()?->isAdmin(), 403);
-
         $validated = $this->validateBranchRequest($request, $branch);
 
         $isDefault = $request->boolean('is_default') || $branch->is_default;
@@ -123,8 +118,6 @@ class BranchController extends Controller
 
     public function setDefault(Request $request, Branch $branch): RedirectResponse
     {
-        abort_unless($request->user()?->isAdmin(), 403);
-
         DB::transaction(function () use ($branch): void {
             Branch::query()->update(['is_default' => false]);
             $branch->update(['is_default' => true, 'is_active' => true]);
@@ -135,8 +128,6 @@ class BranchController extends Controller
 
     public function inventory(Request $request, Branch $branch): View
     {
-        abort_unless($request->user()?->isAdmin(), 403);
-
         $keyword = trim((string) $request->query('q', ''));
         $variants = ProductVariant::query()
             ->with(['product', 'branchInventories' => fn ($q) => $q->where('branch_id', $branch->id)])
@@ -160,8 +151,6 @@ class BranchController extends Controller
 
     public function updateInventory(Request $request, Branch $branch): RedirectResponse
     {
-        abort_unless($request->user()?->isAdmin(), 403);
-
         $validated = $request->validate([
             'stocks' => ['required', 'array'],
             'stocks.*' => ['required', 'integer', 'min:0', 'max:1000000'],
@@ -189,6 +178,7 @@ class BranchController extends Controller
         });
 
         app(AtomicStockService::class)->invalidateBranchVariants($branch->id, array_keys($validated['stocks']));
+        app(InventoryAlertService::class)->clearCache();
 
         return back()->with('success', "Đã cập nhật tồn kho cho chi nhánh {$branch->name}.");
     }

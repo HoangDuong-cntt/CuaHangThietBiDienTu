@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Services\TurnstileService;
 use App\Support\PasswordPolicy;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Password;
@@ -31,6 +32,9 @@ class RegisterRequest extends FormRequest
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'phone' => ['required', 'string', 'regex:/^(0[3|5|7|8|9])[0-9]{8}$/'],
             'password' => ['required', 'string', 'confirmed', Password::defaults()],
+            'cf-turnstile-response' => app(TurnstileService::class)->isEnabled()
+                ? ['required', 'string']
+                : ['nullable', 'string'],
         ];
     }
 
@@ -43,6 +47,8 @@ class RegisterRequest extends FormRequest
             'email.unique' => 'Email này đã được sử dụng bởi một tài khoản khác.',
             'phone.required' => 'Vui lòng nhập số điện thoại.',
             'phone.regex' => 'Số điện thoại không hợp lệ (cần đúng 10 số đầu 03, 05, 07, 08, 09).',
+            'cf-turnstile-response.required' => 'Vui lòng hoàn tất xác minh "Tôi không phải là người máy" trước khi đăng ký.',
+            'cf-turnstile-response.string' => 'Dữ liệu xác minh chống bot không hợp lệ. Vui lòng thử lại.',
         ]);
     }
 }

@@ -64,10 +64,20 @@ class BranchInventoryService
             }
 
             $inventory->decrement('stock_quantity', $qty);
+            $after = $available - $qty;
+            $threshold = (int) $inventory->low_stock_threshold;
 
             if ($variant = ProductVariant::query()->lockForUpdate()->find($variantId)) {
                 $variant->last_sold_at = now();
                 $variant->syncTotalStockQuantity();
+
+                app(InventoryAlertService::class)->notifyThresholdCrossed(
+                    branch: $branch,
+                    variant: $variant,
+                    beforeQty: $available,
+                    afterQty: $after,
+                    threshold: $threshold,
+                );
             }
         }
     }
@@ -84,7 +94,7 @@ class BranchInventoryService
         $order->loadMissing('items');
 
         foreach ($order->items as $item) {
-            if (! $item->product_variant_id) {
+            if (! $item->product_variant_id || $item->used_device_unit_id !== null) {
                 continue;
             }
 
@@ -120,10 +130,16 @@ class BranchInventoryService
 
         foreach ($items as $item) {
             if (is_array($item)) {
+                if (! empty($item['used_unit']) || ! empty($item['used_device_unit_id'])) {
+                    continue;
+                }
                 $variant = $item['variant'] ?? null;
                 $variantId = (int) ($variant?->id ?? $item['product_variant_id'] ?? 0);
                 $qty = (int) ($item['quantity'] ?? 1);
             } else {
+                if ($item->used_device_unit_id !== null) {
+                    continue;
+                }
                 $variant = $item->variant ?? null;
                 $variantId = (int) ($variant?->id ?? $item->product_variant_id ?? 0);
                 $qty = (int) ($item->quantity ?? 1);

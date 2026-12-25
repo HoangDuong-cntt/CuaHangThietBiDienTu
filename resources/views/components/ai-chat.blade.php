@@ -728,11 +728,17 @@ window.DndAI = (function() {
         if (isSending || cooldownRemaining > 0) return;
 
         const input = document.getElementById('ai-chat-input');
+        const sendBtn = document.getElementById('ai-chat-send-btn');
         const message = input.value.trim();
         if (!message) return;
 
         isSending = true;
         input.value = '';
+        input.disabled = true;
+        if (sendBtn) {
+            sendBtn.disabled = true;
+            sendBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        }
 
         // Hiển thị tin nhắn người dùng
         appendUserMessage(message);
@@ -777,6 +783,13 @@ window.DndAI = (function() {
             appendBotMessage('Không thể kết nối đến máy chủ AI. Vui lòng kiểm tra lại đường truyền!');
         } finally {
             isSending = false;
+            if (cooldownRemaining <= 0) {
+                input.disabled = false;
+                if (sendBtn) {
+                    sendBtn.disabled = false;
+                    sendBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                }
+            }
         }
 
         scrollToBottom();
@@ -893,4 +906,21 @@ window.DndAI = (function() {
     };
 })();
 window.SmartTechAI = window.DndAI;
+
+// Cho phép bất kỳ liên kết nào có href="#ai-chat" hoặc href="/#ai-chat" mở trực tiếp hộp thoại Chat AI
+document.addEventListener('click', function(event) {
+    const trigger = event.target.closest('a[href="#ai-chat"], a[href="/#ai-chat"], [data-open-ai-chat]');
+    if (!trigger) return;
+    event.preventDefault();
+    if (window.DndAI && typeof window.DndAI.openChat === 'function') {
+        window.DndAI.openChat();
+    }
+});
+
+// Tự động mở hộp thoại Chat AI nếu trang được tải với hash #ai-chat
+document.addEventListener('DOMContentLoaded', function() {
+    if (window.location.hash === '#ai-chat' && window.DndAI && typeof window.DndAI.openChat === 'function') {
+        window.DndAI.openChat();
+    }
+});
 </script>

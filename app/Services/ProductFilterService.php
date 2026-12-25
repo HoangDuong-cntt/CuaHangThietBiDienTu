@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Http\Controllers\CatalogController;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
@@ -30,14 +31,24 @@ class ProductFilterService
             });
         }
 
-        // 2. Lọc theo danh mục (Category)
+        // 2. Lọc theo danh mục (Category — hỗ trợ cả slug tiếng Anh mới và slug tiếng Việt cũ)
         if (! empty($filters['category'])) {
-            $categorySlug = $filters['category'];
+            $categorySlug = (string) $filters['category'];
             $category = Category::where('slug', $categorySlug)->first();
+
+            if (! $category) {
+                $legacyMap = CatalogController::LEGACY_CATEGORY_SLUGS;
+                $altSlug = $legacyMap[$categorySlug] ?? (array_flip($legacyMap)[$categorySlug] ?? null);
+                if ($altSlug !== null) {
+                    $category = Category::where('slug', $altSlug)->first();
+                }
+            }
 
             if ($category) {
                 // Bao gồm toàn bộ danh mục con/cháu nếu là danh mục cha
                 $query->whereIn('category_id', $this->categoryAndDescendantIds((int) $category->id));
+            } else {
+                $query->whereRaw('1 = 0');
             }
         } elseif (! empty($filters['category_id'])) {
             $query->whereIn('category_id', $this->categoryAndDescendantIds((int) $filters['category_id']));
@@ -45,11 +56,17 @@ class ProductFilterService
 
         // 3. Lọc theo thương hiệu (Brands - hỗ trợ chọn nhiều hãng)
         if (! empty($filters['brands'])) {
-            $brandIds = is_array($filters['brands'])
+            $rawBrandIds = is_array($filters['brands'])
                 ? $filters['brands']
                 : explode(',', (string) $filters['brands']);
+            $brandIds = array_values(array_filter(
+                array_map(static fn (mixed $id): int => is_numeric($id) ? (int) $id : 0, $rawBrandIds),
+                static fn (int $id): bool => $id > 0,
+            ));
 
-            $query->whereIn('brand_id', array_filter($brandIds));
+            if ($brandIds !== []) {
+                $query->whereIn('brand_id', $brandIds);
+            }
         }
 
         // 4. Lọc theo khoảng giá (Price Range)
@@ -59,8 +76,8 @@ class ProductFilterService
                 $minPrice = $minPrice * 1000000;
             }
             $query->where(function (Builder $q) use ($minPrice) {
-                $q->where(fn ($sub) => $sub->whereNotNull('sale_price')->where('sale_price', '>=', $minPrice))
-                    ->orWhere(fn ($sub) => $sub->whereNull('sale_price')->where('base_price', '>=', $minPrice));
+                $q->where(fn ($sub) => $sub->whereNotNull('sale_price')->where('sale_price', '>', 0)->where('sale_price', '>=', $minPrice))
+                    ->orWhere(fn ($sub) => $sub->where(fn ($s) => $s->whereNull('sale_price')->orWhere('sale_price', '<=', 0))->where('base_price', '>=', $minPrice));
             });
         }
 
@@ -70,8 +87,8 @@ class ProductFilterService
                 $maxPrice = $maxPrice * 1000000;
             }
             $query->where(function (Builder $q) use ($maxPrice) {
-                $q->where(fn ($sub) => $sub->whereNotNull('sale_price')->where('sale_price', '<=', $maxPrice))
-                    ->orWhere(fn ($sub) => $sub->whereNull('sale_price')->where('base_price', '<=', $maxPrice));
+                $q->where(fn ($sub) => $sub->whereNotNull('sale_price')->where('sale_price', '>', 0)->where('sale_price', '<=', $maxPrice))
+                    ->orWhere(fn ($sub) => $sub->where(fn ($s) => $s->whereNull('sale_price')->orWhere('sale_price', '<=', 0))->where('base_price', '<=', $maxPrice));
             });
         }
 
@@ -185,33 +202,43 @@ class ProductFilterService
                 ->get();
         }
 
-        return $products->map(fn (Product $p) => [
-            'id' => $p->id,
-            'default_variant_id' => $p->variants->first()?->id ?? $p->id,
-            'name' => $p->name,
-            'slug' => $p->slug,
-            'sku' => $p->sku_master,
-            'brand' => $p->brand?->name,
-            'category' => $p->category?->name,
-            'base_price' => (float) $p->base_price,
-            'sale_price' => $p->sale_price ? (float) $p->sale_price : null,
-            'current_price' => $p->current_price,
-            'price_formatted' => number_format($p->current_price, 0, ',', '.').'đ',
-            'base_price_formatted' => number_format($p->base_price, 0, ',', '.').'đ',
-            'is_on_sale' => $p->is_on_sale,
-            'weight_grams' => $p->weight_grams,
-            'battery_mah' => $p->battery_mah,
-            'screen_size' => $p->screen_size,
-            'warranty_months' => $p->warranty_months,
-            'average_rating' => $p->average_rating,
-            'reviews_count' => $p->reviews_count,
-            'image_url' => $p->images->first()?->image_url ?? '/images/placeholder.svg',
-        ])->all();
+        $campaignPricingMap = app(CampaignPricingService::class)->resolveMapForProducts($products);
+
+        return $products->map(static function (Product $p) use ($campaignPricingMap): array {
+            $deal = $campaignPricingMap[(int) $p->id] ?? null;
+            $finalPrice = $deal ? (float) $deal['final_price'] : (float) $p->current_price;
+            $comparePrice = $deal ? (float) $deal['original_price'] : (float) $p->base_price;
+
+            return [
+                'id' => $p->id,
+                'default_variant_id' => $p->variants->first()?->id ?? $p->id,
+                'name' => $p->name,
+                'slug' => $p->slug,
+                'sku' => $p->sku_master,
+                'brand' => $p->brand?->name,
+                'category' => $p->category?->name,
+                'base_price' => $comparePrice,
+                'sale_price' => $finalPrice < $comparePrice ? $finalPrice : ($p->sale_price ? (float) $p->sale_price : null),
+                'current_price' => $finalPrice,
+                'price_formatted' => number_format($finalPrice, 0, ',', '.').'đ',
+                'base_price_formatted' => number_format($comparePrice, 0, ',', '.').'đ',
+                'is_on_sale' => $finalPrice < $comparePrice,
+                'has_campaign_deal' => $deal !== null,
+                'weight_grams' => $p->weight_grams,
+                'battery_mah' => $p->battery_mah,
+                'screen_size' => $p->screen_size,
+                'warranty_months' => $p->warranty_months,
+                'average_rating' => $p->average_rating,
+                'reviews_count' => $p->reviews_count,
+                'image_url' => $p->images->first()?->image_url ?? '/images/placeholder.svg',
+            ];
+        })->all();
     }
 
     /**
-     * Lấy danh sách facets để hiển thị trên sidebar (Thương hiệu, Danh mục, Khoảng giá Min/Max)
+     * Lấy danh sách facets để hiển thị trên sidebar (Thương hiệu theo ngữ cảnh danh mục, Danh mục, Khoảng giá Min/Max)
      *
+     * @param  array<string, mixed>  $filters
      * @return array{
      *     categories: Collection<int, Category>,
      *     total_products: int,
@@ -219,7 +246,7 @@ class ProductFilterService
      *     price_bounds: array{min: float, max: float}
      * }
      */
-    public function getFilterFacets(): array
+    public function getFilterFacets(array $filters = []): array
     {
         $priceStats = Product::where('is_active', true)
             ->selectRaw('MIN(CASE WHEN sale_price IS NOT NULL AND sale_price > 0 THEN sale_price ELSE base_price END) as min_price')
@@ -255,18 +282,72 @@ class ProductFilterService
             }
         }
 
+        $scopedCategoryIds = $this->resolveScopedCategoryIds($filters, $childrenByParent);
+        $selectedBrandIds = array_map(
+            'intval',
+            array_filter(
+                is_array($filters['brands'] ?? null)
+                    ? $filters['brands']
+                    : explode(',', (string) ($filters['brands'] ?? ''))
+            )
+        );
+
+        $brands = Brand::where('is_visible', true)
+            ->withCount(['products' => function (Builder $q) use ($scopedCategoryIds): void {
+                $q->where('is_active', true);
+                if ($scopedCategoryIds !== null) {
+                    $q->whereIn('category_id', $scopedCategoryIds);
+                }
+            }])
+            ->orderBy('name')
+            ->get();
+
+        if ($scopedCategoryIds !== null) {
+            $brands = $brands
+                ->filter(static fn (Brand $brand): bool => (int) $brand->products_count > 0 || in_array((int) $brand->id, $selectedBrandIds, true))
+                ->values();
+        }
+
         return [
             'categories' => $categories,
             'total_products' => (int) Product::where('is_active', true)->count(),
-            'brands' => Brand::where('is_visible', true)
-                ->withCount(['products' => fn (Builder $q) => $q->where('is_active', true)])
-                ->orderBy('name')
-                ->get(),
+            'brands' => $brands,
             'price_bounds' => [
                 'min' => $minBound,
                 'max' => $maxBound,
             ],
         ];
+    }
+
+    /**
+     * Xác định tập category_id (gồm danh mục con) khi người dùng đang lọc theo 1 danh mục.
+     *
+     * @param  array<string, mixed>  $filters
+     * @param  array<int, list<int>>  $childrenByParent
+     * @return list<int>|null
+     */
+    private function resolveScopedCategoryIds(array $filters, array $childrenByParent): ?array
+    {
+        if (! empty($filters['category'])) {
+            $categorySlug = (string) $filters['category'];
+            $category = Category::where('slug', $categorySlug)->first(['id']);
+
+            if (! $category) {
+                $legacyMap = CatalogController::LEGACY_CATEGORY_SLUGS;
+                $altSlug = $legacyMap[$categorySlug] ?? (array_flip($legacyMap)[$categorySlug] ?? null);
+                if ($altSlug !== null) {
+                    $category = Category::where('slug', $altSlug)->first(['id']);
+                }
+            }
+
+            if ($category) {
+                return $this->categoryAndDescendantIds((int) $category->id, $childrenByParent);
+            }
+        } elseif (! empty($filters['category_id'])) {
+            return $this->categoryAndDescendantIds((int) $filters['category_id'], $childrenByParent);
+        }
+
+        return null;
     }
 
     /**

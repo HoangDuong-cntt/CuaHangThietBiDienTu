@@ -96,7 +96,7 @@ class AdminRbacTest extends TestCase
     {
         $dashboardResponse = $this->actingAs($this->adminUser)->get(route('admin.dashboard'));
         $dashboardResponse->assertStatus(200);
-        $dashboardResponse->assertSee('Trung tâm Điều hành &amp; Giám sát', false);
+        $dashboardResponse->assertSee('Dashboard Báo cáo &amp; Tổng kết', false);
 
         $rolesResponse = $this->actingAs($this->adminUser)->get(route('admin.roles.index'));
         $rolesResponse->assertStatus(200);
@@ -115,7 +115,9 @@ class AdminRbacTest extends TestCase
 
         // Accessing role-matrix without manage_roles permission triggers 403
         $rolesResponse = $this->actingAs($this->staffUser)->get(route('admin.roles.index'));
-        $rolesResponse->assertStatus(403);
+        $rolesResponse->assertStatus(403)
+            ->assertSee('Bạn Không Có Quyền Truy Cập')
+            ->assertSee('Lỗi 403');
     }
 
     public function test_admin_can_update_rbac_matrix(): void
@@ -249,7 +251,7 @@ class AdminRbacTest extends TestCase
         ]);
     }
 
-    public function test_admin_storing_staff_with_existing_email_automatically_upgrades_account(): void
+    public function test_admin_storing_staff_with_existing_email_is_rejected_and_does_not_overwrite_account(): void
     {
         $customer = User::create([
             'name' => 'Khách Nhập Trùng Email',
@@ -266,14 +268,13 @@ class AdminRbacTest extends TestCase
             'role_id' => $this->staffRole->id,
         ]);
 
-        $response->assertRedirect(route('admin.staff.index'));
-        $response->assertSessionHas('success');
+        $response->assertSessionHasErrors('email');
 
         $this->assertDatabaseHas('users', [
             'id' => $customer->id,
+            'name' => 'Khách Nhập Trùng Email',
             'email' => 'duplicate_email@test.com',
-            'role' => 'staff',
-            'role_id' => $this->staffRole->id,
+            'role' => 'customer',
         ]);
     }
 

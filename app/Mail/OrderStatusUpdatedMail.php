@@ -3,6 +3,7 @@
 namespace App\Mail;
 
 use App\Models\Order;
+use App\Support\OrderStatusFlow;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -35,11 +36,6 @@ class OrderStatusUpdatedMail extends Mailable implements ShouldQueue
 
     private function statusLabel(): string
     {
-        return match ($this->order->status) {
-            'confirmed' => 'Đã xác nhận',
-            'cancelled' => 'Đã hủy',
-            'delivered' => 'Đã giao hàng',
-            default => 'Đã cập nhật',
-        };
+        return OrderStatusFlow::label($this->order->status, $this->order);
     }
 }

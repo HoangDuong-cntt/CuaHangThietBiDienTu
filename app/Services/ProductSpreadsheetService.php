@@ -40,6 +40,26 @@ class ProductSpreadsheetService
         return $this->workbook(['Lỗi nhập' => $sheetRows], false);
     }
 
+    /**
+     * Tạo tệp Excel (.xlsx) nhiều sheet thuần PHP từ mảng dữ liệu.
+     *
+     * @param  array<string, list<list<scalar|null>>>  $sheets
+     */
+    public function exportWorkbook(array $sheets): string
+    {
+        $normalized = [];
+        foreach ($sheets as $sheetName => $rows) {
+            $cleaned = preg_replace('/[\\\\\\/\\?\\*\\[\\]:]/u', '-', (string) $sheetName);
+            $safeName = mb_substr(trim($cleaned !== null && $cleaned !== '' ? $cleaned : 'Sheet'), 0, 31);
+            $normalized[$safeName] = array_map(
+                static fn (array $row): array => array_map(static fn (mixed $cell): string => (string) ($cell ?? ''), $row),
+                $rows,
+            );
+        }
+
+        return $this->workbook($normalized, false);
+    }
+
     /** @return list<array{row: int, values: list<string>}> */
     public function read(string $path): array
     {

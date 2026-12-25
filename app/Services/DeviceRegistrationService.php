@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Device;
 use App\Models\Order;
+use App\Models\UsedDeviceUnit;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
@@ -22,19 +23,28 @@ class DeviceRegistrationService
         CarbonImmutable $deliveredAt,
     ): void {
         $items = $order->items()
-            ->with('variant.product')
+            ->with(['variant.product', 'usedUnit'])
             ->orderBy('id')
             ->lockForUpdate()
             ->get();
 
         foreach ($items as $item) {
-            $warrantyMonths = (int) ($item->warranty_months_snapshot ?? $item->variant->product->warranty_months);
+            $usedUnit = $item->usedUnit;
+            $warrantyMonths = (int) ($item->warranty_months_snapshot ?? ($usedUnit?->warranty_months ?? $item->variant->product->warranty_months));
             $warrantyExpiresAt = $item->warranty_expires_at
                 ?? $deliveredAt->addMonths($warrantyMonths)->toDateString();
             if ($item->warranty_months_snapshot === null || $item->warranty_expires_at === null) {
                 $item->forceFill([
                     'warranty_months_snapshot' => $warrantyMonths,
                     'warranty_expires_at' => CarbonImmutable::parse($warrantyExpiresAt)->toDateString(),
+                ])->save();
+            }
+
+            if ($usedUnit !== null && $usedUnit->status !== UsedDeviceUnit::STATUS_SOLD) {
+                $usedUnit->forceFill([
+                    'status' => UsedDeviceUnit::STATUS_SOLD,
+                    'locked_until' => null,
+                    'sold_at' => $usedUnit->sold_at ?? $deliveredAt,
                 ])->save();
             }
 
@@ -72,6 +82,20 @@ class DeviceRegistrationService
 
             $missingUnits = (int) $item->quantity - $devices->count();
             for ($unit = 0; $unit < $missingUnits; $unit++) {
+                $imeiValue = ($unit === 0)
+                    ? self::normalizeImei($item->imei_snapshot ?? $usedUnit?->imei)
+                    : null;
+                $serialValue = ($unit === 0)
+                    ? self::normalizeSerial($usedUnit?->serial_number)
+                    : null;
+
+                if ($imeiValue !== null && Device::query()->where('imei', $imeiValue)->exists()) {
+                    $imeiValue = null;
+                }
+                if ($serialValue !== null && Device::query()->where('serial_number', $serialValue)->exists()) {
+                    $serialValue = null;
+                }
+
                 Device::query()->create([
                     'product_variant_id' => $item->product_variant_id,
                     'order_id' => $order->getKey(),
@@ -79,6 +103,8 @@ class DeviceRegistrationService
                     'user_id' => $order->user_id,
                     'registered_by' => $actor?->getKey(),
                     'customer_phone' => self::normalizePhone($order->receiver_phone),
+                    'serial_number' => $serialValue,
+                    'imei' => $imeiValue,
                     'warranty_code' => $this->generateWarrantyCode(),
                     'status' => 'active',
                     'warranty_started_at' => $deliveredAt->toDateString(),

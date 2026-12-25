@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Coupon;
 use App\Models\HomepageSection;
 use App\Models\MarketingCampaign;
 use App\Models\MarketingCampaignProduct;
@@ -43,16 +44,16 @@ class HomepageMarketingSeeder extends Seeder
                 'icon_class' => 'fa-solid fa-arrows-rotate',
                 'badge_text' => 'TRỢ GIÁ 3TR',
                 'badge_color' => 'amber',
-                'link_url' => '/thu-cu-doi-moi',
+                'link_url' => '/trade-in',
                 'sort_order' => 2,
                 'is_active' => true,
             ],
             [
-                'title' => 'Trả Góp 0%',
-                'icon_class' => 'fa-solid fa-credit-card',
-                'badge_text' => '0% LÃI',
+                'title' => 'Máy Cũ Like New',
+                'icon_class' => 'fa-solid fa-mobile-screen-button',
+                'badge_text' => 'QC 8/8',
                 'badge_color' => 'blue',
-                'link_url' => '/shop?category=laptop',
+                'link_url' => '/like-new',
                 'sort_order' => 3,
                 'is_active' => true,
             ],
@@ -61,7 +62,7 @@ class HomepageMarketingSeeder extends Seeder
                 'icon_class' => 'fa-solid fa-graduation-cap',
                 'badge_text' => '-500K',
                 'badge_color' => 'emerald',
-                'link_url' => '/shop?category=laptop',
+                'link_url' => '/student-deals',
                 'sort_order' => 4,
                 'is_active' => true,
             ],
@@ -70,7 +71,7 @@ class HomepageMarketingSeeder extends Seeder
                 'icon_class' => 'fa-solid fa-wand-magic-sparkles',
                 'badge_text' => 'AI',
                 'badge_color' => 'violet',
-                'link_url' => '/compare',
+                'link_url' => '#ai-chat',
                 'sort_order' => 5,
                 'is_active' => true,
             ],
@@ -93,19 +94,57 @@ class HomepageMarketingSeeder extends Seeder
         }
 
         $campaign = MarketingCampaign::updateOrCreate(
-            ['slug' => 'hot-sale-cuoi-tuan'],
+            ['slug' => 'weekend-hot-sale'],
             [
                 'name' => 'HOT SALE CUỐI TUẦN',
+                'campaign_type' => MarketingCampaign::TYPE_HOT_SALE,
                 'badge_text' => 'GIỜ VÀNG GIÁ SỐC',
-                'subtitle' => 'Giảm giá trực tiếp trên các thiết bị công nghệ bán chạy nhất tại D&D.',
+                'subtitle' => 'Giảm giá trực tiếp trên giá bán hiện tại của các thiết bị công nghệ bán chạy nhất tại D&D.',
                 'theme_color' => 'rose',
+                'default_discount_type' => MarketingCampaign::DISCOUNT_PERCENT,
+                'default_discount_value' => 10,
                 'link_url' => '/shop?sort=bestseller',
                 'starts_at' => now()->subHour(),
                 'expires_at' => now()->addDays(4),
                 'is_active' => true,
+                'schedule_mode' => MarketingCampaign::MODE_AUTO,
                 'sort_order' => 1,
             ]
         );
+
+        [$btsStartsAt, $btsExpiresAt] = MarketingCampaign::defaultBackToSchoolWindow(now());
+        $btsPreview = new MarketingCampaign([
+            'schedule_mode' => MarketingCampaign::MODE_AUTO,
+            'starts_at' => $btsStartsAt,
+            'expires_at' => $btsExpiresAt,
+        ]);
+
+        $btsCampaign = MarketingCampaign::updateOrCreate(
+            ['slug' => 'back-to-school'],
+            [
+                'name' => 'Back To School — Độc Quyền Tân Sinh Viên',
+                'campaign_type' => MarketingCampaign::TYPE_BACK_TO_SCHOOL,
+                'badge_text' => 'CHÀO TÂN SINH VIÊN · 01/08 – 31/10',
+                'subtitle' => 'Sự kiện mùa tựu trường dành riêng Tân sinh viên năm nhất: giảm thêm 10% tối đa 1,5 Triệu & voucher giảm thẳng 1 Triệu.',
+                'theme_color' => 'blue',
+                'link_url' => '/student-deals',
+                'starts_at' => $btsStartsAt,
+                'expires_at' => $btsExpiresAt,
+                'is_active' => $btsPreview->shouldBeActiveAt(now()),
+                'schedule_mode' => MarketingCampaign::MODE_AUTO,
+                'is_annual_recurring' => true,
+                'sort_order' => 2,
+            ]
+        );
+
+        Coupon::query()
+            ->whereIn('code', ['BACKTOSCHOOL10', 'TANSINHVIEN1TR'])
+            ->whereNull('campaign_id')
+            ->update([
+                'campaign_id' => $btsCampaign->id,
+                'student_tier' => Coupon::TIER_FRESHMAN_ONLY,
+                'is_student_only' => true,
+            ]);
 
         $saleProducts = Product::query()
             ->where('is_active', true)

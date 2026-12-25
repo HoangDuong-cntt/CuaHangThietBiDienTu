@@ -175,7 +175,7 @@ class ProductComparisonService
                     'weight' => $raw !== null ? ($raw < 1000 ? "{$raw} g" : number_format($raw / 1000, 2).' kg') : 'Chưa rõ',
                     'battery' => $raw !== null ? number_format($raw, 0, ',', '.').' mAh'.($p->battery_wh ? " ({$p->battery_wh} Wh)" : '') : 'Chưa rõ',
                     'screen' => $raw !== null ? "{$raw} inch" : 'Chưa rõ',
-                    'warranty' => $raw !== null ? "{$raw} tháng" : '12 tháng',
+                    'warranty' => $raw !== null ? "{$raw} tháng" : 'Chưa cập nhật',
                 };
 
                 $spec['values'][$p->id] = [
@@ -276,9 +276,9 @@ class ProductComparisonService
      * @param  array<int, float|null>  $values
      * @return array<int> Danh sách ID sản phẩm có thông số tốt nhất
      */
-    protected function findBestProductId(array $values, string $rule): array
+    protected function findBestProductId(array $values, ?string $rule): array
     {
-        if ($rule === 'none') {
+        if ($rule === null || $rule === 'none') {
             return [];
         }
 

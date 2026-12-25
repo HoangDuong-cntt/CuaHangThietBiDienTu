@@ -44,15 +44,29 @@
     </div>
 
     <!-- Article Showcase -->
-    @if(count($articles) === 1)
-        @php $featured = $articles[0]; @endphp
+    @if(count($articles) === 0)
+        <div class="rounded-3xl bg-white border border-slate-200/80 p-10 text-center space-y-2">
+            <p class="text-sm font-bold text-slate-800">Chưa có bài viết nào trong chuyên mục này.</p>
+            <p class="text-xs text-slate-500">Vui lòng chọn chuyên mục khác hoặc quay lại sau để cập nhật thêm bài viết mới.</p>
+        </div>
+    @elseif(count($articles) === 1)
+        @php
+            $featured = $articles[0];
+            $featuredIsExternal = ! empty($featured['is_external']) && ! empty($featured['external_url']);
+            $featuredUrl = $featuredIsExternal ? $featured['external_url'] : route('tech-corner.show', $featured['slug']);
+            $rawFeaturedImg = (string) ($featured['image'] ?? 'images/blog-workspace.jpg');
+            $featuredImg = (str_starts_with($rawFeaturedImg, 'http://') || str_starts_with($rawFeaturedImg, 'https://') || str_starts_with($rawFeaturedImg, '/'))
+                ? $rawFeaturedImg
+                : asset($rawFeaturedImg);
+        @endphp
         <a
-            href="{{ route('tech-corner.show', $featured['slug']) }}"
+            href="{{ $featuredUrl }}"
+            @if($featuredIsExternal) target="_blank" rel="noopener noreferrer" @endif
             class="grid grid-cols-1 lg:grid-cols-12 rounded-3xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-md transition-all group"
         >
             <div class="lg:col-span-6 h-[320px] lg:h-auto min-h-[260px] bg-[#F8FAFC] overflow-hidden">
                 <img
-                    src="{{ asset($featured['image']) }}"
+                    src="{{ $featuredImg }}"
                     alt="{{ $featured['title'] }}"
                     class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                     onerror="this.src='/images/placeholder.svg'"
@@ -72,7 +86,7 @@
                 </div>
 
                 <div class="pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
-                    <span class="text-slate-400 font-medium">{{ $featured['read_time'] }} &bull; {{ $featured['tag_label'] }}</span>
+                    <span class="text-slate-400 font-medium">{{ $featuredIsExternal ? ($featured['source_name'] ?? 'Tin công nghệ').' • '.($featured['published_at'] ?? 'Vừa cập nhật') : ($featured['read_time'].' • '.$featured['tag_label']) }}</span>
                     <span class="font-bold text-blue-600 flex items-center gap-1">
                         <span>Đọc bài viết</span>
                         <span>&rarr;</span>

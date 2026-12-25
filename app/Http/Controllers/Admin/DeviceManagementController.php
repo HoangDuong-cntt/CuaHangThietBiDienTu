@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Device;
-use App\Models\DeviceServiceHistory;
 use App\Models\Order;
 use App\Models\ProductVariant;
 use App\Models\User;
@@ -22,7 +21,7 @@ class DeviceManagementController extends Controller
     public function index(Request $request): View
     {
         $devices = Device::query()
-            ->with(['variant.product', 'user', 'order', 'serviceHistories'])
+            ->with(['variant.product', 'user', 'order'])
             ->when($request->filled('search'), function ($query) use ($request): void {
                 $search = trim((string) $request->input('search'));
                 $query->where(function ($query) use ($search): void {
@@ -258,27 +257,5 @@ class DeviceManagementController extends Controller
 
         return redirect()->route('admin.devices.index')
             ->with('status', 'Đã khóa mã cũ và cấp mã mới. Hạn bảo hành được giữ nguyên.');
-    }
-
-    public function storeServiceHistory(Request $request, Device $device): RedirectResponse
-    {
-        $validated = $request->validate([
-            'service_type' => ['required', 'in:repair,cleaning,maintenance,parts_replacement'],
-            'description' => ['required', 'string', 'max:5000'],
-            'parts_replaced' => ['nullable', 'string', 'max:2000'],
-            'serviced_at' => ['required', 'date', 'before_or_equal:today'],
-        ], [
-            'service_type.required' => 'Vui lòng chọn loại dịch vụ.',
-            'description.required' => 'Vui lòng nhập nội dung công việc.',
-        ]);
-
-        DeviceServiceHistory::query()->create([
-            ...$validated,
-            'device_id' => $device->getKey(),
-            'created_by' => $request->user()->getKey(),
-        ]);
-
-        return redirect()->route('admin.devices.index')
-            ->with('status', 'Đã thêm lịch sử dịch vụ cho thiết bị.');
     }
 }

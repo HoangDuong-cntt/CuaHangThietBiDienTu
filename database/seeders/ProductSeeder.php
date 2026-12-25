@@ -78,13 +78,6 @@ class ProductSeeder extends Seeder
                 $this->productCategoryMap[$id] = $categoryId;
                 $this->productSlugMap[$id] = $slug;
 
-                // Chuẩn hóa tên sản phẩm thực tế
-                if ($id === 1) {
-                    $name = 'MacBook Air 13 inch M3 (2024)';
-                } elseif ($id === 2) {
-                    $name = 'MacBook Air 15 inch M3 (2024)';
-                }
-
                 $products[] = [
                     'id' => $id,
                     'category_id' => $categoryId,

@@ -22,7 +22,7 @@
                     <i class="fa-solid fa-award text-amber-500 text-xs"></i> 100% Chính Hãng
                 </div>
                 <div class="flex items-center gap-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 px-3 py-1.5 rounded-lg shadow-2xs">
-                    <i class="fa-solid fa-bolt-lightning text-blue-500 text-xs"></i> Trả Góp 0% Lãi Suất
+                    <i class="fa-solid fa-truck-fast text-blue-500 text-xs"></i> Giao Nhanh Toàn Quốc
                 </div>
                 <div class="flex items-center gap-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 px-3 py-1.5 rounded-lg shadow-2xs">
                     <i class="fa-solid fa-repeat text-emerald-500 text-xs"></i> Đổi Mới 30 Ngày
@@ -128,15 +128,25 @@
         @forelse($products as $product)
             @php
                 $firstImg = $product->images->first()?->image_url ?? '/images/placeholder.svg';
-                $discountPercent = $product->base_price > $product->sale_price 
-                    ? round((($product->base_price - $product->sale_price) / $product->base_price) * 100) 
-                    : 0;
+                $campaignDeal = ($campaignPricingMap ?? [])[$product->id] ?? null;
+                $displayPrice = $campaignDeal ? (float) $campaignDeal['final_price'] : (float) $product->current_price;
+                $displayComparePrice = $campaignDeal ? (float) $campaignDeal['original_price'] : (float) $product->base_price;
+                $discountPercent = $campaignDeal
+                    ? (int) $campaignDeal['discount_percent']
+                    : ($displayComparePrice > $displayPrice && $displayComparePrice > 0
+                        ? (int) round((($displayComparePrice - $displayPrice) / $displayComparePrice) * 100)
+                        : 0);
                 $firstVariant = $product->variants->first();
             @endphp
             <div class="tilt-card group bg-white rounded-3xl border border-slate-200/80 hover:border-slate-300 transition-all duration-300 flex flex-col overflow-hidden relative shadow-2xs" data-tilt>
                 <!-- Badges -->
                 <div class="absolute top-3.5 left-3.5 z-10 flex flex-col gap-1.5">
-                    @if($discountPercent > 0)
+                    @if($campaignDeal)
+                        <span class="bg-rose-600 text-white text-[10px] font-black px-2.5 py-0.5 rounded-full shadow-xs inline-flex items-center gap-1">
+                            <i class="fa-solid fa-bolt text-[9px]"></i>
+                            <span>HOT SALE{{ $discountPercent > 0 ? ' -'.$discountPercent.'%' : '' }}</span>
+                        </span>
+                    @elseif($discountPercent > 0)
                         <span class="bg-rose-50/95 text-rose-600 border border-rose-100 text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow-2xs backdrop-blur-xs">
                             -{{ $discountPercent }}%
                         </span>
@@ -197,12 +207,12 @@
                     <!-- Price Block -->
                     <div class="pt-2 mt-auto border-t border-slate-100">
                         <div class="flex items-baseline gap-2">
-                            <span class="text-base font-black text-slate-900">
-                                {{ number_format($product->sale_price, 0, ',', '.') }}₫
+                            <span class="text-base font-black {{ $campaignDeal ? 'text-rose-600' : 'text-slate-900' }}">
+                                {{ number_format($displayPrice, 0, ',', '.') }}₫
                             </span>
-                            @if($product->base_price > $product->sale_price)
+                            @if($displayComparePrice > $displayPrice)
                                 <span class="text-xs text-slate-400 line-through">
-                                    {{ number_format($product->base_price, 0, ',', '.') }}₫
+                                    {{ number_format($displayComparePrice, 0, ',', '.') }}₫
                                 </span>
                             @endif
                         </div>

@@ -54,7 +54,7 @@
                     @method('PUT')
                     <h3 class="font-bold text-slate-900">{{ $category->name }}</h3>
                     <p class="mt-1 text-xs text-slate-500">Chính sách mặc định cho sản phẩm thuộc danh mục này.</p>
-                    @include('admin.warranty-policies._fields', ['policy' => $category->warrantyPolicy, 'idPrefix' => 'category-policy'])
+                    @include('admin.warranty-policies._fields', ['policy' => $category->warrantyPolicy, 'branches' => $branches, 'idPrefix' => 'category-policy'])
                     <button type="submit" class="mt-5 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-800">
                         Lưu chính sách danh mục
                     </button>
@@ -108,7 +108,7 @@
                     <p class="mt-1 text-xs text-slate-500">
                         SKU: {{ $product->sku_master }}. Trường bỏ trống sẽ dùng nội dung danh mục; nếu danh mục cũng chưa có, khách sẽ thấy “Đang cập nhật”.
                     </p>
-                    @include('admin.warranty-policies._fields', ['policy' => $product->warrantyPolicy, 'idPrefix' => 'product-policy'])
+                    @include('admin.warranty-policies._fields', ['policy' => $product->warrantyPolicy, 'branches' => $branches, 'idPrefix' => 'product-policy'])
                     <button type="submit" class="mt-5 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-800">
                         Lưu ghi đè sản phẩm
                     </button>
@@ -144,7 +144,7 @@
                         <input required name="extended_plans[${index}][name]" class="mt-1 w-full rounded-lg border-slate-300 text-sm" maxlength="120">
                     </label>
                     <label class="text-xs font-semibold text-slate-700">Giá (VNĐ)
-                        <input required type="number" min="0" step="1" name="extended_plans[${index}][price]" class="mt-1 w-full rounded-lg border-slate-300 text-sm">
+                        <input required type="text" inputmode="numeric" data-vnd-input name="extended_plans[${index}][price]" class="mt-1 w-full rounded-lg border-slate-300 text-sm font-mono">
                     </label>
                     <label class="text-xs font-semibold text-slate-700">Thời hạn (tháng, nếu có)
                         <input type="number" min="1" max="600" name="extended_plans[${index}][duration_months]" class="mt-1 w-full rounded-lg border-slate-300 text-sm">
@@ -156,6 +156,7 @@
                 <button type="button" data-remove-plan class="mt-3 text-xs font-bold text-red-700 hover:text-red-900">Xóa gói này</button>
             `;
             list.append(row);
+            window.syncVndInputs?.(row);
         });
 
         form.addEventListener('click', (event) => {

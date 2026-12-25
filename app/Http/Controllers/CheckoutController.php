@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\PaymentGatewayException;
 use App\Mail\OrderConfirmationMail;
 use App\Models\Branch;
 use App\Models\UserAddress;
@@ -11,7 +12,9 @@ use App\Services\CouponService;
 use App\Services\LoyaltyLedgerService;
 use App\Services\LoyaltyPointCalculator;
 use App\Services\LoyaltySettings;
+use App\Services\MomoPaymentService;
 use App\Services\OrderService;
+use App\Services\PaypalPaymentService;
 use App\Services\SepayPaymentService;
 use App\Services\ShippingService;
 use App\Services\VnpayService;
@@ -27,6 +30,8 @@ class CheckoutController extends Controller
 {
     private const COUPON_SESSION_KEY = 'checkout.coupon_code';
 
+    private const USE_POINTS_SESSION_KEY = 'checkout.use_loyalty_points';
+
     public function __construct(
         private readonly CartService $cartService,
         private readonly CouponService $couponService,
@@ -35,6 +40,8 @@ class CheckoutController extends Controller
         private readonly ShippingService $shippingService,
         private readonly BranchInventoryService $branchInventoryService,
         private readonly VnpayService $vnpayService,
+        private readonly MomoPaymentService $momoPaymentService,
+        private readonly PaypalPaymentService $paypalPaymentService,
         private readonly LoyaltyLedgerService $loyaltyLedgerService,
         private readonly LoyaltyPointCalculator $loyaltyPointCalculator,
         private readonly LoyaltySettings $loyaltySettings,
@@ -59,7 +66,15 @@ class CheckoutController extends Controller
         $fallbackOrigin = $this->shippingService->originAddress();
         $destProvince = (string) old('province', $selectedAddress?->province ?? $fallbackOrigin['province']);
 
-        $preferredBranchId = old('branch_id') ? (int) old('branch_id') : null;
+        $preferredBranchId = old('branch_id', $request->query('branch_id')) ? (int) old('branch_id', $request->query('branch_id')) : null;
+        $firstUsedUnitBranchId = $items->pluck('used_unit')->filter()->first()?->branch_id;
+        if ($preferredBranchId === null && $firstUsedUnitBranchId !== null) {
+            $preferredBranchId = (int) $firstUsedUnitBranchId;
+        }
+        $selectedFulfillmentType = old('fulfillment_type', $request->query('fulfillment', 'delivery')) === 'store_pickup'
+            ? 'store_pickup'
+            : 'delivery';
+        $hasLikeNewItems = $items->contains(fn (array $row): bool => $row['used_unit'] !== null);
         $selectedBranch = $this->shippingService->resolveBestBranch(
             $destProvince,
             $items,
@@ -120,13 +135,23 @@ class CheckoutController extends Controller
         ]);
         $loyaltyRules = $this->loyaltySettings->all();
         $pointValueVnd = $loyaltyRules['point_value_vnd'];
-        $maximumRedeemablePoints = $this->loyaltyPointCalculator->maximumRedeemablePoints(
-            max(0, (int) round($subtotal - ($coupon?->discountAmount ?? 0))),
+        $itemAmountsVnd = $items
+            ->map(static fn (array $item): int => max(0, (int) round((float) $item['lineTotal'])))
+            ->values()
+            ->all();
+        $couponDiscountVnd = max(0, (int) round((float) ($coupon?->discountAmount ?? 0)));
+        $maximumRedeemablePoints = $this->loyaltyPointCalculator->maximumRedeemablePointsForItems(
+            $itemAmountsVnd,
             $membership->available_points,
             $loyaltyRules['maximum_redemption_percent'],
             $pointValueVnd,
+            $couponDiscountVnd,
         );
-        $pointsToUse = max(0, (int) old('points_to_use', 0));
+        $usePointsFromSession = (bool) $request->session()->get(self::USE_POINTS_SESSION_KEY, false);
+        $requestedPoints = old('points_to_use');
+        $pointsToUse = $requestedPoints !== null
+            ? max(0, (int) $requestedPoints)
+            : ($usePointsFromSession ? $maximumRedeemablePoints : 0);
         $previewPoints = min($pointsToUse, $maximumRedeemablePoints);
         $loyaltyDiscountAmount = $this->loyaltyPointCalculator->discountForPoints($previewPoints, $pointValueVnd);
 
@@ -141,14 +166,21 @@ class CheckoutController extends Controller
             'branchOptions' => $branchOptions,
             'shippingMethods' => $shippingQuotes,
             'selectedShippingMethod' => $selectedShippingMethod,
-            'shippingFee' => $shippingQuotes[$selectedShippingMethod]['fee'],
+            'selectedFulfillmentType' => $selectedFulfillmentType,
+            'hasLikeNewItems' => $hasLikeNewItems,
+            'shippingFee' => $selectedFulfillmentType === 'store_pickup' ? 0 : $shippingQuotes[$selectedShippingMethod]['fee'],
             'addresses' => $addresses,
             'vnpayEnabled' => $this->vnpayService->isConfigured(),
+            'vnpayMode' => config('services.vnpay.mode'),
             'bankTransferEnabled' => $this->sepayPaymentService->isConfigured(),
+            'momoEnabled' => $this->momoPaymentService->isConfigured(),
+            'paypalEnabled' => $this->paypalPaymentService->isConfigured(),
+            'paypalMode' => config('services.paypal.mode'),
             'availablePoints' => $membership->available_points,
             'maximumRedeemablePoints' => $maximumRedeemablePoints,
             'pointsToUse' => $pointsToUse,
             'pointValueVnd' => $pointValueVnd,
+            'maximumRedemptionPercent' => $loyaltyRules['maximum_redemption_percent'],
             'loyaltyDiscountAmount' => $loyaltyDiscountAmount,
         ]);
     }
@@ -203,6 +235,10 @@ class CheckoutController extends Controller
 
     public function applyCoupon(Request $request): RedirectResponse
     {
+        if ($request->has('use_loyalty_points')) {
+            $request->session()->put(self::USE_POINTS_SESSION_KEY, $request->boolean('use_loyalty_points'));
+        }
+
         $validated = $request->validate([
             'coupon_code' => ['required', 'string', 'max:50'],
         ]);
@@ -240,18 +276,22 @@ class CheckoutController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $isStorePickup = $request->input('fulfillment_type') === 'store_pickup';
+
         $validated = $request->validate([
+            'fulfillment_type' => ['sometimes', 'in:delivery,store_pickup'],
+            'pickup_branch_id' => [$isStorePickup ? 'required' : 'nullable', 'integer', 'exists:branches,id'],
             'address_id' => ['nullable', 'integer', 'exists:user_addresses,id'],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
-            'receiver_name' => ['required_without:address_id', 'nullable', 'string', 'max:255'],
-            'receiver_phone' => ['required_without:address_id', 'nullable', 'string', 'max:20'],
-            'province' => ['required_without:address_id', 'nullable', 'string', 'max:100'],
+            'receiver_name' => [$isStorePickup ? 'required' : 'required_without:address_id', 'nullable', 'string', 'max:255'],
+            'receiver_phone' => [$isStorePickup ? 'required' : 'required_without:address_id', 'nullable', 'string', 'max:20'],
+            'province' => [$isStorePickup ? 'nullable' : 'required_without:address_id', 'nullable', 'string', 'max:100'],
             'district' => ['nullable', 'string', 'max:100'],
-            'ward' => ['required_without:address_id', 'nullable', 'string', 'max:100'],
-            'street_address' => ['required_without:address_id', 'nullable', 'string', 'max:255'],
+            'ward' => [$isStorePickup ? 'nullable' : 'required_without:address_id', 'nullable', 'string', 'max:100'],
+            'street_address' => [$isStorePickup ? 'nullable' : 'required_without:address_id', 'nullable', 'string', 'max:255'],
             'note' => ['nullable', 'string', 'max:2000'],
-            'shipping_method' => ['required', 'string', Rule::in(array_keys(config('store.shipping_methods', [])))],
-            'payment_method' => ['required', 'in:cod,vnpay,bank_transfer'],
+            'shipping_method' => [$isStorePickup ? 'nullable' : 'required', 'string', Rule::in(array_keys(config('store.shipping_methods', [])))],
+            'payment_method' => ['required', Rule::in(['cod', 'vnpay', 'bank_transfer', 'momo', 'paypal'])],
             'points_to_use' => ['nullable', 'integer', 'min:0'],
         ], [
             'address_id.integer' => 'Địa chỉ nhận hàng đã chọn không hợp lệ.',
@@ -281,11 +321,13 @@ class CheckoutController extends Controller
             $validated['coupon_code'] = $couponCode;
         }
 
+        $validated['fulfillment_type'] = $isStorePickup ? 'store_pickup' : 'delivery';
+        $validated['shipping_method'] = $validated['shipping_method'] ?? 'standard';
         $validated['points_to_use'] = (int) ($validated['points_to_use'] ?? 0);
 
         if ($validated['payment_method'] === 'vnpay' && ! $this->vnpayService->isConfigured()) {
             return back()->withErrors([
-                'payment_method' => 'Cổng VNPay chưa được cấu hình thông tin Sandbox.',
+                'payment_method' => 'Cổng VNPay chưa được cấu hình đầy đủ cho môi trường đã chọn.',
             ])->withInput();
         }
 
@@ -295,14 +337,38 @@ class CheckoutController extends Controller
             ])->withInput();
         }
 
+        if ($validated['payment_method'] === 'momo' && ! $this->momoPaymentService->isConfigured()) {
+            return back()->withErrors([
+                'payment_method' => 'MoMo Sandbox chưa được cấu hình đầy đủ.',
+            ])->withInput();
+        }
+
+        if ($validated['payment_method'] === 'paypal' && ! $this->paypalPaymentService->isConfigured()) {
+            return back()->withErrors([
+                'payment_method' => 'PayPal Sandbox chưa được cấu hình đầy đủ.',
+            ])->withInput();
+        }
+
         $order = $this->orderService->placeOrder($request->user(), $validated);
-        $request->session()->forget(self::COUPON_SESSION_KEY);
+        $request->session()->forget([self::COUPON_SESSION_KEY, self::USE_POINTS_SESSION_KEY]);
         Mail::to($request->user()->email)->queue(new OrderConfirmationMail($order));
 
-        if ($order->payment_method === 'vnpay') {
+        if (in_array($order->payment_method, ['vnpay', 'momo', 'paypal'], true)) {
             $transaction = $order->paymentTransactions->last();
 
-            return redirect()->away($this->vnpayService->paymentUrl($order, $transaction, (string) $request->ip()));
+            try {
+                $paymentUrl = match ($order->payment_method) {
+                    'vnpay' => $this->vnpayService->paymentUrl($order, $transaction, (string) $request->ip()),
+                    'momo' => $this->momoPaymentService->createPaymentUrl($order, $transaction),
+                    'paypal' => $this->paypalPaymentService->createPaymentUrl($order, $transaction),
+                };
+            } catch (PaymentGatewayException $exception) {
+                return redirect()
+                    ->route('orders.show', ['orderCode' => $order->order_code])
+                    ->withErrors(['payment' => $exception->getMessage()]);
+            }
+
+            return redirect()->away($paymentUrl);
         }
 
         if ($order->payment_method === 'bank_transfer') {

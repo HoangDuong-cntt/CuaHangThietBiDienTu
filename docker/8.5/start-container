@@ -15,6 +15,14 @@ fi
 
 chmod -R ugo+rw /.composer
 
+if [ "$#" -eq 0 ] && [ "${APP_AUTO_MIGRATE:-false}" = "true" ] && [ "${APP_STARTUP_ENV:-local}" != "production" ]; then
+    echo "Running pending Laravel migrations..."
+    if ! gosu "$WWWUSER" php artisan migrate; then
+        echo "Laravel migrations failed; refusing to start the application." >&2
+        exit 1
+    fi
+fi
+
 if [ $# -gt 0 ]; then
     if [ "$SUPERVISOR_PHP_USER" = "root" ]; then
         exec "$@"

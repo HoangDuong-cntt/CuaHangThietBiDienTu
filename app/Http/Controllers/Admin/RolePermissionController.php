@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\RbacMatrix;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -19,12 +20,16 @@ class RolePermissionController extends Controller
     public function index(): View
     {
         $roles = Role::with('permissions')->get();
-        $permissionsByGroup = Permission::all()->groupBy('group_name');
+        $groupOrder = array_flip(RbacMatrix::groupOrder());
+        $permissionsByGroup = Permission::all()
+            ->groupBy('group_name')
+            ->sortBy(static fn ($items, string $groupName): int => $groupOrder[$groupName] ?? 999);
 
         return view('admin.roles.index', [
             'title' => 'Ma trận Phân quyền & Vai trò (RBAC)',
             'roles' => $roles,
             'permissionsByGroup' => $permissionsByGroup,
+            'totalPermissionsCount' => Permission::query()->count(),
         ]);
     }
 
@@ -62,20 +67,24 @@ class RolePermissionController extends Controller
      */
     public function storeRole(Request $request): RedirectResponse
     {
+        $slugName = $request->filled('name')
+            ? Str::slug($request->string('name')->toString(), '_')
+            : Str::slug($request->string('display_name')->toString(), '_');
+
+        $request->merge(['name' => $slugName]);
+
         $request->validate([
             'display_name' => ['required', 'string', 'max:100', 'unique:roles,display_name'],
-            'name' => ['nullable', 'string', 'max:50', 'unique:roles,name'],
+            'name' => ['required', 'string', 'max:50', 'unique:roles,name'],
         ], [
             'display_name.required' => 'Vui lòng nhập tên hiển thị vai trò.',
             'display_name.unique' => 'Tên vai trò này đã tồn tại.',
+            'name.required' => 'Mã vai trò không hợp lệ.',
+            'name.unique' => 'Mã vai trò (slug) này đã tồn tại.',
         ]);
 
-        $name = $request->filled('name')
-            ? Str::slug($request->string('name'), '_')
-            : Str::slug($request->string('display_name'), '_');
-
         Role::create([
-            'name' => $name,
+            'name' => $slugName,
             'display_name' => $request->string('display_name'),
         ]);
 

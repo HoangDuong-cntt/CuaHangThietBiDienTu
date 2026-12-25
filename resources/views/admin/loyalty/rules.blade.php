@@ -38,18 +38,22 @@
                     'vnd_per_point' => ['label' => 'Chi tiêu để nhận 1 điểm (₫)', 'min' => 1],
                     'point_value_vnd' => ['label' => 'Giá trị 1 điểm (₫)', 'min' => 1],
                     'maximum_redemption_percent' => ['label' => 'Tỷ lệ đổi điểm tối đa (%)', 'min' => 0],
-                    'pending_days' => ['label' => 'Số ngày điểm ở trạng thái chờ', 'min' => 0],
-                    'expiration_months' => ['label' => 'Số tháng đến khi điểm hết hạn', 'min' => 1],
                 ] as $key => $field)
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1.5" for="{{ $key }}">{{ $field['label'] }}</label>
-                        <input id="{{ $key }}" name="{{ $key }}" type="number" min="{{ $field['min'] }}" step="1" required
-                               value="{{ old($key, $rules[$key]) }}"
-                               class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10 outline-none">
+                        @if ($key === 'maximum_redemption_percent')
+                            <input id="{{ $key }}" name="{{ $key }}" type="number" min="{{ $field['min'] }}" step="1" required
+                                   value="{{ old($key, $rules[$key]) }}"
+                                   class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10 outline-none">
+                        @else
+                            <input id="{{ $key }}" name="{{ $key }}" type="text" inputmode="numeric" data-vnd-input required
+                                   value="{{ \App\Support\MoneyFormat::input(old($key, $rules[$key])) }}"
+                                   class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-mono focus:border-blue-600 focus:ring-2 focus:ring-blue-500/10 outline-none">
+                        @endif
                     </div>
                 @endforeach
             </div>
-            <p class="text-xs text-slate-500">Tỷ lệ đổi điểm phải từ 0 đến 100%. Điểm cộng thủ công cũng theo thời hạn hết hạn đã cấu hình.</p>
+            <p class="text-xs text-slate-500">Tỷ lệ đổi điểm phải từ 0 đến 100%. Điểm tích lũy không hết hạn.</p>
         </section>
 
         <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
@@ -73,7 +77,7 @@
                         ])->all()) as $index => $tier)
                             <tr>
                                 <td class="py-2 pr-3"><input name="tiers[{{ $index }}][name]" value="{{ $tier['name'] }}" required maxlength="50" class="w-full rounded-lg border border-slate-200 px-3 py-2"></td>
-                                <td class="py-2 pr-3"><input name="tiers[{{ $index }}][threshold_vnd]" type="number" min="0" step="100000" value="{{ $tier['threshold_vnd'] }}" required class="w-full rounded-lg border border-slate-200 px-3 py-2"></td>
+                                <td class="py-2 pr-3"><input name="tiers[{{ $index }}][threshold_vnd]" type="text" inputmode="numeric" data-vnd-input value="{{ \App\Support\MoneyFormat::input(old("tiers.{$index}.threshold_vnd", $tier['threshold_vnd'])) }}" required class="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono"></td>
                                 <td class="py-2"><input name="tiers[{{ $index }}][multiplier]" type="number" min="0.1" max="10" step="0.1" value="{{ $tier['multiplier'] }}" required class="w-32 rounded-lg border border-slate-200 px-3 py-2"><span class="ml-2 text-slate-500">×</span></td>
                             </tr>
                         @endforeach

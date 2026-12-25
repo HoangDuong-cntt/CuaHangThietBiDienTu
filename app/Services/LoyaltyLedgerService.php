@@ -14,6 +14,39 @@ use Illuminate\Validation\ValidationException;
 
 class LoyaltyLedgerService
 {
+    public function awardAvailable(
+        User $user,
+        int $points,
+        string $idempotencyKey,
+        ?Order $order = null,
+        ?string $reason = null,
+    ): LoyaltyPointTransaction {
+        if ($points <= 0) {
+            throw new \InvalidArgumentException('Points to award must be greater than zero.');
+        }
+
+        return DB::transaction(function () use ($user, $points, $idempotencyKey, $order, $reason): LoyaltyPointTransaction {
+            $membership = $this->lockedMembership($user);
+            $existing = $membership->transactions()->where('idempotency_key', $idempotencyKey)->first();
+
+            if ($existing !== null) {
+                return $existing;
+            }
+
+            $transaction = $membership->transactions()->create([
+                'order_id' => $order?->id,
+                'type' => 'earn',
+                'bucket' => 'available',
+                'points' => $points,
+                'idempotency_key' => $idempotencyKey,
+                'reason' => $reason,
+            ]);
+            $membership->increment('available_points', $points);
+
+            return $transaction;
+        }, attempts: 3);
+    }
+
     public function awardPending(
         User $user,
         int $points,
@@ -41,7 +74,7 @@ class LoyaltyLedgerService
                 'points' => $points,
                 'idempotency_key' => $idempotencyKey,
                 'reason' => $reason,
-                'available_at' => $availableAt ?? now()->addDays(app(LoyaltySettings::class)->all()['pending_days']),
+                'available_at' => $availableAt ?? now(),
             ]);
             $membership->increment('pending_points', $points);
 
@@ -103,7 +136,6 @@ class LoyaltyLedgerService
                     'points' => $points,
                     'idempotency_key' => $idempotencyKey,
                     'reason' => $lockedPending->reason,
-                    'expires_at' => now()->addMonths(app(LoyaltySettings::class)->all()['expiration_months']),
                 ]);
                 $membership->decrement('pending_points', $points);
                 $membership->increment('available_points', $points);
@@ -146,9 +178,6 @@ class LoyaltyLedgerService
             $credits = $membership->transactions()
                 ->where('bucket', 'available')
                 ->where('points', '>', 0)
-                ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
-                ->orderByRaw('CASE WHEN expires_at IS NULL THEN 1 ELSE 0 END')
-                ->orderBy('expires_at')
                 ->orderBy('id')
                 ->get();
             $debit = $membership->transactions()->create([
@@ -214,7 +243,6 @@ class LoyaltyLedgerService
                     'points' => $points,
                     'idempotency_key' => $idempotencyKey,
                     'reason' => $reason,
-                    'expires_at' => now()->addMonths(app(LoyaltySettings::class)->all()['expiration_months']),
                 ]);
                 $membership->increment('available_points', $points);
 
@@ -230,9 +258,6 @@ class LoyaltyLedgerService
             $credits = $membership->transactions()
                 ->where('bucket', 'available')
                 ->where('points', '>', 0)
-                ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
-                ->orderByRaw('CASE WHEN expires_at IS NULL THEN 1 ELSE 0 END')
-                ->orderBy('expires_at')
                 ->orderBy('id')
                 ->get();
             $debit = $membership->transactions()->create([
@@ -304,11 +329,6 @@ class LoyaltyLedgerService
                     }
 
                     $source = $allocation->creditTransaction;
-                    $expiresAt = $source->expires_at;
-
-                    if ($expiresAt !== null && $expiresAt->isPast()) {
-                        $expiresAt = now()->addMonths(app(LoyaltySettings::class)->all()['expiration_months']);
-                    }
 
                     $membership->transactions()->create([
                         'order_id' => $order->id,
@@ -318,7 +338,6 @@ class LoyaltyLedgerService
                         'points' => $allocation->points,
                         'idempotency_key' => $idempotencyKey,
                         'reason' => 'Hoàn điểm đổi cho đơn hàng '.$order->order_code,
-                        'expires_at' => $expiresAt,
                     ]);
                     $membership->increment('available_points', $allocation->points);
                     $refundedPoints += (int) $allocation->points;
@@ -329,64 +348,161 @@ class LoyaltyLedgerService
         }, attempts: 3);
     }
 
-    public function expireDuePoints(int $limit = 100): int
+    public function refundOrderRedemptionsForReturn(Order $order, int $returnRequestId, int $points): int
     {
-        $credits = LoyaltyPointTransaction::query()
-            ->where('bucket', 'available')
-            ->where('points', '>', 0)
-            ->whereNotNull('expires_at')
-            ->where('expires_at', '<=', now())
-            ->orderBy('expires_at')
-            ->orderBy('id')
-            ->limit(max(1, $limit))
-            ->get();
-        $expiredPoints = 0;
-
-        foreach ($credits as $credit) {
-            $expiredPoints += DB::transaction(function () use ($credit): int {
-                $membership = LoyaltyMembership::query()
-                    ->lockForUpdate()
-                    ->findOrFail($credit->loyalty_membership_id);
-                $idempotencyKey = 'expire:'.$credit->id;
-
-                if ($membership->transactions()->where('idempotency_key', $idempotencyKey)->exists()) {
-                    return 0;
-                }
-
-                $allocatedPoints = (int) LoyaltyPointAllocation::query()
-                    ->where('credit_transaction_id', $credit->id)
-                    ->sum('points');
-                $pointsToExpire = max(0, (int) $credit->points - $allocatedPoints);
-
-                if ($membership->available_points < $pointsToExpire) {
-                    throw ValidationException::withMessages([
-                        'points' => 'Sổ điểm không khớp với số dư khi hết hạn điểm.',
-                    ]);
-                }
-
-                $expiration = $membership->transactions()->create([
-                    'type' => 'expire',
-                    'bucket' => 'available',
-                    'points' => -$pointsToExpire,
-                    'idempotency_key' => $idempotencyKey,
-                    'source_transaction_id' => $credit->id,
-                    'reason' => 'Điểm đã hết hạn.',
-                ]);
-
-                if ($pointsToExpire > 0) {
-                    LoyaltyPointAllocation::query()->create([
-                        'debit_transaction_id' => $expiration->id,
-                        'credit_transaction_id' => $credit->id,
-                        'points' => $pointsToExpire,
-                    ]);
-                    $membership->decrement('available_points', $pointsToExpire);
-                }
-
-                return $pointsToExpire;
-            }, attempts: 3);
+        if ($points <= 0) {
+            return 0;
         }
 
-        return $expiredPoints;
+        return DB::transaction(function () use ($order, $returnRequestId, $points): int {
+            $membership = LoyaltyMembership::query()
+                ->where('user_id', $order->user_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+            $redemptions = $membership->transactions()
+                ->where('order_id', $order->id)
+                ->where('type', 'redeem')
+                ->where('points', '<', 0)
+                ->with('allocations.creditTransaction')
+                ->get();
+            $alreadyRefundedTotal = (int) $membership->transactions()
+                ->where('order_id', $order->id)
+                ->where('type', 'refund')
+                ->where('points', '>', 0)
+                ->sum('points');
+            $remainingPoints = min($points, max(0, abs((int) $redemptions->sum('points')) - $alreadyRefundedTotal));
+            $refundedPoints = 0;
+
+            foreach ($redemptions as $redemption) {
+                foreach ($redemption->allocations as $allocation) {
+                    if ($remainingPoints === 0) {
+                        break 2;
+                    }
+
+                    $idempotencyKey = 'return:'.$returnRequestId.':refund:'.$redemption->id.':'.$allocation->credit_transaction_id;
+                    if ($membership->transactions()->where('idempotency_key', $idempotencyKey)->exists()) {
+                        continue;
+                    }
+
+                    $alreadyRefundedForSource = (int) $membership->transactions()
+                        ->where('order_id', $order->id)
+                        ->where('source_transaction_id', $allocation->credit_transaction_id)
+                        ->where('type', 'refund')
+                        ->where('points', '>', 0)
+                        ->sum('points');
+                    $availableToRefund = max(0, (int) $allocation->points - $alreadyRefundedForSource);
+                    if ($availableToRefund === 0) {
+                        continue;
+                    }
+
+                    $pointsFromAllocation = min($availableToRefund, $remainingPoints);
+                    $membership->transactions()->create([
+                        'order_id' => $order->id,
+                        'source_transaction_id' => $allocation->credit_transaction_id,
+                        'type' => 'refund',
+                        'bucket' => 'available',
+                        'points' => $pointsFromAllocation,
+                        'idempotency_key' => $idempotencyKey,
+                        'reason' => 'Hoàn điểm theo yêu cầu trả hàng #'.$returnRequestId,
+                    ]);
+                    $membership->increment('available_points', $pointsFromAllocation);
+                    $remainingPoints -= $pointsFromAllocation;
+                    $refundedPoints += $pointsFromAllocation;
+                }
+            }
+
+            return $refundedPoints;
+        }, attempts: 3);
+    }
+
+    /**
+     * Thu hồi điểm thưởng đã tích từ đơn hàng khi khách trả hàng và được hoàn tiền.
+     */
+    public function clawbackEarnedPointsForReturn(Order $order, int $returnRequestId, int $points): int
+    {
+        if ($points <= 0 || $order->user_id === null) {
+            return 0;
+        }
+
+        return DB::transaction(function () use ($order, $returnRequestId, $points): int {
+            $membership = LoyaltyMembership::query()
+                ->where('user_id', $order->user_id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($membership === null) {
+                return 0;
+            }
+
+            $idempotencyKey = 'return:'.$returnRequestId.':clawback';
+            $existing = $membership->transactions()->where('idempotency_key', $idempotencyKey)->first();
+            if ($existing !== null) {
+                return abs((int) $existing->points);
+            }
+
+            $totalEarned = (int) $membership->transactions()
+                ->where('order_id', $order->id)
+                ->where('type', 'earn')
+                ->where('bucket', 'available')
+                ->where('points', '>', 0)
+                ->sum('points');
+            $alreadyClawedBack = abs((int) $membership->transactions()
+                ->where('order_id', $order->id)
+                ->where('type', 'return_clawback')
+                ->where('points', '<', 0)
+                ->sum('points'));
+            $remainingEarnableClawback = max(0, $totalEarned - $alreadyClawedBack);
+
+            $actualClawback = min($points, $remainingEarnableClawback, (int) $membership->available_points);
+            if ($actualClawback <= 0) {
+                return 0;
+            }
+
+            $debit = $membership->transactions()->create([
+                'order_id' => $order->id,
+                'type' => 'return_clawback',
+                'bucket' => 'available',
+                'points' => -$actualClawback,
+                'idempotency_key' => $idempotencyKey,
+                'reason' => 'Thu hồi điểm tích lũy theo yêu cầu trả hàng #'.$returnRequestId,
+            ]);
+
+            $orderCredits = $membership->transactions()
+                ->where('order_id', $order->id)
+                ->where('type', 'earn')
+                ->where('bucket', 'available')
+                ->where('points', '>', 0)
+                ->orderBy('id')
+                ->get();
+
+            $pointsLeft = $actualClawback;
+            foreach ($orderCredits as $credit) {
+                if ($pointsLeft === 0) {
+                    break;
+                }
+
+                $allocatedPoints = (int) $membership->transactions()
+                    ->join('loyalty_point_allocations', 'loyalty_point_allocations.debit_transaction_id', '=', 'loyalty_point_transactions.id')
+                    ->where('loyalty_point_allocations.credit_transaction_id', $credit->id)
+                    ->sum('loyalty_point_allocations.points');
+                $remainingOnCredit = max(0, (int) $credit->points - $allocatedPoints);
+                if ($remainingOnCredit === 0) {
+                    continue;
+                }
+
+                $allocation = min($remainingOnCredit, $pointsLeft);
+                LoyaltyPointAllocation::query()->create([
+                    'debit_transaction_id' => $debit->id,
+                    'credit_transaction_id' => $credit->id,
+                    'points' => $allocation,
+                ]);
+                $pointsLeft -= $allocation;
+            }
+
+            $membership->decrement('available_points', $actualClawback);
+
+            return $actualClawback;
+        }, attempts: 3);
     }
 
     private function lockedMembership(User $user): LoyaltyMembership

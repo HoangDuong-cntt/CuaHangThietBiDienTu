@@ -39,6 +39,11 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
+            <a href="{{ route('admin.trade-in.settings.edit') }}"
+               class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold">
+                <i class="fa-solid fa-sliders text-amber-600"></i>
+                <span>Quy tắc định giá (%)</span>
+            </a>
             <a href="{{ route('admin.trade-in.requests.index') }}"
                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold">
                 <i class="fa-solid fa-clipboard-list text-blue-600"></i>
@@ -80,7 +85,7 @@
     </div>
 
     <!-- One-Click Sync from Product Catalog -->
-    <section class="rounded-2xl bg-slate-950 text-white p-5 border border-slate-800 shadow-sm">
+    <section class="rounded-2xl bg-slate-950 text-white p-5 border border-slate-800 shadow-sm space-y-4">
         <div class="flex flex-col xl:flex-row xl:items-end justify-between gap-4">
             <div class="space-y-1 max-w-xl">
                 <div class="inline-flex items-center gap-2">
@@ -111,18 +116,57 @@
                 </div>
                 <div>
                     <label class="block text-[10px] text-slate-400 font-semibold mb-1">% Trợ giá</label>
-                    <input type="number" name="bonus_percent" value="10" min="0" max="50" required
+                    <input type="number" name="bonus_percent" value="{{ $pricingRules['default_bonus_percent'] ?? 10 }}" min="0" max="50" required
                            class="h-9 w-16 px-2.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white font-mono">
                 </div>
                 <div>
                     <label class="block text-[10px] text-slate-400 font-semibold mb-1">Trần trợ giá (đ)</label>
-                    <input type="number" name="max_bonus_amount" value="2500000" min="0" step="100000" required
-                           class="h-9 w-28 px-2.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white font-mono">
+                    <input type="text" inputmode="numeric" data-vnd-input name="max_bonus_amount" value="{{ \App\Support\MoneyFormat::input($pricingRules['default_max_bonus_amount'] ?? 3000000) }}" required
+                           class="h-9 w-32 px-2.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white font-mono">
                 </div>
                 <button type="submit"
                         class="h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5">
                     <i class="fa-solid fa-rotate"></i>
                     <span>Đồng bộ từ Kho SP</span>
+                </button>
+            </form>
+        </div>
+
+        <div class="pt-4 border-t border-slate-800 flex flex-col xl:flex-row xl:items-end justify-between gap-4">
+            <div class="space-y-0.5 max-w-xl">
+                <p class="text-xs font-bold text-amber-300 uppercase tracking-wider">Điều chỉnh giá thu hàng loạt</p>
+                <p class="text-[11px] text-slate-400">Tăng/giảm nhanh giá thu tối đa theo % hoặc VNĐ (tự làm tròn theo bước {{ number_format($pricingRules['rounding_step'] ?? 50000, 0, ',', '.') }} đ).</p>
+            </div>
+            <form method="POST" action="{{ route('admin.trade-in.devices.bulk-adjust') }}" x-data="{ adjustMode: 'percent' }" class="flex flex-wrap items-end gap-2">
+                @csrf
+                <div>
+                    <label class="block text-[10px] text-slate-400 font-semibold mb-1">Danh mục áp dụng</label>
+                    <select name="category_id" class="h-9 px-2.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
+                        <option value="">Toàn bộ bảng giá</option>
+                        @foreach($categories as $cat)
+                            <option value="{{ $cat->id }}">{{ $cat->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[10px] text-slate-400 font-semibold mb-1">Kiểu chỉnh</label>
+                    <select name="adjust_mode" x-model="adjustMode" class="h-9 px-2.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
+                        <option value="percent">Theo % (vd: -5, +10)</option>
+                        <option value="fixed_amount">Theo VNĐ (vd: -500.000)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[10px] text-slate-400 font-semibold mb-1">Giá trị</label>
+                    <input type="text" inputmode="text" data-vnd-input data-vnd-signed="1"
+                           :data-vnd-enabled="adjustMode === 'fixed_amount' ? '1' : '0'"
+                           name="adjust_value" :placeholder="adjustMode === 'fixed_amount' ? '-500.000 hoặc 500.000' : '-5 hoặc +10'" required
+                           class="h-9 w-36 px-2.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white font-mono">
+                </div>
+                <button type="submit"
+                        onclick="return confirm('Áp dụng điều chỉnh giá thu hàng loạt cho các dòng máy đã chọn?')"
+                        class="h-9 px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-bolt"></i>
+                    <span>Áp dụng hàng loạt</span>
                 </button>
             </form>
         </div>
@@ -172,11 +216,11 @@
                             </td>
                             <td class="py-3 px-4 text-right">
                                 <div class="inline-flex items-center justify-end gap-1.5"
-                                     x-data="{ price: {{ (int) $dev->max_trade_in_price }}, saving: false, saved: false }">
-                                    <input type="number"
+                                     x-data="{ price: @js(\App\Support\MoneyFormat::input($dev->max_trade_in_price)), saving: false, saved: false }">
+                                    <input type="text"
+                                           inputmode="numeric"
+                                           data-vnd-input
                                            x-model="price"
-                                           min="50000"
-                                           step="50000"
                                            @keydown.enter.prevent="saving = true; saved = false; saveQuickPrice('{{ route('admin.trade-in.devices.quick-price', $dev) }}', price).then(ok => { saving = false; if (ok) { saved = true; setTimeout(() => saved = false, 2000); } })"
                                            class="h-8 w-28 px-2 rounded-lg border border-slate-200 text-right font-mono font-bold text-slate-900 text-xs focus:border-blue-500 focus:outline-none">
                                     <button type="button"
@@ -295,7 +339,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Giá thu tối đa (đ) *</label>
-                        <input type="number" name="max_trade_in_price" x-model="formData.max_trade_in_price" required min="50000" step="50000"
+                        <input type="text" inputmode="numeric" data-vnd-input name="max_trade_in_price" x-model="formData.max_trade_in_price" required
                                class="h-10 w-full px-3 rounded-lg border border-slate-200 text-xs font-mono">
                     </div>
                     <div>
@@ -305,7 +349,7 @@
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Trần trợ giá (đ) *</label>
-                        <input type="number" name="max_bonus_amount" x-model="formData.max_bonus_amount" required min="0" step="50000"
+                        <input type="text" inputmode="numeric" data-vnd-input name="max_bonus_amount" x-model="formData.max_bonus_amount" required
                                class="h-10 w-full px-3 rounded-lg border border-slate-200 text-xs font-mono">
                     </div>
                 </div>
@@ -348,9 +392,9 @@ function tradeInDeviceManager(config) {
             brand_id: '',
             model_name: '',
             storage_variant: '',
-            max_trade_in_price: 10000000,
+            max_trade_in_price: '10.000.000',
             bonus_percent: 10,
-            max_bonus_amount: 2000000,
+            max_bonus_amount: '2.000.000',
             accept_non_working: false,
             is_active: true,
             sort_order: config.nextSortOrder,
@@ -363,24 +407,31 @@ function tradeInDeviceManager(config) {
                 brand_id: '',
                 model_name: '',
                 storage_variant: '',
-                max_trade_in_price: 10000000,
+                max_trade_in_price: '10.000.000',
                 bonus_percent: 10,
-                max_bonus_amount: 2000000,
+                max_bonus_amount: '2.000.000',
                 accept_non_working: false,
                 is_active: true,
                 sort_order: config.nextSortOrder,
             };
             this.modalOpen = true;
+            this.$nextTick(() => window.syncVndInputs && window.syncVndInputs());
         },
         openEdit(id) {
             const item = config.devicesMap?.[id];
             if (!item) return;
             this.isEdit = true;
             this.formAction = item.update_url;
-            this.formData = { ...item };
+            this.formData = {
+                ...item,
+                max_trade_in_price: window.formatVndInput ? window.formatVndInput(item.max_trade_in_price) : item.max_trade_in_price,
+                max_bonus_amount: window.formatVndInput ? window.formatVndInput(item.max_bonus_amount) : item.max_bonus_amount,
+            };
             this.modalOpen = true;
+            this.$nextTick(() => window.syncVndInputs && window.syncVndInputs());
         },
         async saveQuickPrice(url, price) {
+            const numericPrice = window.parseVnd ? window.parseVnd(price) : (Number(String(price || 0).replace(/\./g, '')) || 0);
             try {
                 const res = await fetch(url, {
                     method: 'PATCH',
@@ -389,7 +440,7 @@ function tradeInDeviceManager(config) {
                         'Accept': 'application/json',
                         'X-CSRF-TOKEN': config.csrfToken,
                     },
-                    body: JSON.stringify({ max_trade_in_price: Number(price || 0) }),
+                    body: JSON.stringify({ max_trade_in_price: numericPrice }),
                 });
                 const json = await res.json();
                 return Boolean(res.ok && json.success);

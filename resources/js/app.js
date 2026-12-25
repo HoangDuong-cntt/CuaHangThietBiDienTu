@@ -1,7 +1,11 @@
 import Alpine from 'alpinejs';
+import { initI18nBridge } from './i18n-bridge';
+import { initVndInputs } from './vnd-input';
 
+initVndInputs();
 window.Alpine = Alpine;
 Alpine.start();
+initI18nBridge();
 
 const currency = new Intl.NumberFormat('vi-VN', {
     maximumFractionDigits: 0,
@@ -77,6 +81,11 @@ document.addEventListener('submit', async (event) => {
 
         if (!response.ok) {
             const message = Object.values(result.errors ?? {}).flat()[0] ?? result.message ?? 'Không thể cập nhật giỏ hàng.';
+            const qtyInput = form.querySelector('input[name="quantity"]');
+            const row = form.closest('[data-cart-row]');
+            if (qtyInput && row?.dataset.quantity) {
+                qtyInput.value = row.dataset.quantity;
+            }
             showCartMessage(message, true);
             return;
         }
@@ -123,6 +132,10 @@ function updateCartSummary(result) {
 }
 
 function showCartMessage(message, isError) {
+    if (typeof window.showToast === 'function') {
+        window.showToast(message, isError ? 'error' : 'success');
+    }
+
     const element = document.querySelector('[data-cart-message]');
 
     if (element) {

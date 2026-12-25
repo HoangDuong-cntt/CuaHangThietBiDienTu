@@ -3,16 +3,22 @@
 namespace App\Http\Controllers;
 
 use App\Mail\OrderStatusUpdatedMail;
+use App\Models\Branch;
 use App\Models\Device;
 use App\Models\Order;
+use App\Models\OrderReturnRequest;
 use App\Models\OrderStatusHistory;
-use App\Models\ProductVariant;
 use App\Models\StoreSetting;
 use App\Services\AtomicStockService;
+use App\Services\CampaignStockService;
 use App\Services\DeviceRegistrationService;
 use App\Services\LoyaltyLedgerService;
-use App\Services\LoyaltySettings;
+use App\Services\OrderInventoryReservationService;
 use App\Services\OrderLoyaltyService;
+use App\Services\OrderPaymentMethodService;
+use App\Services\OrderReturnService;
+use App\Support\OrderStatusFlow;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -38,10 +44,11 @@ class OrderController extends Controller
         Request $request,
         string $orderCode,
         OrderLoyaltyService $orderLoyaltyService,
-        LoyaltySettings $loyaltySettings,
+        OrderPaymentMethodService $orderPaymentMethodService,
+        OrderReturnService $orderReturnService,
     ): View {
         $order = Order::query()
-            ->with(['items.variant.product', 'items.review', 'items.devices', 'statusHistories', 'loyaltyPointTransactions', 'user'])
+            ->with(['branch', 'pickupBranch', 'items.variant.product', 'items.review', 'items.devices', 'statusHistories', 'loyaltyPointTransactions', 'user', 'returnRequests.items.orderItem', 'returnRequests.histories.actor'])
             ->where('order_code', $orderCode)
             ->where('user_id', $request->user()->getKey())
             ->firstOrFail();
@@ -49,16 +56,36 @@ class OrderController extends Controller
         $bankTransferDetails = $order->payment_method === 'bank_transfer'
             ? StoreSetting::bankTransferDetails()
             : null;
+        $reservationExpiresAt = app(OrderInventoryReservationService::class)->expiresAt($order);
         $redeemedPoints = abs((int) $order->loyaltyPointTransactions->where('type', 'redeem')->sum('points'));
-        $earnedTransaction = $order->loyaltyPointTransactions->firstWhere('type', 'earn_pending');
+        $earnedTransaction = $order->loyaltyPointTransactions->firstWhere('type', 'earn')
+            ?? $order->loyaltyPointTransactions->firstWhere('type', 'earn_pending');
         $earnedPoints = $earnedTransaction ? (int) $earnedTransaction->points : 0;
         $estimatedPoints = ($earnedTransaction === null && $order->status !== 'cancelled')
             ? $orderLoyaltyService->estimatePointsForOrder($order)
             : 0;
 
+        $canChangePaymentMethod = $orderPaymentMethodService->canChange($order);
+        $changeablePaymentMethods = $canChangePaymentMethod
+            ? $orderPaymentMethodService->availableMethodsFor($order)
+            : [];
+        $fulfilledAt = $order->delivered_at ?? $order->completed_at;
+        $returnRequestDeadline = in_array($order->status, ['delivered', 'completed'], true)
+            ? $fulfilledAt?->copy()->addDays(OrderReturnRequest::RETURN_WINDOW_DAYS)
+            : null;
+        $isChangeOfMindAllowed = $returnRequestDeadline !== null && ! $returnRequestDeadline->isPast();
+        $remainingReturnableQuantities = $orderReturnService->remainingReturnableQuantities($order);
+        $canRequestReturn = $orderReturnService->canCustomerRequestReturn($order);
+        $activeReturnBranches = $order->returnRequests->contains(
+            static fn (OrderReturnRequest $returnRequest): bool => $returnRequest->status === OrderReturnRequest::STATUS_APPROVED,
+        )
+            ? Branch::query()->where('is_active', true)->orderBy('name')->get()
+            : collect();
+
         return view('store.orders.show', [
             'order' => $order,
             'bankTransferDetails' => $bankTransferDetails,
+            'reservationExpiresAt' => $reservationExpiresAt,
             'bankTransferQrUrl' => $bankTransferDetails !== null
                 && $bankTransferDetails['qr_image_path'] !== ''
                 && Storage::disk('public')->exists($bankTransferDetails['qr_image_path'])
@@ -68,8 +95,27 @@ class OrderController extends Controller
             'earnedTransaction' => $earnedTransaction,
             'earnedPoints' => $earnedPoints,
             'estimatedPoints' => $estimatedPoints,
-            'loyaltyPendingDays' => $loyaltySettings->all()['pending_days'],
+            'canChangePaymentMethod' => $canChangePaymentMethod,
+            'changeablePaymentMethods' => $changeablePaymentMethods,
+            'canRequestReturn' => $canRequestReturn,
+            'isChangeOfMindAllowed' => $isChangeOfMindAllowed,
+            'remainingReturnableQuantities' => $remainingReturnableQuantities,
+            'returnRequestDeadline' => $returnRequestDeadline,
+            'activeReturnBranches' => $activeReturnBranches,
         ]);
+    }
+
+    public function paymentStatus(Request $request, string $orderCode): JsonResponse
+    {
+        $order = Order::query()
+            ->where('order_code', $orderCode)
+            ->where('user_id', $request->user()->getKey())
+            ->firstOrFail();
+
+        return response()->json([
+            'status' => $order->status,
+            'payment_status' => $order->payment_status,
+        ])->header('Cache-Control', 'no-store, private');
     }
 
     public function cancel(Request $request, string $orderCode): RedirectResponse
@@ -81,32 +127,31 @@ class OrderController extends Controller
             'cancel_reason.min' => 'Lý do hủy đơn phải có ít nhất 3 ký tự.',
         ]);
 
-        $order = DB::transaction(function () use ($request, $orderCode, $validated): Order {
+        $wasReleased = false;
+
+        $order = DB::transaction(function () use ($request, $orderCode, $validated, &$wasReleased): Order {
             $order = Order::query()
                 ->where('order_code', $orderCode)
                 ->where('user_id', $request->user()->getKey())
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if (! in_array($order->status, ['pending', 'confirmed'], true)) {
+            if (! OrderStatusFlow::canCustomerCancel($order)) {
                 throw ValidationException::withMessages([
                     'cancel_reason' => 'Đơn hàng này không còn có thể hủy.',
                 ]);
             }
 
-            if ($order->payment_method === 'bank_transfer' && $order->payment_status === 'paid') {
+            if (
+                in_array($order->payment_method, ['bank_transfer', 'paypal', 'momo', 'zalopay'], true)
+                && $order->payment_status === 'paid'
+            ) {
                 throw ValidationException::withMessages([
-                    'cancel_reason' => 'Đơn hàng đã thanh toán chuyển khoản. Vui lòng liên hệ cửa hàng để được hỗ trợ hủy hoặc hoàn tiền.',
+                    'cancel_reason' => 'Đơn hàng đã thanh toán. Vui lòng liên hệ cửa hàng để được hỗ trợ hủy hoặc hoàn tiền.',
                 ]);
             }
 
-            foreach ($order->items()->orderBy('product_variant_id')->get() as $item) {
-                ProductVariant::query()
-                    ->whereKey($item->product_variant_id)
-                    ->lockForUpdate()
-                    ->firstOrFail()
-                    ->increment('stock_quantity', $item->quantity);
-            }
+            $wasReleased = app(OrderInventoryReservationService::class)->release($order);
 
             $isPaidVnpay = $order->payment_method === 'vnpay'
                 && $order->payment_status === 'paid';
@@ -117,9 +162,15 @@ class OrderController extends Controller
                 'payment_status' => $isPaidVnpay ? 'refund_pending' : $order->payment_status,
                 'version' => ((int) $order->version) + 1,
             ])->save();
-            app(LoyaltyLedgerService::class)->refundOrderRedemptions($order);
+            if (! $wasReleased) {
+                app(CampaignStockService::class)->restoreForOrder($order);
+                app(LoyaltyLedgerService::class)->refundOrderRedemptions($order);
+            }
 
-            if ($order->payment_method === 'vnpay' && $order->payment_status !== 'refund_pending') {
+            if (
+                in_array($order->payment_method, ['vnpay', 'paypal', 'momo', 'zalopay'], true)
+                && ! $isPaidVnpay
+            ) {
                 $order->paymentTransactions()
                     ->where('status', 'pending')
                     ->update(['status' => 'expired']);
@@ -128,20 +179,25 @@ class OrderController extends Controller
             OrderStatusHistory::query()->create([
                 'order_id' => $order->id,
                 'status' => 'cancelled',
-                'description' => $validated['cancel_reason'],
+                'description' => OrderStatusFlow::defaultLogMessage($order, OrderStatusFlow::STATUS_CANCELLED, [
+                    'cancel_reason' => $validated['cancel_reason'],
+                ]),
                 'changed_by' => $request->user()->getKey(),
             ]);
 
             return $order;
         }, attempts: 3);
 
-        app(AtomicStockService::class)->restoreOrderStock($order, includeBranchKeys: false);
+        if ($wasReleased) {
+            app(AtomicStockService::class)->restoreOrderStock($order, includeBranchKeys: false);
+        }
 
         Mail::to($order->user->email)->queue(new OrderStatusUpdatedMail($order));
 
-        $message = $order->payment_status === 'refund_pending'
-            ? 'Đơn hàng đã được hủy. Tiền VNPay đang chờ quản trị viên hoàn tiền.'
-            : 'Đơn hàng đã được hủy và tồn kho đã được hoàn lại.';
+        $message = match (true) {
+            $order->payment_status === 'refund_pending' => 'Đơn hàng đã được hủy. Tiền VNPay đang chờ quản trị viên hoàn tiền.',
+            default => 'Đơn hàng đã được hủy và tồn kho đã được hoàn lại.',
+        };
 
         return redirect()
             ->route('orders.show', ['orderCode' => $order->order_code])
@@ -174,10 +230,20 @@ class OrderController extends Controller
             'receiver_phone.max' => 'Số điện thoại không được vượt quá 20 ký tự.',
         ]);
 
+        $normalizedPhone = preg_replace('/\D+/', '', (string) $validated['receiver_phone']) ?? '';
+        if (str_starts_with($normalizedPhone, '84') && strlen($normalizedPhone) >= 11) {
+            $normalizedPhone = '0'.substr($normalizedPhone, 2);
+        }
+
         $order = Order::query()
-            ->with(['items', 'statusHistories'])
-            ->where('order_code', strtoupper($validated['order_code']))
-            ->where('receiver_phone', $validated['receiver_phone'])
+            ->with(['branch', 'pickupBranch', 'items', 'statusHistories'])
+            ->where('order_code', strtoupper(trim((string) $validated['order_code'])))
+            ->where(function ($query) use ($validated, $normalizedPhone): void {
+                $query->where('receiver_phone', trim((string) $validated['receiver_phone']));
+                if ($normalizedPhone !== '') {
+                    $query->orWhereRaw("REPLACE(REPLACE(REPLACE(REPLACE(receiver_phone, ' ', ''), '-', ''), '.', ''), '+84', '0') = ?", [$normalizedPhone]);
+                }
+            })
             ->first();
 
         if ($order === null) {
@@ -209,7 +275,7 @@ class OrderController extends Controller
         $warrantyCode = DeviceRegistrationService::normalizeWarrantyCode($identifier);
         if ($warrantyCode !== null) {
             $device = Device::query()
-                ->with('variant.product')
+                ->with(['variant.product', 'order'])
                 ->where('warranty_code', $warrantyCode)
                 ->first();
 
@@ -221,7 +287,7 @@ class OrderController extends Controller
         $serial = DeviceRegistrationService::normalizeSerial($identifier);
         $imei = DeviceRegistrationService::normalizeImei($identifier);
         $device = Device::query()
-            ->with('variant.product')
+            ->with(['variant.product', 'order'])
             ->where(function ($query) use ($serial, $imei): void {
                 $query->where('serial_number', $serial)
                     ->orWhere('imei', $imei);
@@ -233,7 +299,7 @@ class OrderController extends Controller
         }
 
         $order = Order::query()
-            ->with(['items.devices.variant.product', 'items.devices.serviceHistories', 'items.devices.order'])
+            ->with(['items.devices.variant.product', 'items.devices.order'])
             ->where('order_code', mb_strtoupper($identifier))
             ->first();
         $looksLikeOrderCode = preg_match('/^(?:ST|ORD)[A-Z0-9-]{6,}$/i', $identifier) === 1;
@@ -299,7 +365,7 @@ class OrderController extends Controller
             }
 
             $devices = Device::query()
-                ->with(['serviceHistories', 'variant.product', 'order'])
+                ->with(['variant.product', 'order'])
                 ->where('user_id', $user->getKey())
                 ->where('customer_phone', $phone)
                 ->latest('id')
@@ -323,9 +389,7 @@ class OrderController extends Controller
         $showPrivateDetails = $request->user() !== null
             && (int) $request->user()->getKey() === (int) $device->user_id;
 
-        if ($showPrivateDetails) {
-            $device->load(['serviceHistories', 'order']);
-        }
+        $device->loadMissing('order');
 
         return view('store.warranty.device-result', [
             'devices' => collect([$device]),

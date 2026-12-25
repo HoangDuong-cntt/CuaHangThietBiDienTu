@@ -1,31 +1,22 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     /**
-     * Run the migrations.
+     * The notifications table is created by the December 11 migration.
      */
     public function up(): void
     {
-        Schema::create('notifications', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->string('type');
-            $table->morphs('notifiable');
-            $table->text('data');
-            $table->timestamp('read_at')->nullable();
-            $table->timestamps();
-        });
+        // This migration is intentionally empty to avoid creating the table twice.
     }
 
     /**
-     * Reverse the migrations.
+     * Keep the table lifecycle with the migration that creates it.
      */
     public function down(): void
     {
-        Schema::dropIfExists('notifications');
+        // The December 11 migration owns the notifications table.
     }
 };

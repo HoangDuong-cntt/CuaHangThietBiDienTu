@@ -16,6 +16,10 @@ class OrderLoyaltyService
 
     public function awardCompletedOrder(Order $order): int
     {
+        if ($order->user === null) {
+            return 0;
+        }
+
         $completedAt = $order->completed_at ?? now();
         $eligibleAmountVnd = $this->eligibleAmountVnd($order);
         $rollingSpendVnd = $this->rollingSpendVnd($order->user, $completedAt);
@@ -32,13 +36,12 @@ class OrderLoyaltyService
             return 0;
         }
 
-        $this->ledgerService->awardPending(
+        $this->ledgerService->awardAvailable(
             $order->user,
             $points,
             'order:'.$order->id.':earn',
             $order,
             'Tích điểm đơn '.$order->order_code.' · hạng '.$tier['name'],
-            $completedAt->copy()->addDays($rules['pending_days']),
         );
 
         return $points;
@@ -107,7 +110,7 @@ class OrderLoyaltyService
             ->where('status', 'completed')
             ->whereNotNull('completed_at')
             ->whereBetween('completed_at', [$cutoff, $asOf])
-            ->selectRaw('COALESCE(SUM(subtotal - discount_amount - loyalty_discount_amount), 0) AS net_spend')
+            ->selectRaw('COALESCE(SUM(CASE WHEN subtotal - discount_amount - loyalty_discount_amount > 0 THEN subtotal - discount_amount - loyalty_discount_amount ELSE 0 END), 0) AS net_spend')
             ->value('net_spend');
 
         return $this->toVnd((string) $netSpend);

@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Mail\OrderStatusUpdatedMail;
-use App\Models\Branch;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Device;
@@ -11,7 +10,6 @@ use App\Models\DeviceServiceHistory;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductVariant;
-use App\Models\ServiceAppointmentSlot;
 use App\Models\User;
 use App\Services\DeviceRegistrationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -44,6 +42,93 @@ class DeviceWarrantyTest extends TestCase
             ->assertSee($device->variant->product->name);
     }
 
+    public function test_unknown_identifier_shows_a_not_found_message_instead_of_an_error_page(): void
+    {
+        $this->followingRedirects()
+            ->from(route('warranty.form'))
+            ->post(route('warranty.lookup'), [
+                'identifier' => 'fwefwefwef',
+            ])
+            ->assertOk()
+            ->assertSee('Không tìm thấy thiết bị với thông tin đã nhập.')
+            ->assertSee('fwefwefwef');
+    }
+
+    public function test_invalid_warranty_code_reports_not_found_without_an_exception_page(): void
+    {
+        $this->followingRedirects()
+            ->from(route('warranty.form'))
+            ->post(route('warranty.lookup'), [
+                'identifier' => 'BH-INVALID-CODE',
+            ])
+            ->assertOk()
+            ->assertSee('Không tìm thấy thiết bị với thông tin đã nhập.');
+    }
+
+    public function test_warranty_is_valid_through_its_expiration_date(): void
+    {
+        $expiresToday = $this->createDevice([
+            'warranty_code' => 'BH-TDAY-ABCD',
+            'warranty_expires_at' => today(),
+        ]);
+        $expiredYesterday = $this->createDevice([
+            'warranty_code' => 'BH-PAST-EFGH',
+            'warranty_expires_at' => today()->subDay(),
+        ]);
+
+        $this->post(route('warranty.lookup'), ['identifier' => $expiresToday->warranty_code])
+            ->assertOk()
+            ->assertSee('Còn bảo hành')
+            ->assertSee('0 ngày');
+
+        $this->post(route('warranty.lookup'), ['identifier' => $expiredYesterday->warranty_code])
+            ->assertOk()
+            ->assertSee('Đã hết hạn bảo hành')
+            ->assertDontSee('Còn bảo hành');
+    }
+
+    public function test_cancelled_order_and_returned_device_codes_are_not_valid_for_warranty(): void
+    {
+        $cancelledOrder = Order::factory()->create(['status' => 'cancelled']);
+        $deviceFromCancelledOrder = $this->createDevice([
+            'order_id' => $cancelledOrder->id,
+            'warranty_code' => 'BH-CANC-ABCD',
+        ]);
+        $returnedDevice = $this->createDevice([
+            'status' => 'returned',
+            'warranty_code' => 'BH-RETN-EFGH',
+        ]);
+
+        $this->post(route('warranty.lookup'), ['identifier' => $deviceFromCancelledOrder->warranty_code])
+            ->assertOk()
+            ->assertSee('Đơn hàng đã hủy — mã bảo hành không còn hiệu lực')
+            ->assertDontSee('Còn bảo hành')
+            ->assertDontSee($deviceFromCancelledOrder->customer_phone);
+
+        $this->post(route('warranty.lookup'), ['identifier' => $returnedDevice->warranty_code])
+            ->assertOk()
+            ->assertSee('Thiết bị đã trả hàng — mã bảo hành đã khóa')
+            ->assertDontSee('Còn bảo hành');
+    }
+
+    public function test_guest_lookup_by_another_customers_warranty_code_does_not_expose_private_details(): void
+    {
+        $order = Order::factory()->create(['order_code' => 'ST-PRIVATE-0001']);
+        $device = $this->createDevice([
+            'order_id' => $order->id,
+            'warranty_code' => 'BH-PRVX-ABCD',
+            'serial_number' => 'PRIVATE-SERIAL-0001',
+            'customer_phone' => '0912345678',
+        ]);
+
+        $this->post(route('warranty.lookup'), ['identifier' => $device->warranty_code])
+            ->assertOk()
+            ->assertSee($device->variant->product->name)
+            ->assertDontSee('PRIVATE-SERIAL-0001')
+            ->assertDontSee('0912345678')
+            ->assertDontSee('ST-PRIVATE-0001');
+    }
+
     public function test_guest_must_sign_in_to_search_by_phone(): void
     {
         $device = $this->createDevice();
@@ -69,7 +154,7 @@ class DeviceWarrantyTest extends TestCase
         ])->assertStatus(429);
     }
 
-    public function test_signed_in_owner_can_search_by_phone_and_view_service_history(): void
+    public function test_signed_in_owner_can_search_by_phone_but_sees_only_warranty_details(): void
     {
         $owner = User::factory()->create(['phone' => '0901234567']);
         $device = $this->createDevice([
@@ -89,9 +174,11 @@ class DeviceWarrantyTest extends TestCase
                 'identifier' => $owner->phone,
             ])
             ->assertOk()
-            ->assertSee('TEST thay pin')
-            ->assertSee('TEST pin')
-            ->assertSee($device->serial_number);
+            ->assertSee($device->serial_number)
+            ->assertSee($device->warranty_expires_at->format('d/m/Y'))
+            ->assertDontSee('TEST thay pin')
+            ->assertDontSee('TEST pin')
+            ->assertDontSee('Lịch sử sửa chữa');
     }
 
     public function test_signed_in_customer_cannot_search_using_another_phone_number(): void
@@ -165,6 +252,11 @@ class DeviceWarrantyTest extends TestCase
         );
         $deliveryEmail = (new OrderStatusUpdatedMail($order->fresh()))->render();
         $this->assertStringContainsString($device->warranty_code, $deliveryEmail);
+        $this->actingAs($order->user)
+            ->get(route('orders.show', $order->order_code))
+            ->assertOk()
+            ->assertSee($device->warranty_code)
+            ->assertSee(route('warranty.form', ['identifier' => $device->warranty_code]), false);
 
         $this->actingAs($admin)
             ->patch(route('admin.orders.status.update', $order->order_code), ['status' => 'completed'])
@@ -315,42 +407,19 @@ class DeviceWarrantyTest extends TestCase
         $this->assertSame($expiresAt, $replacement->warranty_expires_at->toDateString());
     }
 
-    public function test_customer_can_view_my_devices_with_service_booking_link(): void
+    public function test_customer_device_page_offers_warranty_lookup_without_service_booking(): void
     {
         $owner = User::factory()->create();
         $device = $this->createDevice(['user_id' => $owner->id]);
-        $branch = Branch::query()->create([
-            'code' => 'TEST-BR-'.fake()->unique()->numerify('####'),
-            'name' => 'TEST Chi nhánh',
-            'phone' => '0901234567',
-            'province' => 'Tỉnh Khánh Hòa',
-            'ward' => 'Phường Nha Trang',
-            'street_address' => 'TEST 01 Nguyễn Trãi',
-            'is_default' => false,
-            'is_active' => true,
-        ]);
-        $startsAt = now()->addDays(3)->startOfHour();
-        ServiceAppointmentSlot::query()->create([
-            'branch_id' => $branch->id,
-            'method' => 'branch_dropoff',
-            'starts_at' => $startsAt,
-            'ends_at' => $startsAt->copy()->addHour(),
-            'capacity' => 2,
-            'is_active' => true,
-        ]);
 
         $this->actingAs($owner)
             ->get(route('devices.index'))
             ->assertOk()
             ->assertSee('Thiết bị của tôi')
             ->assertSee($device->warranty_code)
-            ->assertSee(route('service-requests.create', ['device_id' => $device->id]));
-
-        $this->actingAs($owner)
-            ->get(route('service-requests.create', ['device_id' => $device->id]))
-            ->assertOk()
-            ->assertViewHas('selectedDeviceId', fn ($selectedDeviceId): bool => (int) $selectedDeviceId === (int) $device->id)
-            ->assertSee('value="'.$device->id.'" selected', false);
+            ->assertSee(route('warranty.form', ['identifier' => $device->warranty_code]))
+            ->assertDontSee('Đặt lịch')
+            ->assertDontSee('bảo trì');
     }
 
     public function test_backfill_defaults_to_preview_and_apply_is_idempotent(): void
@@ -412,33 +481,30 @@ class DeviceWarrantyTest extends TestCase
         $this->assertDatabaseCount('devices', 0);
     }
 
-    public function test_admin_can_record_a_test_service_history_for_a_device(): void
+    public function test_admin_device_page_does_not_offer_service_history_management(): void
     {
         $device = $this->createDevice();
         $admin = User::factory()->create(['role' => 'admin']);
 
         $this->actingAs($admin)
-            ->post(route('admin.devices.histories.store', $device), [
-                'service_type' => 'cleaning',
-                'description' => 'TEST vệ sinh quạt tản nhiệt',
-                'parts_replaced' => '',
-                'serviced_at' => today()->subDay()->toDateString(),
-            ])
-            ->assertRedirect(route('admin.devices.index'));
+            ->get(route('admin.devices.index'))
+            ->assertOk()
+            ->assertDontSee('Thêm lịch sử dịch vụ')
+            ->assertDontSee('Bảo dưỡng');
 
-        $this->assertDatabaseHas('device_service_histories', [
-            'device_id' => $device->id,
+        $this->post("/admin/devices/{$device->id}/service-histories", [
             'service_type' => 'cleaning',
             'description' => 'TEST vệ sinh quạt tản nhiệt',
-            'created_by' => $admin->id,
-        ]);
+            'serviced_at' => today()->subDay()->toDateString(),
+        ])
+            ->assertNotFound();
     }
 
     private function createDevice(array $attributes = []): Device
     {
         $product = $this->createTrackedProduct();
         $variant = ProductVariant::factory()->create(['product_id' => $product->id]);
-        $owner = User::factory()->create(['phone' => '0901234567']);
+        $owner = User::factory()->create(['phone' => '0911111111']);
 
         return Device::factory()->create([
             'product_variant_id' => $variant->id,

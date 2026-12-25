@@ -1,6 +1,9 @@
 <?php
 
-use App\Services\LoyaltyLedgerService;
+use App\Console\Commands\ActivateLoyaltyPoints;
+use App\Console\Commands\ExpireUnpaidOrders;
+use App\Console\Commands\SyncMarketingSchedules;
+use App\Console\Commands\SyncTechNews;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -9,14 +12,22 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::call(function (): void {
-    $ledger = app(LoyaltyLedgerService::class);
-    $ledger->activateDuePoints();
-    $ledger->expireDuePoints();
-})->name('loyalty-points-maintenance')->everyMinute()->withoutOverlapping();
+Schedule::command(ExpireUnpaidOrders::class)
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->runInBackground();
 
-Schedule::command('maintenance-reminders:dispatch')
-    ->dailyAt('09:00')
-    ->timezone('Asia/Ho_Chi_Minh')
-    ->name('maintenance-reminder-dispatch')
-    ->withoutOverlapping();
+Schedule::command(SyncMarketingSchedules::class)
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->runInBackground();
+
+Schedule::command(ActivateLoyaltyPoints::class)
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->runInBackground();
+
+Schedule::command(SyncTechNews::class)
+    ->everyTenMinutes()
+    ->withoutOverlapping(10)
+    ->runInBackground();

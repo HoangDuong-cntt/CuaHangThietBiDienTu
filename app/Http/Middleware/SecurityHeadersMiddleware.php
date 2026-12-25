@@ -41,6 +41,7 @@ class SecurityHeadersMiddleware
             "'unsafe-inline'",
             "'unsafe-eval'",
             'https://cdn.jsdelivr.net',
+            'https://challenges.cloudflare.com',
             $hotHttpOrigin,
         ]);
 
@@ -55,6 +56,7 @@ class SecurityHeadersMiddleware
         $connectSrc = array_filter([
             "'self'",
             'https://provinces.open-api.vn',
+            'https://challenges.cloudflare.com',
             $hotHttpOrigin,
             $hotWsOrigin,
         ]);
@@ -64,7 +66,7 @@ class SecurityHeadersMiddleware
             "base-uri 'self'",
             "object-src 'none'",
             "frame-ancestors 'self'",
-            "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
+            "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://challenges.cloudflare.com",
             'script-src '.implode(' ', $scriptSrc),
             'style-src '.implode(' ', $styleSrc),
             "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com",

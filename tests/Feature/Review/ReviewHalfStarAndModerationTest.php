@@ -159,12 +159,14 @@ class ReviewHalfStarAndModerationTest extends TestCase
         $user3 = User::factory()->create();
         [, $itemImage] = $this->createEligibleOrderItem($user3, $product);
 
+        $pngBinary = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+
         $this->actingAs($user3)->post(route('reviews.store'), [
             'product_id' => $product->id,
             'order_item_id' => $itemImage->id,
             'rating' => 4.5,
             'comment' => 'Hàng đẹp, đóng gói cẩn thận.',
-            'images' => [UploadedFile::fake()->image('review.jpg')],
+            'images' => [UploadedFile::fake()->createWithContent('review.png', $pngBinary)],
         ])->assertSessionHasNoErrors();
 
         $this->assertSame('pending', Review::where('order_item_id', $itemImage->id)->value('status'));

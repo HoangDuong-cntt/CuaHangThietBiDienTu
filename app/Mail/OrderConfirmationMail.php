@@ -40,7 +40,7 @@ class OrderConfirmationMail extends Mailable implements ShouldQueue
         return [
             Attachment::fromData(
                 fn (): string => Pdf::loadView('pdf.invoice', ['order' => $this->order])->output(),
-                'invoice-'.$this->order->order_code.'.pdf',
+                'hoa-don-'.$this->order->order_code.'.pdf',
             )->withMime('application/pdf'),
         ];
     }

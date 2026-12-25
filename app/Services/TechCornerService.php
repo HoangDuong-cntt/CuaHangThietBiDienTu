@@ -2,8 +2,24 @@
 
 namespace App\Services;
 
+use App\Models\TechArticle;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
+
 class TechCornerService
 {
+    public const CACHE_VERSION_KEY = 'tech_corner_cache_version';
+
+    public static function cacheVersion(): int
+    {
+        return max(1, (int) Cache::get(self::CACHE_VERSION_KEY, 1));
+    }
+
+    public static function clearCache(): void
+    {
+        Cache::forever(self::CACHE_VERSION_KEY, self::cacheVersion() + 1);
+    }
+
     /**
      * Danh sách chủ đề lọc cho trang Góc công nghệ.
      *
@@ -16,15 +32,148 @@ class TechCornerService
             'workspace' => 'Góc làm việc',
             'buying-guide' => 'Tư vấn chọn mua',
             'daily-tips' => 'Mẹo hay mỗi ngày',
+            'news' => 'Tin công nghệ',
         ];
     }
 
     /**
-     * Toàn bộ bài viết biên tập của Góc công nghệ D&D.
+     * Danh sách bài viết riêng của Shop (ưu tiên DB, fallback 3 bài gốc khi chưa seed).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function shopArticles(): array
+    {
+        if (! Schema::hasTable('tech_articles')) {
+            return $this->defaultArticles();
+        }
+
+        $version = self::cacheVersion();
+        $cacheKey = "tech_corner_shop_articles_v{$version}";
+
+        $cached = Cache::get($cacheKey);
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        $hasAnyShopRows = TechArticle::withTrashed()->shop()->exists();
+        if (! $hasAnyShopRows) {
+            return $this->defaultArticles();
+        }
+
+        $articles = TechArticle::query()
+            ->shop()
+            ->active()
+            ->orderedForShowcase()
+            ->get()
+            ->map(fn (TechArticle $article): array => $this->mapShopModelToArray($article))
+            ->values()
+            ->all();
+
+        Cache::put($cacheKey, $articles, now()->addMinutes(30));
+
+        return $articles;
+    }
+
+    /**
+     * Danh sách tin tức ngoài đang hiển thị để phục vụ bộ lọc "Tin công nghệ" và "Tất cả".
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function externalArticles(int $limit = 12): array
+    {
+        if (! Schema::hasTable('tech_articles')) {
+            return [];
+        }
+
+        $version = self::cacheVersion();
+        $cacheKey = "tech_corner_external_articles_v{$version}_{$limit}";
+
+        $cached = Cache::get($cacheKey);
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        $articles = TechArticle::query()
+            ->external()
+            ->active()
+            ->orderedForShowcase()
+            ->limit($limit)
+            ->get()
+            ->map(fn (TechArticle $article): array => $this->mapExternalModelToArray($article))
+            ->values()
+            ->all();
+
+        Cache::put($cacheKey, $articles, now()->addMinutes(15));
+
+        return $articles;
+    }
+
+    /**
+     * Toàn bộ bài viết hiển thị mặc định của Góc công nghệ D&D.
      *
      * @return array<int, array<string, mixed>>
      */
     public function all(): array
+    {
+        return array_merge($this->shopArticles(), $this->externalArticles(9));
+    }
+
+    /**
+     * Lọc bài viết theo chuyên mục.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function byTopic(?string $topic): array
+    {
+        if ($topic === 'news') {
+            return $this->externalArticles(18);
+        }
+
+        if ($topic === null || $topic === '' || $topic === 'all') {
+            return $this->all();
+        }
+
+        return array_values(array_filter(
+            $this->shopArticles(),
+            fn (array $article): bool => ($article['topic_key'] ?? '') === $topic
+        ));
+    }
+
+    /**
+     * Tìm bài viết theo slug (chỉ áp dụng cho bài viết chi tiết của Shop).
+     *
+     * @return array<string, mixed>|null
+     */
+    public function findBySlug(string $slug): ?array
+    {
+        foreach ($this->shopArticles() as $article) {
+            if (($article['slug'] ?? '') === $slug) {
+                return $article;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Lấy các bài viết còn lại của Shop để gợi ý đọc tiếp.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function related(string $currentSlug): array
+    {
+        return array_values(array_filter(
+            $this->shopArticles(),
+            fn (array $article): bool => ($article['slug'] ?? '') !== $currentSlug
+        ));
+    }
+
+    /**
+     * 3 bài viết biên tập gốc (dùng cho seeder & fallback khi DB trống).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function defaultArticles(): array
     {
         return [
             [
@@ -35,10 +184,13 @@ class TechCornerService
                 'headline_html' => 'Gọn một góc bàn.<br>Rộng một khoảng sáng tạo.',
                 'excerpt' => 'Cách sắp xếp lại bàn làm việc tối giản với màn hình rời, bàn phím không dây và ánh sáng dịu giúp bạn tập trung hơn mỗi ngày.',
                 'image' => 'images/blog-workspace.jpg',
+                'source_name' => 'Góc công nghệ D&D',
                 'read_time' => '5 phút đọc',
                 'tag_label' => 'Cảm hứng mỗi ngày',
                 'published_at' => '28/11/2026',
                 'author' => 'Đội ngũ D&D Studio',
+                'is_external' => false,
+                'is_pinned' => false,
                 'shop_route_params' => ['category' => 'chuot-ban-phim'],
                 'shop_cta_label' => 'Xem phụ kiện gọn bàn làm việc',
                 'recommended_filters' => [
@@ -93,10 +245,13 @@ class TechCornerService
                 'headline_html' => 'Chọn máy tính đầu tiên:<br>Bắt đầu từ điều bạn cần.',
                 'excerpt' => 'Không cần phải thuộc hết tên chip hay thông số kỹ thuật phức tạp — chỉ cần xác định đúng nhu cầu học tập, di chuyển hay đồ họa để chọn đúng máy ngay từ đầu.',
                 'image' => 'images/blog-first-laptop.jpg',
+                'source_name' => 'Góc công nghệ D&D',
                 'read_time' => '7 phút đọc',
                 'tag_label' => 'Hướng dẫn chọn mua',
                 'published_at' => '28/11/2026',
                 'author' => 'Chuyên viên tư vấn D&D.',
+                'is_external' => false,
+                'is_pinned' => false,
                 'shop_route_params' => ['category' => 'laptop'],
                 'shop_cta_label' => 'Khám phá toàn bộ Laptop tại D&D.',
                 'recommended_filters' => [
@@ -152,10 +307,13 @@ class TechCornerService
                 'headline_html' => 'Pin bền hơn từ những<br>thói quen nhỏ mỗi ngày.',
                 'excerpt' => 'Pin laptop hay điện thoại không chai chỉ vì thời gian mà phần lớn do nhiệt độ và cách sạc hằng ngày. Vài điều chỉnh đơn giản giúp pin khỏe hơn nhiều năm.',
                 'image' => 'images/blog-battery-habits.jpg',
+                'source_name' => 'Góc công nghệ D&D',
                 'read_time' => '4 phút đọc',
                 'tag_label' => 'Sử dụng thông minh',
                 'published_at' => '28/11/2026',
                 'author' => 'Kỹ thuật viên D&D.',
+                'is_external' => false,
+                'is_pinned' => false,
                 'shop_route_params' => ['battery' => 'high'],
                 'shop_cta_label' => 'Xem các thiết bị pin lớn tại D&D.',
                 'recommended_filters' => [
@@ -205,50 +363,83 @@ class TechCornerService
     }
 
     /**
-     * Lọc bài viết theo chuyên mục.
-     *
-     * @return array<int, array<string, mixed>>
+     * @return array<string, mixed>
      */
-    public function byTopic(?string $topic): array
+    protected function mapShopModelToArray(TechArticle $article): array
     {
-        $articles = $this->all();
+        $topicKey = (string) ($article->topic ?: 'workspace');
+        $recommendedFilters = is_array($article->recommended_filters) ? $article->recommended_filters : [];
+        $shopRouteParams = $recommendedFilters !== []
+            ? array_filter($recommendedFilters, static fn (mixed $v): bool => $v !== null && $v !== '')
+            : match ($topicKey) {
+                'buying-guide' => ['category' => 'laptop'],
+                'daily-tips' => ['battery' => 'high'],
+                default => ['category' => 'chuot-ban-phim'],
+            };
 
-        if ($topic === null || $topic === '' || $topic === 'all') {
-            return $articles;
-        }
+        $recommendedHeading = match ($topicKey) {
+            'buying-guide' => 'Gợi ý Laptop phù hợp cho bạn',
+            'daily-tips' => 'Thiết bị nổi bật về thời lượng pin',
+            default => 'Thiết bị gọn bàn được yêu thích',
+        };
 
-        return array_values(array_filter(
-            $articles,
-            fn (array $article): bool => $article['topic_key'] === $topic
-        ));
+        $shopCtaLabel = match ($topicKey) {
+            'buying-guide' => 'Khám phá toàn bộ Laptop tại D&D.',
+            'daily-tips' => 'Xem các thiết bị pin lớn tại D&D.',
+            default => 'Khám phá phụ kiện tại D&D.',
+        };
+
+        return [
+            'id' => (int) $article->id,
+            'slug' => (string) $article->slug,
+            'topic_key' => $topicKey,
+            'category_label' => (string) ($article->category_label ?: 'GÓC CÔNG NGHỆ'),
+            'title' => (string) $article->title,
+            'excerpt' => (string) ($article->excerpt ?? ''),
+            'content_html' => $article->content_html,
+            'image' => $article->resolvedImageUrl(),
+            'source_name' => (string) ($article->source_name ?: 'Góc công nghệ D&D'),
+            'read_time' => (string) ($article->read_time ?: '5 phút đọc'),
+            'tag_label' => (string) ($article->tag_label ?: 'Góc công nghệ'),
+            'published_at' => $article->published_at
+                ? $article->published_at->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y')
+                : now('Asia/Ho_Chi_Minh')->format('d/m/Y'),
+            'author' => (string) ($article->author_name ?: 'Đội ngũ D&D Studio'),
+            'is_external' => false,
+            'is_pinned' => (bool) $article->is_pinned,
+            'shop_route_params' => $shopRouteParams,
+            'shop_cta_label' => $shopCtaLabel,
+            'recommended_filters' => $recommendedFilters !== [] ? $recommendedFilters : ['sort' => 'bestseller'],
+            'recommended_heading' => $recommendedHeading,
+            'highlights' => is_array($article->takeaways) ? $article->takeaways : [],
+            'sections' => is_array($article->sections) ? $article->sections : [],
+        ];
     }
 
     /**
-     * Tìm bài viết theo slug.
-     *
-     * @return array<string, mixed>|null
+     * @return array<string, mixed>
      */
-    public function findBySlug(string $slug): ?array
+    protected function mapExternalModelToArray(TechArticle $article): array
     {
-        foreach ($this->all() as $article) {
-            if ($article['slug'] === $slug) {
-                return $article;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Lấy các bài viết còn lại để gợi ý đọc tiếp.
-     *
-     * @return array<int, array<string, mixed>>
-     */
-    public function related(string $currentSlug): array
-    {
-        return array_values(array_filter(
-            $this->all(),
-            fn (array $article): bool => $article['slug'] !== $currentSlug
-        ));
+        return [
+            'id' => (int) $article->id,
+            'slug' => null,
+            'topic_key' => 'news',
+            'category_label' => (string) ($article->category_label ?: 'TIN CÔNG NGHỆ'),
+            'title' => (string) $article->title,
+            'excerpt' => (string) ($article->excerpt ?? ''),
+            'image' => $article->resolvedImageUrl(),
+            'source_name' => (string) ($article->source_name ?: 'Tin công nghệ'),
+            'read_time' => $article->published_at
+                ? $article->published_at->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y • H:i')
+                : 'Vừa cập nhật',
+            'tag_label' => (string) ($article->source_name ?: 'API ngoài'),
+            'published_at' => $article->published_at
+                ? $article->published_at->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y • H:i')
+                : 'Vừa cập nhật',
+            'external_url' => (string) ($article->external_url ?? '#tech-corner'),
+            'is_external' => true,
+            'is_pinned' => (bool) $article->is_pinned,
+        ];
     }
 }

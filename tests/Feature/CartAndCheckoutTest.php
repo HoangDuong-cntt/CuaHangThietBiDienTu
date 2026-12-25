@@ -249,6 +249,18 @@ class CartAndCheckoutTest extends TestCase
         ]);
         $this->assertDatabaseHas('orders', [
             'id' => $order->id,
+            'inventory_reservation_status' => 'reserved',
+        ]);
+        $reservedOrder = $order->fresh();
+        $this->assertGreaterThan(now()->addHours(23)->timestamp, $reservedOrder->inventory_reservation_expires_at->timestamp);
+        $this->assertLessThan(now()->addHours(25)->timestamp, $reservedOrder->inventory_reservation_expires_at->timestamp);
+        $this->actingAs($user)
+            ->get(route('orders.show', ['orderCode' => $order->order_code]))
+            ->assertOk()
+            ->assertSee('Hàng được giữ đến')
+            ->assertSee($reservedOrder->inventory_reservation_expires_at->format('d/m/Y H:i'));
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
             'shipping_method' => 'Nhanh',
             'shipping_fee' => 15000,
             'total_amount' => 24015000,
@@ -295,7 +307,8 @@ class CartAndCheckoutTest extends TestCase
             ->get(route('checkout.create'))
             ->assertOk()
             ->assertSee('Đổi điểm hội viên')
-            ->assertSee('max="1000"', false);
+            ->assertSee('data-max-points="1000"', false)
+            ->assertSee('data-points-toggle', false);
 
         $this->actingAs($user)->post(route('checkout.store'), [
             'receiver_name' => 'Nguyen Van A',
@@ -352,6 +365,80 @@ class CartAndCheckoutTest extends TestCase
 
         $this->assertDatabaseCount('orders', 0);
         $this->assertSame(20000, $user->loyaltyMembership()->value('available_points'));
+    }
+
+    public function test_checkout_calculates_five_percent_redemption_per_item_and_records_item_points(): void
+    {
+        $variantA = $this->createVariant(stock: 5);
+        $variantA->update(['price' => 19500]);
+        $variantB = $this->createVariant(stock: 5);
+        $variantB->update(['price' => 19500]);
+
+        $user = User::factory()->create();
+        $cart = Cart::query()->create(['user_id' => $user->id]);
+        $cart->items()->create([
+            'product_variant_id' => $variantA->id,
+            'quantity' => 1,
+        ]);
+        $cart->items()->create([
+            'product_variant_id' => $variantB->id,
+            'quantity' => 1,
+        ]);
+
+        $ledger = app(LoyaltyLedgerService::class);
+        $ledger->awardPending($user, 500, 'seed:per-item-cap', availableAt: now());
+        $ledger->activateDuePoints();
+
+        // 19,500 * 5% = 975 VND => 9 points per item, summed to 18 points (not 19 from 39,000).
+        $this->actingAs($user)
+            ->get(route('checkout.create'))
+            ->assertOk()
+            ->assertSee('data-max-points="18"', false)
+            ->assertSee('data-points-toggle', false)
+            ->assertSee('Dùng 18 điểm hội viên');
+
+        $this->actingAs($user)
+            ->from(route('checkout.create'))
+            ->post(route('checkout.store'), [
+                'receiver_name' => 'Nguyen Van A',
+                'receiver_phone' => '0900000000',
+                'province' => 'TP HCM',
+                'district' => 'Quan 1',
+                'ward' => 'Ben Nghe',
+                'street_address' => '1 Nguyen Hue',
+                'shipping_method' => 'standard',
+                'payment_method' => 'cod',
+                'points_to_use' => 19,
+            ])
+            ->assertRedirect(route('checkout.create'))
+            ->assertSessionHasErrors('points_to_use');
+
+        $this->actingAs($user)
+            ->post(route('checkout.store'), [
+                'receiver_name' => 'Nguyen Van A',
+                'receiver_phone' => '0900000000',
+                'province' => 'TP HCM',
+                'district' => 'Quan 1',
+                'ward' => 'Ben Nghe',
+                'street_address' => '1 Nguyen Hue',
+                'shipping_method' => 'standard',
+                'payment_method' => 'cod',
+                'points_to_use' => 18,
+            ])
+            ->assertRedirect();
+
+        $order = Order::query()->firstOrFail();
+        $this->assertSame('1800.00', $order->loyalty_discount_amount);
+        $this->assertDatabaseHas('order_items', [
+            'order_id' => $order->id,
+            'product_variant_id' => $variantA->id,
+            'loyalty_points_used' => 9,
+        ]);
+        $this->assertDatabaseHas('order_items', [
+            'order_id' => $order->id,
+            'product_variant_id' => $variantB->id,
+            'loyalty_points_used' => 9,
+        ]);
     }
 
     public function test_checkout_rejects_redeeming_pending_points_or_exceeding_available_balance(): void
@@ -639,6 +726,7 @@ class CartAndCheckoutTest extends TestCase
             'product_variant_id' => $variant->id,
             'stock_quantity' => $stock,
             'low_stock_threshold' => 1,
+
         ]);
 
         return $variant;
@@ -673,5 +761,47 @@ class CartAndCheckoutTest extends TestCase
                 'ward' => 'Vui lòng nhập phường / xã.',
                 'province' => 'Vui lòng nhập tỉnh / thành phố.',
             ]);
+    }
+
+    public function test_checkout_preserves_loyalty_toggle_and_clamps_to_new_cap_after_applying_coupon(): void
+    {
+        $variant = $this->createVariant(stock: 5);
+        $variant->update(['price' => 10000000]);
+
+        $user = User::factory()->create();
+        $cart = Cart::query()->create(['user_id' => $user->id]);
+        $cart->items()->create([
+            'product_variant_id' => $variant->id,
+            'quantity' => 1,
+        ]);
+
+        $ledger = app(LoyaltyLedgerService::class);
+        $ledger->awardPending($user, 10000, 'seed:coupon-toggle', availableAt: now());
+        $ledger->activateDuePoints();
+
+        $coupon = Coupon::query()->create([
+            'code' => 'SAVE500K',
+            'discount_type' => 'fixed_amount',
+            'discount_value' => 500000,
+            'min_order_amount' => 1000000,
+            'is_active' => true,
+            'starts_at' => now()->subDay(),
+            'expires_at' => now()->addDay(),
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('checkout.coupon.apply'), [
+                'coupon_code' => $coupon->code,
+                'use_loyalty_points' => '1',
+            ])
+            ->assertRedirect(route('checkout.create'));
+
+        // (10,000,000 - 500,000) * 5% / 100 = 4,750 points.
+        $this->actingAs($user)
+            ->get(route('checkout.create'))
+            ->assertOk()
+            ->assertSee('value="4750"', false)
+            ->assertSee('data-max-points="4750"', false)
+            ->assertSee('Dùng 4.750 điểm hội viên');
     }
 }

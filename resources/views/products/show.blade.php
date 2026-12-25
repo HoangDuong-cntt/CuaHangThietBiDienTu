@@ -83,8 +83,19 @@
                         class="w-full h-full object-cover transition-all duration-300 transform hover:scale-105 cursor-zoom-in"
                         onerror="this.src='/images/placeholder.svg'"
                     >
+                    @php
+                        $angleLabelsMap = [
+                            'main' => 'Chính diện',
+                            'front' => 'Mặt trước',
+                            'back' => 'Mặt sau',
+                            'side' => 'Cạnh bên',
+                            'detail' => 'Chi tiết',
+                            'gallery' => 'Góc chụp',
+                        ];
+                        $initialAngleKey = $initialImages->first()?->angle_type ?? 'main';
+                    @endphp
                     <span id="activeAngleBadge" class="absolute bottom-3 right-3 text-[10px] font-bold uppercase bg-slate-900/75 text-white px-2.5 py-1 rounded-full backdrop-blur-xs">
-                        Góc: {{ $initialImages->first()?->angle_type ?? 'main' }}
+                        Góc: {{ $angleLabelsMap[$initialAngleKey] ?? $initialAngleKey }}
                     </span>
                 </div>
 
@@ -99,7 +110,7 @@
                             data-angle="{{ $img->angle_type }}"
                             class="gallery-thumb-btn shrink-0 w-16 h-16 rounded-xl border-2 overflow-hidden bg-[#F1F5F9] transition cursor-pointer {{ $index === 0 ? 'border-blue-600 shadow-2xs' : 'border-slate-200 hover:border-slate-400' }}"
                         >
-                            <img src="{{ $img->image_url }}" alt="Angle {{ $img->angle_type }}" class="w-full h-full object-cover" onerror="this.src='/images/placeholder.svg'">
+                            <img src="{{ $img->image_url }}" alt="Ảnh góc {{ $angleLabelsMap[$img->angle_type] ?? $img->angle_type }}" class="w-full h-full object-cover" onerror="this.src='/images/placeholder.svg'">
                         </button>
                     @endforeach
                 </div>
@@ -149,7 +160,7 @@
                     <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
                         <span>Mã SKU: <strong id="skuDisplay" class="text-slate-800 font-mono">{{ $initialVariant?->sku ?? $product->sku_master }}</strong></span>
                         <span>•</span>
-                        <span>Đã bán: <strong class="text-slate-800">{{ $product->total_sold }}</strong></span>
+                        <span>Đã bán: <strong id="productTotalSold" class="text-slate-800">{{ $product->total_sold }}</strong></span>
                         @php
                             $isWishlisted = in_array($product->id, $wishlistProductIds ?? [], true);
                         @endphp
@@ -206,6 +217,48 @@
                 </div>
 
                 <!-- Live Price Card -->
+                @if(($likeNewUnitsCount ?? 0) > 0)
+                    <a href="{{ route('like-new.show', $product->slug) }}"
+                       class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-gradient-to-r from-slate-900 to-blue-950 text-white hover:opacity-95 transition-opacity">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-mobile-screen-button text-blue-300"></i>
+                            </span>
+                            <div class="min-w-0">
+                                <p class="text-xs font-extrabold">Tiết kiệm hơn với bản Like New (QC 8/8)</p>
+                                <p class="text-[11px] text-slate-300 truncate">
+                                    Đang có <strong>{{ $likeNewUnitsCount }} máy</strong> chọn từng IMEI — giá chỉ từ <strong class="text-emerald-300">{{ number_format((float) $likeNewMinPrice, 0, ',', '.') }} ₫</strong>
+                                </p>
+                            </div>
+                        </div>
+                        <span class="shrink-0 px-3 py-1.5 rounded-xl bg-white text-slate-900 text-[11px] font-extrabold">
+                            Xem máy cũ &rarr;
+                        </span>
+                    </a>
+                @endif
+                @if(!empty($activeCampaignDeal))
+                    <div class="rounded-2xl bg-gradient-to-r from-rose-600 to-orange-500 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-black uppercase tracking-wider shrink-0">
+                                <i class="fa-solid fa-fire mr-1"></i>{{ $activeCampaignDeal['promo_badge'] ?? 'HOT SALE' }}
+                            </span>
+                            <span class="text-xs font-bold truncate">{{ $activeCampaignDeal['campaign_name'] }}</span>
+                            @if(($activeCampaignDeal['discount_percent'] ?? 0) > 0)
+                                <span class="px-2 py-0.5 rounded-full bg-amber-300 text-slate-950 text-[10px] font-black shrink-0">
+                                    Giảm thêm {{ $activeCampaignDeal['discount_percent'] }}% từ giá hiện tại
+                                </span>
+                            @endif
+                        </div>
+                        <div class="flex items-center gap-2 text-[11px] font-semibold">
+                            @if($activeCampaignDeal['remaining_slots'] !== null)
+                                <span class="px-2 py-0.5 rounded-full bg-black/20">Còn {{ $activeCampaignDeal['remaining_slots'] }} suất</span>
+                            @endif
+                            @if(!empty($activeCampaignDeal['expires_at']))
+                                <span class="px-2 py-0.5 rounded-full bg-black/20">Đến {{ \Illuminate\Support\Carbon::parse($activeCampaignDeal['expires_at'])->timezone(config('app.timezone'))->format('H:i d/m') }}</span>
+                            @endif
+                        </div>
+                    </div>
+                @endif
                 @php
                     $displaySalePrice = (float) ($initialVariant?->sale_price ?? $initialVariant?->price ?? $product->sale_price ?? $product->base_price);
                     $displayBasePrice = (float) ($initialVariant?->price ?? $product->base_price);
@@ -226,15 +279,6 @@
                         </div>
                     </div>
 
-                    <!-- Installment Box -->
-                    <div class="text-right tabular-nums">
-                        <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
-                            <i class="fa-solid fa-bolt mr-1"></i> Trả góp 0%
-                        </span>
-                        <div id="installmentEstimate" class="text-xs text-slate-600 mt-1">
-                            Chỉ từ <strong>{{ number_format(round($displaySalePrice / 12), 0, ',', '.') }}₫</strong>/tháng
-                        </div>
-                    </div>
                 </div>
 
                 <div
@@ -400,7 +444,7 @@
                                 <div class="w-8 h-8 rounded-xl bg-purple-100 border border-purple-200 flex items-center justify-center text-purple-600">
                                     <i class="fa-solid fa-wand-magic-sparkles text-sm"></i>
                                 </div>
-                                <h3 class="font-extrabold text-base tracking-tight text-slate-900">D&D AI Smart Summary</h3>
+                                <h3 class="font-extrabold text-base tracking-tight text-slate-900">Tóm tắt thông minh bởi D&amp;D AI</h3>
                             </div>
                             <span class="text-[10px] font-bold uppercase tracking-wider bg-white text-purple-700 border border-purple-200 px-2.5 py-1 rounded-full shadow-2xs">
                                 Phân tích kỹ thuật tự động
@@ -759,10 +803,6 @@
             discountBadgeEl.classList.add('hidden');
         }
 
-        // Update Installment estimate
-        const installmentMonthly = Math.round(effectiveSalePrice / 12);
-        document.getElementById('installmentEstimate').innerHTML = `Chỉ từ <strong>${formatVND(installmentMonthly)}</strong>/tháng`;
-
         // Update Stock status
         const stockText = document.getElementById('stockText');
         if (currentVariant.stock_quantity > 0) {
@@ -796,6 +836,84 @@
         // ★ Rebuild the gallery thumbnails for this variant's images
         buildGalleryForVariant(variantId);
     }
+
+    // ===== Real-time đồng bộ tồn kho & tổng đã bán sản phẩm =====
+    (function initProductLiveStockSync() {
+        const productId = {{ (int) $product->id }};
+        let isSyncingStock = false;
+
+        async function refreshProductLiveStock() {
+            if (isSyncingStock || document.visibilityState === 'hidden') return;
+            isSyncingStock = true;
+            try {
+                const res = await fetch(`/api/products/${productId}/live-stock`, {
+                    headers: { 'Accept': 'application/json' },
+                    cache: 'no-store',
+                });
+                if (!res.ok) return;
+                const data = await res.json();
+
+                const soldEl = document.getElementById('productTotalSold');
+                if (soldEl && typeof data.total_sold === 'number') {
+                    soldEl.textContent = String(data.total_sold);
+                }
+
+                const liveVariants = data.variants || {};
+                variants.forEach((v) => {
+                    const live = liveVariants[String(v.id)];
+                    if (!live) return;
+                    v.stock_quantity = live.stock_quantity;
+                    v.branch_inventories = live.branch_inventories || [];
+                });
+
+                if (currentVariant && liveVariants[String(currentVariant.id)]) {
+                    const liveCur = liveVariants[String(currentVariant.id)];
+                    currentVariant.stock_quantity = liveCur.stock_quantity;
+                    currentVariant.branch_inventories = liveCur.branch_inventories || [];
+
+                    const stockText = document.getElementById('stockText');
+                    if (stockText) {
+                        stockText.textContent = currentVariant.stock_quantity > 0
+                            ? `Còn hàng (${currentVariant.stock_quantity} máy sẵn tại kho)`
+                            : 'Tạm hết hàng (Đặt trước giao sau 48h)';
+                    }
+
+                    const branchBox = document.getElementById('branchStockBox');
+                    const branchList = document.getElementById('branchStockList');
+                    if (branchBox && branchList) {
+                        const branchInvs = (currentVariant.branch_inventories || []).filter(inv => inv && inv.branch && inv.stock_quantity > 0);
+                        const esc = (val) => window.escapeHtml
+                            ? window.escapeHtml(val)
+                            : String(val ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m]));
+                        if (branchInvs.length > 0) {
+                            branchList.innerHTML = branchInvs.map(inv => `
+                                <li class="flex items-center justify-between gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-100">
+                                    <span><strong class="text-slate-800">${esc(inv.branch.name)}</strong> (${esc(inv.branch.province)})</span>
+                                    <span class="font-bold text-emerald-600 shrink-0">Còn ${parseInt(inv.stock_quantity, 10) || 0}</span>
+                                </li>
+                            `).join('');
+                            branchBox.classList.remove('hidden');
+                        } else {
+                            branchList.innerHTML = '';
+                            branchBox.classList.add('hidden');
+                        }
+                    }
+                }
+            } catch (_) {
+                // Bỏ qua lỗi mạng tạm thời
+            } finally {
+                isSyncingStock = false;
+            }
+        }
+
+        setInterval(refreshProductLiveStock, 8000);
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                refreshProductLiveStock();
+            }
+        });
+        window.addEventListener('pageshow', refreshProductLiveStock);
+    })();
 
     // ===== Color Swatch Selection =====
     function selectColor(colorName) {
@@ -920,16 +1038,18 @@
                 return;
             }
 
-            // Update badge
+            // Fly product photo to cart and update badge on impact
             const badges = document.querySelectorAll('[data-cart-count]');
-            badges.forEach(badge => {
-                if (typeof data.cart_count !== 'undefined') {
-                    badge.textContent = data.cart_count;
-                } else {
-                    const current = parseInt(badge.textContent.trim(), 10) || 0;
-                    badge.textContent = current + 1;
-                }
-            });
+            const current = badges.length > 0 ? (parseInt(badges[0].textContent.trim(), 10) || 0) : 0;
+            const nextCount = typeof data.cart_count !== 'undefined' ? Number(data.cart_count) : current + 1;
+
+            if (window.DndAddToCartEffect && typeof window.DndAddToCartEffect.trigger === 'function') {
+                window.DndAddToCartEffect.trigger(btn, nextCount, '#mainProductImage');
+            } else {
+                badges.forEach(badge => {
+                    badge.textContent = nextCount;
+                });
+            }
 
             window.showToast(`Đã thêm ${currentVariant.sku || 'sản phẩm'} vào giỏ hàng!`, 'success');
         } catch (e) {
@@ -947,12 +1067,13 @@
         }
 
         const btn = document.getElementById('btnBuyNow');
+        const originalText = btn.innerHTML;
         btn.innerHTML = '<span>Đang chuyển sang giỏ hàng...</span>';
         btn.disabled = true;
 
         try {
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-            await fetch('/cart/add', {
+            const res = await fetch('/cart/add', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -964,6 +1085,20 @@
                     quantity: 1
                 })
             });
+
+            if (res.redirected) {
+                window.location.href = res.url;
+                return;
+            }
+
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                const msg = Object.values(data.errors || {}).flat()[0] || data.message || 'Không thể thêm sản phẩm vào giỏ hàng.';
+                window.showToast(msg, 'error');
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+                return;
+            }
 
             window.location.href = cartUrl;
         } catch (e) {

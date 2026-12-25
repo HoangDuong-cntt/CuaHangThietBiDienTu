@@ -1,8 +1,11 @@
 <!DOCTYPE html>
-<html lang="vi">
+@php
+    $isEn = app()->getLocale() === 'en';
+@endphp
+<html lang="{{ app()->getLocale() }}">
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-    <title>Hóa đơn {{ $order->order_code }}</title>
+    <title>{{ $isEn ? 'Invoice' : 'Hóa đơn' }} {{ $order->order_code }}</title>
     <style>
         body {
             color: #172033;
@@ -64,26 +67,26 @@
     </style>
 </head>
 <body>
-    <h1>HÓA ĐƠN BÁN HÀNG</h1>
-    <p class="muted">D&D. · Thiết bị công nghệ chính hãng</p>
+    <h1>{{ $isEn ? 'SALES INVOICE' : 'HÓA ĐƠN BÁN HÀNG' }}</h1>
+    <p class="muted">{{ $isEn ? 'D&D. · Authentic Tech Devices' : 'D&D. · Thiết bị công nghệ chính hãng' }}</p>
 
     <table class="details">
-        <tr><td><strong>Mã đơn hàng</strong></td><td>{{ $order->order_code }}</td></tr>
-        <tr><td><strong>Ngày lập</strong></td><td>{{ $order->created_at->format('d/m/Y H:i') }}</td></tr>
-        <tr><td><strong>Khách hàng</strong></td><td>{{ $order->receiver_name }}</td></tr>
-        <tr><td><strong>Số điện thoại</strong></td><td>{{ $order->receiver_phone }}</td></tr>
-        <tr><td><strong>Địa chỉ nhận</strong></td><td>{{ $order->shipping_address }}</td></tr>
-        <tr><td><strong>Đơn vị vận chuyển</strong></td><td>{{ $order->shipping_method }}</td></tr>
-        <tr><td><strong>Phương thức</strong></td><td>{{ strtoupper($order->payment_method) }}</td></tr>
+        <tr><td><strong>{{ $isEn ? 'Order Code' : 'Mã đơn hàng' }}</strong></td><td>{{ $order->order_code }}</td></tr>
+        <tr><td><strong>{{ $isEn ? 'Order Date' : 'Ngày lập' }}</strong></td><td>{{ $order->created_at->format('d/m/Y H:i') }}</td></tr>
+        <tr><td><strong>{{ $isEn ? 'Customer' : 'Khách hàng' }}</strong></td><td>{{ $order->receiver_name }}</td></tr>
+        <tr><td><strong>{{ $isEn ? 'Phone' : 'Số điện thoại' }}</strong></td><td>{{ $order->receiver_phone }}</td></tr>
+        <tr><td><strong>{{ $isEn ? 'Shipping Address' : 'Địa chỉ nhận' }}</strong></td><td>{{ $order->shipping_address }}</td></tr>
+        <tr><td><strong>{{ $isEn ? 'Shipping Method' : 'Đơn vị vận chuyển' }}</strong></td><td>{{ $order->shipping_method }}</td></tr>
+        <tr><td><strong>{{ $isEn ? 'Payment Method' : 'Phương thức' }}</strong></td><td>{{ $order->paymentMethodLabel() }}</td></tr>
     </table>
 
     <table class="items">
         <thead>
             <tr>
-                <th>Sản phẩm</th>
-                <th>Số lượng</th>
-                <th>Đơn giá</th>
-                <th>Thành tiền</th>
+                <th>{{ $isEn ? 'Product' : 'Sản phẩm' }}</th>
+                <th>{{ $isEn ? 'Qty' : 'Số lượng' }}</th>
+                <th>{{ $isEn ? 'Unit Price' : 'Đơn giá' }}</th>
+                <th>{{ $isEn ? 'Total' : 'Thành tiền' }}</th>
             </tr>
         </thead>
         <tbody>
@@ -93,8 +96,8 @@
                         {{ $item->product_name }} {{ $item->variant_info ? ' - '.$item->variant_info : '' }}
                         @foreach ($item->devices as $device)
                             @if ($device->warranty_code)
-                                <br><span class="muted">Mã bảo hành: {{ $device->warranty_code }}</span>
-                                <br><span class="muted">Tra cứu: {{ route('warranty.form', ['identifier' => $device->warranty_code]) }}</span>
+                                <br><span class="muted">{{ $isEn ? 'Warranty code' : 'Mã bảo hành' }}: {{ $device->warranty_code }}</span>
+                                <br><span class="muted">{{ $isEn ? 'Lookup' : 'Tra cứu' }}: {{ route('warranty.form', ['identifier' => $device->warranty_code]) }}</span>
                             @endif
                         @endforeach
                     </td>
@@ -107,10 +110,10 @@
     </table>
 
     <table class="totals">
-        <tr><td>Tạm tính</td><td>{{ number_format($order->subtotal, 0, ',', '.') }} ₫</td></tr>
-        <tr><td>Giảm giá</td><td>-{{ number_format($order->discount_amount, 0, ',', '.') }} ₫</td></tr>
-        <tr><td>Phí vận chuyển</td><td>{{ number_format($order->shipping_fee, 0, ',', '.') }} ₫</td></tr>
-        <tr class="grand-total"><td>Tổng thanh toán</td><td>{{ number_format($order->total_amount, 0, ',', '.') }} ₫</td></tr>
+        <tr><td>{{ $isEn ? 'Subtotal' : 'Tạm tính' }}</td><td>{{ number_format($order->subtotal, 0, ',', '.') }} ₫</td></tr>
+        <tr><td>{{ $isEn ? 'Discount' : 'Giảm giá' }}</td><td>-{{ number_format($order->discount_amount, 0, ',', '.') }} ₫</td></tr>
+        <tr><td>{{ $isEn ? 'Shipping Fee' : 'Phí vận chuyển' }}</td><td>{{ number_format($order->shipping_fee, 0, ',', '.') }} ₫</td></tr>
+        <tr class="grand-total"><td>{{ $isEn ? 'Grand Total' : 'Tổng thanh toán' }}</td><td>{{ number_format($order->total_amount, 0, ',', '.') }} ₫</td></tr>
     </table>
 </body>
 </html>

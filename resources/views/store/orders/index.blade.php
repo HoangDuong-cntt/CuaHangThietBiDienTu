@@ -18,6 +18,9 @@
     @if (session('status'))
         <p class="flash-message" role="status">{{ session('status') }}</p>
     @endif
+    @if ($errors->has('payment'))
+        <p class="flash-message form-errors" role="alert">{{ $errors->first('payment') }}</p>
+    @endif
 
     @if ($orders->isEmpty())
         <section class="empty-state card">
@@ -41,8 +44,11 @@
                             <p class="text-xs text-slate-500 mt-1">Đặt lúc {{ $order->created_at->format('d/m/Y H:i') }}</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
-                            <span class="status-pill status-{{ $order->status }}">
-                                {{ str($order->status)->replace('_', ' ')->title() }}
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold border {{ $order->isStorePickup() ? 'bg-cyan-50 text-cyan-800 border-cyan-200' : 'bg-slate-50 text-slate-600 border-slate-200' }}">
+                                {{ $order->fulfillmentLabel() }}
+                            </span>
+                            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border {{ $order->statusBadgeClasses() }}">
+                                {{ $order->statusLabel() }}
                             </span>
                             <strong class="text-slate-900">{{ number_format($order->total_amount, 0, ',', '.') }} ₫</strong>
                         </div>
@@ -65,16 +71,7 @@
 
                     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-slate-100 pt-4">
                         <p class="text-xs text-slate-500">
-                            Thanh toán: {{ strtoupper($order->payment_method) }}
-                            @if ($order->payment_status === 'refund_pending')
-                                · Đang chờ hoàn tiền
-                            @elseif ($order->payment_status === 'refunded')
-                                · Đã hoàn tiền
-                            @elseif ($order->payment_status === 'paid')
-                                · Đã thanh toán
-                            @else
-                                · Chưa thanh toán
-                            @endif
+                            Thanh toán: {{ $order->paymentMethodLabel() }} · {{ $order->paymentStatusLabel() }}
                         </p>
                         <a href="{{ route('orders.show', $order->order_code) }}" class="button button-secondary text-center">
                             Xem chi tiết
@@ -88,3 +85,9 @@
     @endif
 </div>
 @endsection
+
+@push('scripts')
+<script>
+sessionStorage.removeItem('checkout-payment-return-to-orders');
+</script>
+@endpush
