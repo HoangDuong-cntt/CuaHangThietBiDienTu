@@ -41,13 +41,14 @@ class CartService
     }
 
     /**
-     * @return array{cart_count: int, subtotal: string, line_totals: array<int, string>}
+     * @return array{cart_count: int, subtotal: string, bundle_discount: string, applied_bundles: list<array<string, mixed>>, line_totals: array<int, string>}
      */
     public function summary(Request $request): array
     {
         $items = $this->contents($request);
         $subtotalMinorUnits = 0;
         $lineTotals = [];
+        $bundleLines = [];
 
         foreach ($items as $item) {
             if (isset($item['lineTotal'])) {
@@ -61,12 +62,23 @@ class CartService
 
             if ($item['used_unit'] === null) {
                 $lineTotals[$item['variant']->id] = $this->fromMinorUnits($lineMinor);
+                $bundleLines[] = [
+                    'product_id' => (int) $item['variant']->product_id,
+                    'variant_id' => (int) $item['variant']->id,
+                    'quantity' => (int) $item['quantity'],
+                    'unit_price' => (float) ($item['unit_price'] ?? $item['variant']->currentPrice()),
+                ];
             }
         }
+
+        $bundleResult = app(ProductPromotionService::class)->calculateBundleDiscounts($bundleLines);
+        $bundleDiscountMinor = $this->toMinorUnits(number_format((float) $bundleResult['total_discount'], 2, '.', ''));
 
         return [
             'cart_count' => (int) $items->sum('quantity'),
             'subtotal' => $this->fromMinorUnits($subtotalMinorUnits),
+            'bundle_discount' => $this->fromMinorUnits($bundleDiscountMinor),
+            'applied_bundles' => $bundleResult['applied_bundles'],
             'line_totals' => $lineTotals,
         ];
     }

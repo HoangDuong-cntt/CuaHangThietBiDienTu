@@ -587,6 +587,12 @@
 
     </div>
 
+    <!-- PRODUCT GIFTS & BUNDLES (COMBO MUA KÈM & QUÀ TẶNG KÈM) -->
+    <div class="pt-6 space-y-6">
+        @include('products.partials.product-gifts', ['productGifts' => $productGifts ?? collect()])
+        @include('products.partials.product-bundles', ['productBundles' => $productBundles ?? collect()])
+    </div>
+
     <!-- REVIEWS COMPONENT (THÀNH VIÊN 1 - GIAI ĐOẠN 5) -->
     @include('components.product-reviews', ['product' => $product])
 

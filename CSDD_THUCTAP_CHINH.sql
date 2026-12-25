@@ -4,6 +4,9 @@ SET FOREIGN_KEY_CHECKS = 0;
 -- =========================================================================
 -- XÓA CÁC BẢNG CŨ NẾU ĐÃ TỒN TẠI
 -- =========================================================================
+DROP TABLE IF EXISTS `order_gifts`;
+DROP TABLE IF EXISTS `product_gifts`;
+DROP TABLE IF EXISTS `product_bundles`;
 DROP TABLE IF EXISTS `order_return_request_histories`;
 DROP TABLE IF EXISTS `order_return_request_items`;
 DROP TABLE IF EXISTS `order_return_requests`;
@@ -5107,5 +5110,86 @@ INSERT INTO `used_device_qc_reports` (`id`, `used_device_unit_id`, `inspector_id
 (9, 9, 1, '{"audio":true,"screen":true,"cameras":true,"biometrics":true,"connectivity":true,"buttons_frame":true,"original_parts":true,"charging_battery":true}', 'passed_with_notes', 'Đã hoàn tất quy trình kiểm định kỹ thuật 8 bước tại D&D Lab. Mọi chức năng phần cứng hoạt động ổn định 100%.', '2026-12-10 22:03:21'),
 (10, 10, 1, '{"audio":true,"screen":true,"cameras":true,"biometrics":true,"connectivity":true,"buttons_frame":true,"original_parts":true,"charging_battery":true}', 'passed', 'Đã hoàn tất quy trình kiểm định kỹ thuật 8 bước tại D&D Lab. Ngoại hình xuất sắc, pin cao.', '2026-12-10 22:03:21'),
 (11, 11, 1, '{"audio":true,"screen":true,"cameras":true,"biometrics":true,"connectivity":true,"buttons_frame":true,"original_parts":true,"charging_battery":true}', 'passed', 'Đã hoàn tất quy trình kiểm định kỹ thuật 8 bước tại D&D Lab. Mọi chức năng phần cứng hoạt động ổn định 100%.', '2026-12-11 22:03:21');
+
+-- =========================================================================
+-- COMBO MUA KÈM GIẢM THÊM (PRODUCT BUNDLES) & QUÀ TẶNG KÈM (PRODUCT/ORDER GIFTS)
+-- =========================================================================
+CREATE TABLE `product_bundles` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `product_id` BIGINT UNSIGNED NOT NULL,
+  `bundled_product_id` BIGINT UNSIGNED NOT NULL,
+  `discount_type` ENUM('percent', 'fixed_amount') NOT NULL DEFAULT 'percent',
+  `discount_value` DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
+  `max_quantity` INT UNSIGNED NOT NULL DEFAULT 1,
+  `label` VARCHAR(120) NULL DEFAULT NULL,
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `sort_order` INT NOT NULL DEFAULT 0,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `product_bundles_pair_unique` (`product_id`, `bundled_product_id`),
+  KEY `product_bundles_product_id_is_active_index` (`product_id`, `is_active`),
+  KEY `product_bundles_bundled_product_id_foreign` (`bundled_product_id`),
+  CONSTRAINT `product_bundles_product_id_foreign` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `product_bundles_bundled_product_id_foreign` FOREIGN KEY (`bundled_product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `product_gifts` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `product_id` BIGINT UNSIGNED NULL DEFAULT NULL,
+  `gift_product_id` BIGINT UNSIGNED NULL DEFAULT NULL,
+  `title` VARCHAR(200) NOT NULL,
+  `description` VARCHAR(500) NULL DEFAULT NULL,
+  `badge_text` VARCHAR(60) NULL DEFAULT NULL,
+  `payment_method` VARCHAR(30) NULL DEFAULT NULL,
+  `min_order_amount` DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
+  `gift_discount_amount` DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
+  `starts_at` TIMESTAMP NULL DEFAULT NULL,
+  `expires_at` TIMESTAMP NULL DEFAULT NULL,
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `sort_order` INT NOT NULL DEFAULT 0,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `product_gifts_product_id_is_active_index` (`product_id`, `is_active`),
+  KEY `product_gifts_payment_method_is_active_index` (`payment_method`, `is_active`),
+  KEY `product_gifts_gift_product_id_foreign` (`gift_product_id`),
+  CONSTRAINT `product_gifts_product_id_foreign` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `product_gifts_gift_product_id_foreign` FOREIGN KEY (`gift_product_id`) REFERENCES `products` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `order_gifts` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `order_id` BIGINT UNSIGNED NOT NULL,
+  `product_gift_id` BIGINT UNSIGNED NULL DEFAULT NULL,
+  `source_product_id` BIGINT UNSIGNED NULL DEFAULT NULL,
+  `title` VARCHAR(200) NOT NULL,
+  `description` VARCHAR(500) NULL DEFAULT NULL,
+  `discount_amount` DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
+  `quantity` INT UNSIGNED NOT NULL DEFAULT 1,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `order_gifts_order_id_index` (`order_id`),
+  KEY `order_gifts_product_gift_id_foreign` (`product_gift_id`),
+  KEY `order_gifts_source_product_id_foreign` (`source_product_id`),
+  CONSTRAINT `order_gifts_order_id_foreign` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `order_gifts_product_gift_id_foreign` FOREIGN KEY (`product_gift_id`) REFERENCES `product_gifts` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `order_gifts_source_product_id_foreign` FOREIGN KEY (`source_product_id`) REFERENCES `products` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Dữ liệu mẫu Combo mua kèm giảm thêm (gắn với MacBook Air M4 id=1, iPhone 16 Pro Max id=10)
+INSERT INTO `product_bundles` (`product_id`, `bundled_product_id`, `discount_type`, `discount_value`, `max_quantity`, `label`, `is_active`, `sort_order`) VALUES
+(1, 25, 'percent', 15.00, 1, 'Mua kèm giảm 15%', 1, 1),
+(1, 24, 'fixed_amount', 500000.00, 1, 'Giảm 500.000đ khi mua kèm', 1, 2),
+(10, 24, 'percent', 10.00, 1, 'Mua kèm giảm 10%', 1, 1),
+(10, 23, 'fixed_amount', 1000000.00, 1, 'Giảm 1.000.000đ khi mua kèm', 1, 2);
+
+-- Dữ liệu mẫu Quà tặng kèm & Ưu đãi thanh toán
+INSERT INTO `product_gifts` (`product_id`, `gift_product_id`, `title`, `description`, `badge_text`, `payment_method`, `min_order_amount`, `gift_discount_amount`, `is_active`, `sort_order`) VALUES
+(1, NULL, 'Tặng túi chống sốc cao cấp & dán màn hình MacBook', 'Áp dụng khi mua MacBook Air 13 inch M4 2025, giao kèm trong đơn hàng.', 'Quà tặng', NULL, 0.00, 0.00, 1, 1),
+(10, NULL, 'Tặng ốp lưng MagSafe trong suốt & kính cường lực', 'Quà tặng đi kèm tự động trong đơn hàng iPhone 16 Pro Max.', 'Quà tặng', NULL, 0.00, 0.00, 1, 1),
+(NULL, NULL, 'Giảm thêm 200.000đ khi thanh toán qua VNPay', 'Áp dụng cho đơn hàng từ 5.000.000đ thanh toán bằng VNPay.', 'Ưu đãi', 'vnpay', 5000000.00, 200000.00, 1, 10),
+(NULL, NULL, 'Giảm thêm 150.000đ khi thanh toán qua MoMo', 'Áp dụng cho đơn hàng từ 3.000.000đ thanh toán bằng MoMo.', 'Ưu đãi', 'momo', 3000000.00, 150000.00, 1, 11);
 
 SET FOREIGN_KEY_CHECKS = 1;

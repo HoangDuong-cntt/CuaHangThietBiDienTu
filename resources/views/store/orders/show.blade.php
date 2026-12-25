@@ -167,10 +167,33 @@
                 Hàng được giữ đến {{ $reservationExpiresAt->format('d/m/Y H:i') }}. Nếu chưa thanh toán hoặc xác nhận đơn trước thời điểm này, đơn hàng sẽ tự động bị hủy và hàng được trả về kho.
             </p>
         @endif
+        @if ((float) $order->discount_amount > 0)
+            <div class="summary-line text-blue-700">
+                <span>Giảm giá / Combo &amp; ưu đãi</span>
+                <strong>-{{ number_format($order->discount_amount, 0, ',', '.') }} ₫</strong>
+            </div>
+        @endif
         @if ((float) $order->loyalty_discount_amount > 0)
             <div class="summary-line text-emerald-700">
                 <span>Đổi điểm hội viên{{ $redeemedPoints > 0 ? ' ('.number_format($redeemedPoints, 0, ',', '.').' điểm)' : '' }}</span>
                 <strong>-{{ number_format($order->loyalty_discount_amount, 0, ',', '.') }} ₫</strong>
+            </div>
+        @endif
+        @if ($order->gifts && $order->gifts->isNotEmpty())
+            <div class="mt-3 rounded-xl border border-rose-200 bg-rose-50/60 p-3 space-y-1.5">
+                <p class="text-xs font-bold uppercase tracking-wide text-rose-700">Quà tặng &amp; ưu đãi kèm đơn</p>
+                @foreach ($order->gifts as $gift)
+                    <div class="flex items-center justify-between gap-2 text-xs text-slate-800">
+                        <span>
+                            • {{ $gift->title }}@if($gift->quantity > 1) ×{{ $gift->quantity }}@endif
+                        </span>
+                        @if ((float) $gift->discount_amount > 0)
+                            <strong class="text-rose-700">-{{ number_format($gift->discount_amount, 0, ',', '.') }} ₫</strong>
+                        @else
+                            <span class="font-semibold text-rose-600">Miễn phí</span>
+                        @endif
+                    </div>
+                @endforeach
             </div>
         @endif
         @auth

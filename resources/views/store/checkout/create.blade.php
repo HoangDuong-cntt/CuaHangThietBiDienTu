@@ -520,6 +520,16 @@
                 <span>Hỗ trợ Freeship đơn từ {{ number_format($freeshipThreshold, 0, ',', '.') }} ₫</span>
                 <strong data-freeship-discount>-{{ number_format($activeFreeshipDiscount, 0, ',', '.') }} ₫</strong>
             </div>
+            @if (($bundleDiscount ?? 0) > 0)
+                <div class="summary-line text-blue-700">
+                    <span>Giảm giá mua kèm (Combo)</span>
+                    <strong>-{{ number_format($bundleDiscount, 0, ',', '.') }} ₫</strong>
+                </div>
+            @endif
+            <div class="summary-line text-rose-600 hidden" data-payment-promo-row>
+                <span>Ưu đãi cổng thanh toán</span>
+                <strong data-payment-promo-discount>-0 ₫</strong>
+            </div>
             @if ($coupon)
                 <div class="summary-line">
                     <span>Giảm giá · {{ $coupon->code }}</span>
@@ -559,6 +569,8 @@
                     data-loyalty-discount="{{ $loyaltyDiscountAmount }}"
                     data-point-value="{{ $pointValueVnd }}"
                     data-max-points="{{ $maximumRedeemablePoints }}"
+                    data-payment-promos='@json($paymentPromoDiscounts ?? [])'
+                    data-payment-max-points='@json($paymentPromoMaxPoints ?? [])'
                 >
                     {{ number_format($subtotal - $discountAmount - $loyaltyDiscountAmount + $shippingFee, 0, ',', '.') }} ₫
                 </strong>
@@ -856,11 +868,29 @@
         if (checkoutTotalEl) {
             const subtotal = parseFloat(checkoutTotalEl.dataset.subtotal || '0') || 0;
             const discount = parseFloat(checkoutTotalEl.dataset.discount || '0') || 0;
+            const selectedMethod = document.querySelector('input[name="payment_method"]:checked')?.value || 'cod';
+            let paymentPromos = {};
+            let paymentMaxPointsMap = {};
+            try { paymentPromos = JSON.parse(checkoutTotalEl.dataset.paymentPromos || '{}'); } catch {}
+            try { paymentMaxPointsMap = JSON.parse(checkoutTotalEl.dataset.paymentMaxPoints || '{}'); } catch {}
+            const paymentPromoDiscount = Math.max(0, parseFloat(paymentPromos[selectedMethod] || '0') || 0);
+            const paymentPromoRowEl = document.querySelector('[data-payment-promo-row]');
+            const paymentPromoDiscountEl = document.querySelector('[data-payment-promo-discount]');
+            if (paymentPromoRowEl && paymentPromoDiscountEl) {
+                paymentPromoRowEl.classList.toggle('hidden', paymentPromoDiscount <= 0);
+                paymentPromoDiscountEl.textContent = '-' + formatVnd(paymentPromoDiscount);
+            }
             const pointValue = parseInt(checkoutTotalEl.dataset.pointValue || '0', 10) || 0;
-            const maxPoints = parseInt(checkoutTotalEl.dataset.maxPoints || '0', 10) || 0;
+            const fallbackMaxPoints = parseInt(checkoutTotalEl.dataset.maxPoints || '0', 10) || 0;
+            const maxPoints = Object.prototype.hasOwnProperty.call(paymentMaxPointsMap, selectedMethod)
+                ? (parseInt(paymentMaxPointsMap[selectedMethod], 10) || 0)
+                : fallbackMaxPoints;
+            if (pointsInputEl) {
+                pointsInputEl.dataset.maxPoints = String(maxPoints);
+            }
             const requestedPoints = Math.max(0, parseInt(pointsInputEl?.value || '0', 10) || 0);
             const loyaltyDiscount = Math.min(requestedPoints, maxPoints) * pointValue;
-            const total = Math.max(0, subtotal - discount - loyaltyDiscount + fee);
+            const total = Math.max(0, subtotal - discount - paymentPromoDiscount - loyaltyDiscount + fee);
             checkoutTotalEl.dataset.total = String(Math.round(total));
             checkoutTotalEl.textContent = formatVnd(total);
             if (loyaltyDiscountRowEl && loyaltyDiscountEl) {

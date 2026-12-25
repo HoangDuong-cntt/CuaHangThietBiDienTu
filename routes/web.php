@@ -22,6 +22,7 @@ use App\Http\Controllers\Admin\OrderReturnRequestController as AdminOrderReturnR
 use App\Http\Controllers\Admin\ProductDataHealthController;
 use App\Http\Controllers\Admin\ProductImportController;
 use App\Http\Controllers\Admin\ProductManagementController;
+use App\Http\Controllers\Admin\ProductPromotionController;
 use App\Http\Controllers\Admin\ProductQuickLookupController;
 use App\Http\Controllers\Admin\ReviewController as AdminReviewController;
 use App\Http\Controllers\Admin\RolePermissionController;
@@ -557,6 +558,18 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::put('/coupons/{id}', [CouponController::class, 'update'])->name('coupons.update');
         Route::delete('/coupons/{id}', [CouponController::class, 'destroy'])->name('coupons.destroy');
         Route::post('/coupons/{id}/toggle-status', [CouponController::class, 'toggleStatus'])->name('coupons.toggle-status');
+
+        // Quản lý Combo mua kèm & Quà tặng kèm
+        Route::prefix('product-promotions')->name('product-promotions.')->group(function () {
+            Route::get('/', [ProductPromotionController::class, 'index'])->name('index');
+            Route::post('/bundles', [ProductPromotionController::class, 'storeBundle'])->name('bundles.store');
+            Route::patch('/bundles/{bundle}/toggle', [ProductPromotionController::class, 'toggleBundle'])->name('bundles.toggle');
+            Route::delete('/bundles/{bundle}', [ProductPromotionController::class, 'destroyBundle'])->name('bundles.destroy');
+            Route::post('/gifts', [ProductPromotionController::class, 'storeGift'])->name('gifts.store');
+            Route::put('/gifts/{gift}', [ProductPromotionController::class, 'updateGift'])->name('gifts.update');
+            Route::patch('/gifts/{gift}/toggle', [ProductPromotionController::class, 'toggleGift'])->name('gifts.toggle');
+            Route::delete('/gifts/{gift}', [ProductPromotionController::class, 'destroyGift'])->name('gifts.destroy');
+        });
 
         // Duyệt hồ sơ xác minh Học sinh - Sinh viên (D&D Student)
         Route::prefix('student-verifications')->name('student-verifications.')->group(function () {
