@@ -109,6 +109,15 @@
                 <p>Chi nhánh xuất hàng: <strong>{{ $order->branch->name }}</strong> ({{ $order->branch->province }})</p>
             @endif
             <p>{{ $order->shipping_method }} · {{ number_format($order->shipping_fee, 0, ',', '.') }} ₫</p>
+            @if ($order->invoice_requested)
+                <div class="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3 text-xs text-slate-800 space-y-1">
+                    <p class="inline-flex items-center rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-bold uppercase text-white">Yêu cầu xuất VAT</p>
+                    <p><strong>Công ty:</strong> {{ $order->invoice_company_name }}</p>
+                    <p><strong>Mã số thuế:</strong> {{ $order->invoice_tax_code }}</p>
+                    <p><strong>Địa chỉ:</strong> {{ $order->invoice_address }}</p>
+                    <p><strong>Email nhận e-invoice:</strong> {{ $order->invoice_email }}</p>
+                </div>
+            @endif
             <p>{{ $order->paymentMethodLabel() }} · {{ $order->paymentStatusLabel() }}</p>
             @if ($order->note)
                 <p>Ghi chú: {{ $order->note }}</p>

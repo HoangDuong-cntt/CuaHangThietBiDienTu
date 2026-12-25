@@ -28,6 +28,11 @@ class Order extends Model
         'fulfillment_type',
         'pickup_branch_id',
         'note',
+        'invoice_requested',
+        'invoice_company_name',
+        'invoice_tax_code',
+        'invoice_address',
+        'invoice_email',
         'subtotal',
         'discount_amount',
         'loyalty_discount_amount',
@@ -46,6 +51,7 @@ class Order extends Model
     protected function casts(): array
     {
         return [
+            'invoice_requested' => 'boolean',
             'subtotal' => 'decimal:2',
             'discount_amount' => 'decimal:2',
             'loyalty_discount_amount' => 'decimal:2',

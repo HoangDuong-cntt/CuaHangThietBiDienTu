@@ -162,6 +162,15 @@
         <div class="summary-line"><span>Địa chỉ</span><span>{{ $order->shipping_address }}</span></div>
         <div class="summary-line"><span>Đơn vị vận chuyển</span><span>{{ $order->shipping_method }} · {{ number_format($order->shipping_fee, 0, ',', '.') }} ₫</span></div>
         <div class="summary-line"><span>Thanh toán</span><span>{{ $order->paymentMethodLabel() }} · {{ $order->paymentStatusLabel() }}</span></div>
+        @if ($order->invoice_requested)
+            <div class="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 text-xs text-slate-800 space-y-1">
+                <p class="font-bold uppercase tracking-wide text-indigo-700">Thông tin xuất hóa đơn VAT (GTGT)</p>
+                <p><strong>Công ty:</strong> {{ $order->invoice_company_name }}</p>
+                <p><strong>Mã số thuế:</strong> {{ $order->invoice_tax_code }}</p>
+                <p><strong>Địa chỉ:</strong> {{ $order->invoice_address }}</p>
+                <p><strong>Email nhận e-invoice:</strong> {{ $order->invoice_email }}</p>
+            </div>
+        @endif
         @if ($order->status === 'pending' && $reservationExpiresAt && $order->payment_status !== 'paid')
             <p class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                 Hàng được giữ đến {{ $reservationExpiresAt->format('d/m/Y H:i') }}. Nếu chưa thanh toán hoặc xác nhận đơn trước thời điểm này, đơn hàng sẽ tự động bị hủy và hàng được trả về kho.

@@ -268,7 +268,7 @@ class OrderManagementController extends Controller
         $this->authorizeStaff($request);
 
         $order = Order::query()
-            ->with(['user', 'items.devices', 'statusHistories'])
+            ->with(['user', 'items.devices', 'gifts', 'statusHistories'])
             ->where('order_code', $orderCode)
             ->firstOrFail();
 
