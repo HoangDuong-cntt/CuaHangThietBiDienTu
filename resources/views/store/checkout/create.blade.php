@@ -353,6 +353,49 @@
             <section class="form-section">
                 <label class="block text-xs font-bold text-slate-700" for="note">Ghi chú đơn hàng</label>
                 <textarea id="note" name="note" rows="3" placeholder="VD: Giao giờ hành chính, gọi trước khi giao...">{{ old('note') }}</textarea>
+
+                <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                    <label class="inline-flex items-center gap-2.5 text-sm font-bold text-slate-900 cursor-pointer">
+                        <input
+                            type="checkbox"
+                            name="invoice_requested"
+                            id="invoice_requested"
+                            value="1"
+                            @checked(old('invoice_requested'))
+                            class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                        >
+                        <span>Xuất hóa đơn công ty (VAT / GTGT)</span>
+                    </label>
+
+                    <div id="vat-invoice-fields" class="grid grid-cols-1 sm:grid-cols-2 gap-3 {{ old('invoice_requested') ? '' : 'hidden' }}">
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-slate-700 mb-1" for="invoice_company_name">Tên công ty <span class="text-rose-500">*</span></label>
+                            <input type="text" id="invoice_company_name" name="invoice_company_name" value="{{ old('invoice_company_name') }}" placeholder="Công ty TNHH Công Nghệ ABC" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1" for="invoice_tax_code">Mã số thuế <span class="text-rose-500">*</span></label>
+                            <input type="text" id="invoice_tax_code" name="invoice_tax_code" value="{{ old('invoice_tax_code') }}" placeholder="0123456789 hoặc 0123456789-001" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1" for="invoice_email">Email nhận e-invoice <span class="text-rose-500">*</span></label>
+                            <input type="email" id="invoice_email" name="invoice_email" value="{{ old('invoice_email') }}" placeholder="ketoan@congty.vn" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-slate-700 mb-1" for="invoice_address">Địa chỉ xuất hóa đơn <span class="text-rose-500">*</span></label>
+                            <input type="text" id="invoice_address" name="invoice_address" value="{{ old('invoice_address') }}" placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/TP" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                        </div>
+                    </div>
+                </div>
+                <script>
+                    (() => {
+                        const toggle = document.getElementById('invoice_requested');
+                        const fields = document.getElementById('vat-invoice-fields');
+                        if (!toggle || !fields) return;
+                        toggle.addEventListener('change', () => {
+                            fields.classList.toggle('hidden', !toggle.checked);
+                        });
+                    })();
+                </script>
             </section>
 
             <section class="form-section">

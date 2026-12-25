@@ -366,6 +366,8 @@ class OrderService
                 $shippingFeeMinorUnits = $shippingQuote['fee'] * 100;
                 $initialPaymentStatus = 'unpaid';
 
+                $invoiceRequested = ! empty($checkoutData['invoice_requested']);
+
                 $order = Order::query()->create([
                     'order_code' => 'ST'.now()->format('ymd').Str::upper(Str::random(8)),
                     'user_id' => $user->getKey(),
@@ -378,6 +380,11 @@ class OrderService
                     'pickup_branch_id' => $pickupBranchId,
                     'coupon_id' => $couponResult?->couponId,
                     'note' => $checkoutData['note'] ?? null,
+                    'invoice_requested' => $invoiceRequested,
+                    'invoice_company_name' => $invoiceRequested ? trim((string) ($checkoutData['invoice_company_name'] ?? '')) : null,
+                    'invoice_tax_code' => $invoiceRequested ? trim((string) ($checkoutData['invoice_tax_code'] ?? '')) : null,
+                    'invoice_address' => $invoiceRequested ? trim((string) ($checkoutData['invoice_address'] ?? '')) : null,
+                    'invoice_email' => $invoiceRequested ? trim((string) ($checkoutData['invoice_email'] ?? '')) : null,
                     'subtotal' => $this->fromMinorUnits($subtotalMinorUnits),
                     'discount_amount' => $this->fromMinorUnits($discountMinorUnits),
                     'loyalty_discount_amount' => $this->fromMinorUnits($loyaltyDiscountMinorUnits),
