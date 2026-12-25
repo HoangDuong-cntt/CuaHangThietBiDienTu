@@ -44,25 +44,11 @@ class ReviewBadWordsFilter
     ];
 
     /**
-     * Kiểm tra xem chuỗi văn bản có chứa từ ngữ phản cảm không.
+     * Kiểm tra xem chuỗi văn bản có chứa từ ngữ phản cảm không (kể cả cố tình chèn ký tự phân cách để lách lọc).
      */
     public function containsBadWords(?string $text): bool
     {
-        if (empty($text)) {
-            return false;
-        }
-
-        $normalized = mb_strtolower($text, 'UTF-8');
-
-        foreach ($this->badWords as $word) {
-            $escaped = preg_quote($word, '/');
-            // Tìm kiếm dạng word boundary hoặc xuất hiện trong chuỗi
-            if (preg_match('/(^|[^\p{L}\p{N}])'.$escaped.'([^\p{L}\p{N}]|$)/iu', $normalized)) {
-                return true;
-            }
-        }
-
-        return false;
+        return $this->findBadWords($text) !== [];
     }
 
     /**
@@ -76,17 +62,42 @@ class ReviewBadWordsFilter
             return [];
         }
 
+        $variants = $this->normalizedVariants($text);
         $found = [];
-        $normalized = mb_strtolower($text, 'UTF-8');
 
         foreach ($this->badWords as $word) {
             $escaped = preg_quote($word, '/');
-            if (preg_match('/(^|[^\p{L}\p{N}])'.$escaped.'([^\p{L}\p{N}]|$)/iu', $normalized)) {
-                $found[] = $word;
+            $pattern = '/(^|[^\p{L}\p{N}])'.$escaped.'([^\p{L}\p{N}]|$)/iu';
+
+            foreach ($variants as $variant) {
+                if (preg_match($pattern, $variant)) {
+                    $found[] = $word;
+                    break;
+                }
             }
         }
 
         return array_values(array_unique($found));
+    }
+
+    /**
+     * Tạo các biến thể chuỗi chuẩn hóa để bắt cả trường hợp lách lọc như "l.ừ.a đ.ả.o", "s-c-a-m", "s c a m".
+     *
+     * @return list<string>
+     */
+    protected function normalizedVariants(string $text): array
+    {
+        $lower = mb_strtolower($text, 'UTF-8');
+        // Gỡ các ký tự chèn giữa chữ (., -, _, *, ~, |, /)
+        $strippedPunctuation = preg_replace('/(?<=\p{L})[.\-_*~|\/]+(?=\p{L})/u', '', $lower) ?? $lower;
+        // Gộp chuỗi các chữ cái đơn lẻ cách nhau bằng khoảng trắng (vd: "s c a m" -> "scam")
+        $collapsedSpacedLetters = preg_replace_callback(
+            '/(?:^|(?<=\s))(\p{L}(?:\s+\p{L}){2,})(?=\s|$)/u',
+            static fn (array $matches): string => preg_replace('/\s+/u', '', $matches[1]) ?? $matches[1],
+            $strippedPunctuation,
+        ) ?? $strippedPunctuation;
+
+        return array_values(array_unique([$lower, $strippedPunctuation, $collapsedSpacedLetters]));
     }
 
     /**

@@ -112,4 +112,12 @@ return [
             ['name' => 'Kim cương', 'threshold_vnd' => 70000000, 'multiplier_basis_points' => 20000],
         ],
     ],
+
+    'review_antispam' => [
+        'cooldown_seconds' => (int) env('REVIEW_COOLDOWN_SECONDS', 30),
+        'max_violations_before_lock' => (int) env('REVIEW_MAX_VIOLATIONS', 3),
+        'violation_lock_minutes' => (int) env('REVIEW_VIOLATION_LOCK_MINUTES', 15),
+        'duplicate_window_hours' => (int) env('REVIEW_DUPLICATE_WINDOW_HOURS', 24),
+        'duplicate_similarity_percent' => (float) env('REVIEW_DUPLICATE_SIMILARITY_PERCENT', 85.0),
+    ],
 ];

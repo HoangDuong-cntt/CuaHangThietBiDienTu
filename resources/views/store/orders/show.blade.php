@@ -1026,6 +1026,23 @@
                 syncCharCount();
             }
 
+            const orderReviewForm = document.getElementById('orderReviewForm');
+            if (orderReviewForm) {
+                orderReviewForm.addEventListener('submit', (event) => {
+                    if (orderReviewForm.dataset.submitting === '1') {
+                        event.preventDefault();
+                        return;
+                    }
+                    orderReviewForm.dataset.submitting = '1';
+                    const submitBtn = orderReviewForm.querySelector('button[type="submit"]');
+                    if (submitBtn) {
+                        submitBtn.disabled = true;
+                        submitBtn.classList.add('opacity-70', 'cursor-not-allowed');
+                        submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Đang gửi đánh giá...</span>';
+                    }
+                });
+            }
+
             if (imagesInput && imagePreview) {
                 imagesInput.addEventListener('change', () => {
                     imagePreview.innerHTML = '';
