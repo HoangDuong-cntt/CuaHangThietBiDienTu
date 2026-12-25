@@ -29,6 +29,17 @@
                 @endforeach
             </select>
         </div>
+        @if (! empty($progressStatuses))
+            <div class="min-w-[230px]">
+                <label for="progress_status" class="block text-xs font-semibold text-slate-600 mb-1">Tiến trình bảo hành</label>
+                <select id="progress_status" name="progress_status" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    <option value="">Tất cả tiến trình</option>
+                    @foreach ($progressStatuses as $key => $label)
+                        <option value="{{ $key }}" @selected(request('progress_status') === $key)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
+        @endif
         <button class="button button-primary" type="submit">Lọc</button>
     </form>
 
@@ -43,6 +54,7 @@
                         <th class="px-4 py-3">Nhóm lỗi</th>
                         <th class="px-4 py-3">Hình thức</th>
                         <th class="px-4 py-3">Trạng thái duyệt</th>
+                        <th class="px-4 py-3">Tiến trình</th>
                         <th class="px-4 py-3 text-right">Thao tác</th>
                     </tr>
                 </thead>
@@ -52,6 +64,13 @@
                             $badgeClass = match ($claim->warranty_approval_status) {
                                 'approved' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
                                 'rejected' => 'bg-rose-50 text-rose-700 border-rose-200',
+                                default => 'bg-amber-50 text-amber-700 border-amber-200',
+                            };
+                            $progressClass = match ($claim->status) {
+                                'completed' => 'bg-emerald-100 text-emerald-800 border-emerald-300',
+                                'in_warranty' => 'bg-blue-50 text-blue-700 border-blue-200',
+                                'accepted' => 'bg-cyan-50 text-cyan-700 border-cyan-200',
+                                'cancelled' => 'bg-rose-50 text-rose-700 border-rose-200',
                                 default => 'bg-amber-50 text-amber-700 border-amber-200',
                             };
                         @endphp
@@ -72,15 +91,20 @@
                                     {{ $claim->warranty_approval_label }}
                                 </span>
                             </td>
+                            <td class="px-4 py-3">
+                                <span class="inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold {{ $progressClass }}">
+                                    {{ $claim->warrantyStatusLabel() }}
+                                </span>
+                            </td>
                             <td class="px-4 py-3 text-right">
                                 <a class="button button-secondary text-xs" href="{{ route('admin.warranty-claims.show', $claim) }}">
-                                    Xem &amp; Duyệt
+                                    {{ in_array($claim->status, ['completed', 'cancelled'], true) ? 'Xem chi tiết' : 'Xem & Xử lý' }}
                                 </a>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="px-4 py-8 text-center text-slate-500">Chưa có phiếu yêu cầu bảo hành nào.</td>
+                            <td colspan="8" class="px-4 py-8 text-center text-slate-500">Chưa có phiếu yêu cầu bảo hành nào.</td>
                         </tr>
                     @endforelse
                 </tbody>

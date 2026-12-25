@@ -34,6 +34,12 @@
                         'rejected' => 'bg-rose-50 text-rose-700 border-rose-200',
                         default => 'bg-amber-50 text-amber-700 border-amber-200',
                     };
+                    $progressClass = match ($claim->status) {
+                        'completed' => 'bg-emerald-100 text-emerald-800 border-emerald-300',
+                        'in_warranty' => 'bg-blue-50 text-blue-700 border-blue-200',
+                        'accepted' => 'bg-cyan-50 text-cyan-700 border-cyan-200',
+                        default => 'bg-slate-100 text-slate-700 border-slate-200',
+                    };
                 @endphp
                 <article class="card p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div class="space-y-1">
@@ -42,6 +48,11 @@
                             <span class="rounded-full border px-2.5 py-0.5 text-xs font-semibold {{ $badgeClass }}">
                                 {{ $claim->warranty_approval_label }}
                             </span>
+                            @if ($claim->warranty_approval_status === 'approved')
+                                <span class="rounded-full border px-2.5 py-0.5 text-xs font-semibold {{ $progressClass }}">
+                                    {{ $claim->warrantyStatusLabel() }}
+                                </span>
+                            @endif
                         </div>
                         <h2 class="font-bold text-slate-900">{{ $claim->device_name }}</h2>
                         <p class="text-sm text-slate-600">
