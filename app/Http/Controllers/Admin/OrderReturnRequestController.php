@@ -240,13 +240,44 @@ class OrderReturnRequestController extends Controller
                         $validated['items'][$returnItem->id]['device_ids'] ?? [],
                     );
 
+                    $unitEvidences = collect($returnItem->unit_evidences ?? []);
+                    $declaredIds = $unitEvidences
+                        ->pluck('device_id')
+                        ->filter(static fn ($id): bool => is_numeric($id))
+                        ->map(static fn ($id): int => (int) $id);
+                    $declaredIdentifiers = $unitEvidences
+                        ->flatMap(static fn ($unit): array => [
+                            trim((string) ($unit['warranty_code'] ?? '')),
+                            trim((string) ($unit['imei_or_serial'] ?? '')),
+                        ])
+                        ->filter()
+                        ->values()
+                        ->all();
+                    $declaredActiveDevices = $activeDevices
+                        ->filter(static function (Device $device) use ($declaredIds, $declaredIdentifiers): bool {
+                            if ($declaredIds->contains((int) $device->id)) {
+                                return true;
+                            }
+
+                            return collect([$device->warranty_code, $device->imei, $device->serial_number])
+                                ->filter()
+                                ->contains(static fn ($code): bool => in_array((string) $code, $declaredIdentifiers, true));
+                        })
+                        ->take((int) $returnItem->quantity)
+                        ->values();
+                    $declaredActiveDeviceIds = $declaredActiveDevices
+                        ->pluck('id')
+                        ->map(static fn ($id): int => (int) $id)
+                        ->all();
+
                     $allUnidentified = $activeDevices->isNotEmpty()
                         && $activeDevices->every(static fn (Device $device): bool => blank($device->imei) && blank($device->serial_number));
 
                     if ($deviceIds === [] && $scannedIdentifier === '' && $allUnidentified) {
-                        $devicesWithoutOpenClaims = $activeDevices->filter(
-                            static fn (Device $device): bool => $device->serviceRequests->isEmpty(),
-                        );
+                        $devicesWithoutOpenClaims = $activeDevices
+                            ->filter(static fn (Device $device): bool => $device->serviceRequests->isEmpty())
+                            ->sortByDesc(static fn (Device $device): int => in_array((int) $device->id, $declaredActiveDeviceIds, true) ? 1 : 0)
+                            ->values();
 
                         if ($devicesWithoutOpenClaims->count() >= (int) $returnItem->quantity) {
                             $deviceIds = $devicesWithoutOpenClaims
@@ -292,6 +323,16 @@ class OrderReturnRequestController extends Controller
                     if ($deviceIds !== [] && $activeDevices->whereIn('id', $deviceIds)->count() !== count($deviceIds)) {
                         throw ValidationException::withMessages([
                             'items' => 'Thiết bị đã chọn không thuộc sản phẩm này hoặc không còn hoạt động.',
+                        ]);
+                    }
+
+                    if ($declaredActiveDeviceIds !== [] && array_diff($declaredActiveDeviceIds, $deviceIds) !== []) {
+                        $requiredLabels = $declaredActiveDevices
+                            ->map(static fn (Device $device): string => (string) ($device->warranty_code ?: $device->imei ?: $device->serial_number ?: '#'.$device->id))
+                            ->implode(', ');
+
+                        throw ValidationException::withMessages([
+                            'items' => 'Thiết bị tiếp nhận không khớp với mã bảo hành khách hàng đã chọn trả ('.$requiredLabels.'). Vui lòng kiểm tra và chọn đúng thiết bị khách đã khai báo.',
                         ]);
                     }
 
@@ -513,6 +554,18 @@ class OrderReturnRequestController extends Controller
         return Storage::disk('local')->response($photoPath);
     }
 
+    public function refundProofPhoto(Request $request, int $returnRequestId): StreamedResponse
+    {
+        $this->authorizeStaff($request);
+
+        $returnRequest = OrderReturnRequest::query()->findOrFail($returnRequestId);
+        $photoPath = $returnRequest->refund_proof_photo;
+
+        abort_unless(is_string($photoPath) && Storage::disk('local')->exists($photoPath), 404);
+
+        return Storage::disk('local')->response($photoPath);
+    }
+
     public function refund(
         Request $request,
         int $returnRequestId,
@@ -525,126 +578,158 @@ class OrderReturnRequestController extends Controller
             'refund_amount' => ['required', 'numeric', 'min:0', 'max:9999999999999.99'],
             'refund_method' => ['required', Rule::in(['bank_transfer', 'cash'])],
             'refund_reference' => ['required_if:refund_method,bank_transfer', 'nullable', 'string', 'max:100'],
+            'refund_proof_photo' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'admin_note' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        DB::transaction(function () use ($request, $returnRequestId, $validated, $loyaltyLedgerService, $orderReturnService): void {
-            $returnRequest = OrderReturnRequest::query()
-                ->with('items.orderItem')
-                ->lockForUpdate()
-                ->findOrFail($returnRequestId);
-            $order = Order::query()
-                ->lockForUpdate()
-                ->findOrFail($returnRequest->order_id);
+        $storedProofPath = null;
 
-            if ($returnRequest->status !== OrderReturnRequest::STATUS_RECEIVED) {
-                throw ValidationException::withMessages([
-                    'refund_amount' => 'Chỉ ghi nhận hoàn tiền sau khi đã nhận và kiểm tra hàng trả.',
-                ]);
-            }
+        try {
+            DB::transaction(function () use ($request, $returnRequestId, $validated, $loyaltyLedgerService, $orderReturnService, &$storedProofPath): void {
+                $returnRequest = OrderReturnRequest::query()
+                    ->with('items.orderItem')
+                    ->lockForUpdate()
+                    ->findOrFail($returnRequestId);
+                $order = Order::query()
+                    ->lockForUpdate()
+                    ->findOrFail($returnRequest->order_id);
 
-            if ($returnRequest->items->contains(static fn (OrderReturnRequestItem $item): bool => $item->inspected_at === null)) {
-                throw ValidationException::withMessages([
-                    'refund_amount' => 'Cần kiểm tra và ghi nhận kết quả cho toàn bộ sản phẩm trước khi hoàn tiền.',
-                ]);
-            }
+                if ($returnRequest->status !== OrderReturnRequest::STATUS_RECEIVED) {
+                    throw ValidationException::withMessages([
+                        'refund_amount' => 'Chỉ ghi nhận hoàn tiền sau khi đã nhận và kiểm tra hàng trả.',
+                    ]);
+                }
 
-            $allowedRefundMethods = $order->payment_method === 'cod'
-                ? ['bank_transfer', 'cash']
-                : ['bank_transfer'];
-            if (! in_array($validated['refund_method'], $allowedRefundMethods, true)) {
-                throw ValidationException::withMessages([
-                    'refund_method' => 'Đơn đã thanh toán không dùng tiền mặt cần hoàn về phương thức gốc hoặc chuyển khoản.',
-                ]);
-            }
+                if ($returnRequest->items->contains(static fn (OrderReturnRequestItem $item): bool => $item->inspected_at === null)) {
+                    throw ValidationException::withMessages([
+                        'refund_amount' => 'Cần kiểm tra và ghi nhận kết quả cho toàn bộ sản phẩm trước khi hoàn tiền.',
+                    ]);
+                }
 
-            $summary = $orderReturnService->calculateRefundSummary($order, $returnRequest);
-            $refundAmountCents = $orderReturnService->toMinorUnits((string) $validated['refund_amount']);
+                $allowedRefundMethods = $order->payment_method === 'cod'
+                    ? ['bank_transfer', 'cash']
+                    : ['bank_transfer'];
+                if (! in_array($validated['refund_method'], $allowedRefundMethods, true)) {
+                    throw ValidationException::withMessages([
+                        'refund_method' => 'Đơn đã thanh toán không dùng tiền mặt cần hoàn về phương thức gốc hoặc chuyển khoản.',
+                    ]);
+                }
 
-            if ($refundAmountCents !== $summary['refund_amount_cents']) {
-                throw ValidationException::withMessages([
-                    'refund_amount' => 'Số tiền hoàn phải bằng số tiền thực trả phân bổ cho sản phẩm trả và phí giao hàng đủ điều kiện.',
-                ]);
-            }
+                $summary = $orderReturnService->calculateRefundSummary($order, $returnRequest);
+                $refundAmountCents = $orderReturnService->toMinorUnits((string) $validated['refund_amount']);
 
-            $refundedPoints = $summary['points_to_refund'] > 0
-                ? $loyaltyLedgerService->refundOrderRedemptionsForReturn(
-                    $order,
-                    $returnRequest->id,
-                    $summary['points_to_refund'],
-                )
-                : 0;
-            $clawedBackPoints = $summary['points_to_clawback'] > 0
-                ? $loyaltyLedgerService->clawbackEarnedPointsForReturn(
-                    $order,
-                    $returnRequest->id,
-                    $summary['points_to_clawback'],
-                )
-                : 0;
+                if ($refundAmountCents !== $summary['refund_amount_cents']) {
+                    throw ValidationException::withMessages([
+                        'refund_amount' => 'Số tiền hoàn phải bằng số tiền thực trả phân bổ cho sản phẩm trả và phí giao hàng đủ điều kiện.',
+                    ]);
+                }
 
-            $refundAmountFormatted = $orderReturnService->fromMinorUnits($refundAmountCents);
-            $refundShippingFormatted = $orderReturnService->fromMinorUnits($summary['shipping_refund_cents']);
-            $orderTotalCents = $orderReturnService->toMinorUnits((string) $order->total_amount);
+                if ($validated['refund_method'] === 'bank_transfer' && $request->hasFile('refund_proof_photo')) {
+                    $proofPath = Storage::disk('local')->putFile(
+                        'return-refund-proofs/'.$order->order_code,
+                        $request->file('refund_proof_photo'),
+                    );
+                    if (! is_string($proofPath)) {
+                        throw new RuntimeException('Không thể lưu ảnh xác nhận đơn thanh toán.');
+                    }
+                    $storedProofPath = $proofPath;
+                }
 
-            $returnRequest->forceFill([
-                'status' => OrderReturnRequest::STATUS_REFUNDED,
-                'refund_amount' => $refundAmountFormatted,
-                'refund_shipping_fee' => $refundShippingFormatted,
-                'loyalty_points_refunded' => $refundedPoints,
-                'loyalty_points_clawed_back' => $clawedBackPoints,
-                'refund_method' => $validated['refund_method'],
-                'refund_reference' => $validated['refund_reference'] ?? null,
-                'refunded_by' => $request->user()->getKey(),
-                'refunded_at' => now(),
-                'admin_note' => $validated['admin_note'] ?? $returnRequest->admin_note,
-            ])->save();
+                $refundedPoints = $summary['points_to_refund'] > 0
+                    ? $loyaltyLedgerService->refundOrderRedemptionsForReturn(
+                        $order,
+                        $returnRequest->id,
+                        $summary['points_to_refund'],
+                    )
+                    : 0;
+                $clawedBackPoints = $summary['points_to_clawback'] > 0
+                    ? $loyaltyLedgerService->clawbackEarnedPointsForReturn(
+                        $order,
+                        $returnRequest->id,
+                        $summary['points_to_clawback'],
+                    )
+                    : 0;
 
-            $order->paymentTransactions()->create([
-                'transaction_ref' => 'RETURN-'.$returnRequest->id.'-'.Str::upper(Str::random(6)),
-                'gateway' => $validated['refund_method'],
-                'amount' => $refundAmountFormatted,
-                'status' => 'refunded',
-                'refund_reason' => 'Hoàn tiền theo yêu cầu trả hàng #'.$returnRequest->id,
-                'refunded_at' => now(),
-                'refunded_by' => $request->user()->getKey(),
-                'gateway_response' => [
-                    'return_request_id' => $returnRequest->id,
-                    'refund_reference' => $validated['refund_reference'] ?? null,
+                $refundAmountFormatted = $orderReturnService->fromMinorUnits($refundAmountCents);
+                $refundShippingFormatted = $orderReturnService->fromMinorUnits($summary['shipping_refund_cents']);
+                $orderTotalCents = $orderReturnService->toMinorUnits((string) $order->total_amount);
+
+                $refundReference = $validated['refund_method'] === 'cash'
+                    ? null
+                    : (filled($validated['refund_reference'] ?? null) ? trim((string) $validated['refund_reference']) : null);
+
+                $returnRequest->forceFill([
+                    'status' => OrderReturnRequest::STATUS_REFUNDED,
+                    'refund_amount' => $refundAmountFormatted,
                     'refund_shipping_fee' => $refundShippingFormatted,
                     'loyalty_points_refunded' => $refundedPoints,
                     'loyalty_points_clawed_back' => $clawedBackPoints,
-                ],
-            ]);
+                    'refund_method' => $validated['refund_method'],
+                    'refund_reference' => $refundReference,
+                    'refund_proof_photo' => $storedProofPath,
+                    'refunded_by' => $request->user()->getKey(),
+                    'refunded_at' => now(),
+                    'admin_note' => $validated['admin_note'] ?? $returnRequest->admin_note,
+                ])->save();
 
-            $grossRefundedCents = $summary['already_refunded_cents'] + $refundAmountCents + ($summary['clawback_deduction_cents'] ?? 0);
+                $order->paymentTransactions()->create([
+                    'transaction_ref' => 'RETURN-'.$returnRequest->id.'-'.Str::upper(Str::random(6)),
+                    'gateway' => $validated['refund_method'],
+                    'amount' => $refundAmountFormatted,
+                    'status' => 'refunded',
+                    'refund_reason' => 'Hoàn tiền theo yêu cầu trả hàng #'.$returnRequest->id,
+                    'refunded_at' => now(),
+                    'refunded_by' => $request->user()->getKey(),
+                    'gateway_response' => [
+                        'return_request_id' => $returnRequest->id,
+                        'refund_reference' => $refundReference,
+                        'refund_proof_photo' => $storedProofPath,
+                        'refund_shipping_fee' => $refundShippingFormatted,
+                        'loyalty_points_refunded' => $refundedPoints,
+                        'loyalty_points_clawed_back' => $clawedBackPoints,
+                    ],
+                ]);
 
-            $order->forceFill([
-                'payment_status' => $orderTotalCents <= $grossRefundedCents
-                    ? 'refunded'
-                    : 'partially_refunded',
-                'version' => ((int) $order->version) + 1,
-            ])->save();
+                $grossRefundedCents = $summary['already_refunded_cents'] + $refundAmountCents + ($summary['clawback_deduction_cents'] ?? 0);
 
-            $deductionNote = ($summary['clawback_deduction_cents'] ?? 0) > 0
-                ? ' (đã khấu trừ '.number_format($summary['clawback_deduction_cents'] / 100, 0, ',', '.').' ₫ cho '.$summary['clawback_shortfall_points'].' điểm thưởng đã tiêu)'
-                : '';
+                $order->forceFill([
+                    'payment_status' => $orderTotalCents <= $grossRefundedCents
+                        ? 'refunded'
+                        : 'partially_refunded',
+                    'version' => ((int) $order->version) + 1,
+                ])->save();
 
-            $returnRequest->setRelation('order', $order);
-            $this->recordEvent(
-                $request,
-                $returnRequest,
-                OrderReturnRequestHistory::EVENT_REFUNDED,
-                OrderReturnRequest::STATUS_RECEIVED,
-                OrderReturnRequest::STATUS_REFUNDED,
-                'Hoàn '.number_format($refundAmountCents / 100, 0, ',', '.').' ₫'.$deductionNote.'; kênh '.$validated['refund_method'].'.',
-                'Cửa hàng đã ghi nhận hoàn tiền',
-                'Yêu cầu trả hàng đã hoàn tất. Số tiền hoàn: '.number_format($refundAmountCents / 100, 0, ',', '.').' ₫.',
-            );
-        }, attempts: 3);
+                $deductionNote = ($summary['clawback_deduction_cents'] ?? 0) > 0
+                    ? ' (đã khấu trừ '.number_format($summary['clawback_deduction_cents'] / 100, 0, ',', '.').' ₫ cho '.$summary['clawback_shortfall_points'].' điểm thưởng đã tiêu)'
+                    : '';
+
+                $returnRequest->setRelation('order', $order);
+                $this->recordEvent(
+                    $request,
+                    $returnRequest,
+                    OrderReturnRequestHistory::EVENT_REFUNDED,
+                    OrderReturnRequest::STATUS_RECEIVED,
+                    OrderReturnRequest::STATUS_REFUNDED,
+                    'Hoàn '.number_format($refundAmountCents / 100, 0, ',', '.').' ₫'.$deductionNote.'; kênh '.$validated['refund_method'].'.',
+                    'Cửa hàng đã ghi nhận hoàn tiền',
+                    'Yêu cầu trả hàng đã hoàn tất. Số tiền hoàn: '.number_format($refundAmountCents / 100, 0, ',', '.').' ₫.',
+                );
+            }, attempts: 3);
+        } catch (Throwable $exception) {
+            if (is_string($storedProofPath)) {
+                Storage::disk('local')->delete($storedProofPath);
+            }
+
+            throw $exception;
+        }
+
+        $statusMessage = $validated['refund_method'] === 'cash'
+            ? 'Đã ghi nhận hoàn tiền mặt tại chi nhánh thành công.'
+            : 'Đã ghi nhận hoàn tiền chuyển khoản thành công.';
 
         return redirect()
             ->route('admin.order-returns.index')
-            ->with('status', 'Đã ghi nhận hoàn tiền thủ công. Hãy đối soát mã giao dịch trước khi xác nhận.');
+            ->with('status', $statusMessage);
     }
 
     public function receipt(Request $request, int $returnRequestId): Response
