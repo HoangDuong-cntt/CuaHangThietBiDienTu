@@ -534,7 +534,8 @@ class AdminCatalogCrudTest extends TestCase
             ])
             ->assertSessionHasErrors('variants.1.color_name');
 
-        // 3. Updating existing product with a color outside its original colors must fail
+        // 3. Updating existing product can add/change colors on unlocked variants,
+        //    but cannot alter color/ram/storage on locked variants (with orders)
         $existingProduct = Product::create([
             'category_id' => $category->id,
             'brand_id' => $brand->id,
@@ -556,6 +557,7 @@ class AdminCatalogCrudTest extends TestCase
             'is_active' => true,
         ]);
 
+        // Unlocked variant can change color and add a brand-new color variant
         $this->actingAs($this->admin)
             ->put(route('admin.products.update', $existingProduct), [
                 'name' => $existingProduct->name,
@@ -573,6 +575,75 @@ class AdminCatalogCrudTest extends TestCase
                         'sku' => $origVariant->sku,
                         'color_name' => 'Tím Mộng Mơ',
                         'color_hex' => '#7C3AED',
+                        'price' => 5000000,
+                        'stock_quantity' => 5,
+                        'low_stock_threshold' => 2,
+                        'is_active' => '1',
+                    ],
+                    [
+                        'sku' => 'HS-ORIG-01-BLU',
+                        'color_name' => 'Xanh Đại Dương',
+                        'color_hex' => '#2563EB',
+                        'price' => 5000000,
+                        'stock_quantity' => 3,
+                        'low_stock_threshold' => 2,
+                        'is_active' => '1',
+                    ],
+                ],
+            ])
+            ->assertRedirect(route('admin.products.edit', $existingProduct));
+
+        $this->assertDatabaseHas('product_variants', [
+            'id' => $origVariant->id,
+            'color_name' => 'Tím Mộng Mơ',
+        ]);
+        $this->assertDatabaseHas('product_variants', [
+            'sku' => 'HS-ORIG-01-BLU',
+            'color_name' => 'Xanh Đại Dương',
+        ]);
+
+        // Lock $origVariant via an order, then attempt to change its color -> must fail
+        $orderId = DB::table('orders')->insertGetId([
+            'order_code' => 'ORD-LOCK-COLOR-01',
+            'user_id' => $this->admin->id,
+            'receiver_name' => 'Khách Test',
+            'receiver_phone' => '0901234567',
+            'shipping_address' => '123 Đường B',
+            'subtotal' => 5000000,
+            'total_amount' => 5000000,
+            'status' => 'pending',
+            'payment_method' => 'cod',
+            'payment_status' => 'unpaid',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('order_items')->insert([
+            'order_id' => $orderId,
+            'product_variant_id' => $origVariant->id,
+            'product_name' => $existingProduct->name,
+            'variant_info' => 'Tím Mộng Mơ',
+            'quantity' => 1,
+            'unit_price' => 5000000,
+            'total_price' => 5000000,
+        ]);
+
+        $this->actingAs($this->admin)
+            ->put(route('admin.products.update', $existingProduct), [
+                'name' => $existingProduct->name,
+                'slug' => $existingProduct->slug,
+                'sku_master' => $existingProduct->sku_master,
+                'category_id' => $category->id,
+                'brand_id' => $brand->id,
+                'base_price' => 5000000,
+                'warranty_months' => 12,
+                'total_sold' => 0,
+                'is_active' => '1',
+                'variants' => [
+                    [
+                        'id' => $origVariant->id,
+                        'sku' => $origVariant->sku,
+                        'color_name' => 'Đỏ Đô',
+                        'color_hex' => '#DC2626',
                         'price' => 5000000,
                         'stock_quantity' => 5,
                         'low_stock_threshold' => 2,
@@ -966,5 +1037,148 @@ class AdminCatalogCrudTest extends TestCase
 
         $this->assertSame(1, $variantsBySku->get('IP18PM-NS-RED-256')->images()->count());
         $this->assertSame(0, $variantsBySku->get('IP18PM-NS-RED-512')->images()->count());
+    }
+
+    public function test_deleting_product_or_variant_cleans_storage_files_and_blocks_used_device_units(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('products/variant-a-only.jpg', 'bytes-a');
+        Storage::disk('public')->put('products/variant-b-only.jpg', 'bytes-b');
+
+        $category = Category::create([
+            'name' => 'Cleanup Category',
+            'slug' => 'cleanup-category',
+            'is_visible' => true,
+            'sort_order' => 1,
+        ]);
+        $brand = Brand::create([
+            'name' => 'Cleanup Brand',
+            'slug' => 'cleanup-brand',
+            'is_visible' => true,
+        ]);
+
+        $product = Product::create([
+            'category_id' => $category->id,
+            'brand_id' => $brand->id,
+            'name' => 'Cleanup Test Phone',
+            'slug' => 'cleanup-test-phone',
+            'sku_master' => 'CLEANUP-01',
+            'base_price' => 10000000,
+            'warranty_months' => 12,
+            'total_sold' => 0,
+            'is_active' => true,
+        ]);
+
+        $variantA = $product->variants()->create([
+            'sku' => 'CLEANUP-01-A',
+            'color_name' => 'Đen',
+            'color_hex' => '#111827',
+            'storage' => '128GB',
+            'price' => 10000000,
+            'stock_quantity' => 5,
+            'low_stock_threshold' => 2,
+            'is_active' => true,
+        ]);
+        $variantB = $product->variants()->create([
+            'sku' => 'CLEANUP-01-B',
+            'color_name' => 'Trắng',
+            'color_hex' => '#F8FAFC',
+            'storage' => '256GB',
+            'price' => 12000000,
+            'stock_quantity' => 5,
+            'low_stock_threshold' => 2,
+            'is_active' => true,
+        ]);
+
+        ProductImage::create([
+            'product_id' => $product->id,
+            'variant_id' => $variantA->id,
+            'image_url' => '/storage/products/variant-a-only.jpg',
+            'angle_type' => 'main',
+            'sort_order' => 1,
+        ]);
+        ProductImage::create([
+            'product_id' => $product->id,
+            'variant_id' => $variantB->id,
+            'image_url' => '/storage/products/variant-b-only.jpg',
+            'angle_type' => 'main',
+            'sort_order' => 1,
+        ]);
+
+        // 1. Remove variantB via update -> variant-b-only.jpg must be deleted from disk, variant-a-only.jpg kept
+        $this->actingAs($this->admin)
+            ->put(route('admin.products.update', $product), [
+                'name' => $product->name,
+                'slug' => $product->slug,
+                'sku_master' => $product->sku_master,
+                'category_id' => $category->id,
+                'brand_id' => $brand->id,
+                'base_price' => 10000000,
+                'warranty_months' => 12,
+                'total_sold' => 0,
+                'is_active' => '1',
+                'variants' => [
+                    [
+                        'id' => $variantA->id,
+                        'sku' => $variantA->sku,
+                        'color_name' => 'Đen',
+                        'color_hex' => '#111827',
+                        'storage' => '128GB',
+                        'price' => 10000000,
+                        'stock_quantity' => 5,
+                        'low_stock_threshold' => 2,
+                        'is_active' => '1',
+                    ],
+                ],
+            ])
+            ->assertRedirect(route('admin.products.edit', $product));
+
+        Storage::disk('public')->assertMissing('products/variant-b-only.jpg');
+        Storage::disk('public')->assertExists('products/variant-a-only.jpg');
+
+        // 2. Attach a Like New used_device_unit -> deleting product must be blocked
+        $branchId = DB::table('branches')->insertGetId([
+            'code' => 'CLN-BR',
+            'name' => 'Chi nhánh Cleanup',
+            'phone' => '18000000',
+            'province' => 'TP. Hồ Chí Minh',
+            'ward' => 'Phường Bến Nghé',
+            'street_address' => '01 Nguyễn Huệ',
+            'is_default' => true,
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $usedUnitId = DB::table('used_device_units')->insertGetId([
+            'product_id' => $product->id,
+            'product_variant_id' => $variantA->id,
+            'branch_id' => $branchId,
+            'imei' => '359999000011112',
+            'cosmetic_grade' => '99%',
+            'cost_price' => 7000000,
+            'selling_price' => 8500000,
+            'warranty_months' => 6,
+            'status' => 'available',
+            'is_published' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($this->admin)
+            ->delete(route('admin.products.destroy', $product))
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('products', ['id' => $product->id]);
+        Storage::disk('public')->assertExists('products/variant-a-only.jpg');
+
+        // 3. Remove used_device_unit and delete product -> product and variant-a-only.jpg are removed
+        DB::table('used_device_units')->where('id', $usedUnitId)->delete();
+
+        $this->actingAs($this->admin)
+            ->delete(route('admin.products.destroy', $product))
+            ->assertRedirect(route('admin.products.index'));
+
+        $this->assertDatabaseMissing('products', ['id' => $product->id]);
+        Storage::disk('public')->assertMissing('products/variant-a-only.jpg');
     }
 }
