@@ -256,4 +256,125 @@ class WarrantyClaimTest extends TestCase
         $this->assertSame('358912098700222', $secondDevice->fresh()->imei);
         $this->assertSame('approved', $claim->fresh()->warranty_approval_status);
     }
+
+    public function test_admin_can_advance_approved_warranty_claim_through_in_warranty_to_completed(): void
+    {
+        Notification::fake();
+
+        $user = User::factory()->create(['phone' => '0901234567']);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $device = $this->createDeviceForUser($user);
+        $branch = Branch::query()->create([
+            'name' => 'Chi nhánh SmartTech D&D',
+            'code' => 'ST-'.uniqid(),
+            'phone' => '0281234567',
+            'province' => 'TP. Hồ Chí Minh',
+            'ward' => 'Phường Bến Nghé',
+            'street_address' => '123 Nguyễn Huệ',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('warranty-claims.store'), [
+                'device_id' => $device->id,
+                'issue_category' => 'screen_display',
+                'service_method' => 'branch_dropoff',
+                'branch_id' => $branch->id,
+                'customer_phone' => '0901234567',
+                'description' => 'Màn hình bị liệt cảm ứng.',
+            ])
+            ->assertRedirect();
+
+        $claim = ServiceRequest::query()->where('user_id', $user->id)->firstOrFail();
+
+        // Cannot update progress while still pending approval
+        $this->actingAs($admin)
+            ->patch(route('admin.warranty-claims.progress.update', $claim), [
+                'status' => 'in_warranty',
+            ])
+            ->assertSessionHasErrors('status');
+
+        // Step 1: Approve -> status = accepted ('Đã tiếp nhận')
+        $this->actingAs($admin)
+            ->post(route('admin.warranty-claims.approve', $claim))
+            ->assertRedirect(route('admin.warranty-claims.show', $claim));
+
+        // Cannot skip directly from accepted to completed
+        $this->actingAs($admin)
+            ->patch(route('admin.warranty-claims.progress.update', $claim), [
+                'status' => 'completed',
+            ])
+            ->assertSessionHasErrors('status');
+
+        // Step 2: accepted -> in_warranty ('Thiết bị đang trong tiến trình bảo hành')
+        $this->actingAs($admin)
+            ->patch(route('admin.warranty-claims.progress.update', $claim), [
+                'status' => 'in_warranty',
+                'customer_note' => 'Kỹ thuật viên đang kiểm tra và thay thế màn hình.',
+            ])
+            ->assertRedirect(route('admin.warranty-claims.show', $claim));
+
+        $claim->refresh();
+        $this->assertSame('in_warranty', $claim->status);
+        $this->assertNull($claim->completed_at);
+
+        $this->actingAs($user)
+            ->get(route('warranty-claims.show', $claim->ticket_code))
+            ->assertOk()
+            ->assertSee('Thiết bị đang trong tiến trình bảo hành')
+            ->assertSee('Kỹ thuật viên đang kiểm tra và thay thế màn hình.');
+
+        // Step 3: in_warranty -> completed ('Thiết bị bảo hành hoàn tất')
+        $this->actingAs($admin)
+            ->patch(route('admin.warranty-claims.progress.update', $claim), [
+                'status' => 'completed',
+                'parts_replaced' => 'Cụm màn hình chính hãng mới',
+                'customer_note' => 'Máy đã bảo hành xong, mời khách đến chi nhánh nhận máy.',
+            ])
+            ->assertRedirect(route('admin.warranty-claims.show', $claim));
+
+        $claim->refresh();
+        $this->assertSame('completed', $claim->status);
+        $this->assertNotNull($claim->completed_at);
+        $this->assertSame('Cụm màn hình chính hãng mới', $claim->parts_replaced);
+
+        $this->assertDatabaseHas('device_service_histories', [
+            'service_request_id' => $claim->id,
+            'device_id' => $device->id,
+            'service_type' => 'warranty',
+            'parts_replaced' => 'Cụm màn hình chính hãng mới',
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('warranty-claims.show', $claim->ticket_code))
+            ->assertOk()
+            ->assertSee('Thiết bị bảo hành hoàn tất')
+            ->assertSee('Cụm màn hình chính hãng mới')
+            ->assertSee('Máy đã bảo hành xong, mời khách đến chi nhánh nhận máy.');
+
+        Notification::assertSentTo(
+            $user,
+            WarrantyRequestReviewedNotification::class,
+            function (WarrantyRequestReviewedNotification $notification) use ($user, $claim): bool {
+                $payload = $notification->toArray($user);
+
+                return $payload['ticket_code'] === $claim->ticket_code
+                    && ($payload['status'] ?? null) === 'completed';
+            }
+        );
+
+        // Once completed, device is no longer locked by an open warranty claim
+        $this->actingAs($user)
+            ->post(route('warranty-claims.store'), [
+                'device_id' => $device->id,
+                'issue_category' => 'battery_charging',
+                'service_method' => 'branch_dropoff',
+                'branch_id' => $branch->id,
+                'customer_phone' => '0901234567',
+                'description' => 'Kiểm tra pin lần 2.',
+            ])
+            ->assertSessionDoesntHaveErrors();
+
+        $this->assertDatabaseCount('service_requests', 2);
+    }
 }

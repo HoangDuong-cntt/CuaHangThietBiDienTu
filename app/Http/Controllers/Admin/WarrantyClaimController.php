@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Device;
+use App\Models\DeviceServiceHistory;
 use App\Models\ServiceRequest;
 use App\Models\ServiceRequestHistory;
 use App\Notifications\WarrantyRequestReviewedNotification;
@@ -17,10 +18,16 @@ use Illuminate\View\View;
 
 class WarrantyClaimController extends Controller
 {
+    private const WARRANTY_TRANSITIONS = [
+        'accepted' => 'in_warranty',
+        'in_warranty' => 'completed',
+    ];
+
     public function index(Request $request): View
     {
         $validated = $request->validate([
             'approval_status' => ['nullable', Rule::in(array_keys(ServiceRequest::WARRANTY_APPROVAL_STATUSES))],
+            'progress_status' => ['nullable', Rule::in(array_keys(ServiceRequest::WARRANTY_STATUSES))],
             'search' => ['nullable', 'string', 'max:100'],
         ]);
 
@@ -30,6 +37,10 @@ class WarrantyClaimController extends Controller
             ->when(
                 $validated['approval_status'] ?? null,
                 static fn ($query, string $status) => $query->where('warranty_approval_status', $status),
+            )
+            ->when(
+                $validated['progress_status'] ?? null,
+                static fn ($query, string $status) => $query->where('status', $status),
             )
             ->when($validated['search'] ?? null, static function ($query, string $search): void {
                 $query->where(static function ($nested) use ($search): void {
@@ -45,6 +56,7 @@ class WarrantyClaimController extends Controller
         return view('admin.warranty-claims.index', [
             'claims' => $claims,
             'approvalStatuses' => ServiceRequest::WARRANTY_APPROVAL_STATUSES,
+            'progressStatuses' => ServiceRequest::WARRANTY_STATUSES,
         ]);
     }
 
@@ -135,6 +147,98 @@ class WarrantyClaimController extends Controller
         return redirect()
             ->route('admin.warranty-claims.show', $claim)
             ->with('success', "Đã từ chối phiếu bảo hành {$claim->ticket_code} và gửi thông báo cho khách hàng.");
+    }
+
+    public function updateProgress(Request $request, ServiceRequest $serviceRequest): RedirectResponse
+    {
+        abort_unless($serviceRequest->service_type === 'warranty', 404);
+
+        $validated = $request->validate([
+            'status' => ['required', Rule::in(['in_warranty', 'completed'])],
+            'customer_note' => ['nullable', 'string', 'max:1000'],
+            'parts_replaced' => ['nullable', 'string', 'max:2000'],
+        ], [
+            'status.required' => 'Vui lòng chọn bước tiến trình bảo hành tiếp theo.',
+            'status.in' => 'Trạng thái tiến trình bảo hành không hợp lệ.',
+        ]);
+
+        $nextStatus = (string) $validated['status'];
+        $rawNote = trim((string) ($validated['customer_note'] ?? ''));
+        $partsReplaced = trim((string) ($validated['parts_replaced'] ?? ''));
+
+        $customerNote = $rawNote !== ''
+            ? $rawNote
+            : ($nextStatus === 'in_warranty'
+                ? 'Thiết bị đã được tiếp nhận và đang trong tiến trình kiểm tra, xử lý bảo hành.'
+                : 'Thiết bị đã hoàn tất quá trình bảo hành và sẵn sàng bàn giao lại cho khách hàng.');
+
+        $updatedClaim = DB::transaction(function () use ($request, $serviceRequest, $nextStatus, $customerNote, $partsReplaced): ServiceRequest {
+            $lockedClaim = ServiceRequest::query()
+                ->lockForUpdate()
+                ->findOrFail($serviceRequest->id);
+
+            if ($lockedClaim->warranty_approval_status !== 'approved') {
+                throw ValidationException::withMessages([
+                    'status' => 'Chỉ có thể cập nhật tiến trình cho phiếu bảo hành đã được duyệt.',
+                ]);
+            }
+
+            $expectedNextStatus = self::WARRANTY_TRANSITIONS[$lockedClaim->status] ?? null;
+            if ($expectedNextStatus !== $nextStatus) {
+                throw ValidationException::withMessages([
+                    'status' => 'Trạng thái chuyển đổi không đúng thứ tự tiến trình bảo hành.',
+                ]);
+            }
+
+            $previousStatus = $lockedClaim->status;
+            $updates = [
+                'status' => $nextStatus,
+            ];
+
+            if ($partsReplaced !== '') {
+                $updates['parts_replaced'] = $partsReplaced;
+            }
+
+            if ($nextStatus === 'completed') {
+                $updates['completed_at'] = now();
+            }
+
+            $lockedClaim->forceFill($updates)->save();
+
+            ServiceRequestHistory::query()->create([
+                'service_request_id' => $lockedClaim->id,
+                'actor_id' => $request->user()->getKey(),
+                'from_status' => $previousStatus,
+                'to_status' => $nextStatus,
+                'customer_note' => $customerNote,
+            ]);
+
+            if ($nextStatus === 'completed' && $lockedClaim->device_id !== null) {
+                DeviceServiceHistory::query()->firstOrCreate(
+                    ['service_request_id' => $lockedClaim->id],
+                    [
+                        'device_id' => $lockedClaim->device_id,
+                        'created_by' => $request->user()->getKey(),
+                        'service_type' => 'warranty',
+                        'description' => $customerNote,
+                        'parts_replaced' => $lockedClaim->parts_replaced,
+                        'serviced_at' => today(),
+                    ],
+                );
+            }
+
+            return $lockedClaim->fresh(['user', 'device.variant.product', 'branch']);
+        }, attempts: 3);
+
+        if ($updatedClaim->user !== null) {
+            $updatedClaim->user->notify(new WarrantyRequestReviewedNotification($updatedClaim, $customerNote));
+        }
+
+        $statusLabel = $updatedClaim->warrantyStatusLabel($nextStatus);
+
+        return redirect()
+            ->route('admin.warranty-claims.show', $updatedClaim)
+            ->with('success', "Đã cập nhật phiếu {$updatedClaim->ticket_code} sang trạng thái: {$statusLabel}.");
     }
 
     private function reviewClaim(

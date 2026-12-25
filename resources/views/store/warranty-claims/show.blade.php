@@ -10,6 +10,22 @@
             'rejected' => 'bg-rose-50 text-rose-700 border-rose-200',
             default => 'bg-amber-50 text-amber-700 border-amber-200',
         };
+        $progressBadgeClass = match ($claim->status) {
+            'completed' => 'bg-emerald-100 text-emerald-800 border-emerald-300',
+            'in_warranty' => 'bg-blue-50 text-blue-700 border-blue-200',
+            'accepted' => 'bg-cyan-50 text-cyan-700 border-cyan-200',
+            'cancelled' => 'bg-rose-50 text-rose-700 border-rose-200',
+            default => 'bg-amber-50 text-amber-700 border-amber-200',
+        };
+        $progressSteps = [
+            'pending_intake' => 'Chờ tiếp nhận',
+            'accepted' => 'Đã tiếp nhận',
+            'in_warranty' => 'Thiết bị đang trong tiến trình bảo hành',
+            'completed' => 'Thiết bị bảo hành hoàn tất',
+        ];
+        $stepOrder = array_keys($progressSteps);
+        $currentStepIndex = array_search($claim->status, $stepOrder, true);
+        $currentStepIndex = $currentStepIndex === false ? 0 : $currentStepIndex;
     @endphp
 
     <div class="page-heading">
@@ -17,10 +33,15 @@
             <p class="eyebrow">PHIẾU BẢO HÀNH</p>
             <h1>{{ $claim->ticket_code }}</h1>
         </div>
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
             <span class="rounded-full border px-3 py-1 text-xs font-bold {{ $badgeClass }}">
                 {{ $claim->warranty_approval_label }}
             </span>
+            @if ($claim->warranty_approval_status === 'approved')
+                <span class="rounded-full border px-3 py-1 text-xs font-bold {{ $progressBadgeClass }}">
+                    {{ $claim->warrantyStatusLabel() }}
+                </span>
+            @endif
             <a class="text-link" href="{{ route('warranty-claims.index') }}">&larr; Danh sách phiếu</a>
         </div>
     </div>
@@ -29,7 +50,51 @@
         <p class="flash-message" role="status">{{ session('success') }}</p>
     @endif
 
-    @if ($claim->warranty_approval_status === 'approved')
+    @if ($claim->warranty_approval_status !== 'rejected')
+        <section class="card p-4 sm:p-5">
+            <h2 class="text-sm font-bold text-slate-900 mb-3">Tiến trình bảo hành</h2>
+            <div class="grid gap-2.5 sm:grid-cols-4">
+                @foreach ($progressSteps as $stepKey => $stepLabel)
+                    @php
+                        $idx = array_search($stepKey, $stepOrder, true);
+                        $isDone = $idx < $currentStepIndex || $claim->status === 'completed';
+                        $isCurrent = $idx === $currentStepIndex && $claim->status !== 'completed';
+                    @endphp
+                    <div class="rounded-xl border p-3 text-xs {{ $isDone ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : ($isCurrent ? 'border-blue-300 bg-blue-50 text-blue-900 ring-1 ring-blue-200' : 'border-slate-200 bg-slate-50 text-slate-500') }}">
+                        <div class="font-bold">Bước {{ $idx + 1 }}</div>
+                        <div class="mt-0.5 font-semibold">{{ $stepLabel }}</div>
+                    </div>
+                @endforeach
+            </div>
+        </section>
+    @endif
+
+    @if ($claim->warranty_approval_status === 'approved' && $claim->status === 'completed')
+        <section class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+            <p class="font-bold">Thiết bị bảo hành hoàn tất</p>
+            <p class="mt-1">
+                Thiết bị của bạn đã được xử lý bảo hành xong
+                @if ($claim->completed_at)
+                    vào lúc <strong>{{ $claim->completed_at->format('d/m/Y H:i') }}</strong>
+                @endif.
+                @if ($claim->branch)
+                    Vui lòng ghé chi nhánh <strong>{{ $claim->branch->name }}</strong> hoặc kiểm tra điện thoại <strong>{{ $claim->customer_phone }}</strong> để nhận lại máy.
+                @else
+                    Nhân viên sẽ liên hệ qua số <strong>{{ $claim->customer_phone }}</strong> để bàn giao lại thiết bị.
+                @endif
+            </p>
+            @if ($claim->parts_replaced)
+                <p class="mt-1.5 text-xs text-emerald-800">Hạng mục đã xử lý: <strong>{{ $claim->parts_replaced }}</strong></p>
+            @endif
+        </section>
+    @elseif ($claim->warranty_approval_status === 'approved' && $claim->status === 'in_warranty')
+        <section class="rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
+            <p class="font-bold">Thiết bị đang trong tiến trình bảo hành</p>
+            <p class="mt-1">
+                Cửa hàng đã nhận thiết bị của bạn và kỹ thuật viên đang tiến hành kiểm tra, xử lý bảo hành. Hệ thống sẽ thông báo ngay khi hoàn tất.
+            </p>
+        </section>
+    @elseif ($claim->warranty_approval_status === 'approved')
         <section class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
             <p class="font-bold">Yêu cầu bảo hành đã được chấp nhận</p>
             <p class="mt-1">
@@ -92,7 +157,7 @@
             @foreach ($claim->histories as $history)
                 <div class="rounded-xl border border-slate-100 bg-slate-50 p-3 text-sm">
                     <div class="flex items-center justify-between gap-2">
-                        <span class="font-semibold text-slate-900">{{ \App\Models\ServiceRequest::STATUSES[$history->to_status] ?? $history->to_status }}</span>
+                        <span class="font-semibold text-slate-900">{{ $claim->warrantyStatusLabel($history->to_status) }}</span>
                         <span class="text-xs text-slate-500">{{ $history->created_at?->format('d/m/Y H:i') }}</span>
                     </div>
                     @if ($history->customer_note)
