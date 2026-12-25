@@ -45,6 +45,14 @@
                         $itemUrl = $usedUnit
                             ? route('like-new.show', ['slug' => $variant->product->slug, 'unit' => $usedUnit->id])
                             : route('products.show', $variant->product->slug);
+                        $stockMax = max(1, min(99, (int) $variant->stock_quantity));
+                        $campaignCap = (! empty($item['is_campaign_price']) && ($item['campaign_remaining_slots'] ?? null) !== null)
+                            ? max(1, (int) $item['campaign_remaining_slots'])
+                            : null;
+                        $stepperMax = $campaignCap !== null ? min($stockMax, $campaignCap) : $stockMax;
+                        $stepperLimitHint = $campaignCap !== null && $campaignCap <= $stockMax
+                            ? 'Tối đa ' . $campaignCap . ' suất ưu đãi ' . ($item['campaign_name'] ?? 'Hot Sale')
+                            : 'Tối đa ' . $stepperMax . ' sản phẩm trong kho';
                     @endphp
                     <article
                         class="cart-row"
@@ -52,6 +60,8 @@
                         data-variant-id="{{ $variant->id }}"
                         @if($usedUnit) data-used-unit-id="{{ $usedUnit->id }}" @endif
                         data-quantity="{{ $item['quantity'] }}"
+                        data-unit-total="{{ (int) round($unitPrice + $warrantyPrice) }}"
+                        data-line-total="{{ (int) round((float) $item['lineTotal']) }}"
                     >
                         @if($thumbUrl)
                             <div class="w-16 h-16 rounded-2xl bg-[#F1F5F9] overflow-hidden flex items-center justify-center shrink-0">
@@ -107,11 +117,20 @@
                                 @csrf
                                 @method('PATCH')
                                 <label class="sr-only" for="quantity-{{ $variant->id }}">Số lượng</label>
-                                <input id="quantity-{{ $variant->id }}" name="quantity" type="number" min="1" max="{{ min(99, $variant->stock_quantity) }}" value="{{ $item['quantity'] }}">
+                                <x-rolling-quantity-stepper
+                                    :input-id="'quantity-' . $variant->id"
+                                    name="quantity"
+                                    :value="$item['quantity']"
+                                    :min="1"
+                                    :max="$stepperMax"
+                                    :unit-price="$unitPrice + $warrantyPrice"
+                                    :label="'Số lượng ' . $variant->product->name"
+                                    :limit-hint="$stepperLimitHint"
+                                />
                             </form>
                         @endif
                         <div class="cart-row-total">
-                            <strong class="cart-line-total">{{ number_format($item['lineTotal'], 0, ',', '.') }} ₫</strong>
+                            <strong class="cart-line-total tabular-nums">{{ number_format($item['lineTotal'], 0, ',', '.') }} ₫</strong>
                             @if ($usedUnit)
                                 <form action="{{ route('cart.used-units.destroy', $usedUnit->id) }}" method="POST">
                                     @csrf
@@ -133,10 +152,10 @@
 
             <aside class="order-summary card">
                 <h2>Tóm tắt đơn hàng</h2>
-                <div class="summary-line"><span>Sản phẩm</span><span data-cart-count-total>{{ $items->sum('quantity') }}</span></div>
-                <div class="summary-line"><span>Tạm tính</span><strong data-cart-subtotal>{{ number_format($subtotal, 0, ',', '.') }} ₫</strong></div>
+                <div class="summary-line"><span>Sản phẩm</span><span class="tabular-nums" data-cart-count-total>{{ $items->sum('quantity') }}</span></div>
+                <div class="summary-line"><span>Tạm tính</span><strong class="tabular-nums" data-cart-subtotal>{{ number_format($subtotal, 0, ',', '.') }} ₫</strong></div>
                 <div class="summary-line"><span>Phí vận chuyển</span><span>Tính ở bước thanh toán</span></div>
-                <div class="summary-total"><span>Tổng tạm tính</span><strong data-cart-total>{{ number_format($subtotal, 0, ',', '.') }} ₫</strong></div>
+                <div class="summary-total"><span>Tổng tạm tính</span><strong class="tabular-nums" data-cart-total>{{ number_format($subtotal, 0, ',', '.') }} ₫</strong></div>
                 @auth
                     <a class="button button-primary button-full" href="{{ route('checkout.create') }}">Tiến hành đặt hàng</a>
                 @else
