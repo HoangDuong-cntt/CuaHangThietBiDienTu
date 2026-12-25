@@ -42,10 +42,10 @@ class TradeInTest extends TestCase
             ]
         );
 
-        $adminRole = Role::create(['name' => 'admin', 'display_name' => 'Admin']);
-        $adminRole->permissions()->attach($manageTradeIn->id);
+        $adminRole = Role::firstOrCreate(['name' => 'admin'], ['display_name' => 'Admin']);
+        $adminRole->permissions()->syncWithoutDetaching([$manageTradeIn->id]);
 
-        $warehouseRole = Role::create(['name' => 'warehouse_staff', 'display_name' => 'Kho']);
+        $warehouseRole = Role::firstOrCreate(['name' => 'warehouse_staff'], ['display_name' => 'Kho']);
 
         $this->adminUser = User::factory()->create([
             'role' => 'admin',
@@ -434,6 +434,17 @@ class TradeInTest extends TestCase
             ->assertRedirect(route('customer.trade-in.index'));
 
         $req2 = TradeInRequest::query()->where('id', '!=', $req1->id)->firstOrFail();
+
+        $this->actingAs($this->adminUser)
+            ->put(route('admin.trade-in.requests.update', $req2), [
+                'status' => TradeInRequest::STATUS_INSPECTED,
+                'final_device_price' => 9500000,
+                'final_bonus' => 0,
+                'settlement_method' => TradeInRequest::SETTLEMENT_STORE_CREDIT,
+                'branch_id' => '',
+                'appointment_date' => '',
+            ])
+            ->assertRedirect(route('admin.trade-in.requests.show', $req2));
 
         $this->actingAs($this->adminUser)
             ->put(route('admin.trade-in.requests.update', $req2), [

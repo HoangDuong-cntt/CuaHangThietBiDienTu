@@ -90,6 +90,10 @@ class HomepageMarketingTest extends TestCase
 
         $this->actingAs($this->salesStaffUser)
             ->get(route('admin.marketing.campaigns.index'))
+            ->assertStatus(403);
+
+        $this->actingAs($this->adminUser)
+            ->get(route('admin.marketing.campaigns.index'))
             ->assertOk();
 
         $this->actingAs($this->adminUser)

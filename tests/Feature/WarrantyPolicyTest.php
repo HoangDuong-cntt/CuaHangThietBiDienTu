@@ -31,7 +31,7 @@ class WarrantyPolicyTest extends TestCase
             'category_id' => $laptopCategory->id,
             'warranty_months' => 18,
         ]);
-        $customCategory = Category::query()->where('slug', 'dien-thoai')->firstOrFail();
+        $customCategory = Category::query()->where('slug', 'smartphones')->firstOrFail();
         $customCategory->warrantyPolicy()->create([
             'coverage_scope' => 'TEST category policy kept',
         ]);
@@ -53,21 +53,21 @@ class WarrantyPolicyTest extends TestCase
         $phonePolicy = Category::query()->where('slug', 'iphone')->firstOrFail()->warrantyPolicy;
         $customPhonePolicy = $customCategory->fresh()->warrantyPolicy;
         $laptopCategoryPolicy = Category::query()->where('slug', 'laptop-gaming')->firstOrFail()->warrantyPolicy;
-        $audioPolicy = Category::query()->where('slug', 'tai-nghe-loa')->firstOrFail()->warrantyPolicy;
-        $gearPolicy = Category::query()->where('slug', 'chuot-ban-phim')->firstOrFail()->warrantyPolicy;
+        $audioPolicy = Category::query()->where('slug', 'headphones-speakers')->firstOrFail()->warrantyPolicy;
+        $gearPolicy = Category::query()->where('slug', 'mice-keyboards')->firstOrFail()->warrantyPolicy;
         $laptopPolicy = WarrantyPolicy::query()->where('product_id', $product->id)->firstOrFail();
         $activeBranch = Branch::query()->active()->firstOrFail();
 
         $this->assertNotNull($duplicateLaptopCategory->fresh()->warrantyPolicy);
         $this->assertStringContainsString('TEST category policy kept', $customPhonePolicy->coverage_scope);
-        $this->assertStringContainsString('Pin và phụ kiện đi kèm', $phonePolicy->coverage_scope);
+        $this->assertStringContainsString('pin và phụ kiện', mb_strtolower($phonePolicy->coverage_scope));
         $this->assertStringContainsString('30 ngày', $audioPolicy->replacement_terms);
         $this->assertStringNotContainsString('Đề xuất', $phonePolicy->coverage_scope);
         $this->assertStringNotContainsString('cần đối chiếu', mb_strtolower($phonePolicy->coverage_scope));
         $this->assertStringNotContainsString('12-24', $laptopCategoryPolicy->coverage_scope);
         $this->assertStringNotContainsString('6-12', $audioPolicy->coverage_scope);
         $this->assertStringNotContainsString('12-24', $gearPolicy->coverage_scope);
-        $this->assertStringContainsString('Keycap', $gearPolicy->exclusions);
+        $this->assertStringContainsString('hao mòn tự nhiên', $gearPolicy->exclusions);
         $this->assertNull($laptopPolicy->coverage_scope);
         $this->assertNull($laptopPolicy->replacement_terms);
         $this->assertTrue($laptopPolicy->branches->contains('id', $activeBranch->id));

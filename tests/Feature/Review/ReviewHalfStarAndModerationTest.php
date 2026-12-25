@@ -199,7 +199,7 @@ class ReviewHalfStarAndModerationTest extends TestCase
         [$product, $item1] = $this->createEligibleOrderItem($customer1);
         [, $item2] = $this->createEligibleOrderItem($customer2, $product);
 
-        Review::create([
+        $review1 = Review::create([
             'user_id' => $customer1->id,
             'product_id' => $product->id,
             'order_item_id' => $item1->id,
@@ -208,7 +208,7 @@ class ReviewHalfStarAndModerationTest extends TestCase
             'status' => 'pending',
         ]);
 
-        Review::create([
+        $review2 = Review::create([
             'user_id' => $customer2->id,
             'product_id' => $product->id,
             'order_item_id' => $item2->id,
@@ -218,7 +218,9 @@ class ReviewHalfStarAndModerationTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->post(route('admin.reviews.bulk-approve'))
+            ->post(route('admin.reviews.bulk-approve'), [
+                'ids' => [$review1->id, $review2->id],
+            ])
             ->assertRedirect();
 
         $this->assertSame(0, Review::pending()->count());

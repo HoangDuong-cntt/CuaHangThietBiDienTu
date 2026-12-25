@@ -88,7 +88,7 @@
             <!-- Article Content / Sections -->
             @if(! empty($article['content_html']))
                 <section class="rounded-2xl bg-white border border-slate-200/80 p-6 sm:p-8 shadow-2xs text-sm text-slate-600 leading-relaxed space-y-4 [&_h2]:text-lg [&_h2]:sm:text-xl [&_h2]:font-extrabold [&_h2]:text-slate-900 [&_h2]:pt-2 [&_h3]:text-base [&_h3]:font-bold [&_h3]:text-slate-900 [&_p]:leading-relaxed [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1.5 [&_a]:text-blue-600 [&_a]:underline [&_blockquote]:border-l-4 [&_blockquote]:border-blue-200 [&_blockquote]:pl-4 [&_blockquote]:italic">
-                    {!! $article['content_html'] !!}
+                    {!! \App\Support\HtmlSanitizer::clean($article['content_html'] ?? '') !!}
                 </section>
             @elseif(! empty($article['sections']))
                 <div class="space-y-6">

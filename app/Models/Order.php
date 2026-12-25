@@ -97,6 +97,11 @@ class Order extends Model
         return $this->hasMany(OrderReturnRequest::class);
     }
 
+    public function gifts(): HasMany
+    {
+        return $this->hasMany(OrderGift::class);
+    }
+
     public function isStorePickup(): bool
     {
         return OrderStatusFlow::isStorePickup($this);
