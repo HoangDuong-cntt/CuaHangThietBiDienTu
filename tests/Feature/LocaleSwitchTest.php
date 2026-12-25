@@ -191,4 +191,92 @@ class LocaleSwitchTest extends TestCase
 
         Http::assertSentCount(1);
     }
+
+    public function test_ui_translate_api_uses_fast_gtx_first_parallel_pool_without_calling_gemini(): void
+    {
+        Cache::flush();
+        Config::set('services.ui_translation.provider', 'gtx_first');
+        Config::set('services.gemini.api_key', 'test-fake-key');
+
+        Http::fake([
+            'translate.googleapis.com/*' => Http::response([
+                [
+                    ["Weekend Hot Sale\n§§§\nFree Express Delivery", "Hot Sale Cuối Tuần\n§§§\nMiễn phí giao hỏa tốc"],
+                ],
+            ], 200),
+        ]);
+
+        // Lần 1: gọi Google GTX (không gọi Gemini) và lưu cache theo lô
+        $this->postJson(route('api.ui.translate'), [
+            'target' => 'en',
+            'texts' => [
+                'Hot Sale Cuối Tuần',
+                'Miễn phí giao hỏa tốc',
+            ],
+        ])
+            ->assertOk()
+            ->assertJsonPath('translations', [
+                'Hot Sale Cuối Tuần' => 'Weekend Hot Sale',
+                'Miễn phí giao hỏa tốc' => 'Free Express Delivery',
+            ]);
+
+        Http::assertSentCount(1);
+        Http::assertNotSent(static fn ($req): bool => str_contains($req->url(), 'generativelanguage.googleapis.com'));
+
+        // Lần 2: đọc thẳng từ Cache::many(), không phát sinh HTTP call
+        $this->postJson(route('api.ui.translate'), [
+            'target' => 'en',
+            'texts' => [
+                'Hot Sale Cuối Tuần',
+                'Miễn phí giao hỏa tốc',
+            ],
+        ])
+            ->assertOk()
+            ->assertJsonPath('translations.Hot Sale Cuối Tuần', 'Weekend Hot Sale');
+
+        Http::assertSentCount(1);
+    }
+
+    public function test_i18n_warmup_command_preloads_categories_into_translation_cache(): void
+    {
+        Cache::flush();
+        Config::set('services.ui_translation.provider', 'gtx_first');
+
+        Category::create([
+            'name' => 'Máy tính xách tay cao cấp',
+            'slug' => 'premium-laptops',
+            'is_visible' => true,
+        ]);
+
+        Http::fake([
+            'translate.googleapis.com/*' => static function ($request) {
+                $q = (string) ($request->data()['q'] ?? '');
+                $parts = preg_split('/\n§§§\n/u', $q) ?: [$q];
+                $translatedParts = array_map(
+                    static fn (string $p): string => $p === 'Máy tính xách tay cao cấp' ? 'Premium Laptops' : 'EN: '.$p,
+                    $parts,
+                );
+
+                return Http::response([
+                    [
+                        [implode("\n§§§\n", $translatedParts), $q],
+                    ],
+                ], 200);
+            },
+        ]);
+
+        $this->artisan('i18n:warmup-en')->assertSuccessful();
+        $callsAfterWarmup = count(Http::recorded());
+        $this->assertGreaterThan(0, $callsAfterWarmup);
+
+        // Subsequent API request hits cache directly (0 extra HTTP calls)
+        $this->postJson(route('api.ui.translate'), [
+            'target' => 'en',
+            'texts' => ['Máy tính xách tay cao cấp'],
+        ])
+            ->assertOk()
+            ->assertJsonPath('translations.Máy tính xách tay cao cấp', 'Premium Laptops');
+
+        Http::assertSentCount($callsAfterWarmup);
+    }
 }
