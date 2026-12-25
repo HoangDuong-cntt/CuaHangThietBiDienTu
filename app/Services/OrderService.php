@@ -109,6 +109,7 @@ class OrderService
                 $address = $this->shippingAddress($user, $checkoutData, $fulfillmentType);
                 $lockedItems = [];
                 $usedUnitIdsToLock = [];
+                $requiredNewStockByVariant = [];
                 $subtotalMinorUnits = 0;
 
                 foreach ($cartItems as $cartItem) {
@@ -147,7 +148,9 @@ class OrderService
                             ]);
                         }
 
-                        if ($cartItem->quantity > $variant->stock_quantity) {
+                        $requiredNewStockByVariant[$variant->id] = ($requiredNewStockByVariant[$variant->id] ?? 0) + (int) $cartItem->quantity;
+
+                        if ($requiredNewStockByVariant[$variant->id] > $variant->stock_quantity) {
                             throw ValidationException::withMessages([
                                 'cart' => "{$variant->product->name} chỉ còn {$variant->stock_quantity} sản phẩm.",
                             ]);

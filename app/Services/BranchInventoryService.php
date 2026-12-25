@@ -99,20 +99,23 @@ class BranchInventoryService
             }
 
             $inventory = BranchInventory::query()
-                ->firstOrCreate(
-                    [
-                        'branch_id' => $order->branch_id,
-                        'product_variant_id' => $item->product_variant_id,
-                    ],
-                    [
-                        'stock_quantity' => 0,
-                        'low_stock_threshold' => 5,
-                    ],
-                );
+                ->where('branch_id', $order->branch_id)
+                ->where('product_variant_id', $item->product_variant_id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($inventory === null) {
+                $inventory = BranchInventory::query()->create([
+                    'branch_id' => $order->branch_id,
+                    'product_variant_id' => $item->product_variant_id,
+                    'stock_quantity' => 0,
+                    'low_stock_threshold' => 5,
+                ]);
+            }
 
             $inventory->increment('stock_quantity', (int) $item->quantity);
 
-            if ($variant = ProductVariant::find($item->product_variant_id)) {
+            if ($variant = ProductVariant::query()->lockForUpdate()->find($item->product_variant_id)) {
                 $variant->syncTotalStockQuantity();
             }
         }
