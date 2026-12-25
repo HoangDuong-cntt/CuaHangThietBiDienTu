@@ -69,8 +69,29 @@
                 </div>
             @endforeach
             <div class="summary-line"><span>Tạm tính</span><strong>{{ number_format($order->subtotal, 0, ',', '.') }} ₫</strong></div>
+            @if ((float) $order->discount_amount > 0)
+                <div class="summary-line text-blue-700"><span>Giảm giá / Combo &amp; ưu đãi</span><strong>-{{ number_format($order->discount_amount, 0, ',', '.') }} ₫</strong></div>
+            @endif
+            @if ((float) $order->loyalty_discount_amount > 0)
+                <div class="summary-line text-emerald-700"><span>Đổi điểm hội viên</span><strong>-{{ number_format($order->loyalty_discount_amount, 0, ',', '.') }} ₫</strong></div>
+            @endif
             <div class="summary-line"><span>Vận chuyển</span><strong>{{ number_format($order->shipping_fee, 0, ',', '.') }} ₫</strong></div>
             <div class="summary-total"><span>Tổng cộng</span><strong>{{ number_format($order->total_amount, 0, ',', '.') }} ₫</strong></div>
+            @if ($order->gifts && $order->gifts->isNotEmpty())
+                <div class="mt-3 rounded-xl border border-rose-200 bg-rose-50/60 p-3 space-y-1">
+                    <p class="text-xs font-bold uppercase text-rose-700">Quà tặng kèm đơn</p>
+                    @foreach ($order->gifts as $gift)
+                        <div class="flex items-center justify-between text-xs text-slate-800">
+                            <span>• {{ $gift->title }}@if($gift->quantity > 1) ×{{ $gift->quantity }}@endif</span>
+                            @if ((float) $gift->discount_amount > 0)
+                                <strong class="text-rose-700">-{{ number_format($gift->discount_amount, 0, ',', '.') }} ₫</strong>
+                            @else
+                                <span class="text-rose-600 font-semibold">Miễn phí</span>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            @endif
         </section>
 
         <section class="card admin-panel space-y-1.5">

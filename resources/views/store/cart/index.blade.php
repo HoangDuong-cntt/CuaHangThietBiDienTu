@@ -152,10 +152,14 @@
 
             <aside class="order-summary card">
                 <h2>Tóm tắt đơn hàng</h2>
-                <div class="summary-line"><span>Sản phẩm</span><span class="tabular-nums" data-cart-count-total>{{ $items->sum('quantity') }}</span></div>
-                <div class="summary-line"><span>Tạm tính</span><strong class="tabular-nums" data-cart-subtotal>{{ number_format($subtotal, 0, ',', '.') }} ₫</strong></div>
+                <div class="summary-line"><span>Sản phẩm</span><span data-cart-count-total>{{ $items->sum('quantity') }}</span></div>
+                <div class="summary-line"><span>Tạm tính</span><strong data-cart-subtotal>{{ number_format($subtotal, 0, ',', '.') }} ₫</strong></div>
+                <div class="summary-line text-blue-700 {{ ($bundleDiscount ?? 0) > 0 ? '' : 'hidden' }}" data-cart-bundle-row>
+                    <span>Giảm giá mua kèm (Combo)</span>
+                    <strong data-cart-bundle-discount>-{{ number_format($bundleDiscount ?? 0, 0, ',', '.') }} ₫</strong>
+                </div>
                 <div class="summary-line"><span>Phí vận chuyển</span><span>Tính ở bước thanh toán</span></div>
-                <div class="summary-total"><span>Tổng tạm tính</span><strong class="tabular-nums" data-cart-total>{{ number_format($subtotal, 0, ',', '.') }} ₫</strong></div>
+                <div class="summary-total"><span>Tổng tạm tính</span><strong data-cart-total>{{ number_format(max(0, $subtotal - ($bundleDiscount ?? 0)), 0, ',', '.') }} ₫</strong></div>
                 @auth
                     <a class="button button-primary button-full" href="{{ route('checkout.create') }}">Tiến hành đặt hàng</a>
                 @else

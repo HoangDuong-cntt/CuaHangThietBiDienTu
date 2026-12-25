@@ -109,6 +109,7 @@ class OrderService
                 $address = $this->shippingAddress($user, $checkoutData, $fulfillmentType);
                 $lockedItems = [];
                 $usedUnitIdsToLock = [];
+                $requiredNewStockByVariant = [];
                 $subtotalMinorUnits = 0;
 
                 foreach ($cartItems as $cartItem) {
@@ -147,7 +148,9 @@ class OrderService
                             ]);
                         }
 
-                        if ($cartItem->quantity > $variant->stock_quantity) {
+                        $requiredNewStockByVariant[$variant->id] = ($requiredNewStockByVariant[$variant->id] ?? 0) + (int) $cartItem->quantity;
+
+                        if ($requiredNewStockByVariant[$variant->id] > $variant->stock_quantity) {
                             throw ValidationException::withMessages([
                                 'cart' => "{$variant->product->name} chỉ còn {$variant->stock_quantity} sản phẩm.",
                             ]);
@@ -191,6 +194,39 @@ class OrderService
 
                 $couponResult = null;
                 $discountMinorUnits = 0;
+                $bundleLines = [];
+                $qtyByProductId = [];
+
+                foreach ($lockedItems as [$cartItem, $variant, $unitPrice, $usedUnit, $warrantyPackage, $warrantyPrice, $qty]) {
+                    if ($usedUnit === null) {
+                        $pid = (int) $variant->product_id;
+                        $qtyByProductId[$pid] = ($qtyByProductId[$pid] ?? 0) + (int) $qty;
+                        $bundleLines[] = [
+                            'product_id' => $pid,
+                            'variant_id' => (int) $variant->id,
+                            'quantity' => (int) $qty,
+                            'unit_price' => (float) $unitPrice,
+                        ];
+                    }
+                }
+
+                $promotionService = app(ProductPromotionService::class);
+                $bundleResult = $promotionService->calculateBundleDiscounts($bundleLines);
+                $bundleDiscountMinorUnits = $this->toMinorUnits(
+                    number_format((float) $bundleResult['total_discount'], 2, '.', ''),
+                );
+                $discountMinorUnits += $bundleDiscountMinorUnits;
+
+                $paymentMethod = (string) ($checkoutData['payment_method'] ?? 'cod');
+                $giftResolution = $promotionService->resolveGiftsForOrder(
+                    $qtyByProductId,
+                    (float) $this->fromMinorUnits($subtotalMinorUnits),
+                    $paymentMethod,
+                );
+                $giftPromoDiscountMinorUnits = $this->toMinorUnits(
+                    number_format((float) $giftResolution['promo_discount'], 2, '.', ''),
+                );
+                $discountMinorUnits += $giftPromoDiscountMinorUnits;
 
                 if (isset($checkoutData['coupon_code']) && $checkoutData['coupon_code'] !== '') {
                     $couponResult = $this->couponService->validateAndCalculate(
@@ -206,10 +242,12 @@ class OrderService
                         ]);
                     }
 
-                    $discountMinorUnits = $this->toMinorUnits(
+                    $discountMinorUnits += $this->toMinorUnits(
                         number_format($couponResult->discountAmount, 2, '.', ''),
                     );
                 }
+
+                $discountMinorUnits = min($discountMinorUnits, $subtotalMinorUnits);
 
                 $pointsToUse = (int) ($checkoutData['points_to_use'] ?? 0);
                 $loyaltyDiscountMinorUnits = 0;
@@ -326,7 +364,6 @@ class OrderService
                 }
 
                 $shippingFeeMinorUnits = $shippingQuote['fee'] * 100;
-                $paymentMethod = (string) ($checkoutData['payment_method'] ?? 'cod');
                 $initialPaymentStatus = 'unpaid';
 
                 $order = Order::query()->create([
@@ -346,12 +383,16 @@ class OrderService
                     'loyalty_discount_amount' => $this->fromMinorUnits($loyaltyDiscountMinorUnits),
                     'shipping_fee' => $this->fromMinorUnits($shippingFeeMinorUnits),
                     'total_amount' => $this->fromMinorUnits(
-                        $subtotalMinorUnits - $discountMinorUnits - $loyaltyDiscountMinorUnits + $shippingFeeMinorUnits,
+                        max(0, $subtotalMinorUnits - $discountMinorUnits - $loyaltyDiscountMinorUnits) + $shippingFeeMinorUnits,
                     ),
                     'status' => 'pending',
                     'payment_method' => $paymentMethod,
                     'payment_status' => $initialPaymentStatus,
                 ]);
+
+                foreach ($giftResolution['gifts'] as $giftRow) {
+                    $order->gifts()->create($giftRow);
+                }
 
                 if ($pointsToUse > 0) {
                     $this->loyaltyLedgerService->redeem(

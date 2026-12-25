@@ -84,12 +84,7 @@ class ProductManagementController extends Controller
     public function edit(Product $product): View
     {
         $product->load(['variants.images', 'productSpecifications']);
-        $lockedVariantIds = DB::table('order_items')
-            ->whereIn('product_variant_id', $product->variants->pluck('id'))
-            ->distinct()
-            ->pluck('product_variant_id')
-            ->map(fn ($id): int => (int) $id)
-            ->all();
+        $lockedVariantIds = $this->findLockedVariantIds($product->variants->pluck('id')->all());
 
         $allowedColors = $product->variants
             ->filter(fn (ProductVariant $v): bool => filled($v->color_name))
@@ -138,18 +133,6 @@ class ProductManagementController extends Controller
     public function update(Request $request, Product $product): RedirectResponse
     {
         $validated = $this->validateProduct($request, $product);
-        $submittedVariantIds = collect($validated['variants'])->pluck('id')->filter()->map(fn ($id): int => (int) $id);
-        $removedVariantIds = $product->variants()->whereNotIn('id', $submittedVariantIds)->pluck('id');
-
-        if (
-            $removedVariantIds->isNotEmpty()
-            && (
-                DB::table('order_items')->whereIn('product_variant_id', $removedVariantIds)->exists()
-                || DB::table('devices')->whereIn('product_variant_id', $removedVariantIds)->exists()
-            )
-        ) {
-            return back()->withInput()->with('error', 'Không thể xóa biến thể đã có trong đơn hàng hoặc hồ sơ thiết bị. Hãy giữ biến thể và tắt trạng thái bán.');
-        }
 
         DB::transaction(function () use ($request, $product, $validated): void {
             $this->fillProduct($product, $request, $validated);
@@ -167,22 +150,23 @@ class ProductManagementController extends Controller
 
     public function destroy(Product $product): RedirectResponse
     {
-        $hasOrders = DB::table('order_items')
-            ->join('product_variants', 'order_items.product_variant_id', '=', 'product_variants.id')
-            ->where('product_variants.product_id', $product->id)
-            ->exists();
+        $variantIds = $product->variants()->pluck('id')->map(fn ($id): int => (int) $id)->all();
 
-        $hasDevices = DB::table('devices')
-            ->join('product_variants', 'devices.product_variant_id', '=', 'product_variants.id')
-            ->where('product_variants.product_id', $product->id)
-            ->exists();
-
-        if ($hasOrders || $hasDevices) {
-            return back()->with('error', 'Sản phẩm đã xuất hiện trong đơn hàng hoặc hồ sơ thiết bị nên không thể xóa. Hãy tắt trạng thái hiển thị thay thế.');
+        if ($this->findLockedVariantIds($variantIds) !== [] || $this->productHasUsedDeviceUnits($product->id)) {
+            return back()->with('error', 'Sản phẩm đã xuất hiện trong đơn hàng, hồ sơ thiết bị hoặc kho máy Like New nên không thể xóa. Hãy tắt trạng thái hiển thị thay thế.');
         }
 
         $productName = $product->name;
-        $product->delete();
+        $rawImagePaths = $product->images()->pluck('image_url')->all();
+
+        DB::transaction(function () use ($product): void {
+            $product->images()->delete();
+            $product->delete();
+        });
+
+        $this->deleteUnusedUploadedFiles($rawImagePaths);
+        app(AtomicStockService::class)->invalidateAllBranchesForVariants($variantIds);
+        app(InventoryAlertService::class)->clearCache();
 
         return redirect()->route('admin.products.index')->with('success', "Đã xóa sản phẩm [{$productName}].");
     }
@@ -229,12 +213,7 @@ class ProductManagementController extends Controller
             ->whereIn('id', $deletedIds)
             ->delete();
 
-        if (
-            str_starts_with($rawPath, '/storage/products/')
-            && ! ProductImage::where('image_url', $rawPath)->exists()
-        ) {
-            Storage::disk('public')->delete(ltrim(substr($rawPath, strlen('/storage/')), '/'));
-        }
+        $this->deleteUnusedUploadedFiles([$rawPath]);
 
         $syncedCount = count($deletedIds);
 
@@ -376,31 +355,25 @@ class ProductManagementController extends Controller
     private function syncVariants(Product $product, Request $request, array $variants): void
     {
         $existingVariants = $product->variants()->get()->keyBy('id');
-        $allowedColorMap = $product->exists
-            ? $existingVariants
-                ->filter(fn (ProductVariant $v): bool => filled($v->color_name))
-                ->mapWithKeys(fn (ProductVariant $v): array => [
-                    mb_strtolower(trim((string) $v->color_name)) => trim((string) $v->color_name),
-                ])
-            : collect();
+        $lockedVariantLookup = array_flip($this->findLockedVariantIds($existingVariants->keys()->all()));
 
         $submittedIds = collect($variants)->pluck('id')->filter()->map(fn ($id): int => (int) $id);
         $removedVariants = $existingVariants->whereNotIn('id', $submittedIds);
+        $removedImagePathsToClean = [];
 
         if ($removedVariants->isNotEmpty()) {
-            $lockedVariantId = DB::table('order_items')
-                ->whereIn('product_variant_id', $removedVariants->keys())
-                ->value('product_variant_id')
-                ?? DB::table('devices')
-                    ->whereIn('product_variant_id', $removedVariants->keys())
-                    ->value('product_variant_id');
-
-            if ($lockedVariantId !== null) {
-                throw ValidationException::withMessages([
-                    'variants' => 'Không thể xóa biến thể đã có trong đơn hàng hoặc hồ sơ bảo hành thiết bị. Hãy giữ biến thể và tắt trạng thái bán.',
-                ]);
+            foreach ($removedVariants->keys() as $removedId) {
+                if (isset($lockedVariantLookup[(int) $removedId])) {
+                    throw ValidationException::withMessages([
+                        'variants' => 'Không thể xóa biến thể đã có trong đơn hàng, hồ sơ bảo hành thiết bị hoặc kho máy Like New. Hãy giữ biến thể và tắt trạng thái bán.',
+                    ]);
+                }
             }
 
+            $removedImagePathsToClean = array_merge(
+                $removedImagePathsToClean,
+                $product->images()->whereIn('variant_id', $removedVariants->keys())->pluck('image_url')->all()
+            );
             $product->images()->whereIn('variant_id', $removedVariants->keys())->delete();
             $product->variants()->whereIn('id', $removedVariants->keys())->delete();
         }
@@ -414,16 +387,12 @@ class ProductManagementController extends Controller
 
         foreach ($variants as $index => $variantData) {
             $submittedColorName = trim((string) ($variantData['color_name'] ?? ''));
-            if ($allowedColorMap->isNotEmpty() && $submittedColorName !== '' && ! $allowedColorMap->has(mb_strtolower($submittedColorName))) {
-                $validList = $allowedColorMap->values()->implode(', ');
-                throw ValidationException::withMessages([
-                    "variants.{$index}.color_name" => "Màu [{$submittedColorName}] không hợp lệ. Chỉ được chọn màu gốc của sản phẩm ({$validList}).",
-                ]);
-            }
+            $submittedRam = trim((string) ($variantData['ram'] ?? ''));
+            $submittedStorage = trim((string) ($variantData['storage'] ?? ''));
 
-            $comboKey = mb_strtolower($submittedColorName).'|'
-                .mb_strtolower(trim((string) ($variantData['ram'] ?? ''))).'|'
-                .mb_strtolower(trim((string) ($variantData['storage'] ?? '')));
+            $comboKey = $this->normalizeColorKey($submittedColorName).'|'
+                .mb_strtolower($submittedRam).'|'
+                .mb_strtolower($submittedStorage);
 
             if (isset($seenCombinations[$comboKey])) {
                 throw ValidationException::withMessages([
@@ -443,14 +412,19 @@ class ProductManagementController extends Controller
                 ? $existingVariants->get((int) $variantId)
                 : new ProductVariant;
 
-            $isLockedInOrder = $variant->exists && (
-                DB::table('order_items')
-                    ->where('product_variant_id', $variant->id)
-                    ->exists()
-                || DB::table('devices')
-                    ->where('product_variant_id', $variant->id)
-                    ->exists()
-            );
+            $isLockedInOrder = $variant->exists && isset($lockedVariantLookup[(int) $variant->id]);
+
+            if ($isLockedInOrder) {
+                $colorChanged = $this->normalizeColorKey($variant->color_name) !== $this->normalizeColorKey($submittedColorName);
+                $ramChanged = mb_strtolower(trim((string) $variant->ram)) !== mb_strtolower($submittedRam);
+                $storageChanged = mb_strtolower(trim((string) $variant->storage)) !== mb_strtolower($submittedStorage);
+
+                if ($colorChanged || $ramChanged || $storageChanged) {
+                    throw ValidationException::withMessages([
+                        "variants.{$index}.color_name" => 'Không thể thay đổi Màu sắc, RAM hoặc Bộ nhớ của biến thể đã phát sinh đơn hàng, thiết bị bảo hành hoặc máy Like New.',
+                    ]);
+                }
+            }
 
             $previousStock = $variant->exists ? (int) $variant->stock_quantity : null;
             $submittedStock = (int) $variantData['stock_quantity'];
@@ -461,10 +435,10 @@ class ProductManagementController extends Controller
 
             $variant->fill([
                 'sku' => $skuToSave,
-                'color_name' => $variantData['color_name'] ?? null,
+                'color_name' => $isLockedInOrder ? $variant->color_name : ($submittedColorName !== '' ? $submittedColorName : null),
                 'color_hex' => $colorHex,
-                'ram' => $variantData['ram'] ?? null,
-                'storage' => $variantData['storage'] ?? null,
+                'ram' => $isLockedInOrder ? $variant->ram : ($submittedRam !== '' ? $submittedRam : null),
+                'storage' => $isLockedInOrder ? $variant->storage : ($submittedStorage !== '' ? $submittedStorage : null),
                 'price' => $variantData['price'],
                 'sale_price' => $variantData['sale_price'] ?? null,
                 'stock_quantity' => $submittedStock,
@@ -483,6 +457,10 @@ class ProductManagementController extends Controller
 
             $removeImageIds = collect($variantData['remove_images'] ?? [])->filter()->map(fn ($id): int => (int) $id);
             if ($removeImageIds->isNotEmpty()) {
+                $removedImagePathsToClean = array_merge(
+                    $removedImagePathsToClean,
+                    $variant->images()->whereIn('id', $removeImageIds)->pluck('image_url')->all()
+                );
                 $variant->images()->whereIn('id', $removeImageIds)->delete();
             }
 
@@ -532,6 +510,77 @@ class ProductManagementController extends Controller
 
         if ($request->boolean('auto_sync_color_images', true)) {
             $this->syncSharedColorImages($product, $savedVariantsByColor, $uploadedUrlsByColorAngle);
+        }
+
+        if ($removedImagePathsToClean !== []) {
+            $this->deleteUnusedUploadedFiles($removedImagePathsToClean);
+        }
+    }
+
+    /**
+     * @param  list<int>  $variantIds
+     * @return list<int>
+     */
+    private function findLockedVariantIds(array $variantIds): array
+    {
+        if ($variantIds === []) {
+            return [];
+        }
+
+        $locked = collect(
+            DB::table('order_items')
+                ->whereIn('product_variant_id', $variantIds)
+                ->distinct()
+                ->pluck('product_variant_id')
+        )->merge(
+            DB::table('devices')
+                ->whereIn('product_variant_id', $variantIds)
+                ->distinct()
+                ->pluck('product_variant_id')
+        );
+
+        if (Schema::hasTable('used_device_units')) {
+            $locked = $locked->merge(
+                DB::table('used_device_units')
+                    ->whereIn('product_variant_id', $variantIds)
+                    ->distinct()
+                    ->pluck('product_variant_id')
+            );
+        }
+
+        return $locked
+            ->filter()
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    private function productHasUsedDeviceUnits(int $productId): bool
+    {
+        if (! Schema::hasTable('used_device_units')) {
+            return false;
+        }
+
+        return DB::table('used_device_units')
+            ->where('product_id', $productId)
+            ->exists();
+    }
+
+    /**
+     * @param  iterable<mixed>  $rawImagePaths
+     */
+    private function deleteUnusedUploadedFiles(iterable $rawImagePaths): void
+    {
+        $uniquePaths = collect($rawImagePaths)
+            ->filter(fn ($path): bool => is_string($path) && str_starts_with($path, '/storage/products/'))
+            ->unique()
+            ->values();
+
+        foreach ($uniquePaths as $rawPath) {
+            if (! ProductImage::where('image_url', $rawPath)->exists()) {
+                Storage::disk('public')->delete(ltrim(substr($rawPath, strlen('/storage/')), '/'));
+            }
         }
     }
 

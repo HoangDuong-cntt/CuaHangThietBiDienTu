@@ -192,6 +192,14 @@ class OrderInventoryReservationService
                 'description' => $reason,
             ]);
 
+            $orderId = (int) $order->id;
+            DB::afterCommit(static function () use ($orderId): void {
+                $expiredOrder = Order::query()->with('items')->find($orderId);
+                if ($expiredOrder !== null) {
+                    app(AtomicStockService::class)->restoreOrderStock($expiredOrder);
+                }
+            });
+
             return true;
         }, attempts: 3);
     }
