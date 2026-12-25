@@ -686,6 +686,7 @@ CREATE TABLE `order_return_requests` (
   `refund_bank_account_number` VARCHAR(50) NULL DEFAULT NULL,
   `refund_bank_account_name` VARCHAR(120) NULL DEFAULT NULL,
   `refund_reference` VARCHAR(100) NULL DEFAULT NULL,
+  `refund_proof_photo` VARCHAR(255) NULL DEFAULT NULL,
   `refunded_by` BIGINT UNSIGNED NULL DEFAULT NULL,
   `refunded_at` TIMESTAMP NULL DEFAULT NULL,
   `cancelled_at` TIMESTAMP NULL DEFAULT NULL,
