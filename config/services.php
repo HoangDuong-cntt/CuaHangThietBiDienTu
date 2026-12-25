@@ -135,4 +135,9 @@ return [
         'verify_url' => env('TURNSTILE_VERIFY_URL', 'https://challenges.cloudflare.com/turnstile/v0/siteverify'),
     ],
 
+    'ui_translation' => [
+        'provider' => env('UI_TRANSLATION_PROVIDER', 'gtx_first'),
+        'cache_ttl_days' => (int) env('UI_TRANSLATION_CACHE_DAYS', 30),
+    ],
+
 ];
