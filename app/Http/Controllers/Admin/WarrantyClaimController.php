@@ -112,6 +112,43 @@ class WarrantyClaimController extends Controller
         ]);
     }
 
+    public function accept(Request $request, ServiceRequest $serviceRequest): RedirectResponse
+    {
+        abort_unless($serviceRequest->service_type === 'warranty', 404);
+
+        $updatedClaim = DB::transaction(function () use ($request, $serviceRequest): ServiceRequest {
+            $lockedClaim = ServiceRequest::query()
+                ->lockForUpdate()
+                ->findOrFail($serviceRequest->id);
+
+            if ($lockedClaim->warranty_approval_status !== 'pending' || $lockedClaim->status !== 'pending_intake') {
+                throw ValidationException::withMessages([
+                    'status' => 'Phiếu bảo hành này đã được tiếp nhận hoặc xử lý trước đó.',
+                ]);
+            }
+
+            $lockedClaim->forceFill(['status' => 'accepted'])->save();
+
+            ServiceRequestHistory::query()->create([
+                'service_request_id' => $lockedClaim->id,
+                'actor_id' => $request->user()->getKey(),
+                'from_status' => 'pending_intake',
+                'to_status' => 'accepted',
+                'customer_note' => 'Cửa hàng đã tiếp nhận yêu cầu bảo hành và đang kiểm tra điều kiện bảo hành.',
+            ]);
+
+            return $lockedClaim->fresh(['user', 'device.variant.product', 'branch']);
+        }, attempts: 3);
+
+        if ($updatedClaim->user !== null) {
+            $updatedClaim->user->notify(new WarrantyRequestReviewedNotification($updatedClaim));
+        }
+
+        return redirect()
+            ->route('admin.warranty-claims.show', $updatedClaim)
+            ->with('success', "Đã tiếp nhận yêu cầu bảo hành {$updatedClaim->ticket_code} và gửi thông báo cho khách hàng.");
+    }
+
     public function approve(Request $request, ServiceRequest $serviceRequest): RedirectResponse
     {
         $validated = $request->validate([
@@ -262,6 +299,12 @@ class WarrantyClaimController extends Controller
                 ]);
             }
 
+            if ($lockedClaim->status !== 'accepted') {
+                throw ValidationException::withMessages([
+                    'warranty_approval_status' => 'Vui lòng xác nhận tiếp nhận yêu cầu trước khi duyệt hoặc từ chối bảo hành.',
+                ]);
+            }
+
             $normalizedImei = DeviceRegistrationService::normalizeImei($confirmedImei);
             $normalizedSerial = DeviceRegistrationService::normalizeSerial($confirmedSerial);
 
@@ -303,7 +346,7 @@ class WarrantyClaimController extends Controller
             }
 
             $previousStatus = $lockedClaim->status;
-            $nextStatus = $approved ? 'accepted' : 'cancelled';
+            $nextStatus = $approved ? 'in_warranty' : 'cancelled';
 
             $lockedClaim->forceFill([
                 'warranty_approval_status' => $approved ? 'approved' : 'rejected',
@@ -321,7 +364,7 @@ class WarrantyClaimController extends Controller
                 'from_status' => $previousStatus,
                 'to_status' => $nextStatus,
                 'customer_note' => $approved
-                    ? 'Quản trị viên đã duyệt yêu cầu bảo hành.'
+                    ? 'Quản trị viên đã duyệt yêu cầu bảo hành. Thiết bị đang trong tiến trình bảo hành.'
                     : 'Quản trị viên đã từ chối yêu cầu bảo hành. Lý do: '.$rejectionReason,
             ]);
 

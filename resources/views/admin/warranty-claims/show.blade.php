@@ -17,15 +17,23 @@
             'cancelled' => 'bg-rose-50 text-rose-700 border-rose-200',
             default => 'bg-amber-50 text-amber-700 border-amber-200',
         };
-        $progressSteps = [
-            'pending_intake' => 'Chờ tiếp nhận',
-            'accepted' => 'Đã tiếp nhận',
-            'in_warranty' => 'Thiết bị đang trong tiến trình bảo hành',
-            'completed' => 'Thiết bị bảo hành hoàn tất',
-        ];
+        $isRejected = $claim->warranty_approval_status === 'rejected';
+        $progressSteps = $isRejected
+            ? [
+                'pending_intake' => 'Chờ tiếp nhận',
+                'accepted' => 'Đã tiếp nhận yêu cầu',
+                'rejected' => 'Từ chối bảo hành',
+            ]
+            : [
+                'pending_intake' => 'Chờ tiếp nhận',
+                'accepted' => 'Đã tiếp nhận yêu cầu',
+                'in_warranty' => 'Thiết bị đang trong tiến trình bảo hành',
+                'completed' => 'Thiết bị bảo hành hoàn tất',
+            ];
         $stepOrder = array_keys($progressSteps);
-        $currentStepIndex = array_search($claim->status, $stepOrder, true);
-        $currentStepIndex = $currentStepIndex === false ? 0 : $currentStepIndex;
+        $reachedStepIndex = array_search($claim->status, $stepOrder, true);
+        $reachedStepIndex = $reachedStepIndex === false ? 0 : $reachedStepIndex;
+        $currentStepIndex = $isRejected ? 2 : $reachedStepIndex + 1;
     @endphp
 
     <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -115,10 +123,45 @@
         </dl>
     </section>
 
-    @if ($claim->warranty_approval_status === 'pending')
+    <section class="card mb-5 p-5">
+        <h2 class="text-base font-bold text-slate-900 mb-3">Tiến trình bảo hành</h2>
+        <div class="grid gap-2 {{ $isRejected ? 'sm:grid-cols-3' : 'sm:grid-cols-4' }}">
+            @foreach ($progressSteps as $stepKey => $stepLabel)
+                @php
+                    $idx = array_search($stepKey, $stepOrder, true);
+                    $isRejectedStep = $isRejected && $stepKey === 'rejected';
+                    $isDone = ! $isRejectedStep && ($idx < $currentStepIndex || $claim->status === 'completed');
+                    $isCurrent = ! $isRejected && $idx === $currentStepIndex && $claim->status !== 'completed';
+                    $stepClass = match (true) {
+                        $isRejectedStep => 'border-rose-200 bg-rose-50 text-rose-900',
+                        $isDone => 'border-emerald-200 bg-emerald-50 text-emerald-900',
+                        $isCurrent => 'border-blue-300 bg-blue-50 text-blue-900 ring-1 ring-blue-200',
+                        default => 'border-slate-200 bg-slate-50 text-slate-500',
+                    };
+                @endphp
+                <div class="rounded-xl border p-3 text-xs {{ $stepClass }}">
+                    <div class="font-bold">Bước {{ $idx + 1 }}</div>
+                    <div class="mt-0.5 font-semibold">{{ $stepLabel }}</div>
+                </div>
+            @endforeach
+        </div>
+    </section>
+
+    @if ($claim->warranty_approval_status === 'pending' && $claim->status === 'pending_intake')
+        <section class="card mb-5 p-5 border-blue-200">
+            <h2 class="text-lg font-bold text-slate-900">Tiếp nhận yêu cầu bảo hành</h2>
+            <p class="text-sm text-slate-600 mt-1">Xác nhận đã tiếp nhận phiếu yêu cầu. Khách hàng sẽ thấy phiếu chuyển sang <strong>Bước 2: Đã tiếp nhận yêu cầu</strong> và nhận được thông báo ngay.</p>
+            <form action="{{ route('admin.warranty-claims.accept', $claim) }}" method="POST" class="mt-4">
+                @csrf
+                <button type="submit" class="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-700 cursor-pointer">
+                    Xác nhận tiếp nhận yêu cầu
+                </button>
+            </form>
+        </section>
+    @elseif ($claim->warranty_approval_status === 'pending')
         <section class="card mb-5 p-5 border-blue-200" x-data="{ showReject: {{ $errors->has('rejection_reason') ? 'true' : 'false' }}, reason: @js(old('rejection_reason', '')) }">
             <h2 class="text-lg font-bold text-slate-900">Xét duyệt bảo hành</h2>
-            <p class="text-sm text-slate-600 mt-1">Chọn <strong>Có</strong> để chấp nhận bảo hành hoặc <strong>Không</strong> để từ chối. Hệ thống sẽ gửi thông báo ngay đến khách hàng.</p>
+            <p class="text-sm text-slate-600 mt-1">Chọn <strong>Có</strong> để chấp nhận bảo hành (phiếu chuyển sang <strong>Bước 3: Thiết bị đang trong tiến trình bảo hành</strong>) hoặc <strong>Không</strong> để từ chối. Hệ thống sẽ gửi thông báo ngay đến khách hàng.</p>
 
             <div class="mt-4 flex flex-col gap-3">
                 <form action="{{ route('admin.warranty-claims.approve', $claim) }}" method="POST" class="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-3">
@@ -203,20 +246,6 @@
             </div>
 
             @if ($claim->warranty_approval_status === 'approved')
-                <div class="grid gap-2 sm:grid-cols-4">
-                    @foreach ($progressSteps as $stepKey => $stepLabel)
-                        @php
-                            $idx = array_search($stepKey, $stepOrder, true);
-                            $isDone = $idx < $currentStepIndex || $claim->status === 'completed';
-                            $isCurrent = $idx === $currentStepIndex && $claim->status !== 'completed';
-                        @endphp
-                        <div class="rounded-xl border p-3 text-xs {{ $isDone ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : ($isCurrent ? 'border-blue-300 bg-blue-50 text-blue-900 ring-1 ring-blue-200' : 'border-slate-200 bg-slate-50 text-slate-500') }}">
-                            <div class="font-bold">Bước {{ $idx + 1 }}</div>
-                            <div class="mt-0.5 font-semibold">{{ $stepLabel }}</div>
-                        </div>
-                    @endforeach
-                </div>
-
                 @if ($claim->status === 'accepted')
                     <form action="{{ route('admin.warranty-claims.progress.update', $claim) }}" method="POST" class="rounded-xl border border-blue-200 bg-blue-50/60 p-4 space-y-3">
                         @csrf
