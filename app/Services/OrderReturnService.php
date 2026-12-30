@@ -116,13 +116,36 @@ class OrderReturnService
         $shippingCents = $this->toMinorUnits((string) $order->shipping_fee);
         $subtotalCents = $this->toMinorUnits((string) $order->subtotal);
         $returnedGrossCents = 0;
+        $totalUnitsCount = 0;
+        $approvedUnitsCount = 0;
+        $hasChangeOfMindApprovedUnit = false;
 
         foreach ($returnRequest->items as $returnItem) {
             $orderItem = $returnItem->orderItem;
-            if ($orderItem !== null && (int) $orderItem->quantity > 0) {
+            $itemQty = (int) $returnItem->quantity;
+            $approvedQty = $returnItem->approvedRefundQuantity();
+            $totalUnitsCount += $itemQty;
+            $approvedUnitsCount += $approvedQty;
+
+            if ($approvedQty > 0) {
+                $unitEvidences = is_array($returnItem->unit_evidences) ? $returnItem->unit_evidences : [];
+                $unitInspections = is_array($returnItem->unit_inspections) ? $returnItem->unit_inspections : [];
+                for ($i = 0; $i < $itemQty; $i++) {
+                    $unitStatus = $unitInspections[$i]['status'] ?? OrderReturnRequestItem::UNIT_STATUS_APPROVED;
+                    if ($unitStatus === OrderReturnRequestItem::UNIT_STATUS_REJECTED) {
+                        continue;
+                    }
+                    $unitType = $unitEvidences[$i]['request_type'] ?? $returnRequest->request_type;
+                    if ($unitType === OrderReturnRequest::TYPE_CHANGE_OF_MIND) {
+                        $hasChangeOfMindApprovedUnit = true;
+                    }
+                }
+            }
+
+            if ($orderItem !== null && (int) $orderItem->quantity > 0 && $approvedQty > 0) {
                 $lineCents = $this->toMinorUnits((string) $orderItem->total_price);
                 $returnedGrossCents += (int) round(
-                    $lineCents * (int) $returnItem->quantity / (int) $orderItem->quantity,
+                    $lineCents * $approvedQty / (int) $orderItem->quantity,
                 );
             }
         }
@@ -133,11 +156,10 @@ class OrderReturnService
             : 0;
 
         $orderedQuantity = (int) $order->items()->sum('quantity');
-        $returnedQuantity = (int) $returnRequest->items->sum('quantity');
         $remainingShippingCents = max(0, $shippingCents - $alreadyRefundedShippingCents);
-        $shippingRefundCapCents = $returnedQuantity === $orderedQuantity
+        $shippingRefundCapCents = $approvedUnitsCount === $orderedQuantity
             && $orderedQuantity > 0
-            && $returnRequest->request_type !== OrderReturnRequest::TYPE_CHANGE_OF_MIND
+            && ! $hasChangeOfMindApprovedUnit
                 ? $remainingShippingCents
                 : 0;
 
@@ -200,6 +222,9 @@ class OrderReturnService
             'clawback_deduction_cents' => $clawbackDeductionCents,
             'already_refunded_cents' => $alreadyRefundedCents,
             'remaining_order_cents' => $remainingOrderCents,
+            'total_units_count' => $totalUnitsCount,
+            'approved_units_count' => $approvedUnitsCount,
+            'rejected_units_count' => max(0, $totalUnitsCount - $approvedUnitsCount),
         ];
     }
 
@@ -258,7 +283,7 @@ class OrderReturnService
                 ->sum('quantity');
 
             $remainingQty = max(0, $totalItemQty - $alreadyReturnedQty);
-            $qtyReturning = min((int) $returnItem->quantity, $remainingQty);
+            $qtyReturning = min($returnItem->approvedRefundQuantity(), $remainingQty);
 
             if ($qtyReturning <= 0) {
                 continue;

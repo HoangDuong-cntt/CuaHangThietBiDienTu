@@ -186,26 +186,47 @@
                             <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Sản phẩm khách yêu cầu trả</h3>
                             <ul class="divide-y divide-slate-200/70">
                                 @foreach ($returnRequest->items as $returnItem)
+                                    @php
+                                        $showMultiUnitDetails = $returnRequest->hasMultipleUnits() || ! empty($returnItem->unit_evidences) || $returnItem->hasPerUnitInspections();
+                                        $unitRows = $showMultiUnitDetails
+                                            ? $returnItem->unitBreakdown($returnRequest->status, $returnRequest->request_type)
+                                            : [];
+                                    @endphp
                                     <li class="py-2 first:pt-0 last:pb-0 space-y-2 text-sm">
-                                        <div class="flex items-center justify-between gap-3">
+                                        <div class="flex flex-wrap items-center justify-between gap-3">
                                             <span class="font-semibold text-slate-800">
                                                 {{ $returnItem->orderItem->product_name }}
                                                 @if ($returnItem->orderItem->used_device_unit_id)
                                                     <span class="ml-1 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">Like New</span>
                                                 @endif
                                             </span>
-                                            <span class="rounded-lg bg-white border border-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-700 shrink-0">
-                                                × {{ $returnItem->quantity }}
-                                            </span>
+                                            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                                                @if ($returnRequest->hasMultipleUnits())
+                                                    <span class="inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold {{ $returnItem->statusBadgeClasses($returnRequest->status) }}">
+                                                        {{ $returnItem->statusLabel($returnRequest->status) }}
+                                                    </span>
+                                                @endif
+                                                <span class="rounded-lg bg-white border border-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-700">
+                                                    × {{ $returnItem->quantity }}
+                                                </span>
+                                            </div>
                                         </div>
-                                        @if (! empty($returnItem->unit_evidences))
+                                        @if ($unitRows !== [])
                                             <div class="space-y-1.5 pl-2.5 border-l-2 border-amber-300 text-xs">
-                                                @foreach ($returnItem->unit_evidences as $unitIdx => $unit)
+                                                @foreach ($unitRows as $unitIdx => $unit)
                                                     <div class="rounded-lg border border-slate-200 bg-white p-2 space-y-1">
-                                                        <div class="flex flex-wrap items-center gap-2">
+                                                        <div class="flex flex-wrap items-center gap-1.5">
                                                             <span class="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-900">
-                                                                Máy #{{ $unit['unit_index'] ?? ($unitIdx + 1) }}
+                                                                Máy #{{ $unit['unit_index'] }}
                                                             </span>
+                                                            @if ($returnRequest->hasMultipleUnits())
+                                                                <span class="rounded-full border px-2 py-0.5 text-[10px] font-bold {{ $unit['badge_classes'] }}">
+                                                                    {{ $unit['status_label'] }}
+                                                                </span>
+                                                                <span class="rounded bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-800">
+                                                                    {{ $unit['request_type_label'] }}
+                                                                </span>
+                                                            @endif
                                                             @if (! empty($unit['warranty_code']))
                                                                 <span class="rounded bg-blue-50 border border-blue-200 px-1.5 py-0.5 font-mono font-bold text-blue-800">Mã BH: {{ $unit['warranty_code'] }}</span>
                                                             @endif
@@ -616,48 +637,169 @@
                     @elseif ($returnRequest->status === \App\Models\OrderReturnRequest::STATUS_RECEIVED)
                         <div class="border-t border-slate-100 pt-4 space-y-4">
                             @if ($returnRequest->items->contains(fn ($returnItem) => $returnItem->inspected_at === null))
+                                @php
+                                    $usePerUnitInspection = $returnRequest->hasMultipleUnits();
+                                @endphp
                                 <form action="{{ route('admin.order-returns.inspect', $returnRequest->id) }}" method="POST" enctype="multipart/form-data" class="rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-4">
                                     @csrf
-                                    <h3 class="text-sm font-bold text-amber-950">Kiểm tra tình trạng từng sản phẩm</h3>
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <h3 class="text-sm font-bold text-amber-950">Kiểm tra tình trạng từng sản phẩm</h3>
+                                        @if ($usePerUnitInspection)
+                                            <span class="rounded-full bg-amber-200/80 px-2.5 py-0.5 text-[11px] font-bold text-amber-950">
+                                                Tách kiểm tra riêng cho {{ $returnRequest->totalUnitsCount() }} máy
+                                            </span>
+                                        @endif
+                                    </div>
                                     @foreach ($returnRequest->items as $returnItem)
+                                        @php
+                                            $inspectUnits = $returnItem->unitBreakdown($returnRequest->status, $returnRequest->request_type);
+                                            $splitThisItemByUnit = (int) $returnItem->quantity >= 2 || $usePerUnitInspection;
+                                        @endphp
                                         <div class="rounded-xl border border-amber-200/80 bg-white p-4 space-y-3">
-                                            <p class="text-sm font-bold text-slate-900">{{ $returnItem->orderItem->product_name }} × {{ $returnItem->quantity }}</p>
-                                            <div class="grid gap-3 md:grid-cols-2">
-                                                <div>
-                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Hướng xử lý</label>
-                                                    @php
-                                                        $selectedDisposition = old("items.{$returnItem->id}.disposition");
-                                                    @endphp
-                                                    <select name="items[{{ $returnItem->id }}][disposition]" required class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
-                                                        @if ($returnItem->orderItem->used_device_unit_id)
-                                                            <option value="used_device_qc" @selected($selectedDisposition === 'used_device_qc')>Chuyển sang quy trình QC Like New</option>
-                                                        @else
-                                                            <option value="restock" @selected($selectedDisposition === 'restock')>Đạt kiểm tra, nhập kho chi nhánh nhận</option>
-                                                        @endif
-                                                        <option value="service" @selected($selectedDisposition === 'service')>Giữ riêng để sửa chữa</option>
-                                                        <option value="write_off" @selected($selectedDisposition === 'write_off')>Không đủ điều kiện bán lại</option>
-                                                    </select>
-                                                </div>
-                                                <div>
-                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Ảnh tình trạng sản phẩm (1–5 ảnh, tối đa 5 MB/ảnh)</label>
-                                                    <input type="file"
-                                                           name="items[{{ $returnItem->id }}][photos][]"
-                                                           accept="image/jpeg,image/png,image/webp"
-                                                           multiple
-                                                           required
-                                                           class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-amber-100 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-amber-900 hover:file:bg-amber-200">
-                                                </div>
-                                                <div class="md:col-span-2">
-                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Ghi chú kiểm tra</label>
-                                                    <textarea name="items[{{ $returnItem->id }}][inspection_note]"
-                                                              rows="2"
-                                                              minlength="3"
-                                                              maxlength="1000"
-                                                              required
-                                                              placeholder="Mô tả ngoại hình, chức năng, phụ kiện kèm theo..."
-                                                              class="w-full !rounded-xl !p-3 !text-xs border-slate-300 bg-white">{{ old("items.{$returnItem->id}.inspection_note") }}</textarea>
-                                                </div>
+                                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                                <p class="text-sm font-bold text-slate-900">{{ $returnItem->orderItem->product_name }} × {{ $returnItem->quantity }}</p>
+                                                @if ($usePerUnitInspection)
+                                                    <span class="rounded-full border px-2 py-0.5 text-[10px] font-bold {{ $returnItem->statusBadgeClasses($returnRequest->status) }}">
+                                                        {{ $returnItem->statusLabel($returnRequest->status) }}
+                                                    </span>
+                                                @endif
                                             </div>
+
+                                            @if ($splitThisItemByUnit)
+                                                <div class="space-y-3">
+                                                    @foreach ($inspectUnits as $uIdx => $unit)
+                                                        @php
+                                                            $oldUnitStatus = old("items.{$returnItem->id}.units.{$uIdx}.unit_status", \App\Models\OrderReturnRequestItem::UNIT_STATUS_APPROVED);
+                                                            $defaultUnitDisposition = $returnItem->orderItem->used_device_unit_id ? 'used_device_qc' : 'restock';
+                                                            $oldUnitDisposition = old("items.{$returnItem->id}.units.{$uIdx}.disposition", $defaultUnitDisposition);
+                                                        @endphp
+                                                        <div x-data="{
+                                                                unitStatus: @js($oldUnitStatus),
+                                                                disposition: @js($oldUnitDisposition)
+                                                             }"
+                                                             :class="unitStatus === 'rejected' ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200 bg-slate-50/70'"
+                                                             class="rounded-xl border p-3.5 space-y-3 transition-colors">
+                                                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                                                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                                                                    <span class="rounded-lg bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white">
+                                                                        Máy #{{ $unit['unit_index'] }}
+                                                                    </span>
+                                                                    @if (! empty($unit['warranty_code']))
+                                                                        <span class="rounded bg-blue-50 border border-blue-200 px-2 py-0.5 font-mono text-[11px] font-bold text-blue-800">
+                                                                            Mã BH: {{ $unit['warranty_code'] }}
+                                                                        </span>
+                                                                    @endif
+                                                                    @if (! empty($unit['imei_or_serial']) && $unit['imei_or_serial'] !== ($unit['warranty_code'] ?? null))
+                                                                        <span class="rounded bg-white border border-slate-200 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
+                                                                            IMEI/SN: {{ $unit['imei_or_serial'] }}
+                                                                        </span>
+                                                                    @endif
+                                                                    <span class="rounded bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[11px] font-semibold text-indigo-800">
+                                                                        Lý do khách: {{ $unit['request_type_label'] }}
+                                                                    </span>
+                                                                </div>
+                                                                <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold"
+                                                                      :class="unitStatus === 'rejected' ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'"
+                                                                      x-text="unitStatus === 'rejected' ? 'Từ chối hoàn máy này' : 'Đạt điều kiện hoàn tiền'"></span>
+                                                            </div>
+                                                            @if (! empty($unit['note']))
+                                                                <p class="text-[11px] text-slate-600"><strong>Mô tả của khách:</strong> {{ $unit['note'] }}</p>
+                                                            @endif
+                                                            <div class="grid gap-3 md:grid-cols-3">
+                                                                <div>
+                                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Trạng thái thẩm định Máy #{{ $unit['unit_index'] }}</label>
+                                                                    <select name="items[{{ $returnItem->id }}][units][{{ $uIdx }}][unit_status]"
+                                                                            x-model="unitStatus"
+                                                                            @change="if (unitStatus === 'rejected') { disposition = 'return_to_customer'; } else if (disposition === 'return_to_customer') { disposition = '{{ $defaultUnitDisposition }}'; }"
+                                                                            required
+                                                                            class="w-full !min-h-[38px] !h-[38px] !py-1 !px-3 !rounded-xl !text-xs border-slate-300 bg-white font-semibold">
+                                                                        <option value="approved_for_refund">Đạt kiểm tra · Chấp nhận hoàn tiền</option>
+                                                                        <option value="rejected">Không đạt · Từ chối hoàn máy này</option>
+                                                                    </select>
+                                                                </div>
+                                                                <div>
+                                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Hướng xử lý kho</label>
+                                                                    <select name="items[{{ $returnItem->id }}][units][{{ $uIdx }}][disposition]"
+                                                                            x-model="disposition"
+                                                                            required
+                                                                            class="w-full !min-h-[38px] !h-[38px] !py-1 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
+                                                                        <template x-if="unitStatus === 'approved_for_refund'">
+                                                                            <optgroup label="Hướng xử lý máy đạt hoàn">
+                                                                                @if ($returnItem->orderItem->used_device_unit_id)
+                                                                                    <option value="used_device_qc">Chuyển sang quy trình QC Like New</option>
+                                                                                @else
+                                                                                    <option value="restock">Đạt kiểm tra, nhập kho chi nhánh nhận</option>
+                                                                                @endif
+                                                                                <option value="service">Giữ riêng để sửa chữa</option>
+                                                                                <option value="write_off">Không đủ điều kiện bán lại</option>
+                                                                            </optgroup>
+                                                                        </template>
+                                                                        <template x-if="unitStatus === 'rejected'">
+                                                                            <option value="return_to_customer">Từ chối hoàn - Trả lại máy cho khách</option>
+                                                                        </template>
+                                                                    </select>
+                                                                </div>
+                                                                <div>
+                                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Ảnh tình trạng Máy #{{ $unit['unit_index'] }} (1–5 ảnh)</label>
+                                                                    <input type="file"
+                                                                           name="items[{{ $returnItem->id }}][units][{{ $uIdx }}][photos][]"
+                                                                           accept="image/jpeg,image/png,image/webp"
+                                                                           multiple
+                                                                           required
+                                                                           class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs file:mr-2.5 file:rounded-lg file:border-0 file:bg-amber-100 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-amber-900 hover:file:bg-amber-200">
+                                                                </div>
+                                                                <div class="md:col-span-3">
+                                                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Ghi chú kiểm tra Máy #{{ $unit['unit_index'] }}</label>
+                                                                    <textarea name="items[{{ $returnItem->id }}][units][{{ $uIdx }}][inspection_note]"
+                                                                              rows="2"
+                                                                              minlength="3"
+                                                                              maxlength="1000"
+                                                                              required
+                                                                              placeholder="Mô tả ngoại hình, chức năng, phụ kiện riêng của Máy #{{ $unit['unit_index'] }}..."
+                                                                              class="w-full !rounded-xl !p-2.5 !text-xs border-slate-300 bg-white">{{ old("items.{$returnItem->id}.units.{$uIdx}.inspection_note") }}</textarea>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    @endforeach
+                                                </div>
+                                            @else
+                                                <div class="grid gap-3 md:grid-cols-2">
+                                                    <div>
+                                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Hướng xử lý</label>
+                                                        @php
+                                                            $selectedDisposition = old("items.{$returnItem->id}.disposition");
+                                                        @endphp
+                                                        <select name="items[{{ $returnItem->id }}][disposition]" required class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
+                                                            @if ($returnItem->orderItem->used_device_unit_id)
+                                                                <option value="used_device_qc" @selected($selectedDisposition === 'used_device_qc')>Chuyển sang quy trình QC Like New</option>
+                                                            @else
+                                                                <option value="restock" @selected($selectedDisposition === 'restock')>Đạt kiểm tra, nhập kho chi nhánh nhận</option>
+                                                            @endif
+                                                            <option value="service" @selected($selectedDisposition === 'service')>Giữ riêng để sửa chữa</option>
+                                                            <option value="write_off" @selected($selectedDisposition === 'write_off')>Không đủ điều kiện bán lại</option>
+                                                        </select>
+                                                    </div>
+                                                    <div>
+                                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Ảnh tình trạng sản phẩm (1–5 ảnh, tối đa 5 MB/ảnh)</label>
+                                                        <input type="file"
+                                                               name="items[{{ $returnItem->id }}][photos][]"
+                                                               accept="image/jpeg,image/png,image/webp"
+                                                               multiple
+                                                               required
+                                                               class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-amber-100 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-amber-900 hover:file:bg-amber-200">
+                                                    </div>
+                                                    <div class="md:col-span-2">
+                                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Ghi chú kiểm tra</label>
+                                                        <textarea name="items[{{ $returnItem->id }}][inspection_note]"
+                                                                  rows="2"
+                                                                  minlength="3"
+                                                                  maxlength="1000"
+                                                                  required
+                                                                  placeholder="Mô tả ngoại hình, chức năng, phụ kiện kèm theo..."
+                                                                  class="w-full !rounded-xl !p-3 !text-xs border-slate-300 bg-white">{{ old("items.{$returnItem->id}.inspection_note") }}</textarea>
+                                                    </div>
+                                                </div>
+                                            @endif
                                         </div>
                                     @endforeach
                                     <button type="submit"
@@ -666,39 +808,76 @@
                                     </button>
                                 </form>
                             @else
-                                @php
-                                    $dispositionLabels = [
-                                        'restock' => 'Nhập kho bán lại',
-                                        'used_device_qc' => 'Chuyển QC Like New',
-                                        'service' => 'Giữ sửa chữa',
-                                        'write_off' => 'Không đủ điều kiện bán lại',
-                                    ];
-                                @endphp
                                 <div class="grid gap-3 md:grid-cols-2">
                                     @foreach ($returnRequest->items as $returnItem)
                                         <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs space-y-2">
-                                            <p class="text-slate-800">
-                                                <strong>{{ $returnItem->orderItem->product_name }}:</strong>
-                                                <span class="rounded bg-white border border-slate-200 px-1.5 py-0.5 font-semibold text-slate-700">{{ $returnItem->dispositionLabel() }}</span>
-                                                — {{ $returnItem->inspection_note }}
-                                            </p>
-                                            <div class="flex flex-wrap gap-2">
-                                                @foreach ($returnItem->inspection_photos ?? [] as $photoIndex => $photoPath)
-                                                    <a href="{{ route('admin.order-returns.photos', [$returnRequest->id, $returnItem->id, $photoIndex]) }}"
-                                                       target="_blank"
-                                                       rel="noopener"
-                                                       class="inline-flex items-center rounded-lg border border-blue-200 bg-white px-2.5 py-1 font-semibold text-blue-700 hover:bg-blue-50">
-                                                        Xem ảnh {{ $photoIndex + 1 }}
-                                                    </a>
-                                                @endforeach
+                                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                                <strong class="text-slate-900">{{ $returnItem->orderItem->product_name }} × {{ $returnItem->quantity }}</strong>
+                                                <span class="rounded-full border px-2 py-0.5 text-[10px] font-bold {{ $returnItem->statusBadgeClasses($returnRequest->status) }}">
+                                                    {{ $returnItem->statusLabel($returnRequest->status) }}
+                                                </span>
                                             </div>
+                                            @if ($returnItem->hasPerUnitInspections())
+                                                <div class="space-y-2">
+                                                    @foreach ($returnItem->unit_inspections as $uIdx => $uIns)
+                                                        @php
+                                                            $uRejected = ($uIns['status'] ?? null) === \App\Models\OrderReturnRequestItem::UNIT_STATUS_REJECTED;
+                                                        @endphp
+                                                        <div class="rounded-lg border p-2.5 space-y-1.5 {{ $uRejected ? 'border-rose-200 bg-rose-50/60' : 'border-slate-200 bg-white' }}">
+                                                            <div class="flex flex-wrap items-center gap-1.5">
+                                                                <span class="rounded bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold text-white">Máy #{{ $uIns['unit_index'] ?? ($uIdx + 1) }}</span>
+                                                                @if (! empty($uIns['warranty_code']))
+                                                                    <span class="rounded bg-blue-50 border border-blue-200 px-1.5 py-0.5 font-mono text-[10px] font-bold text-blue-800">{{ $uIns['warranty_code'] }}</span>
+                                                                @endif
+                                                                <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ $uRejected ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800' }}">
+                                                                    {{ $uRejected ? 'Từ chối hoàn' : 'Đạt hoàn tiền' }}
+                                                                </span>
+                                                                <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
+                                                                    {{ \App\Models\OrderReturnRequestItem::dispositionLabelFor($uIns['disposition'] ?? null) }}
+                                                                </span>
+                                                            </div>
+                                                            <p class="text-slate-700">{{ $uIns['inspection_note'] ?? '' }}</p>
+                                                            @if (! empty($uIns['photos']))
+                                                                <div class="flex flex-wrap gap-1.5">
+                                                                    @foreach ($uIns['photos'] as $uPhotoIndex => $uPhotoPath)
+                                                                        <a href="{{ route('admin.order-returns.unit-inspection-photo', [$returnRequest->id, $returnItem->id, $uIdx, $uPhotoIndex]) }}"
+                                                                           target="_blank"
+                                                                           rel="noopener"
+                                                                           class="inline-flex items-center rounded border border-blue-200 bg-white px-2 py-0.5 font-semibold text-blue-700 hover:bg-blue-50">
+                                                                            Ảnh QC {{ $uPhotoIndex + 1 }}
+                                                                        </a>
+                                                                    @endforeach
+                                                                </div>
+                                                            @endif
+                                                        </div>
+                                                    @endforeach
+                                                </div>
+                                            @else
+                                                <p class="text-slate-800">
+                                                    <span class="rounded bg-white border border-slate-200 px-1.5 py-0.5 font-semibold text-slate-700">{{ $returnItem->dispositionLabel() }}</span>
+                                                    — {{ $returnItem->inspection_note }}
+                                                </p>
+                                                <div class="flex flex-wrap gap-2">
+                                                    @foreach ($returnItem->inspection_photos ?? [] as $photoIndex => $photoPath)
+                                                        <a href="{{ route('admin.order-returns.photos', [$returnRequest->id, $returnItem->id, $photoIndex]) }}"
+                                                           target="_blank"
+                                                           rel="noopener"
+                                                           class="inline-flex items-center rounded-lg border border-blue-200 bg-white px-2.5 py-1 font-semibold text-blue-700 hover:bg-blue-50">
+                                                            Xem ảnh {{ $photoIndex + 1 }}
+                                                        </a>
+                                                    @endforeach
+                                                </div>
+                                            @endif
                                         </div>
                                     @endforeach
                                 </div>
 
                                 @php
                                     $refundSummary = $refundSummaries[$returnRequest->id] ?? null;
-                                    $defaultRefundMethod = old(
+                                    $lockedRefundMethod = in_array($returnRequest->preferred_refund_method, ['cash', 'bank_transfer'], true)
+                                        ? $returnRequest->preferred_refund_method
+                                        : null;
+                                    $defaultRefundMethod = $lockedRefundMethod ?? old(
                                         'refund_method',
                                         ($returnRequest->order->payment_method === 'cod' && $returnRequest->preferred_refund_method === 'cash')
                                             ? 'cash'
@@ -737,6 +916,11 @@
                                                 <span class="rounded-lg bg-white border border-emerald-200 px-2.5 py-1 text-slate-700">
                                                     Phí ship: <strong>{{ number_format($refundSummary['shipping_refund_cents'] / 100, 0, ',', '.') }} ₫</strong>
                                                 </span>
+                                                @if (($refundSummary['rejected_units_count'] ?? 0) > 0)
+                                                    <span class="rounded-lg bg-rose-50 border border-rose-200 px-2.5 py-1 text-rose-800 font-semibold">
+                                                        Đủ ĐK hoàn: {{ $refundSummary['approved_units_count'] }}/{{ $refundSummary['total_units_count'] }} máy · Từ chối: {{ $refundSummary['rejected_units_count'] }} máy
+                                                    </span>
+                                                @endif
                                                 <span class="rounded-lg bg-emerald-600 px-2.5 py-1 font-bold text-white">
                                                     Tổng hoàn: {{ number_format($refundSummary['refund_amount_cents'] / 100, 0, ',', '.') }} ₫
                                                 </span>
@@ -775,16 +959,31 @@
                                             </div>
                                         </div>
                                         <div>
-                                            <label class="block text-xs font-semibold text-slate-700 mb-1">Cách hoàn tiền</label>
-                                            <select name="refund_method"
-                                                    x-model="refundMethod"
-                                                    required
-                                                    class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
-                                                <option value="bank_transfer" @selected($defaultRefundMethod === 'bank_transfer')>Chuyển khoản (phương thức gốc hoặc hoàn thủ công)</option>
-                                                @if ($returnRequest->order->payment_method === 'cod')
-                                                    <option value="cash" @selected($defaultRefundMethod === 'cash')>Tiền mặt (đơn COD)</option>
+                                            <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                                Cách hoàn tiền
+                                                @if ($lockedRefundMethod !== null)
+                                                    <span class="ml-1 rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-blue-800">Khóa theo lựa chọn của khách</span>
                                                 @endif
-                                            </select>
+                                            </label>
+                                            @if ($lockedRefundMethod !== null)
+                                                <input type="hidden" name="refund_method" value="{{ $lockedRefundMethod }}">
+                                                <div class="flex h-[40px] w-full items-center justify-between rounded-xl border border-slate-300 bg-slate-100 px-3 text-xs font-bold text-slate-800">
+                                                    <span>
+                                                        {{ $lockedRefundMethod === 'cash' ? 'Tiền mặt tại chi nhánh (đơn COD)' : 'Chuyển khoản ngân hàng' }}
+                                                    </span>
+                                                    <i class="fa-solid fa-lock text-[11px] text-slate-500"></i>
+                                                </div>
+                                            @else
+                                                <select name="refund_method"
+                                                        x-model="refundMethod"
+                                                        required
+                                                        class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
+                                                    <option value="bank_transfer" @selected($defaultRefundMethod === 'bank_transfer')>Chuyển khoản (phương thức gốc hoặc hoàn thủ công)</option>
+                                                    @if ($returnRequest->order->payment_method === 'cod')
+                                                        <option value="cash" @selected($defaultRefundMethod === 'cash')>Tiền mặt (đơn COD)</option>
+                                                    @endif
+                                                </select>
+                                            @endif
                                         </div>
                                         <div x-show="refundMethod === 'bank_transfer'" x-cloak>
                                             <label class="block text-xs font-semibold text-slate-700 mb-1">Mã giao dịch chuyển khoản <span class="text-rose-500">*</span></label>

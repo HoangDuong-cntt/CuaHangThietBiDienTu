@@ -152,6 +152,20 @@ class OrderReturnRequest extends Model
         };
     }
 
+    public function totalUnitsCount(): int
+    {
+        if ($this->relationLoaded('items')) {
+            return (int) $this->items->sum('quantity');
+        }
+
+        return (int) $this->items()->sum('quantity');
+    }
+
+    public function hasMultipleUnits(): bool
+    {
+        return $this->totalUnitsCount() >= 2;
+    }
+
     public function hasRefundBankDetails(): bool
     {
         return filled($this->refund_bank_name)

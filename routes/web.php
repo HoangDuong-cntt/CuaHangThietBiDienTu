@@ -437,6 +437,9 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::get('/order-returns/{returnRequestId}/items/{returnItemId}/photos/{photoIndex}', [AdminOrderReturnRequestController::class, 'inspectionPhoto'])
             ->whereNumber(['returnRequestId', 'returnItemId', 'photoIndex'])
             ->name('order-returns.photos');
+        Route::get('/order-returns/{returnRequestId}/items/{returnItemId}/units/{unitIndex}/inspection-photos/{photoIndex}', [AdminOrderReturnRequestController::class, 'unitInspectionPhoto'])
+            ->whereNumber(['returnRequestId', 'returnItemId', 'unitIndex', 'photoIndex'])
+            ->name('order-returns.unit-inspection-photo');
         Route::get('/order-returns/{returnRequestId}/evidences/{photoIndex}', [AdminOrderReturnRequestController::class, 'evidencePhoto'])
             ->whereNumber(['returnRequestId', 'photoIndex'])
             ->name('order-returns.evidence-photo');

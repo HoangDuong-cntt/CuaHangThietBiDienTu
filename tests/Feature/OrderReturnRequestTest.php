@@ -8,6 +8,7 @@ use App\Models\Device;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderReturnRequest;
+use App\Models\OrderReturnRequestItem;
 use App\Models\ProductVariant;
 use App\Models\User;
 use App\Notifications\OrderReturnStatusNotification;
@@ -1061,6 +1062,216 @@ class OrderReturnRequestTest extends TestCase
         $this->actingAs($otherCustomer)
             ->get(route('orders.returns.refund-proof', [$order->order_code, $returnRequest->id]))
             ->assertNotFound();
+    }
+
+    public function test_multi_unit_return_supports_per_unit_reasons_statuses_inspection_and_strict_refund_method_lock(): void
+    {
+        $customer = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'admin']);
+        [$order, $orderItem] = $this->createDeliveredOrder($customer, [
+            'payment_method' => 'cod',
+            'subtotal' => 30000000,
+            'shipping_fee' => 0,
+            'total_amount' => 30000000,
+        ]);
+        $orderItem->forceFill([
+            'quantity' => 3,
+            'unit_price' => 10000000,
+            'total_price' => 30000000,
+        ])->save();
+
+        $devices = collect(range(1, 3))->map(static fn (int $idx): Device => Device::factory()->create([
+            'product_variant_id' => $orderItem->product_variant_id,
+            'order_id' => $order->id,
+            'order_item_id' => $orderItem->id,
+            'user_id' => $customer->id,
+            'serial_number' => null,
+            'imei' => null,
+            'warranty_code' => 'BH-MULTI-'.$idx,
+            'status' => 'active',
+        ]));
+
+        // Khách trả 3 máy cùng dòng với 3 lý do riêng biệt (Lỗi NSX, Giao sai, Đổi ý) và chọn nhận tiền mặt COD
+        $this->actingAs($customer)
+            ->post(route('orders.returns.store', $order->order_code), [
+                'request_type' => OrderReturnRequest::TYPE_DEFECTIVE,
+                'reason' => 'Trả 3 máy với tình trạng riêng từng chiếc.',
+                'condition_check_required' => '1',
+                'condition_confirmed' => '1',
+                'preferred_refund_method' => 'cash',
+                'items' => [[
+                    'selected' => '1',
+                    'order_item_id' => $orderItem->id,
+                    'quantity' => 3,
+                    'units' => [
+                        ['device_id' => $devices[0]->id, 'request_type' => OrderReturnRequest::TYPE_DEFECTIVE, 'note' => 'Máy 1 lỗi nguồn'],
+                        ['device_id' => $devices[1]->id, 'request_type' => OrderReturnRequest::TYPE_WRONG_ITEM, 'note' => 'Máy 2 giao sai màu'],
+                        ['device_id' => $devices[2]->id, 'request_type' => OrderReturnRequest::TYPE_CHANGE_OF_MIND, 'note' => 'Máy 3 đổi ý'],
+                    ],
+                ]],
+            ])
+            ->assertRedirect(route('orders.show', $order->order_code));
+
+        $returnRequest = $order->returnRequests()->firstOrFail();
+        $returnItem = $returnRequest->items()->firstOrFail();
+
+        $this->assertSame(OrderReturnRequestItem::STATUS_REQUESTED, $returnItem->status);
+        $this->assertSame(OrderReturnRequest::TYPE_DEFECTIVE, $returnItem->unit_evidences[0]['request_type']);
+        $this->assertSame(OrderReturnRequest::TYPE_WRONG_ITEM, $returnItem->unit_evidences[1]['request_type']);
+        $this->assertSame(OrderReturnRequest::TYPE_CHANGE_OF_MIND, $returnItem->unit_evidences[2]['request_type']);
+
+        $branch = Branch::query()->create([
+            'code' => 'RTN-MULTI',
+            'name' => 'Chi nhánh kiểm tra đa máy',
+            'phone' => '0900000000',
+            'province' => 'Khánh Hòa',
+            'ward' => 'Nha Trang',
+            'street_address' => '05 Đường Test',
+            'is_active' => true,
+        ]);
+
+        // Duyệt & tiếp nhận 3 máy
+        $this->actingAs($admin)
+            ->patch(route('admin.order-returns.status', $returnRequest->id), ['status' => 'approved'])
+            ->assertRedirect(route('admin.order-returns.index'));
+        $this->assertSame(OrderReturnRequestItem::STATUS_APPROVED, $returnItem->fresh()->status);
+
+        $this->actingAs($admin)
+            ->patch(route('admin.order-returns.status', $returnRequest->id), [
+                'status' => 'received',
+                'received_branch_id' => $branch->id,
+                'admin_note' => 'Đã nhận đủ 3 máy.',
+                'items' => [
+                    $returnItem->id => [
+                        'device_ids' => $devices->pluck('id')->all(),
+                    ],
+                ],
+            ])
+            ->assertRedirect(route('admin.order-returns.index'));
+
+        // Giao diện kiểm tra tách riêng thành Máy #1, Máy #2, Máy #3
+        $this->actingAs($admin)
+            ->get(route('admin.order-returns.index', ['q' => $order->order_code]))
+            ->assertOk()
+            ->assertSee('Tách kiểm tra riêng cho 3 máy')
+            ->assertSee('Trạng thái thẩm định Máy #1')
+            ->assertSee('Trạng thái thẩm định Máy #2')
+            ->assertSee('Trạng thái thẩm định Máy #3');
+
+        // Admin kiểm tra từng máy: Máy #1 đạt (nhập kho), Máy #2 đạt (giữ sửa chữa), Máy #3 từ chối hoàn
+        $this->actingAs($admin)
+            ->post(route('admin.order-returns.inspect', $returnRequest->id), [
+                'items' => [
+                    $returnItem->id => [
+                        'units' => [
+                            [
+                                'unit_status' => OrderReturnRequestItem::UNIT_STATUS_APPROVED,
+                                'disposition' => 'restock',
+                                'inspection_note' => 'Máy 1 đạt nhập kho',
+                                'photos' => [UploadedFile::fake()->image('u1.jpg', 100, 100)],
+                            ],
+                            [
+                                'unit_status' => OrderReturnRequestItem::UNIT_STATUS_APPROVED,
+                                'disposition' => 'service',
+                                'inspection_note' => 'Máy 2 giữ sửa chữa',
+                                'photos' => [UploadedFile::fake()->image('u2.jpg', 100, 100)],
+                            ],
+                            [
+                                'unit_status' => OrderReturnRequestItem::UNIT_STATUS_REJECTED,
+                                'disposition' => 'return_to_customer',
+                                'inspection_note' => 'Máy 3 bị cấn móp nặng, từ chối hoàn',
+                                'photos' => [UploadedFile::fake()->image('u3.jpg', 100, 100)],
+                            ],
+                        ],
+                    ],
+                ],
+            ])
+            ->assertRedirect(route('admin.order-returns.index'));
+
+        $returnItem->refresh();
+        $this->assertSame(OrderReturnRequestItem::STATUS_PARTIALLY_APPROVED, $returnItem->status);
+        $this->assertSame(2, $returnItem->approvedRefundQuantity());
+        $this->assertSame(1, $returnItem->rejectedQuantity());
+        // Chỉ nhập lại kho chi nhánh đúng 1 máy (Máy #1) thay vì cả 3 máy
+        $this->assertDatabaseHas('branch_inventories', [
+            'branch_id' => $branch->id,
+            'product_variant_id' => $orderItem->product_variant_id,
+            'stock_quantity' => 1,
+        ]);
+        // Máy #3 bị từ chối hoàn được mở lại bảo hành (active), Máy #1 & #2 vẫn returned
+        $this->assertDatabaseHas('devices', ['id' => $devices[0]->id, 'status' => 'returned']);
+        $this->assertDatabaseHas('devices', ['id' => $devices[1]->id, 'status' => 'returned']);
+        $this->assertDatabaseHas('devices', ['id' => $devices[2]->id, 'status' => 'active']);
+
+        // Xem ảnh QC riêng từng máy
+        $this->actingAs($admin)
+            ->get(route('admin.order-returns.unit-inspection-photo', [$returnRequest->id, $returnItem->id, 2, 0]))
+            ->assertOk();
+
+        // Giao diện hoàn tiền khóa đúng phương thức COD khách chọn và tự tính tiền hoàn cho 2/3 máy (20.000.000 ₫)
+        $this->actingAs($admin)
+            ->get(route('admin.order-returns.index', ['q' => $order->order_code]))
+            ->assertOk()
+            ->assertSee('Khóa theo lựa chọn của khách')
+            ->assertSee('value="20.000.000"', false)
+            ->assertSee('Đủ ĐK hoàn: 2/3 máy');
+
+        // Ràng buộc cứng: Khách đã chọn tiền mặt COD -> Admin cố chuyển sang chuyển khoản bị chặn
+        $this->actingAs($admin)
+            ->post(route('admin.order-returns.refund', $returnRequest->id), [
+                'refund_amount' => '20.000.000',
+                'refund_method' => 'bank_transfer',
+                'refund_reference' => 'TRY-WRONG-METHOD',
+            ])
+            ->assertSessionHasErrors('refund_method');
+
+        // Xác nhận hoàn tiền mặt COD đúng 20.000.000 ₫ (2/3 máy) thành công
+        $this->actingAs($admin)
+            ->post(route('admin.order-returns.refund', $returnRequest->id), [
+                'refund_amount' => '20.000.000',
+                'refund_method' => 'cash',
+                'admin_note' => 'Hoàn tiền mặt 2 máy đạt QC, trả lại máy #3 cho khách.',
+            ])
+            ->assertRedirect(route('admin.order-returns.index'));
+
+        $this->assertSame(OrderReturnRequest::STATUS_REFUNDED, $returnRequest->fresh()->status);
+        $this->assertSame(OrderReturnRequestItem::STATUS_PARTIALLY_REFUNDED, $returnItem->fresh()->status);
+
+        // Kiểm tra thêm trường hợp ngược lại: Đơn COD nhưng khách chọn nhận chuyển khoản -> Admin cố chọn tiền mặt bị chặn
+        [$order2, $orderItem2] = $this->createDeliveredOrder($customer, [
+            'payment_method' => 'cod',
+            'subtotal' => 5000000,
+            'shipping_fee' => 0,
+            'total_amount' => 5000000,
+        ]);
+        $orderItem2->forceFill(['unit_price' => 5000000, 'total_price' => 5000000])->save();
+
+        $this->actingAs($customer)
+            ->post(route('orders.returns.store', $order2->order_code), [
+                'request_type' => OrderReturnRequest::TYPE_DEFECTIVE,
+                'reason' => 'Khách chọn nhận chuyển khoản cho đơn COD.',
+                'preferred_refund_method' => 'bank_transfer',
+                'refund_bank_name' => 'Vietcombank',
+                'refund_bank_account_number' => '0123456789',
+                'refund_bank_account_name' => 'NGUYEN VAN A',
+                'items' => [[
+                    'selected' => '1',
+                    'order_item_id' => $orderItem2->id,
+                    'quantity' => 1,
+                ]],
+            ])
+            ->assertRedirect(route('orders.show', $order2->order_code));
+
+        $returnRequest2 = $order2->returnRequests()->firstOrFail();
+        $this->receiveReturnRequest($admin, $returnRequest2);
+        $this->inspectReturnRequest($admin, $returnRequest2, 'restock');
+
+        $this->actingAs($admin)
+            ->post(route('admin.order-returns.refund', $returnRequest2->id), [
+                'refund_amount' => '5.000.000',
+                'refund_method' => 'cash',
+            ])
+            ->assertSessionHasErrors('refund_method');
     }
 
     /** @return array<string, mixed> */

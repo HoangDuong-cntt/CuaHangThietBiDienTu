@@ -135,6 +135,11 @@ class OrderReturnRequestController extends Controller
             'items.*.units.*' => ['nullable', 'array'],
             'items.*.units.*.device_id' => ['nullable', 'integer'],
             'items.*.units.*.imei_or_serial' => ['nullable', 'string', 'max:100'],
+            'items.*.units.*.request_type' => ['nullable', Rule::in([
+                OrderReturnRequest::TYPE_CHANGE_OF_MIND,
+                OrderReturnRequest::TYPE_DEFECTIVE,
+                OrderReturnRequest::TYPE_WRONG_ITEM,
+            ])],
             'items.*.units.*.note' => ['nullable', 'string', 'max:500'],
             'items.*.units.*.photos' => ['nullable', 'array', 'max:5'],
             'items.*.units.*.photos.*' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,mp4,mov,webm', 'max:20480'],
@@ -167,7 +172,19 @@ class OrderReturnRequestController extends Controller
 
                 $isFulfilled = in_array($order->status, ['delivered', 'completed'], true);
                 $isPaid = in_array($order->payment_status, ['paid', 'partially_refunded'], true);
-                $isChangeOfMindOutsideWindow = $validated['request_type'] === OrderReturnRequest::TYPE_CHANGE_OF_MIND
+                $totalSelectedUnits = (int) $selectedItems->sum(static fn (array $item): int => (int) $item['quantity']);
+                $hasAnyChangeOfMind = $validated['request_type'] === OrderReturnRequest::TYPE_CHANGE_OF_MIND;
+                if ($totalSelectedUnits >= 2) {
+                    foreach ($selectedItems as $item) {
+                        $rawUnits = is_array($item['units'] ?? null) ? $item['units'] : [];
+                        for ($unitOffset = 0; $unitOffset < (int) $item['quantity']; $unitOffset++) {
+                            if (($rawUnits[$unitOffset]['request_type'] ?? null) === OrderReturnRequest::TYPE_CHANGE_OF_MIND) {
+                                $hasAnyChangeOfMind = true;
+                            }
+                        }
+                    }
+                }
+                $isChangeOfMindOutsideWindow = $hasAnyChangeOfMind
                     && ($deadline === null || $deadline->isPast());
 
                 if (! $isFulfilled || ! $isPaid || $isChangeOfMindOutsideWindow) {
@@ -178,7 +195,7 @@ class OrderReturnRequestController extends Controller
 
                 if (
                     $request->boolean('condition_check_required')
-                    && $validated['request_type'] === OrderReturnRequest::TYPE_CHANGE_OF_MIND
+                    && $hasAnyChangeOfMind
                     && ! $request->boolean('condition_confirmed')
                 ) {
                     throw ValidationException::withMessages([
@@ -307,13 +324,17 @@ class OrderReturnRequestController extends Controller
                             $unitPhotos[] = $unitPath;
                         }
 
+                        $unitRequestType = is_string($unitData['request_type'] ?? null) && $unitData['request_type'] !== ''
+                            ? $unitData['request_type']
+                            : $validated['request_type'];
                         $unitNote = trim((string) ($unitData['note'] ?? ''));
-                        if ($deviceId !== null || $imeiOrSerial !== '' || $unitNote !== '' || $unitPhotos !== []) {
+                        if ($totalSelectedUnits >= 2 || $deviceId !== null || $imeiOrSerial !== '' || $unitNote !== '' || $unitPhotos !== []) {
                             $unitEvidences[] = [
                                 'unit_index' => $unitOffset + 1,
                                 'device_id' => $deviceId,
                                 'warranty_code' => $matchedDevice?->warranty_code ?: null,
                                 'imei_or_serial' => $imeiOrSerial !== '' ? $imeiOrSerial : null,
+                                'request_type' => $unitRequestType,
                                 'note' => $unitNote !== '' ? $unitNote : null,
                                 'photos' => $unitPhotos,
                             ];
@@ -323,6 +344,7 @@ class OrderReturnRequestController extends Controller
                     $returnRequest->items()->create([
                         'order_item_id' => $orderItemId,
                         'quantity' => $qty,
+                        'status' => OrderReturnRequestItem::STATUS_REQUESTED,
                         'unit_evidences' => $unitEvidences !== [] ? $unitEvidences : null,
                     ]);
                 }
@@ -391,6 +413,10 @@ class OrderReturnRequestController extends Controller
                 'status' => OrderReturnRequest::STATUS_CANCELLED,
                 'cancelled_at' => now(),
             ])->save();
+
+            $returnRequest->items()->update([
+                'status' => OrderReturnRequestItem::STATUS_CANCELLED,
+            ]);
 
             $returnRequest->setRelation('order', $order);
             $returnRequest->histories()->create([

@@ -33,11 +33,35 @@
                 selectedCode: @js($eligibleOrders[0]['order_code'] ?? ''),
                 requestType: 'defective',
                 preferredRefundMethod: 'bank_transfer',
+                selectedUnits: {},
+                unitReasons: {},
+                setItemUnits(key, count) {
+                    this.selectedUnits[key] = Number(count || 0);
+                },
+                setUnitReason(key, val) {
+                    this.unitReasons[key] = val;
+                },
+                get totalSelectedUnits() {
+                    return Object.values(this.selectedUnits).reduce((sum, n) => sum + Number(n || 0), 0);
+                },
+                get hasUnitChangeOfMind() {
+                    if (this.totalSelectedUnits < 2) {
+                        return false;
+                    }
+                    return Object.entries(this.unitReasons).some(([k, val]) => {
+                        const parts = k.split(':');
+                        const itemIdx = parts[0];
+                        const uIdx = Number(parts[1] || 0);
+                        return Number(this.selectedUnits[itemIdx] || 0) > uIdx && val === 'change_of_mind';
+                    });
+                },
                 get currentOrder() {
                     return this.orders.find(o => o.order_code === this.selectedCode) || this.orders[0];
                 },
                 init() {
                     this.$watch('selectedCode', () => {
+                        this.selectedUnits = {};
+                        this.unitReasons = {};
                         if (this.currentOrder && !this.currentOrder.change_of_mind_allowed && this.requestType === 'change_of_mind') {
                             this.requestType = 'defective';
                         }
@@ -157,7 +181,7 @@
                         <p><strong>Chính sách ưu tiên:</strong> Hỗ trợ kiểm tra ưu tiên và <strong>miễn phí vận chuyển / thu hồi</strong> khi xác nhận lỗi NSX hoặc giao sai sản phẩm.</p>
                     </div>
 
-                    <div x-show="requestType === 'change_of_mind'" x-cloak
+                    <div x-show="requestType === 'change_of_mind' || hasUnitChangeOfMind" x-cloak
                          class="rounded-xl border border-amber-300 bg-amber-50/70 p-3.5 text-xs text-slate-700 space-y-2">
                         <p class="font-bold text-amber-900 flex items-center gap-1.5">
                             <i class="fa-solid fa-clipboard-check"></i>
@@ -167,7 +191,7 @@
                             <input type="checkbox"
                                    name="condition_confirmed"
                                    value="1"
-                                   :required="requestType === 'change_of_mind'"
+                                   :required="requestType === 'change_of_mind' || hasUnitChangeOfMind"
                                    class="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-blue-600 cursor-pointer">
                             <span class="leading-relaxed">Tôi xác nhận sản phẩm <strong>còn nguyên hộp, đủ phụ kiện, không trầy xước/cấn móp</strong> và đã <strong>đăng xuất toàn bộ tài khoản cá nhân (iCloud / Google / Samsung)</strong>.</span>
                         </label>
@@ -186,7 +210,14 @@
 
                     <div class="space-y-3">
                         <template x-for="(item, idx) in currentOrder.items" :key="item.order_item_id">
-                            <div x-data="{ checked: false, qty: 1 }"
+                            <div x-data="{
+                                    checked: false,
+                                    qty: 1,
+                                    init() {
+                                        this.$watch('checked', () => setItemUnits(String(idx), this.checked ? Math.max(1, Math.min(item.remaining_quantity, Number(this.qty || 1))) : 0));
+                                        this.$watch('qty', () => setItemUnits(String(idx), this.checked ? Math.max(1, Math.min(item.remaining_quantity, Number(this.qty || 1))) : 0));
+                                    }
+                                 }"
                                  :class="checked ? 'border-blue-500 bg-white ring-2 ring-blue-500/15 shadow-xs' : 'border-slate-200 bg-white hover:border-slate-300'"
                                  class="rounded-xl border p-4 space-y-3.5 transition-all">
                                 <div class="flex flex-wrap items-center justify-between gap-3">
@@ -238,7 +269,7 @@
                                                 <span class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-2.5 py-0.5 text-[11px] font-bold !text-white" x-text="`Máy #${uIdx + 1}`"></span>
                                                 <span class="text-[11px] font-medium text-slate-500" x-show="qty > 1" x-text="`Thiết bị ${uIdx + 1} / ${qty}`"></span>
                                             </div>
-                                            <div class="grid gap-3 md:grid-cols-3">
+                                            <div class="grid gap-3" :class="totalSelectedUnits >= 2 ? 'md:grid-cols-2' : 'md:grid-cols-3'">
                                                 <div x-show="item.devices && item.devices.length > 0">
                                                     <label class="block text-[11px] font-semibold text-slate-700 mb-1">Chọn mã bảo hành của máy</label>
                                                     <select :name="`items[${idx}][units][${uIdx}][device_id]`"
@@ -255,6 +286,18 @@
                                                            :name="`items[${idx}][units][${uIdx}][imei_or_serial]`"
                                                            placeholder="Mã bảo hành hoặc IMEI trên máy"
                                                            class="w-full !min-h-[38px] !h-[38px] !py-1 !px-2.5 !rounded-xl !text-xs border-slate-300 bg-white font-mono">
+                                                </div>
+                                                <div x-show="totalSelectedUnits >= 2" x-cloak>
+                                                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">Lý do trả riêng máy này</label>
+                                                    <select :name="`items[${idx}][units][${uIdx}][request_type]`"
+                                                            :disabled="totalSelectedUnits < 2"
+                                                            :value="unitReasons[`${idx}:${uIdx}`] || requestType"
+                                                            @change="setUnitReason(`${idx}:${uIdx}`, $event.target.value)"
+                                                            class="w-full !min-h-[38px] !h-[38px] !py-1 !px-2.5 !rounded-xl !text-xs border-slate-300 bg-white">
+                                                        <option value="defective">Lỗi phần cứng / DOA (lỗi NSX)</option>
+                                                        <option value="wrong_item">Giao sai mẫu / cấu hình</option>
+                                                        <option value="change_of_mind" :disabled="currentOrder && !currentOrder.change_of_mind_allowed">Đổi ý / Nhu cầu cá nhân</option>
+                                                    </select>
                                                 </div>
                                                 <div>
                                                     <label class="block text-[11px] font-semibold text-slate-700 mb-1">Tình trạng / lỗi máy này</label>
@@ -453,13 +496,30 @@
 
                     <ul class="space-y-2 text-sm text-slate-700">
                         @foreach ($returnRequest->items as $returnItem)
-                            <li class="space-y-1">
-                                <div>{{ $returnItem->orderItem?->product_name }} × <strong>{{ $returnItem->quantity }}</strong></div>
-                                @if (! empty($returnItem->unit_evidences))
+                            @php
+                                $showMultiUnitDetails = $returnRequest->hasMultipleUnits() || ! empty($returnItem->unit_evidences) || $returnItem->hasPerUnitInspections();
+                                $unitRows = $showMultiUnitDetails
+                                    ? $returnItem->unitBreakdown($returnRequest->status, $returnRequest->request_type)
+                                    : [];
+                            @endphp
+                            <li class="space-y-1.5">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <span>{{ $returnItem->orderItem?->product_name }} × <strong>{{ $returnItem->quantity }}</strong></span>
+                                    @if ($returnRequest->hasMultipleUnits())
+                                        <span class="inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold {{ $returnItem->statusBadgeClasses($returnRequest->status) }}">
+                                            {{ $returnItem->statusLabel($returnRequest->status) }}
+                                        </span>
+                                    @endif
+                                </div>
+                                @if ($unitRows !== [])
                                     <div class="space-y-1 pl-2 border-l-2 border-amber-200 text-xs">
-                                        @foreach ($returnItem->unit_evidences as $unitIdx => $unit)
-                                            <div class="flex flex-wrap items-center gap-2 rounded bg-slate-50 px-2.5 py-1">
-                                                <strong>Máy #{{ $unit['unit_index'] ?? ($unitIdx + 1) }}</strong>
+                                        @foreach ($unitRows as $unitIdx => $unit)
+                                            <div class="flex flex-wrap items-center gap-1.5 rounded bg-slate-50 px-2.5 py-1.5">
+                                                <strong>Máy #{{ $unit['unit_index'] }}</strong>
+                                                @if ($returnRequest->hasMultipleUnits())
+                                                    <span class="rounded-full border px-2 py-0.5 text-[10px] font-bold {{ $unit['badge_classes'] }}">{{ $unit['status_label'] }}</span>
+                                                    <span class="rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-800">{{ $unit['request_type_label'] }}</span>
+                                                @endif
                                                 @if (! empty($unit['warranty_code']))
                                                     <span class="font-mono rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[11px] font-semibold text-blue-800">Mã BH: {{ $unit['warranty_code'] }}</span>
                                                 @endif
@@ -468,6 +528,9 @@
                                                 @endif
                                                 @if (! empty($unit['note']))
                                                     <span class="text-slate-600">— {{ $unit['note'] }}</span>
+                                                @endif
+                                                @if ($returnItem->inspected_at !== null && ! empty($unit['disposition']))
+                                                    <span class="text-[11px] text-slate-600">· QC: <strong>{{ $unit['disposition_label'] }}</strong></span>
                                                 @endif
                                                 @foreach ($unit['photos'] ?? [] as $uPhotoIdx => $uPhotoPath)
                                                     @php
