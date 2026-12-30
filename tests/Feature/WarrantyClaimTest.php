@@ -92,13 +92,43 @@ class WarrantyClaimTest extends TestCase
         $this->assertSame('pending_intake', $claim->status);
         $this->assertSame($device->id, $claim->device_id);
 
+        // Cannot approve before the request has been accepted (step 2)
+        $this->actingAs($admin)
+            ->post(route('admin.warranty-claims.approve', $claim))
+            ->assertSessionHasErrors('warranty_approval_status');
+
+        $this->actingAs($user)
+            ->get(route('warranty-claims.show', $claim->ticket_code))
+            ->assertOk()
+            ->assertSee('Đang chờ cửa hàng tiếp nhận yêu cầu');
+
+        $this->actingAs($admin)
+            ->post(route('admin.warranty-claims.accept', $claim))
+            ->assertRedirect(route('admin.warranty-claims.show', $claim));
+
+        $claim->refresh();
+        $this->assertSame('pending', $claim->warranty_approval_status);
+        $this->assertSame('accepted', $claim->status);
+
+        $this->actingAs($user)
+            ->get(route('warranty-claims.show', $claim->ticket_code))
+            ->assertOk()
+            ->assertSee('Cửa hàng đã tiếp nhận yêu cầu của bạn');
+
+        Notification::assertSentTo(
+            $user,
+            WarrantyRequestReviewedNotification::class,
+            fn (WarrantyRequestReviewedNotification $notification): bool => $notification->toArray($user)['status'] === 'accepted'
+                && $notification->toArray($user)['approval_status'] === 'pending'
+        );
+
         $this->actingAs($admin)
             ->post(route('admin.warranty-claims.approve', $claim))
             ->assertRedirect(route('admin.warranty-claims.show', $claim));
 
         $claim->refresh();
         $this->assertSame('approved', $claim->warranty_approval_status);
-        $this->assertSame('accepted', $claim->status);
+        $this->assertSame('in_warranty', $claim->status);
         $this->assertSame($admin->id, $claim->reviewed_by);
         $this->assertNotNull($claim->reviewed_at);
 
@@ -129,7 +159,7 @@ class WarrantyClaimTest extends TestCase
             'service_type' => 'warranty',
             'issue_category' => 'screen_display',
             'service_method' => 'ship_in',
-            'status' => 'pending_intake',
+            'status' => 'accepted',
             'warranty_approval_status' => 'pending',
             'device_name' => 'iPhone 16 Pro',
             'customer_phone' => '0901234567',
@@ -152,6 +182,33 @@ class WarrantyClaimTest extends TestCase
         $this->assertSame('rejected', $claim->warranty_approval_status);
         $this->assertSame('cancelled', $claim->status);
         $this->assertSame('Lỗi vật lý do rơi vỡ / vào nước', $claim->rejection_reason);
+
+        $this->actingAs($user)
+            ->get(route('warranty-claims.show', $claim->ticket_code))
+            ->assertOk()
+            ->assertSeeInOrder([
+                'Tiến trình bảo hành',
+                'Bước 1',
+                'Chờ tiếp nhận',
+                'Bước 2',
+                'Đã tiếp nhận yêu cầu',
+                'Bước 3',
+                'Từ chối bảo hành',
+            ])
+            ->assertDontSee('Bước 4');
+
+        $this->actingAs($admin)
+            ->get(route('admin.warranty-claims.show', $claim))
+            ->assertOk()
+            ->assertSeeInOrder([
+                'Bước 1',
+                'Chờ tiếp nhận',
+                'Bước 2',
+                'Đã tiếp nhận yêu cầu',
+                'Bước 3',
+                'Từ chối bảo hành',
+            ])
+            ->assertDontSee('Bước 4');
 
         Notification::assertSentTo(
             $user,
@@ -233,7 +290,7 @@ class WarrantyClaimTest extends TestCase
             'service_type' => 'warranty',
             'issue_category' => 'screen_display',
             'service_method' => 'ship_in',
-            'status' => 'pending_intake',
+            'status' => 'accepted',
             'warranty_approval_status' => 'pending',
             'device_name' => 'iPhone 16 Pro',
             'imei' => '358912098700222',
@@ -294,37 +351,48 @@ class WarrantyClaimTest extends TestCase
             ])
             ->assertSessionHasErrors('status');
 
-        // Step 1: Approve -> status = accepted ('Đã tiếp nhận')
+        // Step 2: Admin accepts request -> status = accepted ('Đã tiếp nhận yêu cầu')
+        $this->actingAs($admin)
+            ->post(route('admin.warranty-claims.accept', $claim))
+            ->assertRedirect(route('admin.warranty-claims.show', $claim));
+
+        $this->actingAs($user)
+            ->get(route('warranty-claims.show', $claim->ticket_code))
+            ->assertOk()
+            ->assertSeeInOrder([
+                'Bước 1',
+                'Chờ tiếp nhận',
+                'Bước 2',
+                'Đã tiếp nhận yêu cầu',
+                'Bước 3',
+                'Thiết bị đang trong tiến trình bảo hành',
+                'Bước 4',
+                'Thiết bị bảo hành hoàn tất',
+            ]);
+
+        // Progress cannot be updated before admin approves the warranty
+        $this->actingAs($admin)
+            ->patch(route('admin.warranty-claims.progress.update', $claim), [
+                'status' => 'in_warranty',
+            ])
+            ->assertSessionHasErrors('status');
+
+        // Step 3: Approve -> status = in_warranty ('Thiết bị đang trong tiến trình bảo hành')
         $this->actingAs($admin)
             ->post(route('admin.warranty-claims.approve', $claim))
             ->assertRedirect(route('admin.warranty-claims.show', $claim));
 
-        // Cannot skip directly from accepted to completed
-        $this->actingAs($admin)
-            ->patch(route('admin.warranty-claims.progress.update', $claim), [
-                'status' => 'completed',
-            ])
-            ->assertSessionHasErrors('status');
-
-        // Step 2: accepted -> in_warranty ('Thiết bị đang trong tiến trình bảo hành')
-        $this->actingAs($admin)
-            ->patch(route('admin.warranty-claims.progress.update', $claim), [
-                'status' => 'in_warranty',
-                'customer_note' => 'Kỹ thuật viên đang kiểm tra và thay thế màn hình.',
-            ])
-            ->assertRedirect(route('admin.warranty-claims.show', $claim));
-
         $claim->refresh();
+        $this->assertSame('approved', $claim->warranty_approval_status);
         $this->assertSame('in_warranty', $claim->status);
         $this->assertNull($claim->completed_at);
 
         $this->actingAs($user)
             ->get(route('warranty-claims.show', $claim->ticket_code))
             ->assertOk()
-            ->assertSee('Thiết bị đang trong tiến trình bảo hành')
-            ->assertSee('Kỹ thuật viên đang kiểm tra và thay thế màn hình.');
+            ->assertSee('Thiết bị đang trong tiến trình bảo hành');
 
-        // Step 3: in_warranty -> completed ('Thiết bị bảo hành hoàn tất')
+        // Step 4: in_warranty -> completed ('Thiết bị bảo hành hoàn tất')
         $this->actingAs($admin)
             ->patch(route('admin.warranty-claims.progress.update', $claim), [
                 'status' => 'completed',

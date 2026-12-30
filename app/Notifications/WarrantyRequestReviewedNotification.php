@@ -36,7 +36,15 @@ class WarrantyRequestReviewedNotification extends Notification
         $device = $this->warrantyClaim->device_name;
         $note = trim((string) $this->progressNote);
 
-        if ($approved && $status === 'in_warranty') {
+        $pendingReview = $this->warrantyClaim->warranty_approval_status === 'pending';
+
+        if ($pendingReview && $status === 'accepted') {
+            $title = "Phiếu bảo hành {$code} đã được tiếp nhận";
+            $message = "Cửa hàng đã tiếp nhận yêu cầu bảo hành cho thiết bị {$device} và đang kiểm tra điều kiện bảo hành.";
+        } elseif ($approved && $status === 'in_warranty' && $note === '') {
+            $title = "Phiếu bảo hành {$code} đã được duyệt";
+            $message = "Yêu cầu bảo hành cho thiết bị {$device} đã được chấp nhận và thiết bị đang trong tiến trình bảo hành.";
+        } elseif ($approved && $status === 'in_warranty') {
             $title = "Thiết bị phiếu {$code} đang trong tiến trình bảo hành";
             $message = $note !== ''
                 ? "Thiết bị {$device}: {$note}"

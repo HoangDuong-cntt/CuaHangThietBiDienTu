@@ -51,10 +51,10 @@ class ServiceRequest extends Model
 
     public const WARRANTY_STATUSES = [
         'pending_intake' => 'Chờ tiếp nhận',
-        'accepted' => 'Đã tiếp nhận',
+        'accepted' => 'Đã tiếp nhận yêu cầu',
         'in_warranty' => 'Thiết bị đang trong tiến trình bảo hành',
         'completed' => 'Thiết bị bảo hành hoàn tất',
-        'cancelled' => 'Đã hủy',
+        'cancelled' => 'Từ chối bảo hành',
     ];
 
     protected $fillable = [

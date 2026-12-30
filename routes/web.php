@@ -487,6 +487,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
         Route::get('/warranty-claims', [AdminWarrantyClaimController::class, 'index'])->name('warranty-claims.index');
         Route::get('/warranty-claims/{serviceRequest}', [AdminWarrantyClaimController::class, 'show'])->name('warranty-claims.show');
+        Route::post('/warranty-claims/{serviceRequest}/accept', [AdminWarrantyClaimController::class, 'accept'])->name('warranty-claims.accept');
         Route::post('/warranty-claims/{serviceRequest}/approve', [AdminWarrantyClaimController::class, 'approve'])->name('warranty-claims.approve');
         Route::post('/warranty-claims/{serviceRequest}/reject', [AdminWarrantyClaimController::class, 'reject'])->name('warranty-claims.reject');
         Route::patch('/warranty-claims/{serviceRequest}/progress', [AdminWarrantyClaimController::class, 'updateProgress'])->name('warranty-claims.progress.update');

@@ -17,15 +17,23 @@
             'cancelled' => 'bg-rose-50 text-rose-700 border-rose-200',
             default => 'bg-amber-50 text-amber-700 border-amber-200',
         };
-        $progressSteps = [
-            'pending_intake' => 'Chờ tiếp nhận',
-            'accepted' => 'Đã tiếp nhận',
-            'in_warranty' => 'Thiết bị đang trong tiến trình bảo hành',
-            'completed' => 'Thiết bị bảo hành hoàn tất',
-        ];
+        $isRejected = $claim->warranty_approval_status === 'rejected';
+        $progressSteps = $isRejected
+            ? [
+                'pending_intake' => 'Chờ tiếp nhận',
+                'accepted' => 'Đã tiếp nhận yêu cầu',
+                'rejected' => 'Từ chối bảo hành',
+            ]
+            : [
+                'pending_intake' => 'Chờ tiếp nhận',
+                'accepted' => 'Đã tiếp nhận yêu cầu',
+                'in_warranty' => 'Thiết bị đang trong tiến trình bảo hành',
+                'completed' => 'Thiết bị bảo hành hoàn tất',
+            ];
         $stepOrder = array_keys($progressSteps);
-        $currentStepIndex = array_search($claim->status, $stepOrder, true);
-        $currentStepIndex = $currentStepIndex === false ? 0 : $currentStepIndex;
+        $reachedStepIndex = array_search($claim->status, $stepOrder, true);
+        $reachedStepIndex = $reachedStepIndex === false ? 0 : $reachedStepIndex;
+        $currentStepIndex = $isRejected ? 2 : $reachedStepIndex + 1;
     @endphp
 
     <div class="page-heading">
@@ -50,24 +58,29 @@
         <p class="flash-message" role="status">{{ session('success') }}</p>
     @endif
 
-    @if ($claim->warranty_approval_status !== 'rejected')
-        <section class="card p-4 sm:p-5">
-            <h2 class="text-sm font-bold text-slate-900 mb-3">Tiến trình bảo hành</h2>
-            <div class="grid gap-2.5 sm:grid-cols-4">
-                @foreach ($progressSteps as $stepKey => $stepLabel)
-                    @php
-                        $idx = array_search($stepKey, $stepOrder, true);
-                        $isDone = $idx < $currentStepIndex || $claim->status === 'completed';
-                        $isCurrent = $idx === $currentStepIndex && $claim->status !== 'completed';
-                    @endphp
-                    <div class="rounded-xl border p-3 text-xs {{ $isDone ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : ($isCurrent ? 'border-blue-300 bg-blue-50 text-blue-900 ring-1 ring-blue-200' : 'border-slate-200 bg-slate-50 text-slate-500') }}">
-                        <div class="font-bold">Bước {{ $idx + 1 }}</div>
-                        <div class="mt-0.5 font-semibold">{{ $stepLabel }}</div>
-                    </div>
-                @endforeach
-            </div>
-        </section>
-    @endif
+    <section class="card p-4 sm:p-5">
+        <h2 class="text-sm font-bold text-slate-900 mb-3">Tiến trình bảo hành</h2>
+        <div class="grid gap-2.5 {{ $isRejected ? 'sm:grid-cols-3' : 'sm:grid-cols-4' }}">
+            @foreach ($progressSteps as $stepKey => $stepLabel)
+                @php
+                    $idx = array_search($stepKey, $stepOrder, true);
+                    $isRejectedStep = $isRejected && $stepKey === 'rejected';
+                    $isDone = ! $isRejectedStep && ($idx < $currentStepIndex || $claim->status === 'completed');
+                    $isCurrent = ! $isRejected && $idx === $currentStepIndex && $claim->status !== 'completed';
+                    $stepClass = match (true) {
+                        $isRejectedStep => 'border-rose-200 bg-rose-50 text-rose-900',
+                        $isDone => 'border-emerald-200 bg-emerald-50 text-emerald-900',
+                        $isCurrent => 'border-blue-300 bg-blue-50 text-blue-900 ring-1 ring-blue-200',
+                        default => 'border-slate-200 bg-slate-50 text-slate-500',
+                    };
+                @endphp
+                <div class="rounded-xl border p-3 text-xs {{ $stepClass }}">
+                    <div class="font-bold">Bước {{ $idx + 1 }}</div>
+                    <div class="mt-0.5 font-semibold">{{ $stepLabel }}</div>
+                </div>
+            @endforeach
+        </div>
+    </section>
 
     @if ($claim->warranty_approval_status === 'approved' && $claim->status === 'completed')
         <section class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
@@ -110,9 +123,20 @@
             <p class="font-bold">Yêu cầu bảo hành bị từ chối</p>
             <p class="mt-1">Lý do: <strong>{{ $claim->rejection_reason }}</strong></p>
         </section>
+    @elseif ($claim->status === 'accepted')
+        <section class="rounded-2xl border border-cyan-200 bg-cyan-50 p-4 text-sm text-cyan-900">
+            <p class="font-bold">Cửa hàng đã tiếp nhận yêu cầu của bạn</p>
+            <p class="mt-1">
+                Yêu cầu đang được kiểm tra điều kiện bảo hành. Vui lòng chuẩn bị thiết bị kèm mã bảo hành <strong>{{ $claim->device?->warranty_code }}</strong>
+                @if ($claim->branch)
+                    để mang tới chi nhánh <strong>{{ $claim->branch->name }}</strong>
+                @endif
+                hoặc chờ nhân viên liên hệ qua số <strong>{{ $claim->customer_phone }}</strong>.
+            </p>
+        </section>
     @else
         <section class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-            <p class="font-bold">Đang chờ quản trị viên xét duyệt</p>
+            <p class="font-bold">Đang chờ cửa hàng tiếp nhận yêu cầu</p>
             <p class="mt-1">Hệ thống sẽ gửi thông báo ngay khi yêu cầu bảo hành của bạn được xử lý.</p>
         </section>
     @endif
