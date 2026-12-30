@@ -11,6 +11,7 @@ class ServiceRequest extends Model
     public const STATUSES = [
         'pending_intake' => 'Chờ tiếp nhận',
         'accepted' => 'Đã tiếp nhận',
+        'in_warranty' => 'Thiết bị đang trong tiến trình bảo hành',
         'inspecting' => 'Đang kiểm tra',
         'awaiting_customer_approval' => 'Chờ khách duyệt giá',
         'waiting_parts' => 'Chờ linh kiện',
@@ -46,6 +47,14 @@ class ServiceRequest extends Model
         'pending' => 'Chờ admin duyệt',
         'approved' => 'Đã duyệt bảo hành',
         'rejected' => 'Từ chối bảo hành',
+    ];
+
+    public const WARRANTY_STATUSES = [
+        'pending_intake' => 'Chờ tiếp nhận',
+        'accepted' => 'Đã tiếp nhận',
+        'in_warranty' => 'Thiết bị đang trong tiến trình bảo hành',
+        'completed' => 'Thiết bị bảo hành hoàn tất',
+        'cancelled' => 'Đã hủy',
     ];
 
     protected $fillable = [
@@ -164,5 +173,12 @@ class ServiceRequest extends Model
     public function getWarrantyApprovalLabelAttribute(): string
     {
         return self::WARRANTY_APPROVAL_STATUSES[$this->warranty_approval_status] ?? (string) $this->warranty_approval_status;
+    }
+
+    public function warrantyStatusLabel(?string $status = null): string
+    {
+        $key = $status ?? $this->status;
+
+        return self::WARRANTY_STATUSES[$key] ?? self::STATUSES[$key] ?? (string) $key;
     }
 }

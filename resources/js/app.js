@@ -121,13 +121,24 @@ document.addEventListener('submit', async (event) => {
 });
 
 function updateCartSummary(result) {
-    const rows = [...document.querySelectorAll('[data-cart-row]')];
+    const subtotal = Math.max(0, Number(result.subtotal || 0));
+    const bundleDiscount = Math.max(0, Number(result.bundle_discount || 0));
+    const total = Math.max(0, subtotal - bundleDiscount);
 
     document.querySelectorAll('[data-cart-count-total]').forEach((element) => {
         element.textContent = result.cart_count;
     });
-    document.querySelectorAll('[data-cart-subtotal], [data-cart-total]').forEach((element) => {
-        element.textContent = `${currency.format(Number(result.subtotal))} ₫`;
+    document.querySelectorAll('[data-cart-subtotal]').forEach((element) => {
+        element.textContent = `${currency.format(subtotal)} ₫`;
+    });
+    document.querySelectorAll('[data-cart-bundle-row]').forEach((element) => {
+        element.classList.toggle('hidden', bundleDiscount <= 0);
+    });
+    document.querySelectorAll('[data-cart-bundle-discount]').forEach((element) => {
+        element.textContent = `-${currency.format(bundleDiscount)} ₫`;
+    });
+    document.querySelectorAll('[data-cart-total]').forEach((element) => {
+        element.textContent = `${currency.format(total)} ₫`;
     });
 }
 

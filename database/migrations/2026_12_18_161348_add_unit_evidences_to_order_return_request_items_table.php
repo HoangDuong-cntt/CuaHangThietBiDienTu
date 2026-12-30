@@ -11,6 +11,10 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (Schema::hasColumn('order_return_request_items', 'unit_evidences')) {
+            return;
+        }
+
         Schema::table('order_return_request_items', function (Blueprint $table): void {
             $table->json('unit_evidences')->nullable()->after('quantity');
         });
@@ -21,6 +25,10 @@ return new class extends Migration
      */
     public function down(): void
     {
+        if (! Schema::hasColumn('order_return_request_items', 'unit_evidences')) {
+            return;
+        }
+
         Schema::table('order_return_request_items', function (Blueprint $table): void {
             $table->dropColumn('unit_evidences');
         });

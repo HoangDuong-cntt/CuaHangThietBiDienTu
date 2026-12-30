@@ -426,11 +426,11 @@ class OrderReturnRequestTest extends TestCase
             ]))
             ->assertOk()
             ->assertSee($order->order_code)
-            ->assertSee('value="1100.00"', false);
+            ->assertSee('value="1.100"', false);
 
         $this->actingAs($admin)
             ->post(route('admin.order-returns.refund', $returnRequest->id), [
-                'refund_amount' => 1100,
+                'refund_amount' => '1.100',
                 'refund_method' => 'bank_transfer',
                 'refund_reference' => 'CLAWBACK-1',
             ])
@@ -835,6 +835,232 @@ class OrderReturnRequestTest extends TestCase
         ]);
         // Started with 500, redeemed 300 (200 left), refunded 200 for returned item => 400 available.
         $this->assertSame(400, (int) $membership->fresh()->available_points);
+    }
+
+    public function test_admin_receiving_preselects_and_prioritizes_customer_declared_devices(): void
+    {
+        $customer = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'admin']);
+        [$order, $orderItem] = $this->createDeliveredOrder($customer, [
+            'subtotal' => 4000,
+            'shipping_fee' => 0,
+            'total_amount' => 4000,
+        ]);
+        $orderItem->forceFill([
+            'quantity' => 4,
+            'total_price' => 4000,
+        ])->save();
+
+        $devices = collect(range(1, 4))->map(static fn (int $idx): Device => Device::factory()->create([
+            'product_variant_id' => $orderItem->product_variant_id,
+            'order_id' => $order->id,
+            'order_item_id' => $orderItem->id,
+            'user_id' => $customer->id,
+            'serial_number' => null,
+            'imei' => null,
+            'warranty_code' => 'BH-AUTO-'.$idx,
+            'status' => 'active',
+        ]));
+
+        $this->actingAs($customer)
+            ->post(route('orders.returns.store', $order->order_code), [
+                'request_type' => OrderReturnRequest::TYPE_DEFECTIVE,
+                'reason' => 'Trả đúng 2 máy có mã bảo hành số 2 và 3.',
+                'items' => [[
+                    'selected' => '1',
+                    'order_item_id' => $orderItem->id,
+                    'quantity' => 2,
+                    'units' => [
+                        ['device_id' => $devices[1]->id, 'note' => 'Máy số 2 lỗi'],
+                        ['device_id' => $devices[2]->id, 'note' => 'Máy số 3 lỗi'],
+                    ],
+                ]],
+            ])
+            ->assertRedirect(route('orders.show', $order->order_code));
+
+        $returnRequest = $order->returnRequests()->firstOrFail();
+        $returnItem = $returnRequest->items()->firstOrFail();
+
+        $branch = Branch::query()->create([
+            'code' => 'RTN-PRESEL',
+            'name' => 'Chi nhánh đối soát tự động',
+            'phone' => '0900000000',
+            'province' => 'Khánh Hòa',
+            'ward' => 'Nha Trang',
+            'street_address' => '04 Đường Test',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->patch(route('admin.order-returns.status', $returnRequest->id), ['status' => 'approved'])
+            ->assertRedirect(route('admin.order-returns.index'));
+
+        $this->actingAs($admin)
+            ->get(route('admin.order-returns.index'))
+            ->assertOk()
+            ->assertSee('Khách chọn trả')
+            ->assertSee('Không khớp phiếu')
+            ->assertSee('2/2')
+            ->assertSee('value="'.$devices[1]->id.'"', false);
+
+        // Chặn cứng nếu Admin chọn 2 mã khác với 2 mã bảo hành khách đã khai báo trả.
+        $this->actingAs($admin)
+            ->patch(route('admin.order-returns.status', $returnRequest->id), [
+                'status' => 'received',
+                'received_branch_id' => $branch->id,
+                'admin_note' => 'Thử chọn sai 2 mã khác trong đơn.',
+                'items' => [
+                    $returnItem->id => [
+                        'device_ids' => [$devices[0]->id, $devices[3]->id],
+                    ],
+                ],
+            ])
+            ->assertSessionHasErrors('items');
+
+        $this->assertSame(OrderReturnRequest::STATUS_APPROVED, $returnRequest->fresh()->status);
+        $this->assertDatabaseHas('devices', ['id' => $devices[0]->id, 'status' => 'active']);
+        $this->assertDatabaseHas('devices', ['id' => $devices[3]->id, 'status' => 'active']);
+
+        // Khi tiếp nhận đúng 2 mã khách khai báo (hoặc fallback không truyền device_ids cho máy chưa gán IMEI), hệ thống mới cho phép khóa.
+        $this->actingAs($admin)
+            ->patch(route('admin.order-returns.status', $returnRequest->id), [
+                'status' => 'received',
+                'received_branch_id' => $branch->id,
+                'admin_note' => 'Tiếp nhận theo mã bảo hành khách khai báo.',
+                'items' => [
+                    $returnItem->id => [
+                        'device_ids' => [$devices[1]->id, $devices[2]->id],
+                    ],
+                ],
+            ])
+            ->assertRedirect(route('admin.order-returns.index'));
+
+        $this->assertDatabaseHas('devices', ['id' => $devices[0]->id, 'status' => 'active']);
+        $this->assertDatabaseHas('devices', ['id' => $devices[1]->id, 'status' => 'returned']);
+        $this->assertDatabaseHas('devices', ['id' => $devices[2]->id, 'status' => 'returned']);
+        $this->assertDatabaseHas('devices', ['id' => $devices[3]->id, 'status' => 'active']);
+    }
+
+    public function test_cod_cash_refund_displays_vnd_amount_and_does_not_require_bank_reference(): void
+    {
+        $customer = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'admin']);
+        [$order, $orderItem] = $this->createDeliveredOrder($customer, [
+            'payment_method' => 'cod',
+            'subtotal' => 77590100,
+            'shipping_fee' => 0,
+            'total_amount' => 77590100,
+        ]);
+        $orderItem->forceFill([
+            'unit_price' => 77590100,
+            'total_price' => 77590100,
+        ])->save();
+
+        $payload = $this->returnPayload($orderItem);
+        $payload['request_type'] = OrderReturnRequest::TYPE_DEFECTIVE;
+        $payload['preferred_refund_method'] = 'cash';
+
+        $this->actingAs($customer)
+            ->post(route('orders.returns.store', $order->order_code), $payload)
+            ->assertRedirect(route('orders.show', $order->order_code));
+
+        $returnRequest = $order->returnRequests()->firstOrFail();
+        $this->receiveReturnRequest($admin, $returnRequest);
+        $this->inspectReturnRequest($admin, $returnRequest, 'restock');
+
+        $response = $this->actingAs($admin)
+            ->get(route('admin.order-returns.index', ['q' => $order->order_code]))
+            ->assertOk()
+            ->assertSee('value="77.590.100"', false)
+            ->assertSee('data-vnd-input', false);
+
+        // Input mã giao dịch chuyển khoản không có thuộc tính required khi mặc định hoàn tiền mặt COD
+        $html = $response->getContent();
+        $this->assertMatchesRegularExpression('/name="refund_reference"(?:(?!>).)*?:required="refundMethod === \'bank_transfer\'"/s', $html);
+        $this->assertDoesNotMatchRegularExpression('/name="refund_reference"[^>]*\srequired(?=[\s>])/s', $html);
+
+        $this->actingAs($admin)
+            ->post(route('admin.order-returns.refund', $returnRequest->id), [
+                'refund_amount' => '77.590.100',
+                'refund_method' => 'cash',
+                'admin_note' => 'Đã giao tiền mặt cho khách tại quầy.',
+            ])
+            ->assertRedirect(route('admin.order-returns.index'));
+
+        $this->assertDatabaseHas('order_return_requests', [
+            'id' => $returnRequest->id,
+            'status' => OrderReturnRequest::STATUS_REFUNDED,
+            'refund_method' => 'cash',
+            'refund_reference' => null,
+            'refund_amount' => '77590100.00',
+        ]);
+    }
+
+    public function test_bank_transfer_refund_can_attach_and_view_payment_confirmation_photo(): void
+    {
+        $customer = User::factory()->create();
+        $otherCustomer = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'admin']);
+        [$order, $orderItem] = $this->createDeliveredOrder($customer, [
+            'payment_method' => 'vnpay',
+            'subtotal' => 2500000,
+            'shipping_fee' => 0,
+            'total_amount' => 2500000,
+        ]);
+        $orderItem->forceFill([
+            'unit_price' => 2500000,
+            'total_price' => 2500000,
+        ])->save();
+
+        $returnRequest = $this->createReturnRequest($order, $orderItem, OrderReturnRequest::TYPE_DEFECTIVE);
+        $this->receiveReturnRequest($admin, $returnRequest);
+        $this->inspectReturnRequest($admin, $returnRequest, 'restock');
+
+        $this->actingAs($admin)
+            ->get(route('admin.order-returns.index', ['q' => $order->order_code]))
+            ->assertOk()
+            ->assertSee('Thêm ảnh xác nhận đơn thanh toán')
+            ->assertSee('name="refund_proof_photo"', false);
+
+        $this->actingAs($admin)
+            ->post(route('admin.order-returns.refund', $returnRequest->id), [
+                'refund_amount' => '2.500.000',
+                'refund_method' => 'bank_transfer',
+                'refund_reference' => 'VCB-PROOF-01',
+                'refund_proof_photo' => UploadedFile::fake()->image('bank-proof.jpg', 300, 300),
+            ])
+            ->assertRedirect(route('admin.order-returns.index'));
+
+        $returnRequest->refresh();
+        $this->assertNotNull($returnRequest->refund_proof_photo);
+        Storage::disk('local')->assertExists($returnRequest->refund_proof_photo);
+
+        $this->actingAs($admin)
+            ->get(route('admin.order-returns.index', ['q' => $order->order_code]))
+            ->assertOk()
+            ->assertSee('Xem ảnh xác nhận thanh toán');
+
+        $this->actingAs($admin)
+            ->get(route('admin.order-returns.refund-proof', $returnRequest->id))
+            ->assertOk();
+
+        $this->actingAs($customer)
+            ->get(route('orders.show', $order->order_code))
+            ->assertOk()
+            ->assertSee('Xem ảnh xác nhận thanh toán');
+
+        $this->actingAs($customer)
+            ->get(route('orders.returns.index'))
+            ->assertOk()
+            ->assertSee('Xem ảnh xác nhận thanh toán');
+
+        $this->actingAs($customer)
+            ->get(route('orders.returns.refund-proof', [$order->order_code, $returnRequest->id]))
+            ->assertOk();
+
+        $this->actingAs($otherCustomer)
+            ->get(route('orders.returns.refund-proof', [$order->order_code, $returnRequest->id]))
+            ->assertNotFound();
     }
 
     /** @return array<string, mixed> */

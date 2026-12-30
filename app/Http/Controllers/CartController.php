@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\CartService;
+use App\Services\ProductPromotionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,13 +13,27 @@ class CartController extends Controller
 {
     public function __construct(private readonly CartService $cartService) {}
 
-    public function index(Request $request): View
+    public function index(Request $request, ProductPromotionService $promotionService): View
     {
         $items = $this->cartService->contents($request);
+        $subtotal = (float) $items->sum('lineTotal');
+        $bundleLines = $items
+            ->filter(static fn (array $item): bool => $item['used_unit'] === null)
+            ->map(static fn (array $item): array => [
+                'product_id' => (int) $item['variant']->product_id,
+                'variant_id' => (int) $item['variant']->id,
+                'quantity' => (int) $item['quantity'],
+                'unit_price' => (float) ($item['unit_price'] ?? $item['variant']->currentPrice()),
+            ])
+            ->values()
+            ->all();
+        $bundleResult = $promotionService->calculateBundleDiscounts($bundleLines);
 
         return view('store.cart.index', [
             'items' => $items,
-            'subtotal' => $items->sum('lineTotal'),
+            'subtotal' => $subtotal,
+            'bundleDiscount' => (float) $bundleResult['total_discount'],
+            'appliedBundles' => $bundleResult['applied_bundles'],
         ]);
     }
 

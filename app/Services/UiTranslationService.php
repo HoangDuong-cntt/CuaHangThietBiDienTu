@@ -15,7 +15,7 @@ class UiTranslationService
     private string $baseUrl = 'https://generativelanguage.googleapis.com/v1beta/models';
 
     /**
-     * Dịch hàng loạt chuỗi giao diện Tiếng Việt sang Tiếng Anh có lưu cache vĩnh viễn.
+     * Dịch hàng loạt chuỗi giao diện Tiếng Việt sang Tiếng Anh có đọc/ghi cache theo lô.
      *
      * @param  list<string>  $texts
      * @return array<string, string>
@@ -43,12 +43,20 @@ class UiTranslationService
             return [];
         }
 
+        // 1. Đọc toàn bộ cache chỉ bằng 1 truy vấn lô (tránh N+1 SELECT với CACHE_STORE=database)
+        $keyByText = [];
+        foreach ($uniqueList as $text) {
+            $keyByText[$text] = $this->cacheKey($target, $text);
+        }
+
+        /** @var array<string, mixed> $cachedMap */
+        $cachedMap = Cache::many(array_values($keyByText));
+
         $results = [];
         $missing = [];
 
         foreach ($uniqueList as $text) {
-            $cacheKey = $this->cacheKey($target, $text);
-            $cached = Cache::get($cacheKey);
+            $cached = $cachedMap[$keyByText[$text]] ?? null;
             if (is_string($cached) && $cached !== '') {
                 $results[$text] = $cached;
             } else {
@@ -60,12 +68,14 @@ class UiTranslationService
             return $results;
         }
 
-        foreach (array_chunk($missing, 60) as $chunk) {
-            $translatedChunk = $this->translateChunkWithGemini($chunk);
+        $provider = strtolower(trim((string) Config::get('services.ui_translation.provider', 'gtx_first')));
+        $ttlDays = max(1, (int) Config::get('services.ui_translation.cache_ttl_days', 30));
+        $toCache = [];
 
-            if (empty($translatedChunk)) {
-                $translatedChunk = $this->translateChunkWithGoogleGtx($chunk);
-            }
+        foreach (array_chunk($missing, 80) as $chunk) {
+            $translatedChunk = $provider === 'gemini_first'
+                ? $this->translateChunkGeminiFirst($chunk)
+                : $this->translateChunkGtxFirst($chunk);
 
             foreach ($chunk as $index => $originalText) {
                 $translated = $translatedChunk[$index] ?? null;
@@ -73,12 +83,69 @@ class UiTranslationService
                 if (is_string($translated) && trim($translated) !== '') {
                     $clean = trim($translated);
                     $results[$originalText] = $clean;
-                    Cache::forever($this->cacheKey($target, $originalText), $clean);
+                    $toCache[$keyByText[$originalText]] = $clean;
                 }
             }
         }
 
+        if ($toCache !== []) {
+            Cache::putMany($toCache, now()->addDays($ttlDays));
+        }
+
         return $results;
+    }
+
+    /**
+     * Ưu tiên Google GTX song song (~250ms), fallback sang Gemini nếu có chuỗi bị sót/lỗi.
+     *
+     * @param  list<string>  $chunk
+     * @return array<int, string>
+     */
+    private function translateChunkGtxFirst(array $chunk): array
+    {
+        $translated = $this->translateChunkWithGoogleGtx($chunk);
+
+        if (count($translated) >= count($chunk)) {
+            return $translated;
+        }
+
+        $stillMissingIndices = [];
+        $stillMissingTexts = [];
+
+        foreach ($chunk as $index => $text) {
+            if (! isset($translated[$index]) || trim((string) $translated[$index]) === '') {
+                $stillMissingIndices[] = $index;
+                $stillMissingTexts[] = $text;
+            }
+        }
+
+        if ($stillMissingTexts !== []) {
+            $geminiFallback = $this->translateChunkWithGemini($stillMissingTexts);
+            foreach ($stillMissingIndices as $pos => $originalIndex) {
+                if (isset($geminiFallback[$pos]) && trim($geminiFallback[$pos]) !== '') {
+                    $translated[$originalIndex] = trim($geminiFallback[$pos]);
+                }
+            }
+        }
+
+        return $translated;
+    }
+
+    /**
+     * Ưu tiên Gemini JSON mode, fallback sang Google GTX song song nếu Gemini lỗi hoặc chưa cấu hình.
+     *
+     * @param  list<string>  $chunk
+     * @return array<int, string>
+     */
+    private function translateChunkGeminiFirst(array $chunk): array
+    {
+        $translated = $this->translateChunkWithGemini($chunk);
+
+        if ($translated === []) {
+            return $this->translateChunkWithGoogleGtx($chunk);
+        }
+
+        return $translated;
     }
 
     /**
@@ -132,7 +199,7 @@ PROMPT;
             try {
                 $url = "{$this->baseUrl}/{$modelName}:generateContent?key={$apiKey}";
 
-                $response = Http::timeout(15)
+                $response = Http::timeout(8)
                     ->withHeaders(['Content-Type' => 'application/json'])
                     ->post($url, [
                         'contents' => [
@@ -181,7 +248,7 @@ PROMPT;
     }
 
     /**
-     * Fallback dịch qua Google Translate public GTX endpoint khi Gemini chưa cấu hình hoặc lỗi.
+     * Dịch nhanh hàng loạt qua Google Translate public GTX bằng Http::pool song song (~250–400ms / 80 chuỗi).
      *
      * @param  list<string>  $chunk
      * @return array<int, string>
@@ -189,13 +256,40 @@ PROMPT;
     private function translateChunkWithGoogleGtx(array $chunk): array
     {
         $output = [];
+        $subChunks = array_chunk(array_values($chunk), 20);
+        $joinedPayload = [];
+
+        foreach ($subChunks as $subIndex => $subList) {
+            $joinedPayload[$subIndex] = implode("\n§§§\n", $subList);
+        }
+
+        // Bắn song song tất cả các sub-chunk trong 1 lượt Http::pool duy nhất
+        $poolResponses = [];
+        try {
+            $poolResponses = Http::pool(fn ($pool) => array_map(
+                fn (string $joinedText) => $pool->timeout(5)->get('https://translate.googleapis.com/translate_a/single', [
+                    'client' => 'gtx',
+                    'sl' => 'vi',
+                    'tl' => 'en',
+                    'dt' => 't',
+                    'q' => $joinedText,
+                ]),
+                $joinedPayload
+            ));
+        } catch (\Throwable $e) {
+            Log::warning("UiTranslationService: Google GTX pool error: {$e->getMessage()}");
+        }
+
+        $retryItems = [];
         $offset = 0;
 
-        foreach (array_chunk($chunk, 10) as $subChunk) {
-            $subList = array_values($subChunk);
-            $joined = implode("\n§§§\n", $subList);
-            $translatedJoined = $this->translateSingleWithGoogleGtx($joined);
+        foreach ($subChunks as $subIndex => $subList) {
+            $response = $poolResponses[$subIndex] ?? null;
+            $translatedJoined = $response instanceof Response
+                ? $this->extractGoogleGtxText($response)
+                : null;
 
+            $matchedAll = false;
             if ($translatedJoined !== null) {
                 $parts = preg_split('/\s*§§§\s*/u', $translatedJoined);
                 if (is_array($parts) && count($parts) === count($subList)) {
@@ -205,57 +299,51 @@ PROMPT;
                             $output[$offset + $idx] = $clean;
                         }
                     }
-                    $offset += count($subList);
-
-                    continue;
+                    $matchedAll = true;
                 }
             }
 
-            $responses = Http::pool(fn ($pool) => array_map(
-                fn (string $singleText) => $pool->timeout(5)->get('https://translate.googleapis.com/translate_a/single', [
-                    'client' => 'gtx',
-                    'sl' => 'vi',
-                    'tl' => 'en',
-                    'dt' => 't',
-                    'q' => $singleText,
-                ]),
-                $subList
-            ));
-
-            foreach ($subList as $idx => $singleText) {
-                $response = $responses[$idx] ?? null;
-                if ($response instanceof Response) {
-                    $translatedSingle = $this->extractGoogleGtxText($response);
-                    if ($translatedSingle !== null) {
-                        $output[$offset + $idx] = $translatedSingle;
-                    }
+            if (! $matchedAll) {
+                foreach ($subList as $idx => $singleText) {
+                    $retryItems[$offset + $idx] = $singleText;
                 }
             }
 
             $offset += count($subList);
         }
 
-        return $output;
-    }
+        // Nếu có nhóm bị lệch delimiter, dịch song song từng câu cho riêng phần bị sót
+        if ($retryItems !== []) {
+            $retryKeys = array_keys($retryItems);
+            $retryTexts = array_values($retryItems);
 
-    private function translateSingleWithGoogleGtx(string $text): ?string
-    {
-        try {
-            $response = Http::timeout(6)
-                ->get('https://translate.googleapis.com/translate_a/single', [
-                    'client' => 'gtx',
-                    'sl' => 'vi',
-                    'tl' => 'en',
-                    'dt' => 't',
-                    'q' => $text,
-                ]);
+            try {
+                $singleResponses = Http::pool(fn ($pool) => array_map(
+                    fn (string $singleText) => $pool->timeout(5)->get('https://translate.googleapis.com/translate_a/single', [
+                        'client' => 'gtx',
+                        'sl' => 'vi',
+                        'tl' => 'en',
+                        'dt' => 't',
+                        'q' => $singleText,
+                    ]),
+                    $retryTexts
+                ));
 
-            return $this->extractGoogleGtxText($response);
-        } catch (\Throwable $e) {
-            Log::warning("UiTranslationService: Google GTX fallback error: {$e->getMessage()}");
-
-            return null;
+                foreach ($retryKeys as $pos => $origIndex) {
+                    $resp = $singleResponses[$pos] ?? null;
+                    if ($resp instanceof Response) {
+                        $translatedSingle = $this->extractGoogleGtxText($resp);
+                        if ($translatedSingle !== null) {
+                            $output[$origIndex] = $translatedSingle;
+                        }
+                    }
+                }
+            } catch (\Throwable $e) {
+                Log::warning("UiTranslationService: Google GTX single fallback error: {$e->getMessage()}");
+            }
         }
+
+        return $output;
     }
 
     private function extractGoogleGtxText(Response $response): ?string

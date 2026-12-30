@@ -353,6 +353,49 @@
             <section class="form-section">
                 <label class="block text-xs font-bold text-slate-700" for="note">Ghi chú đơn hàng</label>
                 <textarea id="note" name="note" rows="3" placeholder="VD: Giao giờ hành chính, gọi trước khi giao...">{{ old('note') }}</textarea>
+
+                <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                    <label class="inline-flex items-center gap-2.5 text-sm font-bold text-slate-900 cursor-pointer">
+                        <input
+                            type="checkbox"
+                            name="invoice_requested"
+                            id="invoice_requested"
+                            value="1"
+                            @checked(old('invoice_requested'))
+                            class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                        >
+                        <span>Xuất hóa đơn công ty (VAT / GTGT)</span>
+                    </label>
+
+                    <div id="vat-invoice-fields" class="grid grid-cols-1 sm:grid-cols-2 gap-3 {{ old('invoice_requested') ? '' : 'hidden' }}">
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-slate-700 mb-1" for="invoice_company_name">Tên công ty <span class="text-rose-500">*</span></label>
+                            <input type="text" id="invoice_company_name" name="invoice_company_name" value="{{ old('invoice_company_name') }}" placeholder="Công ty TNHH Công Nghệ ABC" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1" for="invoice_tax_code">Mã số thuế <span class="text-rose-500">*</span></label>
+                            <input type="text" id="invoice_tax_code" name="invoice_tax_code" value="{{ old('invoice_tax_code') }}" placeholder="0123456789 hoặc 0123456789-001" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1" for="invoice_email">Email nhận e-invoice <span class="text-rose-500">*</span></label>
+                            <input type="email" id="invoice_email" name="invoice_email" value="{{ old('invoice_email') }}" placeholder="ketoan@congty.vn" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-slate-700 mb-1" for="invoice_address">Địa chỉ xuất hóa đơn <span class="text-rose-500">*</span></label>
+                            <input type="text" id="invoice_address" name="invoice_address" value="{{ old('invoice_address') }}" placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/TP" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                        </div>
+                    </div>
+                </div>
+                <script>
+                    (() => {
+                        const toggle = document.getElementById('invoice_requested');
+                        const fields = document.getElementById('vat-invoice-fields');
+                        if (!toggle || !fields) return;
+                        toggle.addEventListener('change', () => {
+                            fields.classList.toggle('hidden', !toggle.checked);
+                        });
+                    })();
+                </script>
             </section>
 
             <section class="form-section">
@@ -520,6 +563,16 @@
                 <span>Hỗ trợ Freeship đơn từ {{ number_format($freeshipThreshold, 0, ',', '.') }} ₫</span>
                 <strong data-freeship-discount>-{{ number_format($activeFreeshipDiscount, 0, ',', '.') }} ₫</strong>
             </div>
+            @if (($bundleDiscount ?? 0) > 0)
+                <div class="summary-line text-blue-700">
+                    <span>Giảm giá mua kèm (Combo)</span>
+                    <strong>-{{ number_format($bundleDiscount, 0, ',', '.') }} ₫</strong>
+                </div>
+            @endif
+            <div class="summary-line text-rose-600 hidden" data-payment-promo-row>
+                <span>Ưu đãi cổng thanh toán</span>
+                <strong data-payment-promo-discount>-0 ₫</strong>
+            </div>
             @if ($coupon)
                 <div class="summary-line">
                     <span>Giảm giá · {{ $coupon->code }}</span>
@@ -559,6 +612,8 @@
                     data-loyalty-discount="{{ $loyaltyDiscountAmount }}"
                     data-point-value="{{ $pointValueVnd }}"
                     data-max-points="{{ $maximumRedeemablePoints }}"
+                    data-payment-promos='@json($paymentPromoDiscounts ?? [])'
+                    data-payment-max-points='@json($paymentPromoMaxPoints ?? [])'
                 >
                     {{ number_format($subtotal - $discountAmount - $loyaltyDiscountAmount + $shippingFee, 0, ',', '.') }} ₫
                 </strong>
@@ -856,11 +911,29 @@
         if (checkoutTotalEl) {
             const subtotal = parseFloat(checkoutTotalEl.dataset.subtotal || '0') || 0;
             const discount = parseFloat(checkoutTotalEl.dataset.discount || '0') || 0;
+            const selectedMethod = document.querySelector('input[name="payment_method"]:checked')?.value || 'cod';
+            let paymentPromos = {};
+            let paymentMaxPointsMap = {};
+            try { paymentPromos = JSON.parse(checkoutTotalEl.dataset.paymentPromos || '{}'); } catch {}
+            try { paymentMaxPointsMap = JSON.parse(checkoutTotalEl.dataset.paymentMaxPoints || '{}'); } catch {}
+            const paymentPromoDiscount = Math.max(0, parseFloat(paymentPromos[selectedMethod] || '0') || 0);
+            const paymentPromoRowEl = document.querySelector('[data-payment-promo-row]');
+            const paymentPromoDiscountEl = document.querySelector('[data-payment-promo-discount]');
+            if (paymentPromoRowEl && paymentPromoDiscountEl) {
+                paymentPromoRowEl.classList.toggle('hidden', paymentPromoDiscount <= 0);
+                paymentPromoDiscountEl.textContent = '-' + formatVnd(paymentPromoDiscount);
+            }
             const pointValue = parseInt(checkoutTotalEl.dataset.pointValue || '0', 10) || 0;
-            const maxPoints = parseInt(checkoutTotalEl.dataset.maxPoints || '0', 10) || 0;
+            const fallbackMaxPoints = parseInt(checkoutTotalEl.dataset.maxPoints || '0', 10) || 0;
+            const maxPoints = Object.prototype.hasOwnProperty.call(paymentMaxPointsMap, selectedMethod)
+                ? (parseInt(paymentMaxPointsMap[selectedMethod], 10) || 0)
+                : fallbackMaxPoints;
+            if (pointsInputEl) {
+                pointsInputEl.dataset.maxPoints = String(maxPoints);
+            }
             const requestedPoints = Math.max(0, parseInt(pointsInputEl?.value || '0', 10) || 0);
             const loyaltyDiscount = Math.min(requestedPoints, maxPoints) * pointValue;
-            const total = Math.max(0, subtotal - discount - loyaltyDiscount + fee);
+            const total = Math.max(0, subtotal - discount - paymentPromoDiscount - loyaltyDiscount + fee);
             checkoutTotalEl.dataset.total = String(Math.round(total));
             checkoutTotalEl.textContent = formatVnd(total);
             if (loyaltyDiscountRowEl && loyaltyDiscountEl) {

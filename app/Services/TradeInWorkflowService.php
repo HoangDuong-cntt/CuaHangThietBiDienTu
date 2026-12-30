@@ -176,9 +176,8 @@ class TradeInWorkflowService
                 $allowedTransitions = [
                     TradeInRequest::STATUS_PENDING => [TradeInRequest::STATUS_SCHEDULED, TradeInRequest::STATUS_INSPECTED, TradeInRequest::STATUS_CANCELLED, TradeInRequest::STATUS_REJECTED],
                     TradeInRequest::STATUS_SCHEDULED => [TradeInRequest::STATUS_INSPECTED, TradeInRequest::STATUS_CANCELLED, TradeInRequest::STATUS_REJECTED],
-                    TradeInRequest::STATUS_INSPECTED => [TradeInRequest::STATUS_QUOTE_ACCEPTED, TradeInRequest::STATUS_QUOTE_REJECTED, TradeInRequest::STATUS_COMPLETED, TradeInRequest::STATUS_CANCELLED, TradeInRequest::STATUS_REJECTED],
+                    TradeInRequest::STATUS_INSPECTED => [TradeInRequest::STATUS_QUOTE_ACCEPTED, TradeInRequest::STATUS_COMPLETED, TradeInRequest::STATUS_CANCELLED, TradeInRequest::STATUS_REJECTED],
                     TradeInRequest::STATUS_QUOTE_ACCEPTED => [TradeInRequest::STATUS_COMPLETED, TradeInRequest::STATUS_CANCELLED],
-                    TradeInRequest::STATUS_QUOTE_REJECTED => [TradeInRequest::STATUS_INSPECTED, TradeInRequest::STATUS_CANCELLED, TradeInRequest::STATUS_REJECTED],
                 ];
                 $allowedNext = $allowedTransitions[$oldStatus] ?? [];
                 if (! in_array($newStatus, $allowedNext, true)) {

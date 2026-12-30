@@ -4,8 +4,10 @@
  * without breaking Alpine.js bindings or injecting third-party widgets.
  */
 
-const STORAGE_KEY = 'dnd_i18n_en_v3';
-const MAX_CACHE_ENTRIES = 2500;
+const STORAGE_KEY = 'dnd_i18n_en_v4';
+const MAX_CACHE_ENTRIES = 3000;
+const BATCH_SIZE = 75;
+const MAX_CONCURRENT_REQUESTS = 2;
 
 const VI_DIACRITICS_RE = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ]/;
 
@@ -444,6 +446,71 @@ const STATIC_DICTIONARY = {
     'Đúng nhu cầu, đúng ngân sách': 'Right fit, right budget',
     'Nếu có lỗi từ nhà sản xuất': 'For manufacturing defects',
     'Laptop Đồ Họa - Máy Trạm': 'Workstation & Creator Laptops',
+
+    // Seasonal Themes, Hot Sale, Tech News & Recent Admin Labels
+    'TẾT': 'TET',
+    'NOEL': 'XMAS',
+    'Chúc Mừng Năm Mới — Khai xuân công nghệ rộn ràng cùng D&D.': 'Happy Lunar New Year — Kick off the new year in style with D&D.',
+    'Giáng sinh an lành — Chọn công nghệ chuẩn gu tại D&D.': 'Merry Christmas — Pick your perfect tech gift at D&D.',
+    'Tắt hoa rơi': 'Hide petals',
+    'Bật hoa rơi': 'Show petals',
+    'Tắt tuyết rơi': 'Hide snow',
+    'Bật tuyết rơi': 'Show snow',
+    'HOT SALE CUỐI TUẦN': 'WEEKEND HOT SALE',
+    'Giảm giá trực tiếp trên giá bán hiện tại của các thiết bị công nghệ bán chạy nhất tại D&D.': 'Direct discounts on current prices of our bestselling tech devices at D&D.',
+    'Đang diễn ra': 'Live Now',
+    'Sắp diễn ra': 'Upcoming',
+    'Đã kết thúc': 'Ended',
+    'Đặc quyền Học sinh – Sinh viên: Giảm thêm đến 500K cho Laptop & Tablet chính hãng': 'Student Perks: Extra up to 500K off official Laptops & Tablets',
+    'Xem ưu đãi →': 'View offer →',
+    'Bàn Phím Cơ & Phụ Kiện Studio – Giảm Sốc Đến 50%': 'Mechanical Keyboards & Studio Gear — Up to 50% Off',
+    'Khung nhôm nguyên khối, kết nối đa thiết bị, giao nhanh trong 2 giờ.': 'Unibody aluminum frame, multi-device wireless, 2-hour express delivery.',
+    'Áp dụng cho Laptop & Tablet chính hãng.': 'Valid for official Laptops & Tablets.',
+    'Định giá nhanh 5 phút, lên đời Flagship mới.': '5-minute valuation, upgrade to the latest Flagship.',
+    'Âm Thanh Hi-Res – Giảm Đến 40%': 'Hi-Res Audio — Up to 40% Off',
+    'Tai nghe chống ồn & loa di động chính hãng.': 'Official noise-canceling headphones & portable speakers.',
+    'Laptop AI 2026': 'AI Laptops 2026',
+    'Giảm 3TR': '3M Off',
+    'Flagship 2026': 'Flagship 2026',
+    'Ưu đãi lớn': 'Big Deals',
+    'Gaming RTX': 'RTX Gaming',
+    'Tặng Gear': 'Free Gear',
+    'Phụ kiện Studio': 'Studio Gear',
+    'Giảm 50%': '50% Off',
+    'TIN CÔNG NGHỆ': 'TECH NEWS',
+    'Góc làm việc': 'Workspace',
+    'Tư vấn chọn mua': 'Buying Guides',
+    'Mẹo hay mỗi ngày': 'Daily Tips',
+    'Tất cả bài viết': 'All Articles',
+    'Trung tâm hỗ trợ khách hàng': 'Customer Support Center',
+    'Dashboard Báo cáo': 'Analytics Dashboard',
+    'Trung tâm Thông báo': 'Notification Center',
+    'Bán hàng & CSKH': 'Sales & Support',
+    'Tra cứu SP nhanh (CSKH)': 'Quick Lookup (CS)',
+    'Đơn hàng & Vận chuyển': 'Orders & Shipping',
+    'Bảo hành & Hậu mãi': 'Warranty & After-Sales',
+    'Thiết bị bảo hành': 'Warranty Devices',
+    'Phiếu yêu cầu bảo hành': 'Warranty Claims',
+    'Sản phẩm & Kho': 'Products & Inventory',
+    'Kho máy Like New (IMEI)': 'Like New Vault (IMEI)',
+    'Điều chuyển chi nhánh': 'Branch Transfers',
+    'Danh mục sản phẩm': 'Categories',
+    'Tiếp thị & Thu cũ': 'Marketing & Trade-In',
+    'Chiến dịch & Lịch Sale': 'Campaigns & Schedules',
+    'Banner & Quảng cáo': 'Banners & Ads',
+    'Video Shorts & Review': 'Shorts & Reviews',
+    'Góc công nghệ & Tin tức': 'Tech Corner & News',
+    'Quy tắc định giá Thu cũ': 'Trade-In Pricing Rules',
+    'Hệ thống & Nhân sự': 'System & Staff',
+    'Ma trận Phân quyền': 'Permissions Matrix',
+    'Quản lý Nhân sự': 'Staff Management',
+    'Quản lý Chi nhánh': 'Branch Management',
+    'Địa chỉ & Vận chuyển': 'Store & Seasonal Theme',
+    'Cấu hình Cửa hàng & Giao diện theo mùa': 'Store Settings & Seasonal Theme',
+    'Giao diện theo mùa': 'Seasonal Theme',
+    'Tự động theo lịch': 'Auto Schedule',
+    'Mặc định': 'Default',
+    'Đang gửi đánh giá...': 'Submitting review...',
 };
 
 const NORMALIZED_DICTIONARY = Object.fromEntries(
@@ -576,19 +643,54 @@ export function initI18nBridge() {
     const inFlight = new Set();
     const pendingNodesByText = new Map();
     const pendingAttrsByText = new Map();
-    const queue = new Set();
+    const priorityQueue = new Set();
+    const deferredQueue = new Set();
+    let activeRequests = 0;
     let flushTimer = null;
     let scanTimer = null;
     let isApplying = false;
+
+    function isNearViewport(nodeOrEl) {
+        try {
+            const el = nodeOrEl && nodeOrEl.nodeType === Node.ELEMENT_NODE
+                ? nodeOrEl
+                : nodeOrEl?.parentElement;
+            if (!el || typeof el.getBoundingClientRect !== 'function') {
+                return false;
+            }
+            const rect = el.getBoundingClientRect();
+            if (rect.width === 0 && rect.height === 0) {
+                return false;
+            }
+            const threshold = (window.innerHeight || 900) * 1.3;
+            return rect.top <= threshold && rect.bottom >= -150;
+        } catch {
+            return false;
+        }
+    }
+
+    function enqueueText(trimmed, highPriority) {
+        if (inFlight.has(trimmed)) {
+            return;
+        }
+        if (highPriority) {
+            deferredQueue.delete(trimmed);
+            priorityQueue.add(trimmed);
+        } else if (!priorityQueue.has(trimmed)) {
+            deferredQueue.add(trimmed);
+        }
+    }
+
+    function totalQueued() {
+        return priorityQueue.size + deferredQueue.size;
+    }
 
     function registerNodeForRemote(trimmed, textNode, originalRaw) {
         if (!pendingNodesByText.has(trimmed)) {
             pendingNodesByText.set(trimmed, []);
         }
         pendingNodesByText.get(trimmed).push({ node: textNode, raw: originalRaw });
-        if (!inFlight.has(trimmed)) {
-            queue.add(trimmed);
-        }
+        enqueueText(trimmed, isNearViewport(textNode));
     }
 
     function registerAttrForRemote(trimmed, el, attrName) {
@@ -596,12 +698,10 @@ export function initI18nBridge() {
             pendingAttrsByText.set(trimmed, []);
         }
         pendingAttrsByText.get(trimmed).push({ el, attrName });
-        if (!inFlight.has(trimmed)) {
-            queue.add(trimmed);
-        }
+        enqueueText(trimmed, attrName === '__doc_title__' || isNearViewport(el));
     }
 
-    function processRoot(root) {
+    function processRoot(root, immediate = false) {
         if (!root) return;
 
         // Translate document title once
@@ -611,7 +711,6 @@ export function initI18nBridge() {
             if (instant) {
                 document.title = instant;
             } else if (!inFlight.has(trimmedTitle)) {
-                queue.add(trimmedTitle);
                 registerAttrForRemote(trimmedTitle, document.documentElement, '__doc_title__');
             }
         }
@@ -676,25 +775,56 @@ export function initI18nBridge() {
             isApplying = false;
         }
 
-        if (queue.size > 0) {
-            scheduleFlush();
+        if (totalQueued() > 0) {
+            scheduleFlush(immediate);
         }
     }
 
-    function scheduleFlush() {
-        if (flushTimer) return;
-        flushTimer = window.setTimeout(flushQueue, 90);
+    function takeNextBatch() {
+        const batch = [];
+        for (const text of priorityQueue) {
+            if (batch.length >= BATCH_SIZE) break;
+            priorityQueue.delete(text);
+            inFlight.add(text);
+            batch.push(text);
+        }
+        for (const text of deferredQueue) {
+            if (batch.length >= BATCH_SIZE) break;
+            deferredQueue.delete(text);
+            inFlight.add(text);
+            batch.push(text);
+        }
+        return batch;
     }
 
-    async function flushQueue() {
-        flushTimer = null;
-        if (queue.size === 0) return;
+    function scheduleFlush(immediate = false) {
+        if (immediate) {
+            if (flushTimer) {
+                window.clearTimeout(flushTimer);
+                flushTimer = null;
+            }
+            pumpQueue();
+            return;
+        }
+        if (flushTimer) return;
+        flushTimer = window.setTimeout(() => {
+            flushTimer = null;
+            pumpQueue();
+        }, 35);
+    }
 
-        const batch = [...queue].slice(0, 25);
-        batch.forEach((text) => {
-            queue.delete(text);
-            inFlight.add(text);
-        });
+    function pumpQueue() {
+        while (activeRequests < MAX_CONCURRENT_REQUESTS && totalQueued() > 0) {
+            const batch = takeNextBatch();
+            if (batch.length === 0) {
+                break;
+            }
+            flushBatch(batch);
+        }
+    }
+
+    async function flushBatch(batch) {
+        activeRequests += 1;
 
         try {
             const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
@@ -716,28 +846,33 @@ export function initI18nBridge() {
                 const translations = payload?.translations || {};
                 let cacheChanged = false;
 
-                for (const [original, translated] of Object.entries(translations)) {
-                    if (typeof translated !== 'string' || !translated.trim()) continue;
-                    localCache[original] = translated;
-                    cacheChanged = true;
+                isApplying = true;
+                try {
+                    for (const [original, translated] of Object.entries(translations)) {
+                        if (typeof translated !== 'string' || !translated.trim()) continue;
+                        localCache[original] = translated;
+                        cacheChanged = true;
 
-                    const nodes = pendingNodesByText.get(original) || [];
-                    for (const item of nodes) {
-                        if (item.node.isConnected && (item.node.nodeValue || '').trim() === original) {
-                            item.node.nodeValue = applyWithPadding(item.raw, translated);
+                        const nodes = pendingNodesByText.get(original) || [];
+                        for (const item of nodes) {
+                            if (item.node.isConnected && (item.node.nodeValue || '').trim() === original) {
+                                item.node.nodeValue = applyWithPadding(item.raw, translated);
+                            }
                         }
-                    }
-                    pendingNodesByText.delete(original);
+                        pendingNodesByText.delete(original);
 
-                    const attrs = pendingAttrsByText.get(original) || [];
-                    for (const item of attrs) {
-                        if (item.attrName === '__doc_title__') {
-                            document.title = translated;
-                        } else if (item.el.isConnected) {
-                            item.el.setAttribute(item.attrName, translated);
+                        const attrs = pendingAttrsByText.get(original) || [];
+                        for (const item of attrs) {
+                            if (item.attrName === '__doc_title__') {
+                                document.title = translated;
+                            } else if (item.el.isConnected) {
+                                item.el.setAttribute(item.attrName, translated);
+                            }
                         }
+                        pendingAttrsByText.delete(original);
                     }
-                    pendingAttrsByText.delete(original);
+                } finally {
+                    isApplying = false;
                 }
 
                 if (cacheChanged) {
@@ -747,18 +882,19 @@ export function initI18nBridge() {
         } catch {
             // Silently keep original text on network error
         } finally {
+            activeRequests = Math.max(0, activeRequests - 1);
             batch.forEach((text) => inFlight.delete(text));
-            if (queue.size > 0) {
-                scheduleFlush();
+            if (totalQueued() > 0) {
+                pumpQueue();
             }
         }
     }
 
-    // Run immediately on DOM ready
+    // Run immediately on DOM ready (0ms flush delay for initial viewport!)
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => processRoot(document.body), { once: true });
+        document.addEventListener('DOMContentLoaded', () => processRoot(document.body, true), { once: true });
     } else {
-        processRoot(document.body);
+        processRoot(document.body, true);
     }
 
     // Watch for dynamically injected content (Alpine modals/tabs, AJAX search, AI chat)

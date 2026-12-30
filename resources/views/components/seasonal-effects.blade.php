@@ -96,42 +96,7 @@ SVG;
 </svg>
 SVG;
 
-    // Inline SVG Đầu Lân (Tết)
-    $lionSvg = <<<'SVG'
-<svg viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <ellipse cx="48" cy="88" rx="26" ry="5" fill="#7c2d12" fill-opacity="0.12"/>
-  <!-- Dây ruy băng đỏ hai bên -->
-  <path d="M23 64c-5 8-5 16-2 21M73 64c5 8 5 16 2 21" stroke="#dc2626" stroke-width="4" stroke-linecap="round"/>
-  <!-- Tai lân -->
-  <ellipse cx="22" cy="38" rx="8" ry="11" transform="rotate(-18 22 38)" fill="#f59e0b" stroke="#b91c1c" stroke-width="2"/>
-  <ellipse cx="74" cy="38" rx="8" ry="11" transform="rotate(18 74 38)" fill="#f59e0b" stroke="#b91c1c" stroke-width="2"/>
-  <!-- Đầu lân đỏ son -->
-  <path d="M22 44c0-17 11-28 26-28s26 11 26 28c0 14-8 23-26 23S22 58 22 44Z" fill="#dc2626" stroke="#991b1b" stroke-width="2"/>
-  <!-- Sừng vàng & quả cầu trán -->
-  <path d="M44 16 48 6l4 10h-8Z" fill="#fbbf24" stroke="#b45309" stroke-width="1.5" stroke-linejoin="round"/>
-  <circle cx="48" cy="24" r="5" fill="#fde047" stroke="#b45309" stroke-width="1.5"/>
-  <!-- Lông mày bờm trắng vàng -->
-  <path d="M27 36c4-6 11-7 16-3" stroke="#fef3c7" stroke-width="4.5" stroke-linecap="round"/>
-  <path d="M69 36c-4-6-11-7-16-3" stroke="#fef3c7" stroke-width="4.5" stroke-linecap="round"/>
-  <!-- Mắt lân sáng -->
-  <ellipse cx="37" cy="43" rx="6" ry="5" fill="#ffffff"/>
-  <ellipse cx="59" cy="43" rx="6" ry="5" fill="#ffffff"/>
-  <circle cx="38" cy="43" r="2.8" fill="#0f172a"/>
-  <circle cx="58" cy="43" r="2.8" fill="#0f172a"/>
-  <circle cx="39" cy="42" r="1" fill="#ffffff"/>
-  <circle cx="59" cy="42" r="1" fill="#ffffff"/>
-  <!-- Mũi vàng & má -->
-  <ellipse cx="48" cy="49" rx="6.5" ry="4.5" fill="#fbbf24" stroke="#b45309" stroke-width="1.2"/>
-  <circle cx="29" cy="51" r="4" fill="#f59e0b"/>
-  <circle cx="67" cy="51" r="4" fill="#f59e0b"/>
-  <!-- Miệng cười & viền râu -->
-  <path d="M33 56c4 7 26 7 30 0" fill="#7f1d1d" stroke="#fde047" stroke-width="2" stroke-linecap="round"/>
-  <path d="M25 62c6 6 12 8 23 8s17-2 23-8" stroke="#fef3c7" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 6"/>
-  <!-- Liễn chúc Tết nhỏ -->
-  <rect x="40" y="70" width="16" height="17" rx="2.5" fill="#b91c1c" stroke="#fbbf24" stroke-width="1.5"/>
-  <path d="M45 76h6M48 74v8M44 82h8" stroke="#fde047" stroke-width="1.5" stroke-linecap="round"/>
-</svg>
-SVG;
+    $tetLionImageUrl = asset('images/seasonal/tet-lion-dance.png');
 @endphp
 
 @if($themeKey !== 'default')
@@ -162,7 +127,11 @@ SVG;
                         @if($themeKey === 'noel')
                             <span class="hidden sm:inline-flex w-8 h-8 shrink-0" aria-hidden="true">{!! $santaSvg !!}</span>
                         @elseif($themeKey === 'tet')
-                            <span class="hidden sm:inline-flex w-8 h-8 shrink-0" aria-hidden="true">{!! $lionSvg !!}</span>
+                            <img src="{{ $tetLionImageUrl }}"
+                                 alt=""
+                                 class="hidden sm:inline-block h-9 w-auto object-contain shrink-0 select-none -scale-x-100"
+                                 decoding="async"
+                                 aria-hidden="true">
                         @endif
                         <span class="seasonal-ribbon-badge inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold tracking-wider uppercase shrink-0">
                             @if($themeKey === 'noel')
@@ -200,7 +169,11 @@ SVG;
                         @if($themeKey === 'noel')
                             <span class="hidden sm:inline-flex w-8 h-8 shrink-0" aria-hidden="true">{!! $snowmanSvg !!}</span>
                         @elseif($themeKey === 'tet')
-                            <span class="hidden sm:inline-flex w-8 h-8 shrink-0 -scale-x-100" aria-hidden="true">{!! $lionSvg !!}</span>
+                            <img src="{{ $tetLionImageUrl }}"
+                                 alt=""
+                                 class="hidden sm:inline-block h-9 w-auto object-contain shrink-0 select-none"
+                                 decoding="async"
+                                 aria-hidden="true">
                         @endif
                     </div>
                 </div>
@@ -245,11 +218,17 @@ SVG;
                             {!! $snowmanSvg !!}
                         </div>
                     @elseif($themeKey === 'tet')
-                        <div class="seasonal-corner-mascot seasonal-corner-mascot--left w-20 h-20" data-seasonal-mascot="lion-left">
-                            {!! $lionSvg !!}
+                        <div class="seasonal-corner-mascot seasonal-corner-mascot--left w-28" data-seasonal-mascot="lion-left">
+                            <img src="{{ $tetLionImageUrl }}"
+                                 alt=""
+                                 class="w-full h-auto object-contain select-none -scale-x-100"
+                                 decoding="async">
                         </div>
-                        <div class="seasonal-corner-mascot seasonal-corner-mascot--right w-20 h-20 -scale-x-100" data-seasonal-mascot="lion-right">
-                            {!! $lionSvg !!}
+                        <div class="seasonal-corner-mascot seasonal-corner-mascot--right w-28" data-seasonal-mascot="lion-right">
+                            <img src="{{ $tetLionImageUrl }}"
+                                 alt=""
+                                 class="w-full h-auto object-contain select-none"
+                                 decoding="async">
                         </div>
                     @endif
                 </div>

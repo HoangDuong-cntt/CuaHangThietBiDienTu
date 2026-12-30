@@ -13,6 +13,34 @@ use App\Notifications\AdminOperationalNotification;
 
 class AdminNotificationService
 {
+    public function dailyLowStockDigest(int $outOfStockCount, int $lowStockCount): void
+    {
+        if ($outOfStockCount <= 0 && $lowStockCount <= 0) {
+            return;
+        }
+
+        $this->notifyUsersWithPermission(
+            'view_inventory',
+            new AdminOperationalNotification(
+                category: 'inventory',
+                event: 'daily_low_stock_digest',
+                title: 'Báo cáo tồn kho thấp đầu ngày',
+                message: sprintf(
+                    'Hiện có %d biến thể đã hết hàng và %d biến thể sắp hết hàng cần lên kế hoạch nhập kho.',
+                    $outOfStockCount,
+                    $lowStockCount,
+                ),
+                severity: $outOfStockCount > 0 ? 'urgent' : 'high',
+                url: route('admin.inventory.low-stock'),
+                details: [
+                    'out_of_stock_count' => $outOfStockCount,
+                    'low_stock_count' => $lowStockCount,
+                    'date' => now()->toDateString(),
+                ],
+            ),
+        );
+    }
+
     public function syncLowStockNotifications(): void
     {
         ProductVariant::query()

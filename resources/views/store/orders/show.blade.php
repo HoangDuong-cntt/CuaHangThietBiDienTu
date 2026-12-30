@@ -162,15 +162,47 @@
         <div class="summary-line"><span>Địa chỉ</span><span>{{ $order->shipping_address }}</span></div>
         <div class="summary-line"><span>Đơn vị vận chuyển</span><span>{{ $order->shipping_method }} · {{ number_format($order->shipping_fee, 0, ',', '.') }} ₫</span></div>
         <div class="summary-line"><span>Thanh toán</span><span>{{ $order->paymentMethodLabel() }} · {{ $order->paymentStatusLabel() }}</span></div>
+        @if ($order->invoice_requested)
+            <div class="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 text-xs text-slate-800 space-y-1">
+                <p class="font-bold uppercase tracking-wide text-indigo-700">Thông tin xuất hóa đơn VAT (GTGT)</p>
+                <p><strong>Công ty:</strong> {{ $order->invoice_company_name }}</p>
+                <p><strong>Mã số thuế:</strong> {{ $order->invoice_tax_code }}</p>
+                <p><strong>Địa chỉ:</strong> {{ $order->invoice_address }}</p>
+                <p><strong>Email nhận e-invoice:</strong> {{ $order->invoice_email }}</p>
+            </div>
+        @endif
         @if ($order->status === 'pending' && $reservationExpiresAt && $order->payment_status !== 'paid')
             <p class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                 Hàng được giữ đến {{ $reservationExpiresAt->format('d/m/Y H:i') }}. Nếu chưa thanh toán hoặc xác nhận đơn trước thời điểm này, đơn hàng sẽ tự động bị hủy và hàng được trả về kho.
             </p>
         @endif
+        @if ((float) $order->discount_amount > 0)
+            <div class="summary-line text-blue-700">
+                <span>Giảm giá / Combo &amp; ưu đãi</span>
+                <strong>-{{ number_format($order->discount_amount, 0, ',', '.') }} ₫</strong>
+            </div>
+        @endif
         @if ((float) $order->loyalty_discount_amount > 0)
             <div class="summary-line text-emerald-700">
                 <span>Đổi điểm hội viên{{ $redeemedPoints > 0 ? ' ('.number_format($redeemedPoints, 0, ',', '.').' điểm)' : '' }}</span>
                 <strong>-{{ number_format($order->loyalty_discount_amount, 0, ',', '.') }} ₫</strong>
+            </div>
+        @endif
+        @if ($order->gifts && $order->gifts->isNotEmpty())
+            <div class="mt-3 rounded-xl border border-rose-200 bg-rose-50/60 p-3 space-y-1.5">
+                <p class="text-xs font-bold uppercase tracking-wide text-rose-700">Quà tặng &amp; ưu đãi kèm đơn</p>
+                @foreach ($order->gifts as $gift)
+                    <div class="flex items-center justify-between gap-2 text-xs text-slate-800">
+                        <span>
+                            • {{ $gift->title }}@if($gift->quantity > 1) ×{{ $gift->quantity }}@endif
+                        </span>
+                        @if ((float) $gift->discount_amount > 0)
+                            <strong class="text-rose-700">-{{ number_format($gift->discount_amount, 0, ',', '.') }} ₫</strong>
+                        @else
+                            <span class="font-semibold text-rose-600">Miễn phí</span>
+                        @endif
+                    </div>
+                @endforeach
             </div>
         @endif
         @auth
@@ -436,6 +468,9 @@
                                 @endif
                                 @if ($returnRequest->refund_reference)
                                     · Mã giao dịch {{ $returnRequest->refund_reference }}
+                                @endif
+                                @if ($returnRequest->refund_proof_photo)
+                                    · <a class="underline font-bold text-emerald-900 hover:text-emerald-700" href="{{ route('orders.returns.refund-proof', [$order->order_code, $returnRequest->id]) }}" target="_blank" rel="noopener">Xem ảnh xác nhận thanh toán</a>
                                 @endif
                             </p>
                         @endif
@@ -1024,6 +1059,23 @@
                 };
                 commentInput.addEventListener('input', syncCharCount);
                 syncCharCount();
+            }
+
+            const orderReviewForm = document.getElementById('orderReviewForm');
+            if (orderReviewForm) {
+                orderReviewForm.addEventListener('submit', (event) => {
+                    if (orderReviewForm.dataset.submitting === '1') {
+                        event.preventDefault();
+                        return;
+                    }
+                    orderReviewForm.dataset.submitting = '1';
+                    const submitBtn = orderReviewForm.querySelector('button[type="submit"]');
+                    if (submitBtn) {
+                        submitBtn.disabled = true;
+                        submitBtn.classList.add('opacity-70', 'cursor-not-allowed');
+                        submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Đang gửi đánh giá...</span>';
+                    }
+                });
             }
 
             if (imagesInput && imagePreview) {

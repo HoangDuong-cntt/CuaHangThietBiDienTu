@@ -12,6 +12,7 @@ use App\Services\LoyaltyPointCalculator;
 use App\Services\LoyaltySettings;
 use App\Services\OrderLoyaltyService;
 use App\Services\ProductFilterService;
+use App\Services\ProductPromotionService;
 use App\Services\WarrantyPolicyResolver;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -182,6 +183,10 @@ class ProductController extends Controller
         $likeNewUnitsCount = (clone $likeNewUnitsQuery)->count();
         $likeNewMinPrice = $likeNewUnitsCount > 0 ? (float) (clone $likeNewUnitsQuery)->min('selling_price') : null;
 
+        $promotionService = app(ProductPromotionService::class);
+        $productBundles = $promotionService->bundlesForProduct($product);
+        $productGifts = $promotionService->giftsForProduct($product);
+
         return view('products.show', compact(
             'product',
             'warrantyPolicy',
@@ -194,6 +199,8 @@ class ProductController extends Controller
             'likeNewUnitsCount',
             'likeNewMinPrice',
             'activeCampaignDeal',
+            'productBundles',
+            'productGifts',
         ));
     }
 }

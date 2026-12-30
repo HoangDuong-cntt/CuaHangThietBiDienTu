@@ -23,11 +23,13 @@ class AdminOperationalNotificationTest extends TestCase
             'name' => 'notification_order_manager',
             'display_name' => 'Order manager',
         ]);
-        $permission = Permission::query()->create([
-            'name' => 'manage_orders',
-            'group_name' => 'Orders',
-            'description' => 'Manage orders',
-        ]);
+        $permission = Permission::query()->firstOrCreate(
+            ['name' => 'manage_orders'],
+            [
+                'group_name' => 'Orders',
+                'description' => 'Manage orders',
+            ],
+        );
         $staffRole->permissions()->attach($permission);
 
         $admin = User::factory()->create(['role' => 'admin']);

@@ -107,6 +107,26 @@ class Product extends Model
     }
 
     /**
+     * @return HasMany<ProductBundle, $this>
+     */
+    public function bundles(): HasMany
+    {
+        return $this->hasMany(ProductBundle::class, 'product_id')
+            ->orderBy('sort_order')
+            ->orderBy('id');
+    }
+
+    /**
+     * @return HasMany<ProductGift, $this>
+     */
+    public function gifts(): HasMany
+    {
+        return $this->hasMany(ProductGift::class, 'product_id')
+            ->orderBy('sort_order')
+            ->orderBy('id');
+    }
+
+    /**
      * @return HasMany<ProductImage, $this>
      */
     public function images(): HasMany

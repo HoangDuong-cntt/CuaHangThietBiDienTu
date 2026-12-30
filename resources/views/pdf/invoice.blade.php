@@ -78,6 +78,13 @@
         <tr><td><strong>{{ $isEn ? 'Shipping Address' : 'Địa chỉ nhận' }}</strong></td><td>{{ $order->shipping_address }}</td></tr>
         <tr><td><strong>{{ $isEn ? 'Shipping Method' : 'Đơn vị vận chuyển' }}</strong></td><td>{{ $order->shipping_method }}</td></tr>
         <tr><td><strong>{{ $isEn ? 'Payment Method' : 'Phương thức' }}</strong></td><td>{{ $order->paymentMethodLabel() }}</td></tr>
+        @if ($order->invoice_requested)
+            <tr><td colspan="2" style="padding-top: 12px;"><strong>{{ $isEn ? 'VAT INVOICE INFORMATION' : 'THÔNG TIN XUẤT HÓA ĐƠN GTGT (VAT)' }}</strong></td></tr>
+            <tr><td><strong>{{ $isEn ? 'Company Name' : 'Tên công ty' }}</strong></td><td>{{ $order->invoice_company_name }}</td></tr>
+            <tr><td><strong>{{ $isEn ? 'Tax Code' : 'Mã số thuế' }}</strong></td><td>{{ $order->invoice_tax_code }}</td></tr>
+            <tr><td><strong>{{ $isEn ? 'Company Address' : 'Địa chỉ xuất HĐ' }}</strong></td><td>{{ $order->invoice_address }}</td></tr>
+            <tr><td><strong>{{ $isEn ? 'E-Invoice Email' : 'Email nhận HĐĐT' }}</strong></td><td>{{ $order->invoice_email }}</td></tr>
+        @endif
     </table>
 
     <table class="items">
@@ -109,9 +116,26 @@
         </tbody>
     </table>
 
+    @if ($order->gifts && $order->gifts->isNotEmpty())
+        <div style="margin-top: 16px;">
+            <p style="margin: 0 0 6px;"><strong>{{ $isEn ? 'INCLUDED GIFTS & PROMOTIONS' : 'QUÀ TẶNG & ƯU ĐÃI KÈM ĐƠN' }}</strong></p>
+            @foreach ($order->gifts as $gift)
+                <p style="margin: 2px 0;" class="muted">
+                    • {{ $gift->title }}@if($gift->quantity > 1) ×{{ $gift->quantity }}@endif
+                    @if ((float) $gift->discount_amount > 0)
+                        (-{{ number_format($gift->discount_amount, 0, ',', '.') }} ₫)
+                    @endif
+                </p>
+            @endforeach
+        </div>
+    @endif
+
     <table class="totals">
         <tr><td>{{ $isEn ? 'Subtotal' : 'Tạm tính' }}</td><td>{{ number_format($order->subtotal, 0, ',', '.') }} ₫</td></tr>
         <tr><td>{{ $isEn ? 'Discount' : 'Giảm giá' }}</td><td>-{{ number_format($order->discount_amount, 0, ',', '.') }} ₫</td></tr>
+        @if ((float) $order->loyalty_discount_amount > 0)
+            <tr><td>{{ $isEn ? 'Loyalty Points Discount' : 'Đổi điểm hội viên' }}</td><td>-{{ number_format($order->loyalty_discount_amount, 0, ',', '.') }} ₫</td></tr>
+        @endif
         <tr><td>{{ $isEn ? 'Shipping Fee' : 'Phí vận chuyển' }}</td><td>{{ number_format($order->shipping_fee, 0, ',', '.') }} ₫</td></tr>
         <tr class="grand-total"><td>{{ $isEn ? 'Grand Total' : 'Tổng thanh toán' }}</td><td>{{ number_format($order->total_amount, 0, ',', '.') }} ₫</td></tr>
     </table>

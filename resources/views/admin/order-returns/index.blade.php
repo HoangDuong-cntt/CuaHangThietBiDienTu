@@ -377,25 +377,76 @@
                                         $allUnidentified = $activeDevices->isNotEmpty()
                                             && $activeDevices->every(static fn ($d): bool => blank($d->imei) && blank($d->serial_number));
                                         $usedUnit = $returnItem->orderItem->usedUnit;
+                                        $unitEvidences = collect($returnItem->unit_evidences ?? []);
+                                        $declaredIds = $unitEvidences
+                                            ->pluck('device_id')
+                                            ->filter(static fn ($id): bool => is_numeric($id))
+                                            ->map(static fn ($id): int => (int) $id);
+                                        $declaredIdentifiers = $unitEvidences
+                                            ->flatMap(static fn ($u): array => [
+                                                trim((string) ($u['warranty_code'] ?? '')),
+                                                trim((string) ($u['imei_or_serial'] ?? '')),
+                                            ])
+                                            ->filter()
+                                            ->values()
+                                            ->all();
+                                        $customerSelectedDeviceIds = $activeDevices
+                                            ->filter(static function ($device) use ($declaredIds, $declaredIdentifiers): bool {
+                                                if ($declaredIds->contains((int) $device->id)) {
+                                                    return true;
+                                                }
+
+                                                return collect([$device->warranty_code, $device->imei, $device->serial_number])
+                                                    ->filter()
+                                                    ->contains(static fn ($code): bool => in_array((string) $code, $declaredIdentifiers, true));
+                                            })
+                                            ->pluck('id')
+                                            ->map(static fn ($id): int => (int) $id)
+                                            ->take((int) $returnItem->quantity)
+                                            ->values()
+                                            ->all();
+                                        $lockOtherDevices = count($customerSelectedDeviceIds) === (int) $returnItem->quantity;
                                     @endphp
                                     @if ($activeDevices->isNotEmpty() || $usedUnit !== null)
-                                        <fieldset class="rounded-xl border border-blue-200 bg-white p-3 space-y-2.5"
+                                        <fieldset x-ref="deviceFieldset"
+                                                  class="rounded-xl border border-blue-200 bg-white p-3 space-y-2.5"
                                                   x-data="{
                                                       requiredQty: {{ (int) $returnItem->quantity }},
-                                                      selectedCount: 0,
+                                                      selectedCount: {{ count($customerSelectedDeviceIds) }},
+                                                      init() {
+                                                          this.updateCount();
+                                                      },
                                                       updateCount() {
-                                                          this.selectedCount = this.$el.querySelectorAll('input[type=checkbox]:checked').length;
+                                                          const root = this.$refs.deviceFieldset;
+                                                          if (!root) {
+                                                              return;
+                                                          }
+                                                          this.selectedCount = root.querySelectorAll('input[type=checkbox]:checked').length;
                                                       },
                                                       autoSelectEligible() {
-                                                          const boxes = Array.from(this.$el.querySelectorAll('input[type=checkbox]'));
+                                                          const root = this.$refs.deviceFieldset;
+                                                          if (!root) {
+                                                              return;
+                                                          }
+                                                          const boxes = Array.from(root.querySelectorAll('input[type=checkbox]:not(:disabled)'));
                                                           boxes.forEach(cb => cb.checked = false);
-                                                          const preferred = boxes.filter(cb => cb.dataset.hasOpenClaim === '0');
-                                                          const fallback = boxes.filter(cb => cb.dataset.hasOpenClaim === '1');
-                                                          [...preferred, ...fallback].slice(0, this.requiredQty).forEach(cb => cb.checked = true);
+                                                          const customerPicked = boxes.filter(cb => cb.dataset.customerSelected === '1' && cb.dataset.hasOpenClaim === '0');
+                                                          const customerFallback = boxes.filter(cb => cb.dataset.customerSelected === '1' && cb.dataset.hasOpenClaim === '1');
+                                                          const preferred = boxes.filter(cb => cb.dataset.customerSelected !== '1' && cb.dataset.hasOpenClaim === '0');
+                                                          const fallback = boxes.filter(cb => cb.dataset.customerSelected !== '1' && cb.dataset.hasOpenClaim === '1');
+                                                          [...customerPicked, ...customerFallback, ...preferred, ...fallback].slice(0, this.requiredQty).forEach(cb => cb.checked = true);
                                                           this.updateCount();
                                                       },
                                                       clearSelection() {
-                                                          this.$el.querySelectorAll('input[type=checkbox]').forEach(cb => cb.checked = false);
+                                                          const root = this.$refs.deviceFieldset;
+                                                          if (!root) {
+                                                              return;
+                                                          }
+                                                          root.querySelectorAll('input[type=checkbox]:not(:disabled)').forEach(cb => {
+                                                              if (cb.dataset.customerSelected !== '1') {
+                                                                  cb.checked = false;
+                                                              }
+                                                          });
                                                           this.updateCount();
                                                       }
                                                   }">
@@ -410,23 +461,40 @@
                                             @if ($activeDevices->isNotEmpty())
                                                 <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                                                     <span class="font-semibold" :class="selectedCount === requiredQty ? 'text-emerald-700' : 'text-amber-700'">
-                                                        Đã chọn <span x-text="selectedCount">0</span> / {{ $returnItem->quantity }} máy
+                                                        Đã chọn <span x-text="selectedCount">{{ count($customerSelectedDeviceIds) }}</span> / {{ $returnItem->quantity }} máy
                                                     </span>
                                                     <div class="flex flex-wrap items-center gap-1.5">
-                                                        <button type="button"
-                                                                @click="autoSelectEligible()"
-                                                                class="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 font-semibold text-blue-700 hover:bg-blue-100 cursor-pointer">
-                                                            Chọn nhanh {{ $returnItem->quantity }} máy hợp lệ
-                                                        </button>
-                                                        <button type="button"
-                                                                x-show="selectedCount > 0"
-                                                                @click="clearSelection()"
-                                                                class="rounded-md border border-slate-200 bg-white px-2 py-1 font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">
-                                                            Bỏ chọn
-                                                        </button>
+                                                        @if (! $lockOtherDevices)
+                                                            <button type="button"
+                                                                    @click="autoSelectEligible()"
+                                                                    class="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 font-semibold text-blue-700 hover:bg-blue-100 cursor-pointer">
+                                                                Chọn nhanh {{ $returnItem->quantity }} máy hợp lệ
+                                                            </button>
+                                                            <button type="button"
+                                                                    x-show="selectedCount > {{ count($customerSelectedDeviceIds) }}"
+                                                                    @click="clearSelection()"
+                                                                    class="rounded-md border border-slate-200 bg-white px-2 py-1 font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">
+                                                                Bỏ chọn thêm
+                                                            </button>
+                                                        @else
+                                                            <button type="button"
+                                                                    x-show="selectedCount < requiredQty"
+                                                                    @click="autoSelectEligible()"
+                                                                    class="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 font-semibold text-blue-700 hover:bg-blue-100 cursor-pointer">
+                                                                Chọn lại đúng {{ $returnItem->quantity }} mã khách khai báo
+                                                            </button>
+                                                        @endif
                                                     </div>
                                                 </div>
-                                                @if ($allUnidentified)
+                                                @if ($lockOtherDevices)
+                                                    <p class="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[11px] text-blue-900">
+                                                        Đã khóa đúng <strong>{{ count($customerSelectedDeviceIds) }}/{{ $returnItem->quantity }}</strong> mã bảo hành khách hàng đã chọn trả. Các máy không khớp đã được khóa để chống sai lệch thiết bị.
+                                                    </p>
+                                                @elseif ($customerSelectedDeviceIds !== [])
+                                                    <p class="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[11px] text-blue-900">
+                                                        Khách đã khai báo sẵn <strong>{{ count($customerSelectedDeviceIds) }}/{{ $returnItem->quantity }}</strong> mã bảo hành (bắt buộc khớp). Vui lòng chọn thêm {{ (int) $returnItem->quantity - count($customerSelectedDeviceIds) }} máy thực tế còn lại.
+                                                    </p>
+                                                @elseif ($allUnidentified)
                                                     <p class="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800">
                                                         Các máy trong dòng hàng này chưa được gán IMEI/Serial riêng. Bạn có thể bấm <strong>“Chọn nhanh {{ $returnItem->quantity }} máy hợp lệ”</strong> hoặc bỏ trống để hệ thống tự động khóa các mã BH không có phiếu bảo hành mở.
                                                     </p>
@@ -439,20 +507,37 @@
                                                                 ? 'Máy #'.($unitPosition + 1).'/'.$totalLineDevices
                                                                 : null;
                                                             $openClaim = $device->relationLoaded('serviceRequests') ? $device->serviceRequests->first() : null;
+                                                            $isCustomerSelected = in_array((int) $device->id, $customerSelectedDeviceIds, true);
+                                                            $isDisabledOption = $lockOtherDevices && ! $isCustomerSelected;
+                                                            $cardClasses = $isDisabledOption
+                                                                ? 'border-slate-200 bg-slate-50/80 opacity-55 cursor-not-allowed'
+                                                                : ($openClaim
+                                                                    ? 'border-amber-300 bg-amber-50/60 cursor-pointer'
+                                                                    : ($isCustomerSelected
+                                                                        ? 'border-blue-400 bg-blue-50/40 ring-1 ring-blue-500/20 cursor-pointer'
+                                                                        : 'border-slate-200 hover:bg-slate-50 cursor-pointer'));
                                                         @endphp
-                                                        <label class="flex items-start gap-2 rounded-lg border px-3 py-2 text-xs cursor-pointer {{ $openClaim ? 'border-amber-300 bg-amber-50/60' : 'border-slate-200 hover:bg-slate-50' }}">
+                                                        <label class="flex items-start gap-2 rounded-lg border px-3 py-2 text-xs {{ $cardClasses }}">
                                                             <input type="checkbox"
                                                                    name="items[{{ $returnItem->id }}][device_ids][]"
                                                                    value="{{ $device->id }}"
+                                                                   @checked($isCustomerSelected)
+                                                                   @disabled($isDisabledOption)
+                                                                   data-customer-selected="{{ $isCustomerSelected ? '1' : '0' }}"
                                                                    data-has-open-claim="{{ $openClaim ? '1' : '0' }}"
                                                                    @change="updateCount()"
-                                                                   class="mt-0.5 rounded border-slate-300">
+                                                                   class="mt-0.5 rounded border-slate-300 accent-blue-600 disabled:cursor-not-allowed">
                                                             <span class="flex flex-col gap-0.5 min-w-0">
-                                                                <span class="font-semibold text-slate-800">
+                                                                <span class="font-semibold text-slate-800 flex flex-wrap items-center gap-1">
                                                                     @if ($unitLabel)
-                                                                        <span class="mr-1 rounded bg-indigo-50 border border-indigo-200 px-1.5 py-0.2 text-[10px] font-bold text-indigo-700">{{ $unitLabel }}</span>
+                                                                        <span class="rounded bg-indigo-50 border border-indigo-200 px-1.5 py-0.2 text-[10px] font-bold text-indigo-700">{{ $unitLabel }}</span>
                                                                     @endif
                                                                     <span class="font-mono">Mã BH: {{ $device->warranty_code ?: '—' }}</span>
+                                                                    @if ($isCustomerSelected)
+                                                                        <span class="rounded bg-blue-600 px-1.5 py-0.2 text-[10px] font-bold text-white">Khách chọn trả</span>
+                                                                    @elseif ($isDisabledOption)
+                                                                        <span class="rounded bg-slate-200 px-1.5 py-0.2 text-[10px] font-semibold text-slate-600">Không khớp phiếu</span>
+                                                                    @endif
                                                                 </span>
                                                                 <span class="text-[11px] text-slate-600 font-mono">
                                                                     @if ($device->imei)
@@ -613,8 +698,34 @@
 
                                 @php
                                     $refundSummary = $refundSummaries[$returnRequest->id] ?? null;
+                                    $defaultRefundMethod = old(
+                                        'refund_method',
+                                        ($returnRequest->order->payment_method === 'cod' && $returnRequest->preferred_refund_method === 'cash')
+                                            ? 'cash'
+                                            : 'bank_transfer'
+                                    );
+                                    $prefilledRefundAmount = \App\Support\MoneyFormat::input(
+                                        old('refund_amount', $refundSummary['refund_amount'] ?? '')
+                                    );
                                 @endphp
-                                <form action="{{ route('admin.order-returns.refund', $returnRequest->id) }}" method="POST" class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-4">
+                                <form action="{{ route('admin.order-returns.refund', $returnRequest->id) }}"
+                                      method="POST"
+                                      enctype="multipart/form-data"
+                                      x-data="{
+                                          refundMethod: @js($defaultRefundMethod),
+                                          proofPreviewUrl: null,
+                                          updateProofPreview(event) {
+                                              if (this.proofPreviewUrl) {
+                                                  URL.revokeObjectURL(this.proofPreviewUrl);
+                                                  this.proofPreviewUrl = null;
+                                              }
+                                              const file = event.target.files && event.target.files[0];
+                                              if (file) {
+                                                  this.proofPreviewUrl = URL.createObjectURL(file);
+                                              }
+                                          }
+                                      }"
+                                      class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-4">
                                     @csrf
                                     <div class="flex flex-wrap items-center justify-between gap-2">
                                         <h4 class="text-sm font-bold text-emerald-950">Ghi nhận hoàn tiền</h4>
@@ -650,29 +761,24 @@
 
                                     <div class="grid gap-3 md:grid-cols-2">
                                         <div>
-                                            <label class="block text-xs font-semibold text-slate-700 mb-1">Số tiền hoàn thực trả</label>
-                                            <input type="number"
-                                                   name="refund_amount"
-                                                   min="0"
-                                                   max="{{ $returnRequest->order->total_amount }}"
-                                                   step="0.01"
-                                                   value="{{ old('refund_amount', $refundSummary['refund_amount'] ?? '') }}"
-                                                   required
-                                                   class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white font-semibold">
+                                            <label class="block text-xs font-semibold text-slate-700 mb-1">Số tiền hoàn thực trả (₫)</label>
+                                            <div class="relative">
+                                                <input type="text"
+                                                       inputmode="numeric"
+                                                       data-vnd-input
+                                                       name="refund_amount"
+                                                       value="{{ $prefilledRefundAmount }}"
+                                                       required
+                                                       placeholder="VD: 1.500.000"
+                                                       class="w-full !min-h-[40px] !h-[40px] !py-1.5 !pl-3 !pr-8 !rounded-xl !text-xs border-slate-300 bg-white font-mono font-bold text-slate-900">
+                                                <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">₫</span>
+                                            </div>
                                         </div>
                                         <div>
                                             <label class="block text-xs font-semibold text-slate-700 mb-1">Cách hoàn tiền</label>
-                                            @php
-                                                $defaultRefundMethod = old(
-                                                    'refund_method',
-                                                    ($returnRequest->order->payment_method === 'cod' && $returnRequest->preferred_refund_method === 'cash')
-                                                        ? 'cash'
-                                                        : 'bank_transfer'
-                                                );
-                                            @endphp
                                             <select name="refund_method"
+                                                    x-model="refundMethod"
                                                     required
-                                                    onchange="const ref = this.closest('form').querySelector('[name=refund_reference]'); if (ref) { ref.required = this.value === 'bank_transfer'; }"
                                                     class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
                                                 <option value="bank_transfer" @selected($defaultRefundMethod === 'bank_transfer')>Chuyển khoản (phương thức gốc hoặc hoàn thủ công)</option>
                                                 @if ($returnRequest->order->payment_method === 'cod')
@@ -680,16 +786,18 @@
                                                 @endif
                                             </select>
                                         </div>
-                                        <div>
-                                            <label class="block text-xs font-semibold text-slate-700 mb-1">Mã giao dịch chuyển khoản (bắt buộc nếu chuyển khoản)</label>
+                                        <div x-show="refundMethod === 'bank_transfer'" x-cloak>
+                                            <label class="block text-xs font-semibold text-slate-700 mb-1">Mã giao dịch chuyển khoản <span class="text-rose-500">*</span></label>
                                             <input name="refund_reference"
                                                    value="{{ old('refund_reference') }}"
                                                    maxlength="100"
-                                                   @if (old('refund_method', 'bank_transfer') === 'bank_transfer') required @endif
+                                                   @if ($defaultRefundMethod === 'bank_transfer') required @endif
+                                                   :required="refundMethod === 'bank_transfer'"
+                                                   :disabled="refundMethod !== 'bank_transfer'"
                                                    placeholder="VD: VCB-REF-20261217"
-                                                   class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
+                                                   class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white font-mono">
                                         </div>
-                                        <div>
+                                        <div :class="refundMethod === 'cash' ? 'md:col-span-2' : ''">
                                             <label class="block text-xs font-semibold text-slate-700 mb-1">Ghi chú đối soát</label>
                                             <input name="admin_note"
                                                    value="{{ old('admin_note') }}"
@@ -697,6 +805,26 @@
                                                    placeholder="Ghi chú thêm (nếu có)..."
                                                    class="w-full !min-h-[40px] !h-[40px] !py-1.5 !px-3 !rounded-xl !text-xs border-slate-300 bg-white">
                                         </div>
+                                        <div x-show="refundMethod === 'bank_transfer'" x-cloak class="md:col-span-2">
+                                            <label class="block text-xs font-semibold text-slate-700 mb-1">Thêm ảnh xác nhận đơn thanh toán (JPG, PNG, WEBP · tối đa 5 MB)</label>
+                                            <div class="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-emerald-300 bg-white p-3">
+                                                <input type="file"
+                                                       name="refund_proof_photo"
+                                                       accept="image/jpeg,image/png,image/webp"
+                                                       :disabled="refundMethod !== 'bank_transfer'"
+                                                       @change="updateProofPreview($event)"
+                                                       class="flex-1 min-w-[200px] !min-h-0 !border-0 !bg-transparent !p-0 text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-100 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-emerald-900 hover:file:bg-emerald-200 file:cursor-pointer">
+                                                <template x-if="proofPreviewUrl">
+                                                    <a :href="proofPreviewUrl" target="_blank" rel="noopener" class="shrink-0">
+                                                        <img :src="proofPreviewUrl" alt="Xem trước ảnh xác nhận thanh toán" class="h-14 w-14 rounded-lg border border-emerald-200 object-cover">
+                                                    </a>
+                                                </template>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div x-show="refundMethod === 'cash'" x-cloak class="rounded-xl border border-emerald-200 bg-white px-3.5 py-2.5 text-xs text-emerald-800">
+                                        Hoàn tiền mặt trực tiếp cho khách tại chi nhánh (đơn COD) — không cần nhập mã giao dịch chuyển khoản.
                                     </div>
 
                                     @if ($returnRequest->hasRefundBankDetails())
@@ -704,7 +832,7 @@
                                             $qrAmount = $refundSummary !== null ? (int) round($refundSummary['refund_amount_cents'] / 100) : null;
                                             $vietQrUrl = $returnRequest->vietQrUrl($qrAmount);
                                         @endphp
-                                        <div class="flex flex-wrap items-center gap-4 rounded-xl border border-emerald-200 bg-white p-3.5 text-xs">
+                                        <div x-show="refundMethod === 'bank_transfer'" x-cloak class="flex flex-wrap items-center gap-4 rounded-xl border border-emerald-200 bg-white p-3.5 text-xs">
                                             @if ($vietQrUrl !== null)
                                                 <img src="{{ $vietQrUrl }}" alt="VietQR hoàn tiền #{{ $returnRequest->id }}" class="h-28 w-28 rounded-lg border border-slate-200 object-contain bg-white" loading="lazy">
                                             @endif
@@ -721,7 +849,6 @@
                                     @endif
 
                                     <button type="submit"
-                                            onclick="return confirm('Xác nhận đã thực hiện hoàn tiền thực tế?')"
                                             class="inline-flex h-[40px] items-center justify-center rounded-xl bg-emerald-600 px-5 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition-colors cursor-pointer">
                                         Xác nhận đã hoàn tiền
                                     </button>
@@ -729,17 +856,28 @@
                             @endif
                         </div>
                     @elseif ($returnRequest->status === \App\Models\OrderReturnRequest::STATUS_REFUNDED)
-                        <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
-                            Đã ghi nhận hoàn {{ number_format($returnRequest->refund_amount, 0, ',', '.') }} ₫
-                            qua {{ $returnRequest->refund_method === 'bank_transfer' ? 'chuyển khoản' : 'tiền mặt' }}
-                            @if ((int) $returnRequest->loyalty_points_refunded > 0)
-                                · Hoàn +{{ number_format($returnRequest->loyalty_points_refunded) }} điểm
-                            @endif
-                            @if ((int) $returnRequest->loyalty_points_clawed_back > 0)
-                                · Thu hồi -{{ number_format($returnRequest->loyalty_points_clawed_back) }} điểm
-                            @endif
-                            @if ($returnRequest->refund_reference)
-                                · Mã giao dịch {{ $returnRequest->refund_reference }}
+                        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
+                            <span>
+                                Đã ghi nhận hoàn {{ number_format($returnRequest->refund_amount, 0, ',', '.') }} ₫
+                                qua {{ $returnRequest->refund_method === 'bank_transfer' ? 'chuyển khoản' : 'tiền mặt' }}
+                                @if ((int) $returnRequest->loyalty_points_refunded > 0)
+                                    · Hoàn +{{ number_format($returnRequest->loyalty_points_refunded) }} điểm
+                                @endif
+                                @if ((int) $returnRequest->loyalty_points_clawed_back > 0)
+                                    · Thu hồi -{{ number_format($returnRequest->loyalty_points_clawed_back) }} điểm
+                                @endif
+                                @if ($returnRequest->refund_reference)
+                                    · Mã giao dịch {{ $returnRequest->refund_reference }}
+                                @endif
+                            </span>
+                            @if ($returnRequest->refund_proof_photo)
+                                <a href="{{ route('admin.order-returns.refund-proof', $returnRequest->id) }}"
+                                   target="_blank"
+                                   rel="noopener"
+                                   class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-xs font-bold text-emerald-800 hover:bg-emerald-100 transition">
+                                    <i class="fa-regular fa-image"></i>
+                                    <span>Xem ảnh xác nhận thanh toán</span>
+                                </a>
                             @endif
                         </div>
                     @endif

@@ -69,8 +69,29 @@
                 </div>
             @endforeach
             <div class="summary-line"><span>Tạm tính</span><strong>{{ number_format($order->subtotal, 0, ',', '.') }} ₫</strong></div>
+            @if ((float) $order->discount_amount > 0)
+                <div class="summary-line text-blue-700"><span>Giảm giá / Combo &amp; ưu đãi</span><strong>-{{ number_format($order->discount_amount, 0, ',', '.') }} ₫</strong></div>
+            @endif
+            @if ((float) $order->loyalty_discount_amount > 0)
+                <div class="summary-line text-emerald-700"><span>Đổi điểm hội viên</span><strong>-{{ number_format($order->loyalty_discount_amount, 0, ',', '.') }} ₫</strong></div>
+            @endif
             <div class="summary-line"><span>Vận chuyển</span><strong>{{ number_format($order->shipping_fee, 0, ',', '.') }} ₫</strong></div>
             <div class="summary-total"><span>Tổng cộng</span><strong>{{ number_format($order->total_amount, 0, ',', '.') }} ₫</strong></div>
+            @if ($order->gifts && $order->gifts->isNotEmpty())
+                <div class="mt-3 rounded-xl border border-rose-200 bg-rose-50/60 p-3 space-y-1">
+                    <p class="text-xs font-bold uppercase text-rose-700">Quà tặng kèm đơn</p>
+                    @foreach ($order->gifts as $gift)
+                        <div class="flex items-center justify-between text-xs text-slate-800">
+                            <span>• {{ $gift->title }}@if($gift->quantity > 1) ×{{ $gift->quantity }}@endif</span>
+                            @if ((float) $gift->discount_amount > 0)
+                                <strong class="text-rose-700">-{{ number_format($gift->discount_amount, 0, ',', '.') }} ₫</strong>
+                            @else
+                                <span class="text-rose-600 font-semibold">Miễn phí</span>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            @endif
         </section>
 
         <section class="card admin-panel space-y-1.5">
@@ -88,6 +109,15 @@
                 <p>Chi nhánh xuất hàng: <strong>{{ $order->branch->name }}</strong> ({{ $order->branch->province }})</p>
             @endif
             <p>{{ $order->shipping_method }} · {{ number_format($order->shipping_fee, 0, ',', '.') }} ₫</p>
+            @if ($order->invoice_requested)
+                <div class="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3 text-xs text-slate-800 space-y-1">
+                    <p class="inline-flex items-center rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-bold uppercase text-white">Yêu cầu xuất VAT</p>
+                    <p><strong>Công ty:</strong> {{ $order->invoice_company_name }}</p>
+                    <p><strong>Mã số thuế:</strong> {{ $order->invoice_tax_code }}</p>
+                    <p><strong>Địa chỉ:</strong> {{ $order->invoice_address }}</p>
+                    <p><strong>Email nhận e-invoice:</strong> {{ $order->invoice_email }}</p>
+                </div>
+            @endif
             <p>{{ $order->paymentMethodLabel() }} · {{ $order->paymentStatusLabel() }}</p>
             @if ($order->note)
                 <p>Ghi chú: {{ $order->note }}</p>

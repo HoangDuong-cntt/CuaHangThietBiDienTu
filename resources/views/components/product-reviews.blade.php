@@ -480,5 +480,23 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     }
+
+    // 6. Chống bấm đúp (Double-Submit Guard) khi gửi đánh giá
+    const reviewForm = document.getElementById('reviewForm');
+    if (reviewForm) {
+        reviewForm.addEventListener('submit', function (e) {
+            if (reviewForm.dataset.submitting === '1') {
+                e.preventDefault();
+                return;
+            }
+            reviewForm.dataset.submitting = '1';
+            const submitBtn = reviewForm.querySelector('button[type="submit"]');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.classList.add('opacity-70', 'cursor-not-allowed');
+                submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Đang gửi đánh giá...</span>';
+            }
+        });
+    }
 });
 </script>

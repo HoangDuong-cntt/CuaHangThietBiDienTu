@@ -15,6 +15,7 @@ use App\Services\LoyaltySettings;
 use App\Services\MomoPaymentService;
 use App\Services\OrderService;
 use App\Services\PaypalPaymentService;
+use App\Services\ProductPromotionService;
 use App\Services\SepayPaymentService;
 use App\Services\ShippingService;
 use App\Services\VnpayService;
@@ -139,13 +140,53 @@ class CheckoutController extends Controller
             ->map(static fn (array $item): int => max(0, (int) round((float) $item['lineTotal'])))
             ->values()
             ->all();
-        $couponDiscountVnd = max(0, (int) round((float) ($coupon?->discountAmount ?? 0)));
+        $bundleLines = $items
+            ->filter(static fn (array $item): bool => $item['used_unit'] === null)
+            ->map(static fn (array $item): array => [
+                'product_id' => (int) $item['variant']->product_id,
+                'variant_id' => (int) $item['variant']->id,
+                'quantity' => (int) $item['quantity'],
+                'unit_price' => (float) ($item['unit_price'] ?? $item['variant']->currentPrice()),
+            ])
+            ->values()
+            ->all();
+        $bundleResult = app(ProductPromotionService::class)->calculateBundleDiscounts($bundleLines);
+        $bundleDiscount = (float) $bundleResult['total_discount'];
+
+        $qtyByProductId = [];
+        foreach ($bundleLines as $line) {
+            $qtyByProductId[$line['product_id']] = ($qtyByProductId[$line['product_id']] ?? 0) + $line['quantity'];
+        }
+        $promotionService = app(ProductPromotionService::class);
+        $paymentPromoDiscounts = [];
+        foreach (['cod', 'vnpay', 'bank_transfer', 'momo', 'paypal'] as $method) {
+            $methodGiftResult = $promotionService->resolveGiftsForOrder($qtyByProductId, $subtotal, $method);
+            $paymentPromoDiscounts[$method] = (int) round((float) $methodGiftResult['promo_discount']);
+        }
+        $paymentPromoMaxPoints = [];
+        foreach ($paymentPromoDiscounts as $method => $methodPromoVnd) {
+            $combinedDiscountVnd = min(
+                (int) round($subtotal),
+                max(0, (int) round($bundleDiscount + (float) ($coupon?->discountAmount ?? 0))) + $methodPromoVnd,
+            );
+            $paymentPromoMaxPoints[$method] = $this->loyaltyPointCalculator->maximumRedeemablePointsForItems(
+                $itemAmountsVnd,
+                $membership->available_points,
+                $loyaltyRules['maximum_redemption_percent'],
+                $pointValueVnd,
+                $combinedDiscountVnd,
+            );
+        }
+
+        $totalDiscountAmount = min($subtotal, $bundleDiscount + (float) ($coupon?->discountAmount ?? 0));
+        $totalDiscountVnd = max(0, (int) round($totalDiscountAmount));
+
         $maximumRedeemablePoints = $this->loyaltyPointCalculator->maximumRedeemablePointsForItems(
             $itemAmountsVnd,
             $membership->available_points,
             $loyaltyRules['maximum_redemption_percent'],
             $pointValueVnd,
-            $couponDiscountVnd,
+            $totalDiscountVnd,
         );
         $usePointsFromSession = (bool) $request->session()->get(self::USE_POINTS_SESSION_KEY, false);
         $requestedPoints = old('points_to_use');
@@ -160,7 +201,11 @@ class CheckoutController extends Controller
             'subtotal' => $subtotal,
             'weightGrams' => $weightGrams,
             'coupon' => $coupon,
-            'discountAmount' => $coupon?->discountAmount ?? 0,
+            'bundleDiscount' => $bundleDiscount,
+            'appliedBundles' => $bundleResult['applied_bundles'],
+            'paymentPromoDiscounts' => $paymentPromoDiscounts,
+            'paymentPromoMaxPoints' => $paymentPromoMaxPoints,
+            'discountAmount' => $totalDiscountAmount,
             'storeOrigin' => $storeOrigin,
             'selectedBranchId' => $selectedBranch?->id,
             'branchOptions' => $branchOptions,
@@ -290,10 +335,23 @@ class CheckoutController extends Controller
             'ward' => [$isStorePickup ? 'nullable' : 'required_without:address_id', 'nullable', 'string', 'max:100'],
             'street_address' => [$isStorePickup ? 'nullable' : 'required_without:address_id', 'nullable', 'string', 'max:255'],
             'note' => ['nullable', 'string', 'max:2000'],
+            'invoice_requested' => ['nullable', 'boolean'],
+            'invoice_company_name' => ['required_if:invoice_requested,1', 'nullable', 'string', 'max:255'],
+            'invoice_tax_code' => ['required_if:invoice_requested,1', 'nullable', 'regex:/^[0-9]{10}(-[0-9]{3})?$/'],
+            'invoice_address' => ['required_if:invoice_requested,1', 'nullable', 'string', 'max:500'],
+            'invoice_email' => ['required_if:invoice_requested,1', 'nullable', 'email', 'max:255'],
             'shipping_method' => [$isStorePickup ? 'nullable' : 'required', 'string', Rule::in(array_keys(config('store.shipping_methods', [])))],
             'payment_method' => ['required', Rule::in(['cod', 'vnpay', 'bank_transfer', 'momo', 'paypal'])],
             'points_to_use' => ['nullable', 'integer', 'min:0'],
         ], [
+            'invoice_company_name.required_if' => 'Vui lòng nhập tên công ty để xuất hóa đơn VAT.',
+            'invoice_company_name.max' => 'Tên công ty không được vượt quá 255 ký tự.',
+            'invoice_tax_code.required_if' => 'Vui lòng nhập mã số thuế công ty.',
+            'invoice_tax_code.regex' => 'Mã số thuế không hợp lệ (10 chữ số hoặc 10-3 chữ số cho chi nhánh).',
+            'invoice_address.required_if' => 'Vui lòng nhập địa chỉ xuất hóa đơn VAT.',
+            'invoice_address.max' => 'Địa chỉ xuất hóa đơn không được vượt quá 500 ký tự.',
+            'invoice_email.required_if' => 'Vui lòng nhập email nhận hóa đơn điện tử.',
+            'invoice_email.email' => 'Email nhận hóa đơn điện tử không hợp lệ.',
             'address_id.integer' => 'Địa chỉ nhận hàng đã chọn không hợp lệ.',
             'address_id.exists' => 'Địa chỉ nhận hàng đã chọn không tồn tại.',
             'receiver_name.required_without' => 'Vui lòng nhập họ tên người nhận.',

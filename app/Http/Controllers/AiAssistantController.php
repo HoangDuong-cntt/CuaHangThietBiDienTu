@@ -26,12 +26,13 @@ class AiAssistantController extends Controller
             'session_id' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $sessionId = $request->hasSession()
-            ? $request->session()->getId()
-            : ($validated['session_id'] ?? (string) Str::uuid());
+        $sessionId = ! empty($validated['session_id'])
+            ? (string) $validated['session_id']
+            : ($request->hasSession() ? $request->session()->getId() : (string) Str::uuid());
         $userId = $request->user()?->id;
 
-        $dedupeKey = 'ai_chat_dedupe:'.sha1($sessionId.'|'.($validated['product_id'] ?? '0').'|'.mb_strtolower(trim($validated['message'])));
+        $actorKey = $userId !== null ? 'u:'.$userId : 'ip:'.$request->ip();
+        $dedupeKey = 'ai_chat_dedupe:'.sha1($actorKey.'|'.$sessionId.'|'.($validated['product_id'] ?? '0').'|'.mb_strtolower(trim($validated['message'])));
         if (! Cache::add($dedupeKey, true, now()->addSeconds(3))) {
             return response()->json([
                 'success' => false,

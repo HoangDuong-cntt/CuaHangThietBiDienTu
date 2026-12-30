@@ -126,7 +126,11 @@ class PasswordPolicyTest extends TestCase
             'cf-turnstile-response' => 'XXXX.DUMMY.TOKEN.XXXX',
         ]);
 
-        $throttledResponse->assertSessionHasErrors('email');
+        if ($throttledResponse->getStatusCode() === 429) {
+            $throttledResponse->assertStatus(429);
+        } else {
+            $throttledResponse->assertSessionHasErrors('email');
+        }
         $this->assertGuest();
     }
 

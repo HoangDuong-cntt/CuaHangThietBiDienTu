@@ -79,25 +79,32 @@ class PaymentSettlementService
                 && $this->inventoryReservationService->isExpired($order);
 
             if ($reservationExpired) {
-                if ($reservationExpired) {
-                    $this->inventoryReservationService->release($order);
-                    $reason = 'Thanh toán được xác nhận sau khi thời gian giữ hàng đã hết.';
+                $released = $this->inventoryReservationService->release($order);
+                $reason = 'Thanh toán được xác nhận sau khi thời gian giữ hàng đã hết.';
 
-                    $order->update([
-                        'status' => 'cancelled',
-                        'cancel_reason' => $reason,
-                    ]);
-                    $order->paymentTransactions()
-                        ->where('status', 'pending')
-                        ->update(['status' => 'expired']);
-                    OrderStatusHistory::query()->create([
-                        'order_id' => $order->id,
-                        'status' => 'cancelled',
-                        'description' => $reason,
-                    ]);
+                $order->update([
+                    'status' => 'cancelled',
+                    'payment_status' => 'refund_pending',
+                    'cancel_reason' => $reason,
+                ]);
+                $order->paymentTransactions()
+                    ->where('status', 'pending')
+                    ->update(['status' => 'expired']);
+                OrderStatusHistory::query()->create([
+                    'order_id' => $order->id,
+                    'status' => 'cancelled',
+                    'description' => $reason,
+                ]);
+
+                if ($released) {
+                    $orderId = (int) $order->id;
+                    DB::afterCommit(static function () use ($orderId): void {
+                        $releasedOrder = Order::query()->with('items')->find($orderId);
+                        if ($releasedOrder !== null) {
+                            app(AtomicStockService::class)->restoreOrderStock($releasedOrder);
+                        }
+                    });
                 }
-
-                $order->update(['payment_status' => 'refund_pending']);
 
                 return ['order' => $order, 'notify' => true];
             }

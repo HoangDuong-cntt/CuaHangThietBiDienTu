@@ -4,7 +4,6 @@
     $isEditing = $product->exists;
     $lockedVariantIds = $lockedVariantIds ?? [];
     $allowedColors = $allowedColors ?? collect();
-    $restrictColors = $isEditing && $allowedColors->isNotEmpty();
     $savedSpecifications = $product->productSpecifications->keyBy('specification_id');
     $plainDescription = html_entity_decode(
         trim(strip_tags(str_replace(['</p>', '</h3>', '</li>', '<br>', '<br/>', '<br />'], ["\n", "\n", "\n", "\n", "\n", "\n"], (string) old('description', $product->description)))),
@@ -169,7 +168,7 @@
             </div>
             <div class="grid gap-3 md:grid-cols-3">
                 <label class="text-xs font-semibold text-slate-700">Danh sách Màu sắc
-                    <input type="text" id="mg-colors" value="{{ $restrictColors ? $allowedColors->map(fn ($c) => $c['name'].':'.$c['hex'])->implode(', ') : '' }}" @readonly($restrictColors) placeholder="VD: Đen:#111827, Bạc:#CBD5E1, Xanh:#2563EB" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-normal {{ $restrictColors ? 'bg-slate-100 text-slate-600' : 'bg-white' }}">
+                    <input type="text" id="mg-colors" value="{{ $allowedColors->isNotEmpty() ? $allowedColors->map(fn ($c) => $c['name'].':'.$c['hex'])->implode(', ') : '' }}" placeholder="VD: Đen:#111827, Bạc:#CBD5E1, Xanh:#2563EB" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-normal">
                 </label>
                 <label class="text-xs font-semibold text-slate-700">Danh sách RAM (tùy chọn)
                     <input type="text" id="mg-rams" placeholder="VD: 16GB, 32GB" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-normal">
@@ -228,25 +227,14 @@
                     </div>
                     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         <label class="text-xs font-semibold text-slate-700">SKU <input name="variants[{{ $index }}][sku]" required value="{{ old("variants.{$index}.sku", $variant->sku) }}" @readonly($isLockedVariant) class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs font-normal {{ $isLockedVariant ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : '' }}"></label>
-                        <label class="text-xs font-semibold text-slate-700">Tên màu <input name="variants[{{ $index }}][color_name]" value="{{ old("variants.{$index}.color_name", $variant->color_name) }}" @readonly($restrictColors) placeholder="VD: Đen Nhung" class="color-name-input mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal {{ $restrictColors ? 'bg-slate-100 text-slate-600' : '' }}"></label>
+                        <label class="text-xs font-semibold text-slate-700">Tên màu <input name="variants[{{ $index }}][color_name]" value="{{ old("variants.{$index}.color_name", $variant->color_name) }}" @readonly($isLockedVariant) placeholder="VD: Đen Nhung" class="color-name-input mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal {{ $isLockedVariant ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : '' }}"></label>
                         <div class="text-xs font-semibold text-slate-700">
                             <span>Mã màu (#RRGGBB)</span>
-                            @if($restrictColors)
-                                <input name="variants[{{ $index }}][color_hex]" value="{{ $hexValue }}" pattern="#[0-9A-Fa-f]{6}" readonly class="color-hex-input mt-1 w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2 font-mono text-sm font-normal text-slate-600">
-                                <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-                                    @foreach($allowedColors as $allowed)
-                                        <button type="button" class="preset-swatch inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:border-blue-500 hover:text-blue-700" data-preset-name="{{ $allowed['name'] }}" data-preset-hex="{{ $allowed['hex'] }}">
-                                            <span class="h-3 w-3 rounded-full border border-slate-300 shrink-0" style="background-color: {{ $allowed['hex'] }}"></span>
-                                            <span>{{ $allowed['name'] }}</span>
-                                        </button>
-                                    @endforeach
-                                </div>
-                                <span class="mt-1 block text-[10px] font-normal text-slate-500">Chỉ được chọn các màu gốc của sản phẩm.</span>
-                            @else
-                                <div class="mt-1 flex items-center gap-2">
-                                    <input type="color" value="{{ $pickerHex }}" class="color-picker h-9 w-10 shrink-0 cursor-pointer rounded-lg border border-slate-300 bg-white p-0.5" title="Chọn màu trực quan">
-                                    <input name="variants[{{ $index }}][color_hex]" value="{{ $hexValue }}" pattern="#[0-9A-Fa-f]{6}" placeholder="#111827" class="color-hex-input w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm font-normal">
-                                </div>
+                            <div class="mt-1 flex items-center gap-2">
+                                <input type="color" value="{{ $pickerHex }}" class="color-picker h-9 w-10 shrink-0 cursor-pointer rounded-lg border border-slate-300 bg-white p-0.5" title="Chọn màu trực quan">
+                                <input name="variants[{{ $index }}][color_hex]" value="{{ $hexValue }}" pattern="#[0-9A-Fa-f]{6}" placeholder="#111827" class="color-hex-input w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm font-normal">
+                            </div>
+                            @if(!$isLockedVariant)
                                 <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
                                     @foreach([
                                         ['Đen Nhung', '#111827'],
@@ -263,14 +251,24 @@
                                         <button type="button" class="preset-swatch h-4 w-4 rounded-full border border-slate-300 transition hover:scale-125" style="background-color: {{ $presetHex }}" data-preset-name="{{ $presetName }}" data-preset-hex="{{ $presetHex }}" title="{{ $presetName }} ({{ $presetHex }})"></button>
                                     @endforeach
                                 </div>
-                                <p class="color-mismatch-warning hidden mt-1 text-[11px] font-medium text-amber-700">
-                                    <span class="mismatch-text"></span>
-                                    <button type="button" class="fix-color-match underline font-bold ml-1">Khớp màu chuẩn</button>
-                                </p>
+                                @if($allowedColors->isNotEmpty())
+                                    <div class="mt-1.5 flex flex-wrap items-center gap-1">
+                                        @foreach($allowedColors as $allowed)
+                                            <button type="button" class="preset-swatch inline-flex items-center gap-1 rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:border-blue-500 hover:text-blue-700" data-preset-name="{{ $allowed['name'] }}" data-preset-hex="{{ $allowed['hex'] }}">
+                                                <span class="h-2.5 w-2.5 rounded-full border border-slate-300 shrink-0" style="background-color: {{ $allowed['hex'] }}"></span>
+                                                <span>{{ $allowed['name'] }}</span>
+                                            </button>
+                                        @endforeach
+                                    </div>
+                                @endif
                             @endif
+                            <p class="color-mismatch-warning hidden mt-1 text-[11px] font-medium text-amber-700">
+                                <span class="mismatch-text"></span>
+                                <button type="button" class="fix-color-match underline font-bold ml-1">Khớp màu chuẩn</button>
+                            </p>
                         </div>
-                        <label class="text-xs font-semibold text-slate-700">RAM <input name="variants[{{ $index }}][ram]" value="{{ old("variants.{$index}.ram", $variant->ram) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
-                        <label class="text-xs font-semibold text-slate-700">Dung lượng lưu trữ <input name="variants[{{ $index }}][storage]" value="{{ old("variants.{$index}.storage", $variant->storage) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
+                        <label class="text-xs font-semibold text-slate-700">RAM <input name="variants[{{ $index }}][ram]" value="{{ old("variants.{$index}.ram", $variant->ram) }}" @readonly($isLockedVariant) class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal {{ $isLockedVariant ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : '' }}"></label>
+                        <label class="text-xs font-semibold text-slate-700">Dung lượng lưu trữ <input name="variants[{{ $index }}][storage]" value="{{ old("variants.{$index}.storage", $variant->storage) }}" @readonly($isLockedVariant) class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal {{ $isLockedVariant ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : '' }}"></label>
                         @php
                             $variantPriceValue = $variant->price ?: $product->base_price;
                             $variantPriceFormatted = \App\Support\MoneyFormat::input($variantPriceValue);
@@ -367,45 +365,43 @@
         </div>
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label class="text-xs font-semibold text-slate-700">SKU <input name="variants[__INDEX__][sku]" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs font-normal"></label>
-            <label class="text-xs font-semibold text-slate-700">Tên màu <input name="variants[__INDEX__][color_name]" @readonly($restrictColors) placeholder="VD: Đen Nhung" class="color-name-input mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal {{ $restrictColors ? 'bg-slate-100 text-slate-600' : '' }}"></label>
+            <label class="text-xs font-semibold text-slate-700">Tên màu <input name="variants[__INDEX__][color_name]" placeholder="VD: Đen Nhung" class="color-name-input mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
             <div class="text-xs font-semibold text-slate-700">
                 <span>Mã màu (#RRGGBB)</span>
-                @if($restrictColors)
-                    <input name="variants[__INDEX__][color_hex]" pattern="#[0-9A-Fa-f]{6}" readonly placeholder="#111827" class="color-hex-input mt-1 w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2 font-mono text-sm font-normal text-slate-600">
-                    <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                <div class="mt-1 flex items-center gap-2">
+                    <input type="color" value="#111827" class="color-picker h-9 w-10 shrink-0 cursor-pointer rounded-lg border border-slate-300 bg-white p-0.5" title="Chọn màu trực quan">
+                    <input name="variants[__INDEX__][color_hex]" pattern="#[0-9A-Fa-f]{6}" placeholder="#111827" class="color-hex-input w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm font-normal">
+                </div>
+                <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    @foreach([
+                        ['Đen Nhung', '#111827'],
+                        ['Xám Không Gian', '#4B5563'],
+                        ['Bạc', '#CBD5E1'],
+                        ['Trắng Ngọc', '#F8FAFC'],
+                        ['Titan Tự Nhiên', '#A8A29E'],
+                        ['Xanh Đen', '#1E3A5F'],
+                        ['Xanh Dương', '#2563EB'],
+                        ['Vàng Đồng', '#D97706'],
+                        ['Đỏ', '#DC2626'],
+                        ['Tím Titan', '#7C3AED'],
+                    ] as [$presetName, $presetHex])
+                        <button type="button" class="preset-swatch h-4 w-4 rounded-full border border-slate-300 transition hover:scale-125" style="background-color: {{ $presetHex }}" data-preset-name="{{ $presetName }}" data-preset-hex="{{ $presetHex }}" title="{{ $presetName }} ({{ $presetHex }})"></button>
+                    @endforeach
+                </div>
+                @if($allowedColors->isNotEmpty())
+                    <div class="mt-1.5 flex flex-wrap items-center gap-1">
                         @foreach($allowedColors as $allowed)
-                            <button type="button" class="preset-swatch inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:border-blue-500 hover:text-blue-700" data-preset-name="{{ $allowed['name'] }}" data-preset-hex="{{ $allowed['hex'] }}">
-                                <span class="h-3 w-3 rounded-full border border-slate-300 shrink-0" style="background-color: {{ $allowed['hex'] }}"></span>
+                            <button type="button" class="preset-swatch inline-flex items-center gap-1 rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:border-blue-500 hover:text-blue-700" data-preset-name="{{ $allowed['name'] }}" data-preset-hex="{{ $allowed['hex'] }}">
+                                <span class="h-2.5 w-2.5 rounded-full border border-slate-300 shrink-0" style="background-color: {{ $allowed['hex'] }}"></span>
                                 <span>{{ $allowed['name'] }}</span>
                             </button>
                         @endforeach
                     </div>
-                @else
-                    <div class="mt-1 flex items-center gap-2">
-                        <input type="color" value="#111827" class="color-picker h-9 w-10 shrink-0 cursor-pointer rounded-lg border border-slate-300 bg-white p-0.5" title="Chọn màu trực quan">
-                        <input name="variants[__INDEX__][color_hex]" pattern="#[0-9A-Fa-f]{6}" placeholder="#111827" class="color-hex-input w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm font-normal">
-                    </div>
-                    <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-                        @foreach([
-                            ['Đen Nhung', '#111827'],
-                            ['Xám Không Gian', '#4B5563'],
-                            ['Bạc', '#CBD5E1'],
-                            ['Trắng Ngọc', '#F8FAFC'],
-                            ['Titan Tự Nhiên', '#A8A29E'],
-                            ['Xanh Đen', '#1E3A5F'],
-                            ['Xanh Dương', '#2563EB'],
-                            ['Vàng Đồng', '#D97706'],
-                            ['Đỏ', '#DC2626'],
-                            ['Tím Titan', '#7C3AED'],
-                        ] as [$presetName, $presetHex])
-                            <button type="button" class="preset-swatch h-4 w-4 rounded-full border border-slate-300 transition hover:scale-125" style="background-color: {{ $presetHex }}" data-preset-name="{{ $presetName }}" data-preset-hex="{{ $presetHex }}" title="{{ $presetName }} ({{ $presetHex }})"></button>
-                        @endforeach
-                    </div>
-                    <p class="color-mismatch-warning hidden mt-1 text-[11px] font-medium text-amber-700">
-                        <span class="mismatch-text"></span>
-                        <button type="button" class="fix-color-match underline font-bold ml-1">Khớp màu chuẩn</button>
-                    </p>
                 @endif
+                <p class="color-mismatch-warning hidden mt-1 text-[11px] font-medium text-amber-700">
+                    <span class="mismatch-text"></span>
+                    <button type="button" class="fix-color-match underline font-bold ml-1">Khớp màu chuẩn</button>
+                </p>
             </div>
             <label class="text-xs font-semibold text-slate-700">RAM <input name="variants[__INDEX__][ram]" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
             <label class="text-xs font-semibold text-slate-700">Dung lượng lưu trữ <input name="variants[__INDEX__][storage]" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"></label>
@@ -712,8 +708,7 @@
         };
 
         const setDropzoneFiles = (box, incomingFiles, append = false, shouldAutoSync = true) => {
-            const input = box.querySelector('.dropzone-input');
-            const currentFiles = dropzoneFiles.get(box) || Array.from(input.files || []);
+            const currentFiles = dropzoneFiles.get(box) || [];
             const acceptedFiles = Array.from(incomingFiles).filter((file) => {
                 const validType = ['image/jpeg', 'image/png', 'image/webp'].includes(file.type);
                 const validSize = file.size <= 5 * 1024 * 1024;

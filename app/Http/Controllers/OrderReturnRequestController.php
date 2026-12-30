@@ -504,6 +504,21 @@ class OrderReturnRequestController extends Controller
         return Storage::disk('local')->response($photoPath);
     }
 
+    public function refundProofPhoto(Request $request, string $orderCode, int $returnRequestId): StreamedResponse
+    {
+        $returnRequest = OrderReturnRequest::query()
+            ->whereKey($returnRequestId)
+            ->where('user_id', $request->user()->getKey())
+            ->whereHas('order', static fn ($query) => $query->where('order_code', $orderCode))
+            ->firstOrFail();
+
+        $photoPath = $returnRequest->refund_proof_photo;
+
+        abort_unless(is_string($photoPath) && Storage::disk('local')->exists($photoPath), 404);
+
+        return Storage::disk('local')->response($photoPath);
+    }
+
     public function receipt(Request $request, string $orderCode, int $returnRequestId): Response
     {
         $returnRequest = OrderReturnRequest::query()
