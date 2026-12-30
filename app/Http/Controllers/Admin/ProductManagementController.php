@@ -255,6 +255,12 @@ class ProductManagementController extends Controller
             'ai_summary_json' => ['nullable', 'json'],
             'total_sold' => ['required', 'integer', 'min:0'],
             'is_active' => ['nullable', 'boolean'],
+            'is_preorder_enabled' => ['nullable', 'boolean'],
+            'preorder_release_at' => ['nullable', 'date'],
+            'preorder_priority_hours' => ['nullable', 'integer', 'min:1', 'max:168'],
+            'preorder_limit' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'preorder_perk_text' => ['nullable', 'string', 'max:255'],
+            'preorder_note' => ['nullable', 'string', 'max:2000'],
             'auto_sync_color_images' => ['nullable', 'boolean'],
             'variants' => ['required', 'array', 'min:1'],
             'variants.*.id' => $product
@@ -354,7 +360,18 @@ class ProductManagementController extends Controller
             'ai_summary' => $summary,
             'total_sold' => $validated['total_sold'],
             'is_active' => $request->boolean('is_active'),
+            'is_preorder_enabled' => $request->boolean('is_preorder_enabled'),
+            'preorder_release_at' => filled($validated['preorder_release_at'] ?? null) ? $validated['preorder_release_at'] : null,
+            'preorder_priority_hours' => (int) ($validated['preorder_priority_hours'] ?? 24),
+            'preorder_limit' => filled($validated['preorder_limit'] ?? null) ? (int) $validated['preorder_limit'] : null,
+            'preorder_perk_text' => filled($validated['preorder_perk_text'] ?? null) ? trim((string) $validated['preorder_perk_text']) : null,
+            'preorder_note' => filled($validated['preorder_note'] ?? null) ? trim((string) $validated['preorder_note']) : null,
         ]);
+
+        if (! $request->boolean('is_preorder_enabled')) {
+            $product->preorder_arrived_at = null;
+            $product->preorder_public_sale_at = null;
+        }
     }
 
     /** @param array<int, array<string, mixed>> $variants */

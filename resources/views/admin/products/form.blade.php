@@ -121,6 +121,78 @@
         </div>
     </section>
 
+    @php
+        $preorderEnabledInitial = (bool) old('is_preorder_enabled', $product->is_preorder_enabled ?? false);
+    @endphp
+    <section class="rounded-xl border border-indigo-200 bg-indigo-50/30 p-4 sm:p-6 space-y-4" x-data="{ preorderEnabled: {{ $preorderEnabledInitial ? 'true' : 'false' }} }">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h2 class="text-base font-bold text-slate-900">Đặt trước sản phẩm mới (Pre-order &amp; Ưu tiên 24 giờ)</h2>
+                <p class="mt-0.5 text-xs text-slate-600">Bật khi sản phẩm mới sắp về hàng để khách (kể cả khách vãng lai) giữ suất. Khi xác nhận hàng về ở mục Quản lý Đặt trước, khách đặt trước được mua &amp; thanh toán sớm 24 giờ.</p>
+            </div>
+            @if ($product->exists && $product->is_preorder_enabled)
+                <a href="{{ route('admin.preorders.index', ['product_id' => $product->id]) }}" class="rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-50">
+                    Quản lý suất đặt trước &rarr;
+                </a>
+            @endif
+        </div>
+
+        <label class="inline-flex items-center gap-2.5 text-sm font-bold text-slate-800 cursor-pointer">
+            <input type="hidden" name="is_preorder_enabled" value="0">
+            <input type="checkbox" name="is_preorder_enabled" value="1" x-model="preorderEnabled" class="rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500">
+            <span>Bật chế độ Đặt trước (Pre-order) cho sản phẩm này</span>
+        </label>
+
+        <div x-show="preorderEnabled" x-cloak class="grid gap-4 md:grid-cols-2 lg:grid-cols-3 pt-1">
+            <label class="text-xs font-semibold text-slate-700">
+                Ngày giờ dự kiến mở bán / hàng về (đếm ngược)
+                <input type="datetime-local"
+                       name="preorder_release_at"
+                       value="{{ old('preorder_release_at', $product->preorder_release_at?->format('Y-m-d\TH:i')) }}"
+                       class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal">
+            </label>
+            <label class="text-xs font-semibold text-slate-700">
+                Thời gian ưu tiên cho khách đặt trước (giờ)
+                <input type="number"
+                       name="preorder_priority_hours"
+                       min="1"
+                       max="168"
+                       value="{{ old('preorder_priority_hours', $product->preorder_priority_hours ?? 24) }}"
+                       class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal">
+                <span class="mt-1 block text-[10px] font-normal text-slate-500">Mặc định 24 giờ (= 1 ngày trước khách chưa đặt trước).</span>
+            </label>
+            <label class="text-xs font-semibold text-slate-700">
+                Giới hạn tổng số suất đặt trước
+                <input type="number"
+                       name="preorder_limit"
+                       min="1"
+                       placeholder="Để trống nếu không giới hạn"
+                       value="{{ old('preorder_limit', $product->preorder_limit) }}"
+                       class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal">
+            </label>
+            <label class="text-xs font-semibold text-slate-700 md:col-span-2 lg:col-span-3">
+                Ưu đãi giữ suất đặt trước (hiển thị nổi bật trên trang sản phẩm)
+                <input type="text"
+                       name="preorder_perk_text"
+                       maxlength="255"
+                       placeholder="VD: Giảm ngay 1.000.000đ + Tặng ốp lưng chính hãng cho khách đặt trước"
+                       value="{{ old('preorder_perk_text', $product->preorder_perk_text) }}"
+                       class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal">
+            </label>
+            <label class="text-xs font-semibold text-slate-700 md:col-span-2 lg:col-span-3">
+                Ghi chú chính sách đặt trước (tùy chọn)
+                <textarea name="preorder_note" rows="2" placeholder="VD: Mỗi khách giữ tối đa 5 máy, ưu tiên giao hàng đợt đầu tiên..." class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal">{{ old('preorder_note', $product->preorder_note) }}</textarea>
+            </label>
+
+            @if ($product->preorder_arrived_at)
+                <div class="md:col-span-2 lg:col-span-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900">
+                    <strong>Trạng thái hiện tại:</strong> Hàng đã xác nhận về lúc <strong>{{ $product->preorder_arrived_at->format('H:i d/m/Y') }}</strong>
+                    · Mở bán đại trà: <strong>{{ $product->preorder_public_sale_at?->format('H:i d/m/Y') ?? 'Đã mở bán' }}</strong>.
+                </div>
+            @endif
+        </div>
+    </section>
+
     <section class="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
         <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>

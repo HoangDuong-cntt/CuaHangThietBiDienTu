@@ -2,15 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Branch;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\UsedDeviceUnit;
+use App\Models\UserAddress;
 use App\Services\CampaignPricingService;
 use App\Services\CustomerCollectionService;
 use App\Services\LoyaltyPointCalculator;
 use App\Services\LoyaltySettings;
 use App\Services\OrderLoyaltyService;
+use App\Services\PreorderService;
 use App\Services\ProductFilterService;
 use App\Services\ProductPromotionService;
 use App\Services\WarrantyPolicyResolver;
@@ -193,6 +196,26 @@ class ProductController extends Controller
         $productBundles = $promotionService->bundlesForProduct($product);
         $productGifts = $promotionService->giftsForProduct($product);
 
+        $preorderPhase = $product->preorderPhase();
+        $preorderService = app(PreorderService::class);
+        $activePriorityPreorder = $preorderPhase === 'priority_window'
+            ? $preorderService->findActivePriorityPreorder($product, $request->user(), $request)
+            : null;
+        $preorderBranches = $preorderPhase === 'open'
+            ? Branch::query()->active()->orderByDesc('is_default')->orderBy('name')->get()
+            : collect();
+        $preorderUserAddresses = ($preorderPhase === 'open' && $request->user() !== null)
+            ? UserAddress::query()
+                ->where('user_id', $request->user()->getKey())
+                ->orderByDesc('is_default')
+                ->orderBy('id')
+                ->get()
+            : collect();
+        $preorderDefaultAddress = $preorderUserAddresses->firstWhere('is_default', true)
+            ?? $preorderUserAddresses->first();
+        $preorderReservedQty = $product->is_preorder_enabled ? $product->preorderReservedQuantity() : 0;
+        $preorderRemainingSlots = $product->is_preorder_enabled ? $product->preorderRemainingSlots() : null;
+
         $productQuestions = $product->publishedQuestions()
             ->with(['user:id,name', 'answeredBy:id,name'])
             ->get();
@@ -211,6 +234,13 @@ class ProductController extends Controller
             'activeCampaignDeal',
             'productBundles',
             'productGifts',
+            'preorderPhase',
+            'activePriorityPreorder',
+            'preorderBranches',
+            'preorderUserAddresses',
+            'preorderDefaultAddress',
+            'preorderReservedQty',
+            'preorderRemainingSlots',
             'productQuestions',
         ));
     }

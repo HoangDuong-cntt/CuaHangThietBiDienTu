@@ -373,64 +373,338 @@
                 <!-- Stock Availability Badge -->
                 @php
                     $initialStock = (int) ($initialVariant?->stock_quantity ?? 0);
+                    $preorderPhase = $preorderPhase ?? $product->preorderPhase();
+                    $isPreorderLocked = in_array($preorderPhase, ['open', 'priority_window'], true);
+                    $activePriorityPreorder = $activePriorityPreorder ?? null;
+                    $preorderBranches = $preorderBranches ?? collect();
+                    $preorderReservedQty = $preorderReservedQty ?? 0;
+                    $preorderRemainingSlots = $preorderRemainingSlots ?? null;
                     $initialVariantLabel = $initialVariant !== null
                         ? app(\App\Services\BackInStockService::class)->formatVariantLabel($initialVariant)
                         : '';
                 @endphp
                 <div class="flex items-center gap-2 pt-2 text-xs">
-                    <span id="stockBadge"
-                          class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-bold border {{ $initialStock > 0 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200' }}">
-                        <span id="stockDot" class="w-2 h-2 rounded-full {{ $initialStock > 0 ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500' }}"></span>
-                        <span id="stockText">{{ $initialStock > 0 ? "Còn hàng ({$initialStock} máy sẵn tại kho)" : 'Tạm hết hàng' }}</span>
-                    </span>
+                    @if ($preorderPhase === 'open')
+                        <span id="stockBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                            <span id="stockDot" class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>
+                            <span id="stockText">Đang nhận Đặt trước (Pre-order) · Đã giữ {{ $preorderReservedQty }} suất</span>
+                        </span>
+                    @elseif ($preorderPhase === 'priority_window')
+                        <span id="stockBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <span id="stockDot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                            <span id="stockText">Hàng đã về · Đang mở bán ưu tiên {{ $product->preorderPriorityHours() }}h cho khách đặt trước</span>
+                        </span>
+                    @else
+                        <span id="stockBadge"
+                              class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-bold border {{ $initialStock > 0 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200' }}">
+                            <span id="stockDot" class="w-2 h-2 rounded-full {{ $initialStock > 0 ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500' }}"></span>
+                            <span id="stockText">{{ $initialStock > 0 ? "Còn hàng ({$initialStock} máy sẵn tại kho)" : 'Tạm hết hàng' }}</span>
+                        </span>
+                    @endif
                 </div>
 
                 <!-- Branch Stock Availability (Multi-Branch) -->
                 @php
                     $initialBranchStocks = $initialVariant?->branchInventories ?? collect();
                 @endphp
-                <div id="branchStockBox" class="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-xs space-y-2 {{ $initialBranchStocks->isEmpty() ? 'hidden' : '' }}">
-                    <div class="font-bold text-slate-700 flex items-center gap-1.5">
-                        <i class="fa-solid fa-store text-blue-600"></i>
-                        <span>Chi nhánh có sẵn hàng:</span>
+                @if ($preorderPhase !== 'open')
+                    <div id="branchStockBox" class="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-xs space-y-2 {{ $initialBranchStocks->isEmpty() ? 'hidden' : '' }}">
+                        <div class="font-bold text-slate-700 flex items-center gap-1.5">
+                            <i class="fa-solid fa-store text-blue-600"></i>
+                            <span>Chi nhánh có sẵn hàng:</span>
+                        </div>
+                        <ul id="branchStockList" class="space-y-1.5 text-slate-600">
+                            @foreach($initialBranchStocks as $inv)
+                                @if($inv->branch)
+                                    <li class="flex items-center justify-between gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-100">
+                                        <span><strong class="text-slate-800">{{ $inv->branch->name }}</strong> ({{ $inv->branch->province }})</span>
+                                        <span class="font-bold text-emerald-600 shrink-0">Còn {{ $inv->stock_quantity }}</span>
+                                    </li>
+                                @endif
+                            @endforeach
+                        </ul>
                     </div>
-                    <ul id="branchStockList" class="space-y-1.5 text-slate-600">
-                        @foreach($initialBranchStocks as $inv)
-                            @if($inv->branch)
-                                <li class="flex items-center justify-between gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-100">
-                                    <span><strong class="text-slate-800">{{ $inv->branch->name }}</strong> ({{ $inv->branch->province }})</span>
-                                    <span class="font-bold text-emerald-600 shrink-0">Còn {{ $inv->stock_quantity }}</span>
-                                </li>
+                @endif
+
+                {{-- PRE-ORDER PHASE: OPEN (Nhận đặt trước cho cả khách vãng lai & thành viên) --}}
+                @if ($preorderPhase === 'open')
+                    @php
+                        $isPreorderFull = $preorderRemainingSlots !== null && $preorderRemainingSlots <= 0;
+                        $authUser = auth()->user();
+                        $preorderUserAddresses = $preorderUserAddresses ?? collect();
+                        $preorderDefaultAddress = $preorderDefaultAddress ?? null;
+                        $defaultPreorderFulfillment = old('fulfillment_preference', 'delivery');
+                        $initialVariantLabel = implode(' / ', array_filter([$initialVariant?->color_name, $initialVariant?->ram, $initialVariant?->storage])) ?: ($initialVariant?->sku ?? 'Tiêu chuẩn');
+                        $prefillPreorderName = (string) old('customer_name', $preorderDefaultAddress?->receiver_name ?: ($authUser?->name ?? ''));
+                        $prefillPreorderPhone = (string) old('customer_phone', $preorderDefaultAddress?->receiver_phone ?: ($authUser?->phone ?? ''));
+                        $prefillPreorderEmail = (string) old('customer_email', $authUser?->email ?? '');
+                        $prefillPreorderAddress = (string) old('shipping_address', $preorderDefaultAddress?->full_address ?? '');
+                        $preorderAddressOptions = $preorderUserAddresses->map(static fn ($addr): array => [
+                            'id' => (int) $addr->id,
+                            'receiver_name' => (string) $addr->receiver_name,
+                            'receiver_phone' => (string) $addr->receiver_phone,
+                            'full_address' => (string) $addr->full_address,
+                            'is_default' => (bool) $addr->is_default,
+                        ])->values()->all();
+                        $selectedPreorderAddressId = $preorderDefaultAddress ? (string) $preorderDefaultAddress->id : '';
+                    @endphp
+                    <div id="preorder-box"
+                         x-data="{
+                             openForm: {{ $errors->any() ? 'true' : 'false' }},
+                             fulfillment: @js($defaultPreorderFulfillment),
+                             customerName: @js($prefillPreorderName),
+                             customerPhone: @js($prefillPreorderPhone),
+                             shippingAddress: @js($prefillPreorderAddress),
+                             savedAddresses: @js($preorderAddressOptions),
+                             selectedAddressId: @js($selectedPreorderAddressId),
+                             applySavedAddress(id) {
+                                 const found = this.savedAddresses.find(a => String(a.id) === String(id));
+                                 if (!found) return;
+                                 if (found.receiver_name) this.customerName = found.receiver_name;
+                                 if (found.receiver_phone) this.customerPhone = found.receiver_phone;
+                                 if (found.full_address) this.shippingAddress = found.full_address;
+                             }
+                         }"
+                         class="rounded-3xl border-2 border-indigo-200 bg-gradient-to-br from-indigo-50 via-white to-blue-50/60 p-5 space-y-4 shadow-sm">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div class="space-y-1">
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-white">
+                                    <i class="fa-solid fa-rocket"></i> Pre-order sản phẩm sắp ra mắt
+                                </span>
+                                <p class="text-sm font-black text-slate-900">Đặt trước giữ suất — Mua &amp; thanh toán sớm trước {{ $product->preorderPriorityHours() }} giờ</p>
+                                <p class="text-xs text-slate-600">Khách vãng lai cũng có thể đặt trước ngay (không cần đăng nhập). Khi hàng nhập về chính thức, cửa hàng sẽ gửi thông báo để bạn mua trước 1 ngày so với khách chưa đặt trước.</p>
+                            </div>
+                            @if ($product->preorder_release_at)
+                                <div class="rounded-2xl border border-indigo-200 bg-white px-3.5 py-2 text-right shrink-0">
+                                    <p class="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Đếm ngược mở bán</p>
+                                    <p class="font-mono text-sm font-black text-indigo-950" data-preorder-countdown="{{ $product->preorder_release_at->toIso8601String() }}">
+                                        Đang tính...
+                                    </p>
+                                    <p class="text-[10px] text-slate-500">Dự kiến: {{ $product->preorder_release_at->format('H:i d/m/Y') }}</p>
+                                </div>
                             @endif
-                        @endforeach
-                    </ul>
-                </div>
+                        </div>
 
-                <!-- Action CTA Buttons (In-Stock vs Back-in-Stock Subscription) -->
-                <div id="inStockActions" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4 {{ $initialStock <= 0 ? 'hidden' : '' }}">
-                    <button
-                        type="button"
-                        id="btnAddToCart"
-                        onclick="addToCart()"
-                        @disabled($initialStock <= 0)
-                        class="w-full bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm py-4 rounded-full shadow-md transition duration-200 flex items-center justify-center gap-2 group cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                        <i class="fa-solid fa-cart-plus text-base group-hover:scale-110 transition-transform"></i>
-                        <span>Thêm vào giỏ hàng</span>
-                    </button>
-                    <button
-                        type="button"
-                        id="btnBuyNow"
-                        onclick="buyNow()"
-                        @disabled($initialStock <= 0)
-                        class="w-full bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm py-4 rounded-full shadow-md shadow-blue-500/25 transition duration-200 flex flex-col items-center justify-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                        <span>MUA NGAY VỚI GIÁ ƯU ĐÃI</span>
-                        <span class="text-[10px] font-medium opacity-90">Giao hàng tận nơi hoặc nhận tại cửa hàng</span>
-                    </button>
-                </div>
+                        <div class="flex flex-wrap items-center gap-2 text-xs">
+                            @if ($product->preorder_perk_text)
+                                <span class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-1.5 font-bold text-emerald-800">
+                                    <i class="fa-solid fa-gift text-emerald-600"></i> {{ $product->preorder_perk_text }}
+                                </span>
+                            @endif
+                            @if ($preorderRemainingSlots !== null)
+                                <span class="inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-200 px-3 py-1.5 font-bold {{ $isPreorderFull ? 'text-rose-600' : 'text-slate-700' }}">
+                                    {{ $isPreorderFull ? 'Đã hết suất đợt này' : "Còn {$preorderRemainingSlots} / {$product->preorder_limit} suất" }}
+                                </span>
+                            @endif
+                        </div>
 
-                @if($initialVariant)
+                        @if ($product->preorder_note)
+                            <p class="text-xs text-slate-600 bg-white/80 border border-slate-200/80 rounded-xl px-3 py-2">{{ $product->preorder_note }}</p>
+                        @endif
+
+                        @if ($isPreorderFull)
+                            <button type="button" disabled class="w-full rounded-full bg-slate-200 py-4 text-sm font-extrabold text-slate-500 cursor-not-allowed">
+                                ĐÃ HẾT SUẤT ĐẶT TRƯỚC ĐỢT NÀY
+                            </button>
+                        @else
+                            <button type="button"
+                                    @click="openForm = !openForm"
+                                    class="w-full rounded-full bg-indigo-600 hover:bg-indigo-700 py-4 px-5 text-sm font-black !text-white shadow-md shadow-indigo-500/25 transition flex flex-col items-center justify-center cursor-pointer">
+                                <span><i class="fa-solid fa-rocket mr-1.5"></i> ĐẶT TRƯỚC NGAY — GIỮ SUẤT ƯU ĐÃI</span>
+                                <span class="text-[10px] font-medium opacity-90">Miễn phí giữ suất · Không cần đăng nhập · Ưu tiên mua sớm 24h</span>
+                            </button>
+
+                            <form x-show="openForm" x-cloak action="{{ route('preorders.store') }}" method="POST" class="rounded-2xl border border-indigo-200 bg-white p-4 space-y-3.5 text-xs">
+                                @csrf
+                                <input type="hidden" name="product_id" value="{{ $product->id }}">
+                                <input type="hidden" name="product_variant_id" id="preorderVariantIdInput" value="{{ old('product_variant_id', $initialVariant?->id) }}">
+
+                                <div class="flex items-center justify-between gap-2 rounded-xl bg-indigo-50/70 px-3 py-2 border border-indigo-100">
+                                    <span class="text-slate-700">Phiên bản đang chọn: <strong id="preorderVariantSummary" class="text-indigo-900">{{ $initialVariantLabel }}</strong></span>
+                                    <span class="text-[11px] font-semibold text-indigo-700">Có thể đổi màu/cấu hình bên trên</span>
+                                </div>
+
+                                @if ($authUser)
+                                    <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-[11px] text-emerald-900 space-y-2">
+                                        <p class="font-semibold">
+                                            <i class="fa-solid fa-user-check mr-1 text-emerald-600"></i>
+                                            Thông tin đã được tự động điền từ hồ sơ &amp; địa chỉ của bạn. Bạn có thể chỉnh sửa trực tiếp bên dưới nếu muốn thay đổi.
+                                        </p>
+                                        @if ($preorderUserAddresses->count() > 0)
+                                            <div>
+                                                <label class="block font-bold text-emerald-900 mb-1">Chọn nhanh từ sổ địa chỉ đã lưu</label>
+                                                <select x-model="selectedAddressId"
+                                                        @change="applySavedAddress($event.target.value)"
+                                                        class="w-full rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-xs text-slate-800">
+                                                    @foreach ($preorderUserAddresses as $addr)
+                                                        <option value="{{ $addr->id }}">
+                                                            {{ $addr->receiver_name }} · {{ $addr->receiver_phone }} — {{ $addr->full_address }}@if($addr->is_default) (Mặc định)@endif
+                                                        </option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                        @endif
+                                    </div>
+                                @endif
+
+                                @if ($errors->any())
+                                    <div class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700 space-y-0.5">
+                                        @foreach ($errors->all() as $err)
+                                            <p>• {{ $err }}</p>
+                                        @endforeach
+                                    </div>
+                                @endif
+
+                                <div class="grid gap-3 sm:grid-cols-2">
+                                    <div>
+                                        <label class="block font-bold text-slate-700 mb-1">Họ và tên *</label>
+                                        <input type="text" name="customer_name" required x-model="customerName" value="{{ $prefillPreorderName }}" placeholder="Nguyễn Văn A"
+                                               class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs">
+                                    </div>
+                                    <div>
+                                        <label class="block font-bold text-slate-700 mb-1">Số điện thoại *</label>
+                                        <input type="text" name="customer_phone" required x-model="customerPhone" value="{{ $prefillPreorderPhone }}" placeholder="0901234567"
+                                               class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs">
+                                    </div>
+                                    <div>
+                                        <label class="block font-bold text-slate-700 mb-1">Email nhận thông báo hàng về *</label>
+                                        <input type="email" name="customer_email" required value="{{ $prefillPreorderEmail }}" placeholder="email@example.com"
+                                               class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs">
+                                    </div>
+                                    <div>
+                                        <label class="block font-bold text-slate-700 mb-1">Số lượng giữ suất *</label>
+                                        <select name="quantity" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs">
+                                            @for ($q = 1; $q <= min(5, $preorderRemainingSlots ?? 5); $q++)
+                                                <option value="{{ $q }}" @selected((int) old('quantity', 1) === $q)>{{ $q }} máy</option>
+                                            @endfor
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="grid gap-2.5 sm:grid-cols-2">
+                                    <label class="flex items-center gap-2 rounded-xl border p-2.5 cursor-pointer" :class="fulfillment === 'delivery' ? 'border-indigo-500 bg-indigo-50/40' : 'border-slate-200'">
+                                        <input type="radio" name="fulfillment_preference" value="delivery" x-model="fulfillment">
+                                        <span class="font-bold text-slate-800">Giao hàng tận nơi</span>
+                                    </label>
+                                    <label class="flex items-center gap-2 rounded-xl border p-2.5 cursor-pointer" :class="fulfillment === 'store_pickup' ? 'border-indigo-500 bg-indigo-50/40' : 'border-slate-200'">
+                                        <input type="radio" name="fulfillment_preference" value="store_pickup" x-model="fulfillment">
+                                        <span class="font-bold text-slate-800">Nhận tại chi nhánh</span>
+                                    </label>
+                                </div>
+
+                                <div x-show="fulfillment === 'delivery'">
+                                    <label class="block font-bold text-slate-700 mb-1">Địa chỉ giao hàng dự kiến *</label>
+                                    <input type="text" name="shipping_address" :required="fulfillment === 'delivery'" x-model="shippingAddress" value="{{ $prefillPreorderAddress }}" placeholder="Số nhà, đường, phường/xã, tỉnh/thành phố..."
+                                           class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs">
+                                </div>
+
+                                <div x-show="fulfillment === 'store_pickup'" x-cloak>
+                                    <label class="block font-bold text-slate-700 mb-1">Chi nhánh dự kiến nhận máy *</label>
+                                    <select name="preferred_branch_id" :required="fulfillment === 'store_pickup'" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs">
+                                        <option value="">-- Chọn chi nhánh --</option>
+                                        @foreach ($preorderBranches as $b)
+                                            <option value="{{ $b->id }}" @selected(old('preferred_branch_id') == $b->id)>{{ $b->name }} — {{ $b->province }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label class="block font-bold text-slate-700 mb-1">Ghi chú thêm (tùy chọn)</label>
+                                    <input type="text" name="note" value="{{ old('note') }}" placeholder="VD: Gọi báo trước khi giao..."
+                                           class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs">
+                                </div>
+
+                                <button type="submit" class="w-full rounded-xl bg-indigo-600 hover:bg-indigo-700 py-3 text-xs font-black !text-white transition cursor-pointer">
+                                    Xác nhận đăng ký Đặt trước &amp; Nhận mã ưu tiên
+                                </button>
+                            </form>
+                        @endif
+                    </div>
+
+                {{-- PRE-ORDER PHASE: PRIORITY WINDOW (24h ưu tiên dành riêng cho khách đặt trước) --}}
+                @elseif ($preorderPhase === 'priority_window')
+                    <div class="rounded-3xl border-2 {{ $activePriorityPreorder ? 'border-emerald-300 bg-emerald-50/60' : 'border-amber-300 bg-amber-50/70' }} p-5 space-y-4">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div class="space-y-1">
+                                <span class="inline-flex items-center gap-1.5 rounded-full {{ $activePriorityPreorder ? 'bg-emerald-600' : 'bg-amber-600' }} px-3 py-1 text-[10px] font-black uppercase tracking-wider text-white">
+                                    <i class="fa-solid fa-bolt"></i> Mở bán ưu tiên {{ $product->preorderPriorityHours() }} giờ
+                                </span>
+                                @if ($activePriorityPreorder)
+                                    <p class="text-sm font-black text-emerald-950">Suất ưu tiên <span class="font-mono">{{ $activePriorityPreorder->preorder_code }}</span> của bạn đã được mở khóa!</p>
+                                    <p class="text-xs text-emerald-900">Bạn có thể xác nhận mua &amp; thanh toán ngay bây giờ trước khi mở bán đại trà.</p>
+                                @else
+                                    <p class="text-sm font-black text-amber-950">Đang mở bán độc quyền cho khách đã đặt trước</p>
+                                    <p class="text-xs text-amber-900">Khách chưa đặt trước vui lòng đợi mở bán đại trà từ <strong>{{ $product->preorder_public_sale_at?->format('H:i d/m/Y') }}</strong>.</p>
+                                @endif
+                            </div>
+                            @if ($product->preorder_public_sale_at)
+                                <div class="rounded-2xl border border-amber-200 bg-white px-3.5 py-2 text-right shrink-0">
+                                    <p class="text-[10px] font-bold uppercase tracking-wider text-amber-700">Mở bán đại trà sau</p>
+                                    <p class="font-mono text-sm font-black text-amber-950" data-preorder-countdown="{{ $product->preorder_public_sale_at->toIso8601String() }}">
+                                        Đang tính...
+                                    </p>
+                                </div>
+                            @endif
+                        </div>
+
+                        @if ($activePriorityPreorder)
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <a href="{{ route('preorders.claim', $activePriorityPreorder->access_token) }}"
+                                   class="sm:col-span-2 w-full rounded-full bg-emerald-600 hover:bg-emerald-700 py-4 px-5 text-center text-sm font-black !text-white shadow-md transition">
+                                    <i class="fa-solid fa-bag-shopping mr-1.5"></i> XÁC NHẬN MUA &amp; THANH TOÁN ƯU TIÊN NGAY
+                                </a>
+                                <button type="button" id="btnAddToCart" onclick="addToCart()"
+                                        class="w-full bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs py-3 rounded-full transition cursor-pointer">
+                                    <i class="fa-solid fa-cart-plus mr-1"></i> Thêm vào giỏ hàng
+                                </button>
+                                <button type="button" id="btnBuyNow" onclick="buyNow()"
+                                        class="w-full bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs py-3 rounded-full transition cursor-pointer">
+                                    Vào giỏ hàng &amp; Checkout
+                                </button>
+                            </div>
+                        @else
+                            <div class="rounded-2xl border border-amber-200 bg-white p-4 space-y-2.5">
+                                <p class="text-xs font-extrabold text-slate-900">Bạn đã đặt trước (kể cả khách vãng lai)? Mở khóa quyền mua ngay:</p>
+                                <form action="{{ route('preorders.unlock') }}" method="POST" class="grid gap-2 sm:grid-cols-3">
+                                    @csrf
+                                    <input type="text" name="preorder_code" required placeholder="Mã PRE-..." class="rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono uppercase">
+                                    <input type="text" name="customer_phone" required placeholder="SĐT đã đặt trước" class="rounded-xl border border-slate-300 px-3 py-2 text-xs">
+                                    <button type="submit" class="rounded-xl bg-amber-600 hover:bg-amber-700 px-3 py-2 text-xs font-extrabold !text-white transition cursor-pointer">
+                                        Mở khóa mua ưu tiên
+                                    </button>
+                                </form>
+                            </div>
+                        @endif
+                    </div>
+
+                {{-- NORMAL / PUBLIC SALE --}}
+                @else
+                    <!-- Action CTA Buttons (In-Stock vs Back-in-Stock Subscription) -->
+                    <div id="inStockActions" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4 {{ $initialStock <= 0 ? 'hidden' : '' }}">
+                        <button
+                            type="button"
+                            id="btnAddToCart"
+                            onclick="addToCart()"
+                            @disabled($initialStock <= 0)
+                            class="w-full bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm py-4 rounded-full shadow-md transition duration-200 flex items-center justify-center gap-2 group cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            <i class="fa-solid fa-cart-plus text-base group-hover:scale-110 transition-transform"></i>
+                            <span>Thêm vào giỏ hàng</span>
+                        </button>
+                        <button
+                            type="button"
+                            id="btnBuyNow"
+                            onclick="buyNow()"
+                            @disabled($initialStock <= 0)
+                            class="w-full bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm py-4 rounded-full shadow-md shadow-blue-500/25 transition duration-200 flex flex-col items-center justify-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            <span>MUA NGAY VỚI GIÁ ƯU ĐÃI</span>
+                            <span class="text-[10px] font-medium opacity-90">Giao hàng tận nơi hoặc nhận tại cửa hàng</span>
+                        </button>
+                    </div>
+                @endif
+
+                @if($initialVariant && ! $isPreorderLocked)
                     <div
                         id="backInStockPanel"
                         x-data="{
@@ -1063,8 +1337,22 @@
             discountBadgeEl.classList.add('hidden');
         }
 
-        // Update Stock status & Back-in-stock CTA
-        syncStockActionUI(currentVariant);
+        // Update Pre-order selected variant input & label if present
+        const preorderVariantInput = document.getElementById('preorderVariantIdInput');
+        const preorderVariantSummary = document.getElementById('preorderVariantSummary');
+        if (preorderVariantInput) {
+            preorderVariantInput.value = String(currentVariant.id);
+        }
+        if (preorderVariantSummary) {
+            const parts = [currentVariant.color_name, currentVariant.ram, currentVariant.storage].filter(Boolean);
+            preorderVariantSummary.textContent = parts.length > 0 ? parts.join(' / ') : (currentVariant.sku || 'Tiêu chuẩn');
+        }
+
+        // Update Stock status & Back-in-stock CTA (skip overwriting when locked in Pre-order open/priority mode)
+        const isPreorderLocked = {{ in_array($preorderPhase ?? 'none', ['open', 'priority_window'], true) ? 'true' : 'false' }};
+        if (!isPreorderLocked) {
+            syncStockActionUI(currentVariant);
+        }
 
         // Update Branch stock list
         const branchBox = document.getElementById('branchStockBox');
@@ -1126,7 +1414,10 @@
                     currentVariant.stock_quantity = liveCur.stock_quantity;
                     currentVariant.branch_inventories = liveCur.branch_inventories || [];
 
-                    syncStockActionUI(currentVariant);
+                    const isPreorderLocked = {{ in_array($preorderPhase ?? 'none', ['open', 'priority_window'], true) ? 'true' : 'false' }};
+                    if (!isPreorderLocked) {
+                        syncStockActionUI(currentVariant);
+                    }
 
                     const branchBox = document.getElementById('branchStockBox');
                     const branchList = document.getElementById('branchStockList');
@@ -1359,6 +1650,35 @@
     if (currentVariant) {
         buildGalleryForVariant(currentVariant.id);
     }
+
+    (function initProductPreorderCountdown() {
+        const nodes = document.querySelectorAll('[data-preorder-countdown]');
+        if (!nodes.length) return;
+
+        function render() {
+            const now = Date.now();
+            nodes.forEach((el) => {
+                const targetMs = Date.parse(el.dataset.preorderCountdown || '');
+                if (Number.isNaN(targetMs)) return;
+                const diff = Math.max(0, Math.floor((targetMs - now) / 1000));
+                if (diff <= 0) {
+                    el.textContent = 'Đã đến giờ mở bán!';
+                    return;
+                }
+                const days = Math.floor(diff / 86400);
+                const hours = Math.floor((diff % 86400) / 3600);
+                const mins = Math.floor((diff % 3600) / 60);
+                const secs = diff % 60;
+                const pad = (n) => String(n).padStart(2, '0');
+                el.textContent = days > 0
+                    ? `${days} ngày ${pad(hours)}:${pad(mins)}:${pad(secs)}`
+                    : `${pad(hours)}:${pad(mins)}:${pad(secs)}`;
+            });
+        }
+
+        render();
+        setInterval(render, 1000);
+    })();
 
     const warrantyPolicyDialog = document.getElementById('product-warranty-policy');
     document.querySelectorAll('[data-open-warranty-policy]').forEach((button) => {

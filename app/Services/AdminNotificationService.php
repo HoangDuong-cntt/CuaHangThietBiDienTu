@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Order;
 use App\Models\OrderReturnRequest;
+use App\Models\ProductPreorder;
 use App\Models\ProductQuestion;
 use App\Models\ProductVariant;
 use App\Models\Review;
@@ -384,6 +385,38 @@ class AdminNotificationService
                     'order_return_request_id' => $returnRequest->id,
                     'order_code' => $orderCode,
                     'customer_tracking_code' => $returnRequest->customer_tracking_code,
+                ],
+            ),
+        );
+    }
+
+    public function preorderCreated(ProductPreorder $preorder): void
+    {
+        $preorder->loadMissing(['product:id,name', 'variant:id,sku,color_name,ram,storage']);
+        $productName = $preorder->product?->name ?? 'sản phẩm mới';
+        $guestTag = $preorder->isGuest() ? ' (Khách vãng lai)' : '';
+
+        $this->notifyUsersWithPermission(
+            'manage_orders',
+            new AdminOperationalNotification(
+                category: 'preorders',
+                event: 'preorder_created',
+                title: 'Có đăng ký Đặt trước (Pre-order) mới',
+                message: sprintf(
+                    '%s%s vừa đặt trước %s × %d (Mã %s).',
+                    $preorder->customer_name,
+                    $guestTag,
+                    $productName,
+                    $preorder->quantity,
+                    $preorder->preorder_code,
+                ),
+                severity: 'high',
+                url: route('admin.preorders.index', ['q' => $preorder->preorder_code]),
+                details: [
+                    'preorder_id' => $preorder->id,
+                    'preorder_code' => $preorder->preorder_code,
+                    'product_id' => $preorder->product_id,
+                    'is_guest' => $preorder->isGuest(),
                 ],
             ),
         );

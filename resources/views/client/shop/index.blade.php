@@ -600,17 +600,37 @@
                                 @endif
                             </div>
 
-                            <!-- Action Bar: Thêm Giỏ + So Sánh + Hỏi AI -->
+                            <!-- Action Bar: Đặt trước / Ưu tiên 24h / Thêm Giỏ + So Sánh + Hỏi AI -->
                             <div class="grid grid-cols-3 gap-1.5">
-                                <button 
-                                    type="button" 
-                                    onclick="addToCart({{ $product->variants->first()?->id ?? $product->id }}, 1)" 
-                                    class="py-2 px-2 rounded-full bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white text-xs font-bold transition-all text-center flex items-center justify-center gap-1 cursor-pointer"
-                                    title="Thêm vào giỏ hàng"
-                                >
-                                    <i class="fa-solid fa-cart-plus text-[11px]"></i>
-                                    <span>+ Giỏ</span>
-                                </button>
+                                @if($product->isPreorderOpen())
+                                    <a
+                                        href="{{ route('products.show', $product->slug) }}#preorder-box"
+                                        class="py-2 px-2 rounded-full bg-indigo-600 hover:bg-indigo-700 !text-white text-xs font-bold transition-all text-center flex items-center justify-center gap-1"
+                                        title="Đặt trước giữ suất ưu tiên 24 giờ"
+                                    >
+                                        <i class="fa-solid fa-rocket text-[10px]"></i>
+                                        <span>Đặt trước</span>
+                                    </a>
+                                @elseif($product->isInPreorderPriorityWindow())
+                                    <a
+                                        href="{{ route('products.show', $product->slug) }}"
+                                        class="py-2 px-2 rounded-full bg-emerald-600 hover:bg-emerald-700 !text-white text-xs font-bold transition-all text-center flex items-center justify-center gap-1"
+                                        title="Mở bán ưu tiên 24h cho khách đã đặt trước"
+                                    >
+                                        <i class="fa-solid fa-bolt text-[10px]"></i>
+                                        <span>Ưu tiên</span>
+                                    </a>
+                                @else
+                                    <button 
+                                        type="button" 
+                                        onclick="addToCart({{ $product->variants->first()?->id ?? $product->id }}, 1)" 
+                                        class="py-2 px-2 rounded-full bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white text-xs font-bold transition-all text-center flex items-center justify-center gap-1 cursor-pointer"
+                                        title="Thêm vào giỏ hàng"
+                                    >
+                                        <i class="fa-solid fa-cart-plus text-[11px]"></i>
+                                        <span>+ Giỏ</span>
+                                    </button>
+                                @endif
 
                                 <button 
                                     type="button" 
