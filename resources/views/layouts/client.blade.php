@@ -223,6 +223,7 @@
                                                 $notifType === 'order_return' => 'bg-amber-100 text-amber-700',
                                                 $notifType === 'trade_in' => 'bg-blue-100 text-blue-600',
                                                 $notifType === 'student_verification' => 'bg-indigo-100 text-indigo-600',
+                                                $notifType === 'product_question_answered' => 'bg-cyan-100 text-cyan-700',
                                                 isset($data['reminder_type']) => 'bg-amber-100 text-amber-600',
                                                 default => 'bg-slate-100 text-slate-600',
                                             };
@@ -232,6 +233,7 @@
                                                 $notifType === 'order_return' => 'fa-solid fa-rotate-left',
                                                 $notifType === 'trade_in' => 'fa-solid fa-arrows-rotate',
                                                 $notifType === 'student_verification' => 'fa-solid fa-graduation-cap',
+                                                $notifType === 'product_question_answered' => 'fa-solid fa-comments',
                                                 isset($data['reminder_type']) => 'fa-solid fa-screwdriver-wrench',
                                                 default => 'fa-regular fa-bell',
                                             };
@@ -1336,6 +1338,7 @@
                 if (cat === 'order') return { ring: 'border-l-emerald-500', badge: 'bg-emerald-100 text-emerald-700', label: 'Đơn hàng' };
                 if (cat === 'trade_in') return { ring: 'border-l-blue-600', badge: 'bg-blue-100 text-blue-700', label: 'Thu cũ đổi mới' };
                 if (cat === 'student_verification') return { ring: 'border-l-indigo-600', badge: 'bg-indigo-100 text-indigo-700', label: 'Ưu đãi HSSV' };
+                if (cat === 'product_question_answered') return { ring: 'border-l-cyan-600', badge: 'bg-cyan-100 text-cyan-700', label: 'Hỏi & đáp' };
                 return { ring: 'border-l-slate-700', badge: 'bg-slate-100 text-slate-700', label: 'Thông báo mới' };
             }
 

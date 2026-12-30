@@ -21,8 +21,9 @@ class StrictRbacMatrixAndSidebarTest extends TestCase
 
     public function test_rbac_matrix_seeds_all_22_permissions_and_5_default_roles(): void
     {
-        $this->assertSame(23, Permission::query()->count());
+        $this->assertSame(24, Permission::query()->count());
         $this->assertNotNull(Permission::query()->where('name', 'manage_tech_news')->first());
+        $this->assertNotNull(Permission::query()->where('name', 'manage_questions')->first());
         $this->assertNull(Permission::query()->where('name', 'export_reports')->first());
         $this->assertSame(0, Permission::query()
             ->whereIn('name', ['manage_service_requests', 'manage_maintenance_reminders'])

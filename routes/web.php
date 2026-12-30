@@ -24,6 +24,7 @@ use App\Http\Controllers\Admin\ProductDataHealthController;
 use App\Http\Controllers\Admin\ProductImportController;
 use App\Http\Controllers\Admin\ProductManagementController;
 use App\Http\Controllers\Admin\ProductPromotionController;
+use App\Http\Controllers\Admin\ProductQuestionController as AdminProductQuestionController;
 use App\Http\Controllers\Admin\ProductQuickLookupController;
 use App\Http\Controllers\Admin\ReviewController as AdminReviewController;
 use App\Http\Controllers\Admin\RolePermissionController;
@@ -65,6 +66,7 @@ use App\Http\Controllers\OrderReturnRequestController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProductComparisonController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ProductQuestionController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\SandboxPaymentController;
 use App\Http\Controllers\StudentDealsController;
@@ -92,6 +94,9 @@ Route::get('/locale/{locale}', [LocaleController::class, 'switch'])
 Route::get('/shop', [CatalogController::class, 'index'])->name('shop.index');
 Route::get('/products', [ProductController::class, 'index'])->name('products.index');
 Route::get('/products/{slug}', [ProductController::class, 'show'])->name('products.show');
+Route::post('/products/{product}/questions', [ProductQuestionController::class, 'store'])
+    ->middleware(['antispam', 'throttle:questions-submit'])
+    ->name('products.questions.store');
 Route::post('/back-in-stock/subscribe', [BackInStockController::class, 'subscribe'])
     ->middleware(['antispam', 'throttle:back-in-stock-subscribe'])
     ->name('back-in-stock.subscribe');
@@ -406,7 +411,7 @@ Route::middleware('auth')->group(function () {
 // =========================================================================
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     // Trung tâm thông báo vận hành Quản trị (khóa theo quyền thực tế)
-    Route::middleware('permission:manage_orders|manage_reviews|view_inventory|manage_trade_in|manage_coupons')->group(function () {
+    Route::middleware('permission:manage_orders|manage_reviews|manage_questions|view_inventory|manage_trade_in|manage_coupons')->group(function () {
         Route::get('/notifications', [AdminNotificationController::class, 'index'])->name('notifications.index');
         Route::get('/notifications/live', [AdminNotificationController::class, 'live'])->name('notifications.live');
         Route::patch('/notifications/{notification}/read', [AdminNotificationController::class, 'markRead'])
@@ -613,6 +618,15 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::patch('/reviews/{review}/status', [AdminReviewController::class, 'updateStatus'])->name('reviews.update-status');
         Route::post('/reviews/{review}/reply', [AdminReviewController::class, 'reply'])->name('reviews.reply');
         Route::delete('/reviews/{review}', [AdminReviewController::class, 'destroy'])->name('reviews.destroy');
+    });
+
+    // Quản lý Hỏi & đáp sản phẩm (Q&A - quyền tách riêng cho CSKH)
+    Route::middleware('permission:manage_questions')->prefix('questions')->name('questions.')->group(function () {
+        Route::get('/', [AdminProductQuestionController::class, 'index'])->name('index');
+        Route::post('/{question}/answer', [AdminProductQuestionController::class, 'answer'])->name('answer');
+        Route::patch('/{question}/pin', [AdminProductQuestionController::class, 'togglePin'])->name('toggle-pin');
+        Route::patch('/{question}/status', [AdminProductQuestionController::class, 'updateStatus'])->name('update-status');
+        Route::delete('/{question}', [AdminProductQuestionController::class, 'destroy'])->name('destroy');
     });
 
     // Quản lý Banner & Bố cục trang chủ

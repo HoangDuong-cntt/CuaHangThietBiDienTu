@@ -235,6 +235,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'manage_videos' => 'admin.marketing.videos.index',
             'manage_trade_in' => 'admin.trade-in.requests.index',
             'manage_reviews' => 'admin.reviews.index',
+            'manage_questions' => 'admin.questions.index',
             'manage_loyalty' => 'admin.loyalty.members.index',
             'manage_categories' => 'admin.categories.index',
             'manage_specifications' => 'admin.specifications.index',
