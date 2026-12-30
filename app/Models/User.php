@@ -69,6 +69,14 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(ServiceRequest::class);
     }
 
+    /**
+     * Danh sách đăng ký nhận thông báo có hàng lại cho sản phẩm mới.
+     */
+    public function backInStockSubscriptions(): HasMany
+    {
+        return $this->hasMany(BackInStockSubscription::class);
+    }
+
     public function loyaltyMembership(): HasOne
     {
         return $this->hasOne(LoyaltyMembership::class);

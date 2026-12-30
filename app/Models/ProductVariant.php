@@ -80,6 +80,14 @@ class ProductVariant extends Model
     }
 
     /**
+     * @return HasMany<BackInStockSubscription, $this>
+     */
+    public function backInStockSubscriptions(): HasMany
+    {
+        return $this->hasMany(BackInStockSubscription::class, 'product_variant_id');
+    }
+
+    /**
      * Đồng bộ tổng tồn kho của biến thể từ các chi nhánh đang hoạt động.
      */
     public function syncTotalStockQuantity(): int

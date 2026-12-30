@@ -142,9 +142,15 @@ class ProductController extends Controller
             ->unique()
             ->all();
 
-        $initialVariant = $product->variants->first(
-            fn ($v): bool => filled($v->color_name) && in_array((int) $v->id, $variantIdsWithImages, true)
-        )
+        $requestedVariantId = $request->integer('variant');
+        $requestedVariant = $requestedVariantId > 0
+            ? $product->variants->firstWhere('id', $requestedVariantId)
+            : null;
+
+        $initialVariant = $requestedVariant
+            ?? $product->variants->first(
+                fn ($v): bool => filled($v->color_name) && in_array((int) $v->id, $variantIdsWithImages, true)
+            )
             ?? $product->variants->first(fn ($v): bool => in_array((int) $v->id, $variantIdsWithImages, true))
             ?? $product->variants->first(fn ($v): bool => filled($v->color_name) || filled($v->ram) || filled($v->storage))
             ?? $product->variants->first();

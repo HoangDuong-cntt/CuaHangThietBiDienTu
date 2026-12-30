@@ -558,5 +558,18 @@ class AppServiceProvider extends ServiceProvider
                 ->by((string) $request->ip())
                 ->response($limitResponse('tìm kiếm và lọc sản phẩm'));
         });
+
+        RateLimiter::for('back-in-stock-subscribe', static function (Request $request) use ($limitResponse): array {
+            $email = mb_strtolower(trim((string) $request->input('email', $request->user()?->email ?? '')));
+
+            return [
+                Limit::perMinute(10)
+                    ->by('bis-ip:'.$request->ip())
+                    ->response($limitResponse('đăng ký nhận thông báo có hàng')),
+                Limit::perMinute(10)
+                    ->by('bis-email:'.$email.'|'.$request->ip())
+                    ->response($limitResponse('đăng ký nhận thông báo có hàng')),
+            ];
+        });
     }
 }

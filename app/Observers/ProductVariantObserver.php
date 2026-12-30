@@ -6,6 +6,9 @@ use App\Models\ProductVariant;
 use App\Models\User;
 use App\Notifications\AdminOperationalNotification;
 use App\Services\AdminNotificationService;
+use App\Services\BackInStockService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class ProductVariantObserver
 {
@@ -21,7 +24,28 @@ class ProductVariantObserver
             return;
         }
 
-        if ((int) $variant->stock_quantity < self::LOW_STOCK_THRESHOLD) {
+        $previousStock = (int) $variant->getOriginal('stock_quantity');
+        $currentStock = (int) $variant->stock_quantity;
+
+        if ($previousStock <= 0 && $currentStock > 0) {
+            $variantId = (int) $variant->getKey();
+
+            DB::afterCommit(static function () use ($variantId): void {
+                try {
+                    $freshVariant = ProductVariant::query()->with('product')->find($variantId);
+                    if ($freshVariant !== null) {
+                        app(BackInStockService::class)->notifyForVariant($freshVariant);
+                    }
+                } catch (\Throwable $e) {
+                    Log::warning('Failed to trigger back-in-stock notifications after variant restock.', [
+                        'product_variant_id' => $variantId,
+                        'exception' => $e->getMessage(),
+                    ]);
+                }
+            });
+        }
+
+        if ($currentStock < self::LOW_STOCK_THRESHOLD) {
             $this->adminNotificationService->notifyLowStock($variant);
 
             return;
