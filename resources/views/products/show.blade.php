@@ -199,6 +199,11 @@
                         @endif
                     </a>
                     <span class="text-slate-300">|</span>
+                    <a href="#questions-section" class="flex items-center gap-1 text-slate-600 hover:text-blue-600 transition font-medium">
+                        <i class="fa-regular fa-circle-question"></i>
+                        <span>Hỏi &amp; đáp ({{ ($productQuestions ?? collect())->count() }})</span>
+                    </a>
+                    <span class="text-slate-300">|</span>
                     @if($product->screen_size)
                         <span class="text-slate-600"><i class="fa-solid fa-tv text-slate-500 mr-1"></i> Màn hình: <strong>{{ $product->screen_size }}"</strong></span>
                     @endif
@@ -595,6 +600,12 @@
 
     <!-- REVIEWS COMPONENT (THÀNH VIÊN 1 - GIAI ĐOẠN 5) -->
     @include('components.product-reviews', ['product' => $product])
+
+    <!-- PRODUCT Q&A COMPONENT -->
+    @include('components.product-questions', [
+        'product' => $product,
+        'productQuestions' => $productQuestions ?? collect(),
+    ])
 
     <!-- RELATED PRODUCTS -->
     @if($relatedProducts->isNotEmpty())

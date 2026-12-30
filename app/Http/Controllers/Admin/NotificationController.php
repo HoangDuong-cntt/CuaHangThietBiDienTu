@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderReturnRequest;
+use App\Models\ProductQuestion;
 use App\Models\ServiceRequest;
 use App\Models\User;
 use App\Notifications\AdminOperationalNotification;
@@ -21,7 +22,7 @@ use Illuminate\View\View;
 
 class NotificationController extends Controller
 {
-    private const CATEGORIES = ['orders', 'order_returns', 'payments', 'reviews', 'inventory', 'trade_in', 'student_verification'];
+    private const CATEGORIES = ['orders', 'order_returns', 'payments', 'reviews', 'questions', 'inventory', 'trade_in', 'student_verification'];
 
     public function index(Request $request): View
     {
@@ -142,6 +143,10 @@ class NotificationController extends Controller
                 ->count()
             : 0;
 
+        $unansweredQuestionsCount = $user->hasPermission('manage_questions') && Schema::hasTable('product_questions')
+            ? ProductQuestion::query()->unanswered()->count()
+            : 0;
+
         return response()->json([
             'unread_count' => $unreadCount,
             'items' => $items,
@@ -150,6 +155,7 @@ class NotificationController extends Controller
                 'pending_orders_count' => $pendingOrdersCount,
                 'pending_returns_count' => $pendingReturnsCount,
                 'pending_warranty_claims_count' => $pendingWarrantyClaimsCount,
+                'unanswered_questions_count' => $unansweredQuestionsCount,
             ],
             'updated_at' => now()->toIso8601String(),
         ])->header('Cache-Control', 'no-store, no-cache, must-revalidate');
@@ -226,6 +232,10 @@ class NotificationController extends Controller
 
         if ($user->hasPermission('manage_reviews')) {
             $categories[] = 'reviews';
+        }
+
+        if ($user->hasPermission('manage_questions')) {
+            $categories[] = 'questions';
         }
 
         if ($user->hasPermission('view_inventory')) {

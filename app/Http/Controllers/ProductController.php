@@ -106,7 +106,7 @@ class ProductController extends Controller
             ->where('is_active', true)
             ->with([
                 'brand',
-                'category',
+                'category.parent',
                 'variants' => fn ($q) => $q->where('is_active', true)->with([
                     'branchInventories' => fn ($bq) => $bq->where('stock_quantity', '>', 0)
                         ->whereHas('branch', fn ($br) => $br->where('is_active', true))
@@ -187,6 +187,10 @@ class ProductController extends Controller
         $productBundles = $promotionService->bundlesForProduct($product);
         $productGifts = $promotionService->giftsForProduct($product);
 
+        $productQuestions = $product->publishedQuestions()
+            ->with(['user:id,name', 'answeredBy:id,name'])
+            ->get();
+
         return view('products.show', compact(
             'product',
             'warrantyPolicy',
@@ -201,6 +205,7 @@ class ProductController extends Controller
             'activeCampaignDeal',
             'productBundles',
             'productGifts',
+            'productQuestions',
         ));
     }
 }
