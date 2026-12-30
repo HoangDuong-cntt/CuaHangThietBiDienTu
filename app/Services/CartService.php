@@ -245,7 +245,9 @@ class CartService
 
     public function add(Request $request, int $variantId, int $quantity, ?int $warrantyPackageId = null): void
     {
-        $variant = ProductVariant::query()->findOrFail($variantId);
+        $variant = ProductVariant::query()->with('product')->findOrFail($variantId);
+
+        app(PreorderService::class)->assertCanPurchaseVariant($variant, $quantity, $request->user(), $request);
 
         if (! $variant->is_active || $quantity > $variant->stock_quantity) {
             throw ValidationException::withMessages([
@@ -267,6 +269,7 @@ class CartService
             }
 
             $otherProductQty = $this->guestProductQuantity($items, (int) $variant->product_id, $variantId);
+            app(PreorderService::class)->assertCanPurchaseVariant($variant, $otherProductQty + $nextQuantity, null, $request);
             $this->assertHotSaleSlotLimit((int) $variant->product_id, $otherProductQty + $nextQuantity);
 
             $items[$variantId] = $nextQuantity;
@@ -277,7 +280,7 @@ class CartService
 
         DB::transaction(function () use ($request, $variantId, $quantity, $resolvedPackageId): void {
             $cart = $this->userCart($request, $request->user());
-            $variant = ProductVariant::query()->lockForUpdate()->findOrFail($variantId);
+            $variant = ProductVariant::query()->with('product')->lockForUpdate()->findOrFail($variantId);
             $item = $cart->items()
                 ->where('product_variant_id', $variantId)
                 ->whereNull('used_device_unit_id')
@@ -292,6 +295,7 @@ class CartService
             }
 
             $otherProductQty = $this->dbCartProductQuantity($cart, (int) $variant->product_id, $variantId);
+            app(PreorderService::class)->assertCanPurchaseVariant($variant, $otherProductQty + $nextQuantity, $request->user(), $request);
             $this->assertHotSaleSlotLimit((int) $variant->product_id, $otherProductQty + $nextQuantity);
 
             if ($item === null) {
@@ -392,7 +396,9 @@ class CartService
 
     public function update(Request $request, int $variantId, int $quantity): void
     {
-        $variant = ProductVariant::query()->findOrFail($variantId);
+        $variant = ProductVariant::query()->with('product')->findOrFail($variantId);
+
+        app(PreorderService::class)->assertCanPurchaseVariant($variant, $quantity, $request->user(), $request);
 
         if (! $variant->is_active || $quantity > $variant->stock_quantity) {
             throw ValidationException::withMessages([
@@ -408,6 +414,7 @@ class CartService
             }
 
             $otherProductQty = $this->guestProductQuantity($items, (int) $variant->product_id, $variantId);
+            app(PreorderService::class)->assertCanPurchaseVariant($variant, $otherProductQty + $quantity, null, $request);
             $this->assertHotSaleSlotLimit((int) $variant->product_id, $otherProductQty + $quantity);
 
             $items[$variantId] = $quantity;
@@ -418,7 +425,7 @@ class CartService
 
         DB::transaction(function () use ($request, $variantId, $quantity): void {
             $cart = $this->userCart($request, $request->user());
-            $variant = ProductVariant::query()->lockForUpdate()->findOrFail($variantId);
+            $variant = ProductVariant::query()->with('product')->lockForUpdate()->findOrFail($variantId);
 
             if (! $variant->is_active || $quantity > $variant->stock_quantity) {
                 throw ValidationException::withMessages([
@@ -427,6 +434,7 @@ class CartService
             }
 
             $otherProductQty = $this->dbCartProductQuantity($cart, (int) $variant->product_id, $variantId);
+            app(PreorderService::class)->assertCanPurchaseVariant($variant, $otherProductQty + $quantity, $request->user(), $request);
             $this->assertHotSaleSlotLimit((int) $variant->product_id, $otherProductQty + $quantity);
 
             $cart->items()

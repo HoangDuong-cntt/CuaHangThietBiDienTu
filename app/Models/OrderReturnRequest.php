@@ -166,6 +166,80 @@ class OrderReturnRequest extends Model
         return $this->totalUnitsCount() >= 2;
     }
 
+    public function isAllItemsInspected(): bool
+    {
+        $items = $this->relationLoaded('items') ? $this->items : $this->items()->get();
+
+        return $items->isNotEmpty() && $items->every(static fn (OrderReturnRequestItem $item): bool => $item->inspected_at !== null);
+    }
+
+    /**
+     * Trả về 5 mốc tiến độ chuẩn của phiếu hoàn hàng/hoàn tiền để hiển thị stepper.
+     *
+     * @return list<array{key: string, label: string, state: string}>
+     */
+    public function progressSteps(): array
+    {
+        $allInspected = $this->isAllItemsInspected();
+
+        $steps = [
+            ['key' => 'requested', 'label' => 'Gửi yêu cầu'],
+            ['key' => 'approved', 'label' => 'Đã duyệt & Chờ gửi hàng'],
+            ['key' => 'received', 'label' => 'Đã nhận tại chi nhánh'],
+            ['key' => 'inspected', 'label' => 'Đã kiểm tra QC'],
+            ['key' => 'refunded', 'label' => 'Đã hoàn tiền'],
+        ];
+
+        if ($this->status === self::STATUS_CANCELLED) {
+            return [
+                ['key' => 'requested', 'label' => 'Gửi yêu cầu', 'state' => 'done'],
+                ['key' => 'cancelled', 'label' => 'Khách đã hủy yêu cầu', 'state' => 'stopped'],
+            ];
+        }
+
+        if ($this->status === self::STATUS_REJECTED) {
+            $reachedIndex = 0;
+            if ($this->reviewed_at !== null && $this->received_at !== null) {
+                $reachedIndex = $allInspected ? 3 : 2;
+            } elseif ($this->received_at !== null) {
+                $reachedIndex = 2;
+            }
+
+            $result = [];
+            foreach ($steps as $idx => $step) {
+                if ($idx <= $reachedIndex) {
+                    $result[] = array_merge($step, ['state' => 'done']);
+                }
+            }
+            $result[] = ['key' => 'rejected', 'label' => 'Từ chối yêu cầu', 'state' => 'stopped'];
+
+            return $result;
+        }
+
+        $currentStepIndex = match ($this->status) {
+            self::STATUS_REQUESTED => 0,
+            self::STATUS_APPROVED => 1,
+            self::STATUS_RECEIVED => $allInspected ? 3 : 2,
+            self::STATUS_REFUNDED => 5,
+            default => 0,
+        };
+
+        $result = [];
+        foreach ($steps as $idx => $step) {
+            if ($this->status === self::STATUS_REFUNDED || $idx < $currentStepIndex) {
+                $state = 'done';
+            } elseif ($idx === $currentStepIndex) {
+                $state = 'current';
+            } else {
+                $state = 'pending';
+            }
+
+            $result[] = array_merge($step, ['state' => $state]);
+        }
+
+        return $result;
+    }
+
     public function hasRefundBankDetails(): bool
     {
         return filled($this->refund_bank_name)

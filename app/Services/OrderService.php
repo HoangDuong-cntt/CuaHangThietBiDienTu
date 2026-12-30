@@ -110,6 +110,8 @@ class OrderService
                 $lockedItems = [];
                 $usedUnitIdsToLock = [];
                 $requiredNewStockByVariant = [];
+                $requiredNewQtyByProduct = [];
+                $matchedPreorderIds = [];
                 $subtotalMinorUnits = 0;
 
                 foreach ($cartItems as $cartItem) {
@@ -146,6 +148,17 @@ class OrderService
                             throw ValidationException::withMessages([
                                 'cart' => "{$variant->product->name} hiện không thể đặt hàng.",
                             ]);
+                        }
+
+                        $requiredNewQtyByProduct[$variant->product_id] = ($requiredNewQtyByProduct[$variant->product_id] ?? 0) + (int) $cartItem->quantity;
+                        $matchedPreorder = app(PreorderService::class)->assertCanPurchaseVariant(
+                            $variant,
+                            $requiredNewQtyByProduct[$variant->product_id],
+                            $user,
+                            request(),
+                        );
+                        if ($matchedPreorder !== null) {
+                            $matchedPreorderIds[] = $matchedPreorder->id;
                         }
 
                         $requiredNewStockByVariant[$variant->id] = ($requiredNewStockByVariant[$variant->id] ?? 0) + (int) $cartItem->quantity;
@@ -486,6 +499,10 @@ class OrderService
                     'status' => 'pending',
                     'description' => OrderStatusFlow::defaultLogMessage($order, OrderStatusFlow::STATUS_PENDING),
                 ]);
+
+                if ($matchedPreorderIds !== []) {
+                    app(PreorderService::class)->markPreordersConverted($matchedPreorderIds, $order);
+                }
 
                 $this->cartService->clear($user);
 

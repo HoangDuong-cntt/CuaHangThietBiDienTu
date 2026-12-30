@@ -6,6 +6,7 @@ use App\Models\Banner;
 use App\Models\Category;
 use App\Models\Order;
 use App\Models\OrderReturnRequest;
+use App\Models\ProductPreorder;
 use App\Models\ProductVariant;
 use App\Models\Review;
 use App\Models\ServiceRequest;
@@ -229,12 +230,13 @@ class AppServiceProvider extends ServiceProvider
             $sidebarLowStockCount = 0;
             $sidebarPendingOrdersCount = 0;
             $sidebarPendingReturnsCount = 0;
+            $sidebarPendingPreordersCount = 0;
             $sidebarPendingWarrantyClaimsCount = 0;
 
             if ($user !== null && $user->isStaff()) {
                 $allowedCategories = [];
                 if ($user->hasPermission('manage_orders')) {
-                    $allowedCategories = ['orders', 'order_returns', 'payments'];
+                    $allowedCategories = ['orders', 'order_returns', 'preorders', 'payments'];
 
                     if (Schema::hasTable('order_return_requests')) {
                         $sidebarPendingReturnsCount = OrderReturnRequest::query()
@@ -284,6 +286,12 @@ class AppServiceProvider extends ServiceProvider
                     $allowedCategories[] = 'student_verification';
                 }
 
+                if ($user->hasAnyPermission(['manage_orders', 'manage_products']) && Schema::hasTable('product_preorders')) {
+                    $sidebarPendingPreordersCount = ProductPreorder::query()
+                        ->whereIn('status', ProductPreorder::PENDING_FULFILLMENT_STATUSES)
+                        ->count();
+                }
+
                 if ($user->hasPermission('manage_warranty_devices') && Schema::hasTable('service_requests')) {
                     $sidebarPendingWarrantyClaimsCount = ServiceRequest::query()
                         ->where('service_type', 'warranty')
@@ -322,6 +330,7 @@ class AppServiceProvider extends ServiceProvider
                 'sidebarLowStockCount' => $sidebarLowStockCount,
                 'sidebarPendingOrdersCount' => $sidebarPendingOrdersCount,
                 'sidebarPendingReturnsCount' => $sidebarPendingReturnsCount,
+                'sidebarPendingPreordersCount' => $sidebarPendingPreordersCount,
                 'sidebarPendingWarrantyClaimsCount' => $sidebarPendingWarrantyClaimsCount,
             ]);
         });

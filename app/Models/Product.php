@@ -36,6 +36,14 @@ class Product extends Model
         'ai_summary',
         'total_sold',
         'is_active',
+        'is_preorder_enabled',
+        'preorder_release_at',
+        'preorder_arrived_at',
+        'preorder_public_sale_at',
+        'preorder_priority_hours',
+        'preorder_limit',
+        'preorder_perk_text',
+        'preorder_note',
     ];
 
     /**
@@ -55,6 +63,12 @@ class Product extends Model
             'ai_summary' => 'array',
             'total_sold' => 'integer',
             'is_active' => 'boolean',
+            'is_preorder_enabled' => 'boolean',
+            'preorder_release_at' => 'datetime',
+            'preorder_arrived_at' => 'datetime',
+            'preorder_public_sale_at' => 'datetime',
+            'preorder_priority_hours' => 'integer',
+            'preorder_limit' => 'integer',
         ];
     }
 
@@ -253,6 +267,78 @@ class Product extends Model
     public function recentlyViewed(): HasMany
     {
         return $this->hasMany(RecentlyViewed::class);
+    }
+
+    /**
+     * @return HasMany<ProductPreorder, $this>
+     */
+    public function preorders(): HasMany
+    {
+        return $this->hasMany(ProductPreorder::class);
+    }
+
+    public function preorderPhase(): string
+    {
+        if (! $this->is_preorder_enabled) {
+            return 'none';
+        }
+
+        if ($this->preorder_arrived_at === null) {
+            return 'open';
+        }
+
+        if ($this->preorder_public_sale_at !== null && $this->preorder_public_sale_at->isFuture()) {
+            return 'priority_window';
+        }
+
+        return 'public_open';
+    }
+
+    public function isPreorderOpen(): bool
+    {
+        return $this->preorderPhase() === 'open';
+    }
+
+    public function isInPreorderPriorityWindow(): bool
+    {
+        return $this->preorderPhase() === 'priority_window';
+    }
+
+    public function isPreorderPublicOpen(): bool
+    {
+        return $this->preorderPhase() === 'public_open';
+    }
+
+    public function preorderPriorityHours(): int
+    {
+        return max(1, (int) ($this->preorder_priority_hours ?? 24));
+    }
+
+    public function preorderReservedQuantity(): int
+    {
+        if (array_key_exists('preorder_reserved_qty', $this->attributes)) {
+            return (int) ($this->attributes['preorder_reserved_qty'] ?? 0);
+        }
+
+        return (int) $this->preorders()
+            ->whereIn('status', ProductPreorder::ACTIVE_SLOT_STATUSES)
+            ->sum('quantity');
+    }
+
+    public function preorderRemainingSlots(): ?int
+    {
+        if ($this->preorder_limit === null || $this->preorder_limit <= 0) {
+            return null;
+        }
+
+        return max(0, $this->preorder_limit - $this->preorderReservedQuantity());
+    }
+
+    public function isPreorderFull(): bool
+    {
+        $remaining = $this->preorderRemainingSlots();
+
+        return $remaining !== null && $remaining <= 0;
     }
 
     public function scopeActive(Builder $query): Builder

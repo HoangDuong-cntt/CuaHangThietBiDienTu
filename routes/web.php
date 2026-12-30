@@ -19,6 +19,7 @@ use App\Http\Controllers\Admin\MarketingVideoController;
 use App\Http\Controllers\Admin\NotificationController as AdminNotificationController;
 use App\Http\Controllers\Admin\OrderManagementController;
 use App\Http\Controllers\Admin\OrderReturnRequestController as AdminOrderReturnRequestController;
+use App\Http\Controllers\Admin\PreorderManagementController as AdminPreorderManagementController;
 use App\Http\Controllers\Admin\ProductDataHealthController;
 use App\Http\Controllers\Admin\ProductImportController;
 use App\Http\Controllers\Admin\ProductManagementController;
@@ -60,6 +61,7 @@ use App\Http\Controllers\MarketingVideoTrackingController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderReturnRequestController;
 use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\PreorderController;
 use App\Http\Controllers\ProductComparisonController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ReviewController;
@@ -190,6 +192,25 @@ Route::get('/warranty/products/suggestions', [WarrantyPolicyController::class, '
 Route::post('/warranty', [OrderController::class, 'warrantyLookup'])
     ->middleware(['antispam', 'throttle:warranty-lookup'])
     ->name('warranty.lookup');
+// Đặt trước sản phẩm sắp ra mắt (Pre-order — công khai cho cả khách vãng lai & khách đã đăng nhập)
+Route::prefix('pre-order')->name('preorders.')->group(function () {
+    Route::get('/', [PreorderController::class, 'index'])->name('index');
+    Route::post('/', [PreorderController::class, 'store'])
+        ->middleware('throttle:10,1')
+        ->name('store');
+    Route::post('/unlock', [PreorderController::class, 'unlock'])
+        ->middleware('throttle:15,1')
+        ->name('unlock');
+    Route::get('/claim/{token}', [PreorderController::class, 'claim'])->name('claim');
+    Route::post('/claim/{token}/confirm', [PreorderController::class, 'confirmPurchase'])
+        ->middleware('throttle:10,1')
+        ->name('confirm');
+    Route::patch('/claim/{token}/cancel', [PreorderController::class, 'cancel'])
+        ->middleware('throttle:10,1')
+        ->name('cancel');
+});
+Route::permanentRedirect('/dat-truoc', '/pre-order');
+
 // Thu cũ đổi mới (Công khai — hỗ trợ cả khách vãng lai & khách đã đăng nhập)
 Route::prefix('trade-in')->name('trade-in.')->group(function () {
     Route::get('/', [TradeInController::class, 'index'])->name('index');
@@ -293,6 +314,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{orderCode}/payment-status', [OrderController::class, 'paymentStatus'])->name('orders.payment-status');
     Route::get('/my-returns', [OrderReturnRequestController::class, 'index'])->name('orders.returns.index');
+    Route::get('/my-preorders', [PreorderController::class, 'myPreorders'])->name('preorders.my');
     Route::post('/orders/{orderCode}/returns', [OrderReturnRequestController::class, 'store'])->name('orders.returns.store');
     Route::patch('/orders/{orderCode}/returns/{returnRequestId}/cancel', [OrderReturnRequestController::class, 'cancel'])
         ->whereNumber('returnRequestId')
@@ -510,6 +532,26 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::get('/members/{user}', [LoyaltyManagementController::class, 'showMember'])->whereNumber('user')->name('members.show');
         Route::post('/members/{user}/adjust', [LoyaltyManagementController::class, 'adjust'])->whereNumber('user')->name('members.adjust');
         Route::get('/reports', [LoyaltyManagementController::class, 'report'])->name('reports');
+    });
+
+    // Quản lý Đặt trước sản phẩm mới (Pre-order & Mở bán ưu tiên 24 giờ)
+    Route::middleware('permission:manage_orders|manage_products')->prefix('preorders')->name('preorders.')->group(function () {
+        Route::get('/', [AdminPreorderManagementController::class, 'index'])->name('index');
+        Route::post('/products/{product}/arrive', [AdminPreorderManagementController::class, 'markArrived'])
+            ->whereNumber('product')
+            ->name('products.arrive');
+        Route::post('/products/{product}/open-public', [AdminPreorderManagementController::class, 'openPublicSale'])
+            ->whereNumber('product')
+            ->name('products.open-public');
+        Route::post('/{preorder}/resend', [AdminPreorderManagementController::class, 'resendNotification'])
+            ->whereNumber('preorder')
+            ->name('resend');
+        Route::patch('/{preorder}/cancel', [AdminPreorderManagementController::class, 'cancel'])
+            ->whereNumber('preorder')
+            ->name('cancel');
+        Route::patch('/{preorder}/note', [AdminPreorderManagementController::class, 'updateNote'])
+            ->whereNumber('preorder')
+            ->name('note');
     });
 
     // Quản lý sản phẩm, biến thể & nhập dữ liệu

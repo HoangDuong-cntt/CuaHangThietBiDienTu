@@ -7,6 +7,7 @@
         '' => 'Tất cả',
         'orders' => 'Đơn hàng',
         'order_returns' => 'Hoàn hàng / Hoàn tiền',
+        'preorders' => 'Đặt trước (Pre-order)',
         'payments' => 'Thanh toán',
         'reviews' => 'Đánh giá',
         'inventory' => 'Tồn kho',
@@ -100,6 +101,7 @@
                             $categoryLabel = match ($data['category'] ?? '') {
                                 'orders' => 'Đơn hàng',
                                 'order_returns' => 'Hoàn hàng / Hoàn tiền',
+                                'preorders' => 'Đặt trước (Pre-order)',
                                 'payments' => 'Thanh toán',
                                 'reviews' => 'Đánh giá',
                                 'inventory' => 'Tồn kho',

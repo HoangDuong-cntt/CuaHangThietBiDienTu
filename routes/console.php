@@ -1,6 +1,7 @@
 <?php
 
 use App\Console\Commands\ActivateLoyaltyPoints;
+use App\Console\Commands\ExpirePreorderWindows;
 use App\Console\Commands\ExpireUnpaidOrders;
 use App\Console\Commands\MaintainStudentVerifications;
 use App\Console\Commands\NotifyLikeNewStockAlerts;
@@ -36,6 +37,11 @@ Schedule::command(ActivateLoyaltyPoints::class)
 
 // 2. Nhóm chu kỳ 5–30 phút: voucher, tin công nghệ, báo máy Like New & YouTube Shorts
 Schedule::command(SyncCouponStatuses::class)
+    ->everyFiveMinutes()
+    ->withoutOverlapping(5)
+    ->runInBackground();
+
+Schedule::command(ExpirePreorderWindows::class)
     ->everyFiveMinutes()
     ->withoutOverlapping(5)
     ->runInBackground();

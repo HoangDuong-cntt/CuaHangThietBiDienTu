@@ -220,6 +220,7 @@
                                             $iconBg = match (true) {
                                                 $notifType === 'order' => 'bg-emerald-100 text-emerald-700',
                                                 $notifType === 'order_return' => 'bg-amber-100 text-amber-700',
+                                                $notifType === 'preorder' => 'bg-indigo-100 text-indigo-700',
                                                 $notifType === 'trade_in' => 'bg-blue-100 text-blue-600',
                                                 $notifType === 'student_verification' => 'bg-indigo-100 text-indigo-600',
                                                 isset($data['reminder_type']) => 'bg-amber-100 text-amber-600',
@@ -228,6 +229,7 @@
                                             $iconClass = match (true) {
                                                 $notifType === 'order' => 'fa-solid fa-box-open',
                                                 $notifType === 'order_return' => 'fa-solid fa-rotate-left',
+                                                $notifType === 'preorder' => 'fa-solid fa-rocket',
                                                 $notifType === 'trade_in' => 'fa-solid fa-arrows-rotate',
                                                 $notifType === 'student_verification' => 'fa-solid fa-graduation-cap',
                                                 isset($data['reminder_type']) => 'fa-solid fa-screwdriver-wrench',
@@ -307,6 +309,10 @@
                                     <i class="fa-solid fa-truck-fast text-slate-400 w-4"></i>
                                     <span>Tra cứu đơn hàng</span>
                                 </a>
+                                <a href="{{ route('preorders.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-colors">
+                                    <i class="fa-solid fa-rocket text-indigo-500 w-4"></i>
+                                    <span>Đặt trước &amp; Tra cứu suất</span>
+                                </a>
                                 <a href="{{ route('warranty.form') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-colors">
                                     <i class="fa-solid fa-shield-halved text-slate-400 w-4"></i>
                                     <span>Tra cứu bảo hành</span>
@@ -355,6 +361,10 @@
                                 <a href="{{ route('orders.returns.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
                                     <i class="fa-solid fa-rotate-left text-amber-600 w-4"></i>
                                     <span>Trả hàng / Hoàn tiền</span>
+                                </a>
+                                <a href="{{ route('preorders.my') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
+                                    <i class="fa-solid fa-rocket text-indigo-600 w-4"></i>
+                                    <span>Suất Đặt trước của tôi</span>
                                 </a>
                                 <a href="{{ route('loyalty.show') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
                                     <i class="fa-solid fa-star text-amber-500 w-4"></i>
@@ -437,6 +447,10 @@
                 <div class="flex items-center gap-3.5 lg:gap-4 xl:gap-6 text-slate-600 pl-3.5 xl:pl-5 border-l border-slate-200">
                     <a href="{{ route('shop.index', ['sort' => 'sale']) }}" class="hover:text-blue-600 font-semibold transition-colors flex items-center gap-1">
                         <span>Ưu đãi hôm nay</span>
+                    </a>
+                    <a href="{{ route('preorders.index') }}" class="hover:text-indigo-600 font-semibold transition-colors flex items-center gap-1 {{ request()->routeIs('preorders.*') ? 'text-indigo-600 font-bold' : 'text-slate-600' }}">
+                        <i class="fa-solid fa-rocket text-[11px] text-indigo-500"></i>
+                        <span>Đặt trước</span>
                     </a>
                     <a href="{{ route('like-new.index') }}" class="hover:text-blue-600 font-semibold transition-colors flex items-center gap-1 {{ request()->routeIs('like-new.*') ? 'text-blue-600 font-bold' : 'text-slate-600' }}">
                         <span>Máy cũ Like New</span>

@@ -126,6 +126,15 @@
                             'icon' => 'M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6',
                         ],
                         [
+                            'label' => 'Đặt trước (Pre-order)',
+                            'route' => 'admin.preorders.index',
+                            'active' => request()->routeIs('admin.preorders.*'),
+                            'permissions' => ['manage_orders', 'manage_products'],
+                            'badge_key' => 'pending_preorders',
+                            'badge_count' => $sidebarPendingPreordersCount ?? 0,
+                            'icon' => 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z',
+                        ],
+                        [
                             'label' => 'Hội viên tích điểm',
                             'route' => 'admin.loyalty.members.index',
                             'active' => request()->routeIs('admin.loyalty.*'),
@@ -889,6 +898,7 @@
                                 updateSidebarBadge('low_stock', Number(data.badges.low_stock_count || 0));
                                 updateSidebarBadge('pending_orders', Number(data.badges.pending_orders_count || 0));
                                 updateSidebarBadge('pending_returns', Number(data.badges.pending_returns_count || 0));
+                                updateSidebarBadge('pending_preorders', Number(data.badges.pending_preorders_count || 0));
                                 updateSidebarBadge('pending_warranty_claims', Number(data.badges.pending_warranty_claims_count || 0));
                             }
                         } catch (_) {

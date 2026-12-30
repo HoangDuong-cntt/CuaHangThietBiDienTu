@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Mail\OrderReturnStatusMail;
+use App\Models\Branch;
 use App\Models\Order;
 use App\Models\OrderReturnRequest;
 use App\Models\OrderReturnRequestHistory;
@@ -32,9 +33,25 @@ class OrderReturnRequestController extends Controller
         $userId = $request->user()->getKey();
 
         $returnRequests = OrderReturnRequest::query()
-            ->with(['order', 'receivedBranch', 'items.orderItem', 'histories.actor'])
+            ->with([
+                'order.branch',
+                'order.pickupBranch',
+                'order.statusHistories',
+                'receivedBranch',
+                'items.orderItem',
+                'histories.actor',
+            ])
             ->where('user_id', $userId)
-            ->when($statusFilter !== '', static fn ($query) => $query->where('status', $statusFilter))
+            ->when($statusFilter !== '', static function ($query) use ($statusFilter): void {
+                if ($statusFilter === 'closed') {
+                    $query->whereIn('status', [
+                        OrderReturnRequest::STATUS_REJECTED,
+                        OrderReturnRequest::STATUS_CANCELLED,
+                    ]);
+                } else {
+                    $query->where('status', $statusFilter);
+                }
+            })
             ->latest()
             ->paginate(10)
             ->withQueryString();
@@ -45,7 +62,17 @@ class OrderReturnRequestController extends Controller
             'approved' => OrderReturnRequest::query()->where('user_id', $userId)->where('status', OrderReturnRequest::STATUS_APPROVED)->count(),
             'received' => OrderReturnRequest::query()->where('user_id', $userId)->where('status', OrderReturnRequest::STATUS_RECEIVED)->count(),
             'refunded' => OrderReturnRequest::query()->where('user_id', $userId)->where('status', OrderReturnRequest::STATUS_REFUNDED)->count(),
+            'closed' => OrderReturnRequest::query()->where('user_id', $userId)->whereIn('status', [
+                OrderReturnRequest::STATUS_REJECTED,
+                OrderReturnRequest::STATUS_CANCELLED,
+            ])->count(),
         ];
+
+        $activeReturnBranches = $returnRequests->getCollection()->contains(
+            static fn (OrderReturnRequest $returnRequest): bool => $returnRequest->status === OrderReturnRequest::STATUS_APPROVED,
+        )
+            ? Branch::query()->where('is_active', true)->orderBy('name')->get()
+            : collect();
 
         $eligibleOrders = Order::query()
             ->with(['items.devices', 'returnRequests'])
@@ -98,11 +125,22 @@ class OrderReturnRequestController extends Controller
             ->values()
             ->all();
 
+        $requestedTab = trim((string) $request->query('tab', ''));
+        $activeTab = in_array($requestedTab, ['create', 'list'], true)
+            ? $requestedTab
+            : ($request->session()->has('errors')
+                ? 'create'
+                : (($statusFilter !== '' || $statusCounts['all'] > 0 || $eligibleOrders === [])
+                    ? 'list'
+                    : 'create'));
+
         return view('store.returns.index', [
             'returnRequests' => $returnRequests,
             'statusFilter' => $statusFilter,
             'statusCounts' => $statusCounts,
             'eligibleOrders' => $eligibleOrders,
+            'activeReturnBranches' => $activeReturnBranches,
+            'activeTab' => $activeTab,
         ]);
     }
 
@@ -173,17 +211,18 @@ class OrderReturnRequestController extends Controller
                 $isFulfilled = in_array($order->status, ['delivered', 'completed'], true);
                 $isPaid = in_array($order->payment_status, ['paid', 'partially_refunded'], true);
                 $totalSelectedUnits = (int) $selectedItems->sum(static fn (array $item): int => (int) $item['quantity']);
-                $hasAnyChangeOfMind = $validated['request_type'] === OrderReturnRequest::TYPE_CHANGE_OF_MIND;
-                if ($totalSelectedUnits >= 2) {
-                    foreach ($selectedItems as $item) {
-                        $rawUnits = is_array($item['units'] ?? null) ? $item['units'] : [];
-                        for ($unitOffset = 0; $unitOffset < (int) $item['quantity']; $unitOffset++) {
-                            if (($rawUnits[$unitOffset]['request_type'] ?? null) === OrderReturnRequest::TYPE_CHANGE_OF_MIND) {
-                                $hasAnyChangeOfMind = true;
-                            }
-                        }
+                $resolvedUnitTypes = [];
+                foreach ($selectedItems as $item) {
+                    $rawUnits = is_array($item['units'] ?? null) ? $item['units'] : [];
+                    for ($unitOffset = 0; $unitOffset < (int) $item['quantity']; $unitOffset++) {
+                        $unitType = $rawUnits[$unitOffset]['request_type'] ?? null;
+                        $resolvedUnitTypes[] = is_string($unitType) && $unitType !== ''
+                            ? $unitType
+                            : $validated['request_type'];
                     }
                 }
+                $effectiveRequestType = $resolvedUnitTypes[0] ?? $validated['request_type'];
+                $hasAnyChangeOfMind = in_array(OrderReturnRequest::TYPE_CHANGE_OF_MIND, $resolvedUnitTypes, true);
                 $isChangeOfMindOutsideWindow = $hasAnyChangeOfMind
                     && ($deadline === null || $deadline->isPast());
 
@@ -257,7 +296,7 @@ class OrderReturnRequestController extends Controller
                 $returnRequest = $order->returnRequests()->create([
                     'user_id' => $request->user()->getKey(),
                     'status' => OrderReturnRequest::STATUS_REQUESTED,
-                    'request_type' => $validated['request_type'],
+                    'request_type' => $effectiveRequestType,
                     'reason' => $validated['reason'],
                     'preferred_refund_method' => $preferredRefundMethod ?? (
                         filled($validated['refund_bank_name'] ?? null) ? 'bank_transfer' : null

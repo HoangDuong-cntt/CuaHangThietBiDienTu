@@ -53,9 +53,42 @@
             border: 1px solid #cbd5e1;
             background: #f8fafc;
         }
+
+        .split-reason-line {
+            margin-bottom: 3px;
+            line-height: 1.45;
+        }
+
+        .type-pill {
+            display: inline-block;
+            padding: 1px 6px;
+            border: 1px solid #c7d2fe;
+            background: #eef2ff;
+            color: #3730a3;
+            font-size: 11px;
+            font-weight: bold;
+        }
     </style>
 </head>
 <body>
+    @php
+        $hasMultipleUnits = $returnRequest->hasMultipleUnits();
+        $splitUnitRows = [];
+        if ($hasMultipleUnits) {
+            foreach ($returnRequest->items as $returnItem) {
+                $productName = $returnItem->orderItem?->product_name ?? 'Sản phẩm';
+                $itemQty = (int) $returnItem->quantity;
+                foreach ($returnItem->unitBreakdown($returnRequest->status, $returnRequest->request_type) as $unit) {
+                    $splitUnitRows[] = [
+                        'product_name' => $productName,
+                        'item_quantity' => $itemQty,
+                        'unit' => $unit,
+                    ];
+                }
+            }
+        }
+    @endphp
+
     <h1>PHIẾU XÁC NHẬN HOÀN HÀNG / HOÀN TIỀN</h1>
     <p class="muted">D&amp;D. · Thiết bị công nghệ chính hãng</p>
 
@@ -69,9 +102,33 @@
         <tr>
             <td><strong>Mã đơn hàng:</strong></td>
             <td>{{ $returnRequest->order?->order_code }}</td>
-            <td><strong>Loại yêu cầu:</strong></td>
-            <td>{{ $returnRequest->requestTypeLabel() }}</td>
+            @if ($hasMultipleUnits)
+                <td><strong>Tổng số sản phẩm trả:</strong></td>
+                <td>{{ $returnRequest->totalUnitsCount() }} sản phẩm</td>
+            @else
+                <td><strong>Loại yêu cầu:</strong></td>
+                <td>{{ $returnRequest->requestTypeLabel() }}</td>
+            @endif
         </tr>
+        @if ($hasMultipleUnits)
+            <tr>
+                <td><strong>Loại yêu cầu:</strong></td>
+                <td colspan="3">
+                    @foreach ($splitUnitRows as $row)
+                        @php
+                            $u = $row['unit'];
+                            $unitCode = $u['warranty_code'] ?: $u['imei_or_serial'];
+                            $unitSuffix = $row['item_quantity'] > 1 ? ' (Máy #'.$u['unit_index'].')' : '';
+                            $codeSuffix = $unitCode ? ' ['.$unitCode.']' : '';
+                        @endphp
+                        <div class="split-reason-line">
+                            • <strong>{{ $row['product_name'] }}</strong>{{ $unitSuffix }}{{ $codeSuffix }}:
+                            <span class="type-pill">{{ $u['request_type_label'] }}</span>
+                        </div>
+                    @endforeach
+                </td>
+            </tr>
+        @endif
         <tr>
             <td><strong>Khách hàng:</strong></td>
             <td>{{ $returnRequest->order?->user?->name }}</td>
@@ -97,40 +154,80 @@
     <p><strong>Lý do của khách hàng:</strong> {{ $returnRequest->reason }}</p>
 
     <table class="items">
-        <thead>
-            <tr>
-                <th>Sản phẩm</th>
-                <th>Số lượng trả</th>
-                <th>Kết quả kiểm tra</th>
-                <th>Ghi chú kiểm tra</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach ($returnRequest->items as $returnItem)
+        @if ($hasMultipleUnits)
+            <thead>
                 <tr>
-                    <td>
-                        {{ $returnItem->orderItem?->product_name }}
-                        @if (! empty($returnItem->unit_evidences))
-                            @foreach ($returnItem->unit_evidences as $unitIdx => $unit)
-                                <br>
-                                <small>
-                                    Máy #{{ $unit['unit_index'] ?? ($unitIdx + 1) }}
-                                    @if (! empty($unit['imei_or_serial']))
-                                        ({{ $unit['imei_or_serial'] }})
-                                    @endif
-                                    @if (! empty($unit['note']))
-                                        : {{ $unit['note'] }}
-                                    @endif
-                                </small>
-                            @endforeach
-                        @endif
-                    </td>
-                    <td>{{ $returnItem->quantity }}</td>
-                    <td>{{ $returnItem->dispositionLabel() }}</td>
-                    <td>{{ $returnItem->inspection_note ?? '—' }}</td>
+                    <th>Sản phẩm</th>
+                    <th>Loại yêu cầu</th>
+                    <th>Trạng thái</th>
+                    <th>Kết quả kiểm tra</th>
+                    <th>Ghi chú kiểm tra</th>
                 </tr>
-            @endforeach
-        </tbody>
+            </thead>
+            <tbody>
+                @foreach ($splitUnitRows as $row)
+                    @php
+                        $u = $row['unit'];
+                        $unitCode = $u['warranty_code'] ?: $u['imei_or_serial'];
+                        $unitMeta = $row['item_quantity'] > 1
+                            ? ('Máy #'.$u['unit_index'].($unitCode ? ' · '.$unitCode : ''))
+                            : ($unitCode ?: '');
+                    @endphp
+                    <tr>
+                        <td>
+                            <strong>{{ $row['product_name'] }}</strong>
+                            @if ($unitMeta !== '')
+                                <br><small>{{ $unitMeta }}</small>
+                            @endif
+                            @if (! empty($u['note']))
+                                <br><small class="muted">Ghi chú khách: {{ $u['note'] }}</small>
+                            @endif
+                        </td>
+                        <td><span class="type-pill">{{ $u['request_type_label'] }}</span></td>
+                        <td>{{ $u['status_label'] }}</td>
+                        <td>{{ $u['disposition_label'] }}</td>
+                        <td>{{ $u['inspection_note'] ?? '—' }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        @else
+            <thead>
+                <tr>
+                    <th>Sản phẩm</th>
+                    <th>Số lượng trả</th>
+                    <th>Kết quả kiểm tra</th>
+                    <th>Ghi chú kiểm tra</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ($returnRequest->items as $returnItem)
+                    <tr>
+                        <td>
+                            {{ $returnItem->orderItem?->product_name }}
+                            @if (! empty($returnItem->unit_evidences))
+                                @foreach ($returnItem->unit_evidences as $unitIdx => $unit)
+                                    <br>
+                                    <small>
+                                        Máy #{{ $unit['unit_index'] ?? ($unitIdx + 1) }}
+                                        @if (! empty($unit['warranty_code']))
+                                            ({{ $unit['warranty_code'] }})
+                                        @elseif (! empty($unit['imei_or_serial']))
+                                            ({{ $unit['imei_or_serial'] }})
+                                        @endif
+                                        @if (! empty($unit['note']))
+                                            : {{ $unit['note'] }}
+                                        @endif
+                                    </small>
+                                @endforeach
+                            @endif
+                        </td>
+                        <td>{{ $returnItem->quantity }}</td>
+                        <td>{{ $returnItem->dispositionLabel() }}</td>
+                        <td>{{ $returnItem->inspection_note ?? '—' }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        @endif
     </table>
 
     @if ($returnRequest->status === \App\Models\OrderReturnRequest::STATUS_REFUNDED)

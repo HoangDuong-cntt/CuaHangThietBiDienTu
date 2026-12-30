@@ -5199,4 +5199,60 @@ INSERT INTO `product_gifts` (`product_id`, `gift_product_id`, `title`, `descript
 (NULL, NULL, 'Giảm thêm 200.000đ khi thanh toán qua VNPay', 'Áp dụng cho đơn hàng từ 5.000.000đ thanh toán bằng VNPay.', 'Ưu đãi', 'vnpay', 5000000.00, 200000.00, 1, 10),
 (NULL, NULL, 'Giảm thêm 150.000đ khi thanh toán qua MoMo', 'Áp dụng cho đơn hàng từ 3.000.000đ thanh toán bằng MoMo.', 'Ưu đãi', 'momo', 3000000.00, 150000.00, 1, 11);
 
+-- =========================================================================
+-- CHỨC NĂNG ĐẶT TRƯỚC SẢN PHẨM MỚI (PRE-ORDER & ƯU TIÊN MUA TRƯỚC 24 GIỜ)
+-- =========================================================================
+ALTER TABLE `products`
+  ADD COLUMN `is_preorder_enabled` TINYINT(1) NOT NULL DEFAULT 0 AFTER `is_active`,
+  ADD COLUMN `preorder_release_at` TIMESTAMP NULL DEFAULT NULL AFTER `is_preorder_enabled`,
+  ADD COLUMN `preorder_arrived_at` TIMESTAMP NULL DEFAULT NULL AFTER `preorder_release_at`,
+  ADD COLUMN `preorder_public_sale_at` TIMESTAMP NULL DEFAULT NULL AFTER `preorder_arrived_at`,
+  ADD COLUMN `preorder_priority_hours` SMALLINT UNSIGNED NOT NULL DEFAULT 24 AFTER `preorder_public_sale_at`,
+  ADD COLUMN `preorder_limit` INT UNSIGNED NULL DEFAULT NULL AFTER `preorder_priority_hours`,
+  ADD COLUMN `preorder_perk_text` VARCHAR(255) NULL DEFAULT NULL AFTER `preorder_limit`,
+  ADD COLUMN `preorder_note` TEXT NULL DEFAULT NULL AFTER `preorder_perk_text`;
+
+DROP TABLE IF EXISTS `product_preorders`;
+CREATE TABLE `product_preorders` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `preorder_code` VARCHAR(32) NOT NULL,
+  `access_token` VARCHAR(64) NOT NULL,
+  `product_id` BIGINT UNSIGNED NOT NULL,
+  `product_variant_id` BIGINT UNSIGNED NULL DEFAULT NULL,
+  `user_id` BIGINT UNSIGNED NULL DEFAULT NULL,
+  `preferred_branch_id` BIGINT UNSIGNED NULL DEFAULT NULL,
+  `customer_name` VARCHAR(120) NOT NULL,
+  `customer_phone` VARCHAR(20) NOT NULL,
+  `customer_email` VARCHAR(150) NOT NULL,
+  `fulfillment_preference` VARCHAR(20) NOT NULL DEFAULT 'delivery',
+  `shipping_address` VARCHAR(255) NULL DEFAULT NULL,
+  `quantity` INT UNSIGNED NOT NULL DEFAULT 1,
+  `note` VARCHAR(500) NULL DEFAULT NULL,
+  `status` VARCHAR(30) NOT NULL DEFAULT 'reserved',
+  `notified_at` TIMESTAMP NULL DEFAULT NULL,
+  `priority_expires_at` TIMESTAMP NULL DEFAULT NULL,
+  `converted_order_id` BIGINT UNSIGNED NULL DEFAULT NULL,
+  `converted_at` TIMESTAMP NULL DEFAULT NULL,
+  `cancelled_at` TIMESTAMP NULL DEFAULT NULL,
+  `cancel_reason` VARCHAR(255) NULL DEFAULT NULL,
+  `admin_note` TEXT NULL DEFAULT NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `product_preorders_preorder_code_unique` (`preorder_code`),
+  UNIQUE KEY `product_preorders_access_token_unique` (`access_token`),
+  KEY `product_preorders_product_status_idx` (`product_id`, `status`),
+  KEY `product_preorders_email_status_idx` (`customer_email`, `status`),
+  KEY `product_preorders_lookup_idx` (`preorder_code`, `customer_phone`),
+  KEY `product_preorders_user_status_idx` (`user_id`, `status`),
+  KEY `product_preorders_product_variant_id_foreign` (`product_variant_id`),
+  KEY `product_preorders_preferred_branch_id_foreign` (`preferred_branch_id`),
+  KEY `product_preorders_converted_order_id_foreign` (`converted_order_id`),
+  CONSTRAINT `product_preorders_product_id_foreign` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `product_preorders_product_variant_id_foreign` FOREIGN KEY (`product_variant_id`) REFERENCES `product_variants` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `product_preorders_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `product_preorders_preferred_branch_id_foreign` FOREIGN KEY (`preferred_branch_id`) REFERENCES `branches` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `product_preorders_converted_order_id_foreign` FOREIGN KEY (`converted_order_id`) REFERENCES `orders` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 SET FOREIGN_KEY_CHECKS = 1;

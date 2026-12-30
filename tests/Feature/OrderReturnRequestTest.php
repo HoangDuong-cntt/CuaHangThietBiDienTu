@@ -1394,4 +1394,187 @@ class OrderReturnRequestTest extends TestCase
             'loyalty_points_clawed_back' => 0,
         ]);
     }
+
+    public function test_my_returns_page_splits_into_create_and_list_tabs_with_progress_timelines(): void
+    {
+        $customer = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        [$order, $orderItem] = $this->createDeliveredOrder($customer, [
+            'order_code' => 'ORD-TRACK-001',
+            'payment_method' => 'cod',
+            'subtotal' => 6000000,
+            'shipping_fee' => 0,
+            'total_amount' => 6000000,
+        ]);
+        $orderItem->forceFill(['unit_price' => 6000000, 'total_price' => 6000000])->save();
+        $order->statusHistories()->create([
+            'status' => 'delivered',
+            'changed_by' => $admin->id,
+            'description' => 'Đơn hàng gốc đã giao tới khách hàng thành công.',
+        ]);
+
+        // Tạo đơn thứ 2 chưa hoàn trả để mục "Tạo đơn trả hàng" vẫn có đơn hợp lệ
+        [$eligibleOrder] = $this->createDeliveredOrder($customer, [
+            'order_code' => 'ORD-ELIGIBLE-002',
+            'payment_method' => 'cod',
+            'subtotal' => 3000000,
+            'shipping_fee' => 0,
+            'total_amount' => 3000000,
+        ]);
+
+        // Tạo thêm đơn thứ 3 đã hủy phiếu hoàn để kiểm tra bộ lọc 'closed'
+        [$closedOrder, $closedOrderItem] = $this->createDeliveredOrder($customer, [
+            'order_code' => 'ORD-CLOSED-003',
+            'payment_method' => 'cod',
+            'subtotal' => 2000000,
+            'shipping_fee' => 0,
+            'total_amount' => 2000000,
+        ]);
+        $closedReturn = $this->createReturnRequest($closedOrder, $closedOrderItem);
+        $this->actingAs($customer)
+            ->patch(route('orders.returns.cancel', [$closedOrder->order_code, $closedReturn->id]))
+            ->assertRedirect(route('orders.show', $closedOrder->order_code));
+
+        // Gửi yêu cầu hoàn hàng cho đơn đầu tiên và đẩy qua bước duyệt -> nhận hàng
+        $this->actingAs($customer)
+            ->post(route('orders.returns.store', $order->order_code), $this->returnPayload($orderItem))
+            ->assertRedirect(route('orders.show', $order->order_code));
+
+        $returnRequest = $order->returnRequests()->firstOrFail();
+
+        // Kiểm tra progressSteps ở trạng thái 'requested'
+        $requestedSteps = $returnRequest->fresh()->progressSteps();
+        $this->assertSame('current', $requestedSteps[0]['state']);
+        $this->assertSame('pending', $requestedSteps[1]['state']);
+
+        // Duyệt & tiếp nhận hàng tại chi nhánh
+        $this->receiveReturnRequest($admin, $returnRequest);
+        $returnRequest->refresh()->load('items');
+        $receivedSteps = $returnRequest->progressSteps();
+        $this->assertSame('done', $receivedSteps[0]['state']);
+        $this->assertSame('done', $receivedSteps[1]['state']);
+        $this->assertSame('current', $receivedSteps[2]['state']);
+        $this->assertSame('pending', $receivedSteps[3]['state']);
+
+        // Kiểm tra QC xong -> bước 4 ('Đã kiểm tra QC') chuyển sang current
+        $this->inspectReturnRequest($admin, $returnRequest, 'restock');
+        $returnRequest->refresh()->load('items');
+        $inspectedSteps = $returnRequest->progressSteps();
+        $this->assertSame('done', $inspectedSteps[2]['state']);
+        $this->assertSame('current', $inspectedSteps[3]['state']);
+        $this->assertSame('pending', $inspectedSteps[4]['state']);
+
+        // Kiểm tra giao diện mặc định mở tab 'list' khi khách đã có phiếu hoàn
+        $this->actingAs($customer)
+            ->get(route('orders.returns.index'))
+            ->assertOk()
+            ->assertViewHas('activeTab', 'list')
+            ->assertSee('Tạo đơn trả hàng')
+            ->assertSee('Chi tiết các đơn đã tạo phiếu hoàn')
+            ->assertSee('Tiến độ xử lý phiếu hoàn hàng')
+            ->assertSee('Gửi yêu cầu')
+            ->assertSee('Đã duyệt & Chờ gửi hàng')
+            ->assertSee('Đã nhận tại chi nhánh')
+            ->assertSee('Đã kiểm tra QC')
+            ->assertSee('Đã hoàn tiền')
+            ->assertSee('Khách gửi yêu cầu')
+            ->assertSee('Đã duyệt yêu cầu')
+            ->assertSee('Đã nhận hàng')
+            ->assertSee('Xem tiến độ đơn hàng gốc')
+            ->assertSee('Đơn hàng gốc đã giao tới khách hàng thành công.')
+            ->assertSee($eligibleOrder->order_code);
+
+        // Chuyển rõ sang tab 'create'
+        $this->actingAs($customer)
+            ->get(route('orders.returns.index', ['tab' => 'create']))
+            ->assertOk()
+            ->assertViewHas('activeTab', 'create')
+            ->assertSee('Tạo yêu cầu hoàn hàng / hoàn tiền mới');
+
+        // Lọc các phiếu đã đóng (Từ chối / Đã hủy)
+        $this->actingAs($customer)
+            ->get(route('orders.returns.index', ['tab' => 'list', 'status' => 'closed']))
+            ->assertOk()
+            ->assertViewHas('activeTab', 'list')
+            ->assertSee($closedOrder->order_code)
+            ->assertSee('Khách đã hủy yêu cầu')
+            ->assertDontSee('Đã kiểm tra tình trạng sản phẩm.');
+
+        // Kiểm tra progressSteps của phiếu đã hủy
+        $cancelledSteps = $closedReturn->fresh()->progressSteps();
+        $this->assertCount(2, $cancelledSteps);
+        $this->assertSame('done', $cancelledSteps[0]['state']);
+        $this->assertSame('stopped', $cancelledSteps[1]['state']);
+    }
+
+    public function test_return_receipt_pdf_splits_request_types_when_returning_two_or_more_units(): void
+    {
+        $customer = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        [$order, $orderItem] = $this->createDeliveredOrder($customer, [
+            'order_code' => 'ORD-PDF-SPLIT',
+            'subtotal' => 20000000,
+            'shipping_fee' => 0,
+            'total_amount' => 20000000,
+        ]);
+        $orderItem->forceFill([
+            'product_name' => 'iPhone 16 Pro 256GB',
+            'quantity' => 2,
+            'unit_price' => 10000000,
+            'total_price' => 20000000,
+        ])->save();
+
+        $this->actingAs($customer)
+            ->post(route('orders.returns.store', $order->order_code), [
+                'request_type' => OrderReturnRequest::TYPE_DEFECTIVE,
+                'reason' => 'Trả 2 máy với 2 lý do khác nhau.',
+                'condition_check_required' => '1',
+                'condition_confirmed' => '1',
+                'items' => [[
+                    'selected' => '1',
+                    'order_item_id' => $orderItem->id,
+                    'quantity' => 2,
+                    'units' => [
+                        [
+                            'request_type' => OrderReturnRequest::TYPE_WRONG_ITEM,
+                            'imei_or_serial' => 'IMEI-UNIT-001',
+                            'note' => 'Giao nhầm màu',
+                        ],
+                        [
+                            'request_type' => OrderReturnRequest::TYPE_CHANGE_OF_MIND,
+                            'imei_or_serial' => 'IMEI-UNIT-002',
+                            'note' => 'Không còn nhu cầu',
+                        ],
+                    ],
+                ]],
+            ])
+            ->assertRedirect(route('orders.show', $order->order_code));
+
+        $returnRequest = $order->returnRequests()
+            ->with(['order.user', 'receivedBranch', 'items.orderItem'])
+            ->firstOrFail();
+
+        $renderedHtml = view('pdf.return-receipt', ['returnRequest' => $returnRequest])->render();
+        $this->assertStringContainsString('Tổng số sản phẩm trả:', $renderedHtml);
+        $this->assertStringContainsString('2 sản phẩm', $renderedHtml);
+        $this->assertStringContainsString('Máy #1', $renderedHtml);
+        $this->assertStringContainsString('IMEI-UNIT-001', $renderedHtml);
+        $this->assertStringContainsString('Giao sai sản phẩm', $renderedHtml);
+        $this->assertStringContainsString('Máy #2', $renderedHtml);
+        $this->assertStringContainsString('IMEI-UNIT-002', $renderedHtml);
+        $this->assertStringContainsString('Đổi ý', $renderedHtml);
+
+        // Xác nhận cả route tải PDF của khách hàng lẫn Admin đều trả về PDF hợp lệ
+        $this->actingAs($customer)
+            ->get(route('orders.returns.receipt', [$order->order_code, $returnRequest->id]))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+
+        $this->actingAs($admin)
+            ->get(route('admin.order-returns.receipt', $returnRequest->id))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+    }
 }

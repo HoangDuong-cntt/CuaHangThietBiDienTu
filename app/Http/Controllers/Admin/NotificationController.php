@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderReturnRequest;
+use App\Models\ProductPreorder;
 use App\Models\ServiceRequest;
 use App\Models\User;
 use App\Notifications\AdminOperationalNotification;
@@ -21,7 +22,7 @@ use Illuminate\View\View;
 
 class NotificationController extends Controller
 {
-    private const CATEGORIES = ['orders', 'order_returns', 'payments', 'reviews', 'inventory', 'trade_in', 'student_verification'];
+    private const CATEGORIES = ['orders', 'order_returns', 'preorders', 'payments', 'reviews', 'inventory', 'trade_in', 'student_verification'];
 
     public function index(Request $request): View
     {
@@ -135,6 +136,10 @@ class NotificationController extends Controller
             ? OrderReturnRequest::query()->whereIn('status', OrderReturnService::IN_PROGRESS_STATUSES)->count()
             : 0;
 
+        $pendingPreordersCount = $user->hasAnyPermission(['manage_orders', 'manage_products']) && Schema::hasTable('product_preorders')
+            ? ProductPreorder::query()->whereIn('status', ProductPreorder::PENDING_FULFILLMENT_STATUSES)->count()
+            : 0;
+
         $pendingWarrantyClaimsCount = $user->hasPermission('manage_warranty_devices') && Schema::hasTable('service_requests')
             ? ServiceRequest::query()
                 ->where('service_type', 'warranty')
@@ -149,6 +154,7 @@ class NotificationController extends Controller
                 'low_stock_count' => $lowStockCount,
                 'pending_orders_count' => $pendingOrdersCount,
                 'pending_returns_count' => $pendingReturnsCount,
+                'pending_preorders_count' => $pendingPreordersCount,
                 'pending_warranty_claims_count' => $pendingWarrantyClaimsCount,
             ],
             'updated_at' => now()->toIso8601String(),
@@ -221,6 +227,7 @@ class NotificationController extends Controller
         if ($user->hasPermission('manage_orders')) {
             $categories[] = 'orders';
             $categories[] = 'order_returns';
+            $categories[] = 'preorders';
             $categories[] = 'payments';
         }
 
