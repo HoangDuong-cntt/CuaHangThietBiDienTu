@@ -90,7 +90,7 @@
                             'label' => 'Trung tâm Thông báo',
                             'route' => 'admin.notifications.index',
                             'active' => request()->routeIs('admin.notifications.*'),
-                            'permissions' => ['manage_orders', 'manage_reviews', 'view_inventory'],
+                            'permissions' => ['manage_orders', 'manage_reviews', 'manage_questions', 'view_inventory'],
                             'icon' => 'M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9',
                         ],
                     ],
@@ -147,6 +147,15 @@
                             'active' => request()->routeIs('admin.reviews.*'),
                             'permission' => 'manage_reviews',
                             'icon' => 'M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z',
+                        ],
+                        [
+                            'label' => 'Hỏi & đáp sản phẩm',
+                            'route' => 'admin.questions.index',
+                            'active' => request()->routeIs('admin.questions.*'),
+                            'permission' => 'manage_questions',
+                            'badge_key' => 'unanswered_questions',
+                            'badge_count' => $sidebarUnansweredQuestionsCount ?? 0,
+                            'icon' => 'M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
                         ],
                     ],
                 ],
@@ -209,11 +218,18 @@
                         [
                             'label' => 'Cảnh báo tồn kho',
                             'route' => 'admin.inventory.low-stock',
-                            'active' => request()->routeIs('admin.inventory.*'),
+                            'active' => request()->routeIs('admin.inventory.low-stock*'),
                             'permission' => 'view_inventory',
                             'badge_key' => 'low_stock',
                             'badge_count' => $sidebarLowStockCount ?? 0,
                             'icon' => 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z',
+                        ],
+                        [
+                            'label' => 'Chờ báo có hàng',
+                            'route' => 'admin.inventory.back-in-stock.index',
+                            'active' => request()->routeIs('admin.inventory.back-in-stock.*'),
+                            'permission' => 'view_inventory',
+                            'icon' => 'M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9',
                         ],
                         [
                             'label' => 'Danh mục sản phẩm',
@@ -566,7 +582,7 @@
             <div class="flex items-center gap-2.5 sm:gap-3">
                 <x-language-switcher variant="admin" />
 
-                @if(auth()->user()->hasAnyPermission(['view_inventory', 'manage_orders', 'manage_reviews', 'manage_trade_in', 'manage_coupons']))
+                @if(auth()->user()->hasAnyPermission(['view_inventory', 'manage_orders', 'manage_reviews', 'manage_questions', 'manage_trade_in', 'manage_coupons']))
                     <!-- Chuông thông báo Quản trị hợp nhất + Real-time 8 giây -->
                     <div class="relative" x-data="{ notifOpen: false }">
                         <button type="button"
@@ -727,7 +743,7 @@
             <div class="text-[11px] text-emerald-600 font-semibold">Hệ thống sẵn sàng</div>
         </footer>
 
-        @if(auth()->user()->hasAnyPermission(['view_inventory', 'manage_orders', 'manage_reviews', 'manage_trade_in', 'manage_coupons']))
+        @if(auth()->user()->hasAnyPermission(['view_inventory', 'manage_orders', 'manage_reviews', 'manage_questions', 'manage_trade_in', 'manage_coupons']))
             <div id="admin-realtime-toast-container"
                  class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 w-80 sm:w-96 max-w-[calc(100vw-2rem)] pointer-events-none"
                  aria-live="polite"></div>
@@ -782,6 +798,9 @@
                         }
                         if (cat === 'reviews') {
                             return { ring: 'border-l-emerald-600', badgeBg: 'bg-emerald-100 text-emerald-700', label: 'Đánh giá' };
+                        }
+                        if (cat === 'questions') {
+                            return { ring: 'border-l-cyan-600', badgeBg: 'bg-cyan-100 text-cyan-700', label: 'Hỏi & đáp' };
                         }
                         return { ring: 'border-l-slate-700', badgeBg: 'bg-slate-100 text-slate-700', label: 'Thông báo mới' };
                     }
@@ -899,6 +918,7 @@
                                 updateSidebarBadge('pending_orders', Number(data.badges.pending_orders_count || 0));
                                 updateSidebarBadge('pending_returns', Number(data.badges.pending_returns_count || 0));
                                 updateSidebarBadge('pending_preorders', Number(data.badges.pending_preorders_count || 0));
+                                updateSidebarBadge('unanswered_questions', Number(data.badges.unanswered_questions_count || 0));
                                 updateSidebarBadge('pending_warranty_claims', Number(data.badges.pending_warranty_claims_count || 0));
                             }
                         } catch (_) {

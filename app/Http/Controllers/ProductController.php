@@ -109,7 +109,7 @@ class ProductController extends Controller
             ->where('is_active', true)
             ->with([
                 'brand',
-                'category',
+                'category.parent',
                 'variants' => fn ($q) => $q->where('is_active', true)->with([
                     'branchInventories' => fn ($bq) => $bq->where('stock_quantity', '>', 0)
                         ->whereHas('branch', fn ($br) => $br->where('is_active', true))
@@ -145,9 +145,15 @@ class ProductController extends Controller
             ->unique()
             ->all();
 
-        $initialVariant = $product->variants->first(
-            fn ($v): bool => filled($v->color_name) && in_array((int) $v->id, $variantIdsWithImages, true)
-        )
+        $requestedVariantId = $request->integer('variant');
+        $requestedVariant = $requestedVariantId > 0
+            ? $product->variants->firstWhere('id', $requestedVariantId)
+            : null;
+
+        $initialVariant = $requestedVariant
+            ?? $product->variants->first(
+                fn ($v): bool => filled($v->color_name) && in_array((int) $v->id, $variantIdsWithImages, true)
+            )
             ?? $product->variants->first(fn ($v): bool => in_array((int) $v->id, $variantIdsWithImages, true))
             ?? $product->variants->first(fn ($v): bool => filled($v->color_name) || filled($v->ram) || filled($v->storage))
             ?? $product->variants->first();
@@ -210,6 +216,10 @@ class ProductController extends Controller
         $preorderReservedQty = $product->is_preorder_enabled ? $product->preorderReservedQuantity() : 0;
         $preorderRemainingSlots = $product->is_preorder_enabled ? $product->preorderRemainingSlots() : null;
 
+        $productQuestions = $product->publishedQuestions()
+            ->with(['user:id,name', 'answeredBy:id,name'])
+            ->get();
+
         return view('products.show', compact(
             'product',
             'warrantyPolicy',
@@ -231,6 +241,7 @@ class ProductController extends Controller
             'preorderDefaultAddress',
             'preorderReservedQty',
             'preorderRemainingSlots',
+            'productQuestions',
         ));
     }
 }

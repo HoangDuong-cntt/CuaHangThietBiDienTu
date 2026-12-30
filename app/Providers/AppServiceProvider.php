@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Order;
 use App\Models\OrderReturnRequest;
 use App\Models\ProductPreorder;
+use App\Models\ProductQuestion;
 use App\Models\ProductVariant;
 use App\Models\Review;
 use App\Models\ServiceRequest;
@@ -232,6 +233,7 @@ class AppServiceProvider extends ServiceProvider
             $sidebarPendingReturnsCount = 0;
             $sidebarPendingPreordersCount = 0;
             $sidebarPendingWarrantyClaimsCount = 0;
+            $sidebarUnansweredQuestionsCount = 0;
 
             if ($user !== null && $user->isStaff()) {
                 $allowedCategories = [];
@@ -268,6 +270,14 @@ class AppServiceProvider extends ServiceProvider
 
                 if ($user->hasPermission('manage_reviews')) {
                     $allowedCategories[] = 'reviews';
+                }
+
+                if ($user->hasPermission('manage_questions')) {
+                    $allowedCategories[] = 'questions';
+
+                    if (Schema::hasTable('product_questions')) {
+                        $sidebarUnansweredQuestionsCount = ProductQuestion::query()->unanswered()->count();
+                    }
                 }
 
                 if ($user->hasPermission('view_inventory')) {
@@ -332,6 +342,7 @@ class AppServiceProvider extends ServiceProvider
                 'sidebarPendingReturnsCount' => $sidebarPendingReturnsCount,
                 'sidebarPendingPreordersCount' => $sidebarPendingPreordersCount,
                 'sidebarPendingWarrantyClaimsCount' => $sidebarPendingWarrantyClaimsCount,
+                'sidebarUnansweredQuestionsCount' => $sidebarUnansweredQuestionsCount,
             ]);
         });
     }
@@ -554,6 +565,19 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        RateLimiter::for('questions-submit', static function (Request $request) use ($limitResponse): array {
+            $key = ($request->user()?->getKey() ?: 'guest').'|'.$request->ip();
+
+            return [
+                Limit::perMinute(3)
+                    ->by('questions-minute:'.$key)
+                    ->response($limitResponse('gửi câu hỏi sản phẩm')),
+                Limit::perHour(15)
+                    ->by('questions-hour:'.$key)
+                    ->response($limitResponse('gửi câu hỏi sản phẩm')),
+            ];
+        });
+
         RateLimiter::for('cart-actions', static function (Request $request) use ($limitResponse): Limit {
             $key = ($request->user()?->getKey() ?: 'guest').'|'.$request->ip();
 
@@ -566,6 +590,19 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(90)
                 ->by((string) $request->ip())
                 ->response($limitResponse('tìm kiếm và lọc sản phẩm'));
+        });
+
+        RateLimiter::for('back-in-stock-subscribe', static function (Request $request) use ($limitResponse): array {
+            $email = mb_strtolower(trim((string) $request->input('email', $request->user()?->email ?? '')));
+
+            return [
+                Limit::perMinute(10)
+                    ->by('bis-ip:'.$request->ip())
+                    ->response($limitResponse('đăng ký nhận thông báo có hàng')),
+                Limit::perMinute(10)
+                    ->by('bis-email:'.$email.'|'.$request->ip())
+                    ->response($limitResponse('đăng ký nhận thông báo có hàng')),
+            ];
         });
     }
 }

@@ -219,19 +219,23 @@
                                             $targetUrl = (string) ($data['url'] ?? (isset($data['reminder_type']) ? route('service-requests.create') : route('notifications.index')));
                                             $iconBg = match (true) {
                                                 $notifType === 'order' => 'bg-emerald-100 text-emerald-700',
+                                                $notifType === 'back_in_stock' => 'bg-emerald-100 text-emerald-700',
                                                 $notifType === 'order_return' => 'bg-amber-100 text-amber-700',
                                                 $notifType === 'preorder' => 'bg-indigo-100 text-indigo-700',
                                                 $notifType === 'trade_in' => 'bg-blue-100 text-blue-600',
                                                 $notifType === 'student_verification' => 'bg-indigo-100 text-indigo-600',
+                                                $notifType === 'product_question_answered' => 'bg-cyan-100 text-cyan-700',
                                                 isset($data['reminder_type']) => 'bg-amber-100 text-amber-600',
                                                 default => 'bg-slate-100 text-slate-600',
                                             };
                                             $iconClass = match (true) {
                                                 $notifType === 'order' => 'fa-solid fa-box-open',
+                                                $notifType === 'back_in_stock' => 'fa-solid fa-bell',
                                                 $notifType === 'order_return' => 'fa-solid fa-rotate-left',
                                                 $notifType === 'preorder' => 'fa-solid fa-rocket',
                                                 $notifType === 'trade_in' => 'fa-solid fa-arrows-rotate',
                                                 $notifType === 'student_verification' => 'fa-solid fa-graduation-cap',
+                                                $notifType === 'product_question_answered' => 'fa-solid fa-comments',
                                                 isset($data['reminder_type']) => 'fa-solid fa-screwdriver-wrench',
                                                 default => 'fa-regular fa-bell',
                                             };
@@ -377,6 +381,10 @@
                                 <a href="{{ route('devices.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
                                     <i class="fa-solid fa-laptop text-cyan-600 w-4"></i>
                                     <span>Thiết bị của tôi</span>
+                                </a>
+                                <a href="{{ route('my-stock-alerts.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
+                                    <i class="fa-solid fa-bell text-rose-500 w-4"></i>
+                                    <span>Thông báo có hàng</span>
                                 </a>
                                 <a href="{{ route('warranty-claims.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 font-medium transition-colors">
                                     <i class="fa-solid fa-file-shield text-emerald-600 w-4"></i>
@@ -1344,6 +1352,7 @@
                 if (cat === 'order') return { ring: 'border-l-emerald-500', badge: 'bg-emerald-100 text-emerald-700', label: 'Đơn hàng' };
                 if (cat === 'trade_in') return { ring: 'border-l-blue-600', badge: 'bg-blue-100 text-blue-700', label: 'Thu cũ đổi mới' };
                 if (cat === 'student_verification') return { ring: 'border-l-indigo-600', badge: 'bg-indigo-100 text-indigo-700', label: 'Ưu đãi HSSV' };
+                if (cat === 'product_question_answered') return { ring: 'border-l-cyan-600', badge: 'bg-cyan-100 text-cyan-700', label: 'Hỏi & đáp' };
                 return { ring: 'border-l-slate-700', badge: 'bg-slate-100 text-slate-700', label: 'Thông báo mới' };
             }
 

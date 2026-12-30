@@ -4,6 +4,7 @@ SET FOREIGN_KEY_CHECKS = 0;
 -- =========================================================================
 -- XÓA CÁC BẢNG CŨ NẾU ĐÃ TỒN TẠI
 -- =========================================================================
+DROP TABLE IF EXISTS `back_in_stock_subscriptions`;
 DROP TABLE IF EXISTS `order_gifts`;
 DROP TABLE IF EXISTS `product_gifts`;
 DROP TABLE IF EXISTS `product_bundles`;
@@ -814,6 +815,30 @@ CREATE TABLE `reviews` (
   CONSTRAINT `fk_reviews_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_reviews_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_reviews_order_item` FOREIGN KEY (`order_item_id`) REFERENCES `order_items` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `product_questions` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `product_id` BIGINT UNSIGNED NOT NULL,
+  `user_id` BIGINT UNSIGNED NULL DEFAULT NULL,
+  `guest_name` VARCHAR(100) NULL DEFAULT NULL,
+  `guest_phone` VARCHAR(20) NULL DEFAULT NULL,
+  `category` VARCHAR(32) NOT NULL DEFAULT 'general',
+  `question` TEXT NOT NULL,
+  `answer` TEXT NULL DEFAULT NULL,
+  `answered_by` BIGINT UNSIGNED NULL DEFAULT NULL,
+  `answered_at` TIMESTAMP NULL DEFAULT NULL,
+  `is_pinned` TINYINT(1) NOT NULL DEFAULT 0,
+  `status` VARCHAR(20) NOT NULL DEFAULT 'published',
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `product_questions_is_pinned_index` (`is_pinned`),
+  KEY `product_questions_status_index` (`status`),
+  KEY `pq_product_display_idx` (`product_id`, `status`, `is_pinned`, `created_at`),
+  CONSTRAINT `fk_product_questions_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_product_questions_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_product_questions_answered_by` FOREIGN KEY (`answered_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `jobs` (
@@ -4396,7 +4421,7 @@ CREATE TABLE `permissions` (
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `permissions_name_unique` (`name`)
-) ENGINE=InnoDB AUTO_INCREMENT=23 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=25 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -4405,7 +4430,7 @@ CREATE TABLE `permissions` (
 
 LOCK TABLES `permissions` WRITE;
 /*!40000 ALTER TABLE `permissions` DISABLE KEYS */;
-INSERT INTO `permissions` VALUES (1,'view_dashboard','Tổng quan','Xem Dashboard & báo cáo doanh thu','2026-12-11 14:53:00','2026-12-11 14:53:00'),(2,'quick_lookup','Bán hàng & CSKH','Tra cứu nhanh sản phẩm & tồn kho (CSKH)','2026-12-11 14:53:00','2026-12-11 14:53:00'),(3,'manage_orders','Bán hàng & CSKH','Quản lý đơn hàng, xử lý trạng thái & in hóa đơn','2026-12-11 14:53:00','2026-12-11 14:53:00'),(4,'manage_loyalty','Bán hàng & CSKH','Quản lý hội viên, quy tắc & điều chỉnh điểm thưởng','2026-12-11 14:53:00','2026-12-11 14:53:00'),(5,'manage_reviews','Bán hàng & CSKH','Kiểm duyệt, phản hồi & ẩn/hiện đánh giá sản phẩm','2026-12-11 14:53:00','2026-12-11 14:53:00'),(6,'manage_warranty_devices','Bảo hành & Hậu mãi','Quản lý thiết bị bảo hành & mã kích hoạt bảo hành','2026-12-11 14:53:00','2026-12-11 14:53:00'),(7,'manage_warranty_policies','Bảo hành & Hậu mãi','Quản lý chính sách bảo hành sản phẩm','2026-12-11 14:53:00','2026-12-11 14:53:00'),(8,'manage_products','Sản phẩm & Kho','Quản lý danh sách sản phẩm & kiểm tra chất lượng dữ liệu','2026-12-11 14:53:00','2026-12-11 14:53:00'),(9,'create_products','Sản phẩm & Kho','Thêm mới sản phẩm (bao gồm nhập Excel tạo mới)','2026-12-11 14:53:00','2026-12-11 14:53:00'),(10,'edit_products','Sản phẩm & Kho','Chỉnh sửa sản phẩm (bao gồm nhập Excel cập nhật)','2026-12-11 14:53:00','2026-12-11 14:53:00'),(11,'manage_categories','Sản phẩm & Kho','Quản lý danh mục sản phẩm & thương hiệu','2026-12-11 14:53:00','2026-12-11 14:53:00'),(12,'manage_specifications','Sản phẩm & Kho','Quản lý nhóm & thông số kỹ thuật sản phẩm','2026-12-11 14:53:00','2026-12-11 14:53:00'),(13,'view_inventory','Sản phẩm & Kho','Xem cảnh báo tồn kho sắp hết hàng','2026-12-11 14:53:00','2026-12-11 14:53:00'),(14,'manage_campaigns','Tiếp thị & Thu cũ','Quản lý chiến dịch Hot Sale & suất ưu đãi','2026-12-11 14:53:00','2026-12-11 14:53:00'),(15,'manage_coupons','Tiếp thị & Thu cũ','Tạo, chỉnh sửa & quản lý Voucher giảm giá','2026-12-11 14:53:00','2026-12-11 14:53:00'),(16,'manage_banners','Tiếp thị & Thu cũ','Quản lý Banner quảng cáo & bố cục, lối tắt trang chủ','2026-12-11 14:53:00','2026-12-11 14:53:00'),(17,'manage_videos','Tiếp thị & Thu cũ','Quản lý Video Shorts & Review sản phẩm','2026-12-11 14:53:00','2026-12-11 14:53:00'),(18,'manage_trade_in','Tiếp thị & Thu cũ','Quản lý bảng giá & duyệt phiếu Thu cũ đổi mới','2026-12-11 14:53:00','2026-12-11 14:53:00'),(19,'manage_users','Hệ thống & Nhân sự','Quản lý tài khoản nhân sự & gán vai trò','2026-12-11 14:53:00','2026-12-11 14:53:00'),(20,'manage_roles','Hệ thống & Nhân sự','Cấu hình vai trò & ma trận phân quyền RBAC','2026-12-11 14:53:00','2026-12-11 14:53:00'),(21,'manage_branches','Hệ thống & Nhân sự','Quản lý chi nhánh cửa hàng & tồn kho từng chi nhánh','2026-12-11 14:53:00','2026-12-11 14:53:00'),(22,'manage_store_settings','Hệ thống & Nhân sự','Cấu hình địa chỉ cửa hàng & chính sách vận chuyển','2026-12-11 14:53:00','2026-12-11 14:53:00'),(23,'manage_tech_news','Tiếp thị & Thu cũ','Quản lý bài viết Góc công nghệ & nguồn tin công nghệ RSS/API','2026-12-18 14:25:00','2026-12-18 14:25:00');
+INSERT INTO `permissions` VALUES (1,'view_dashboard','Tổng quan','Xem Dashboard & báo cáo doanh thu','2026-12-11 14:53:00','2026-12-11 14:53:00'),(2,'quick_lookup','Bán hàng & CSKH','Tra cứu nhanh sản phẩm & tồn kho (CSKH)','2026-12-11 14:53:00','2026-12-11 14:53:00'),(3,'manage_orders','Bán hàng & CSKH','Quản lý đơn hàng, xử lý trạng thái & in hóa đơn','2026-12-11 14:53:00','2026-12-11 14:53:00'),(4,'manage_loyalty','Bán hàng & CSKH','Quản lý hội viên, quy tắc & điều chỉnh điểm thưởng','2026-12-11 14:53:00','2026-12-11 14:53:00'),(5,'manage_reviews','Bán hàng & CSKH','Kiểm duyệt, phản hồi & ẩn/hiện đánh giá sản phẩm','2026-12-11 14:53:00','2026-12-11 14:53:00'),(6,'manage_warranty_devices','Bảo hành & Hậu mãi','Quản lý thiết bị bảo hành & mã kích hoạt bảo hành','2026-12-11 14:53:00','2026-12-11 14:53:00'),(7,'manage_warranty_policies','Bảo hành & Hậu mãi','Quản lý chính sách bảo hành sản phẩm','2026-12-11 14:53:00','2026-12-11 14:53:00'),(8,'manage_products','Sản phẩm & Kho','Quản lý danh sách sản phẩm & kiểm tra chất lượng dữ liệu','2026-12-11 14:53:00','2026-12-11 14:53:00'),(9,'create_products','Sản phẩm & Kho','Thêm mới sản phẩm (bao gồm nhập Excel tạo mới)','2026-12-11 14:53:00','2026-12-11 14:53:00'),(10,'edit_products','Sản phẩm & Kho','Chỉnh sửa sản phẩm (bao gồm nhập Excel cập nhật)','2026-12-11 14:53:00','2026-12-11 14:53:00'),(11,'manage_categories','Sản phẩm & Kho','Quản lý danh mục sản phẩm & thương hiệu','2026-12-11 14:53:00','2026-12-11 14:53:00'),(12,'manage_specifications','Sản phẩm & Kho','Quản lý nhóm & thông số kỹ thuật sản phẩm','2026-12-11 14:53:00','2026-12-11 14:53:00'),(13,'view_inventory','Sản phẩm & Kho','Xem cảnh báo tồn kho sắp hết hàng','2026-12-11 14:53:00','2026-12-11 14:53:00'),(14,'manage_campaigns','Tiếp thị & Thu cũ','Quản lý chiến dịch Hot Sale & suất ưu đãi','2026-12-11 14:53:00','2026-12-11 14:53:00'),(15,'manage_coupons','Tiếp thị & Thu cũ','Tạo, chỉnh sửa & quản lý Voucher giảm giá','2026-12-11 14:53:00','2026-12-11 14:53:00'),(16,'manage_banners','Tiếp thị & Thu cũ','Quản lý Banner quảng cáo & bố cục, lối tắt trang chủ','2026-12-11 14:53:00','2026-12-11 14:53:00'),(17,'manage_videos','Tiếp thị & Thu cũ','Quản lý Video Shorts & Review sản phẩm','2026-12-11 14:53:00','2026-12-11 14:53:00'),(18,'manage_trade_in','Tiếp thị & Thu cũ','Quản lý bảng giá & duyệt phiếu Thu cũ đổi mới','2026-12-11 14:53:00','2026-12-11 14:53:00'),(19,'manage_users','Hệ thống & Nhân sự','Quản lý tài khoản nhân sự & gán vai trò','2026-12-11 14:53:00','2026-12-11 14:53:00'),(20,'manage_roles','Hệ thống & Nhân sự','Cấu hình vai trò & ma trận phân quyền RBAC','2026-12-11 14:53:00','2026-12-11 14:53:00'),(21,'manage_branches','Hệ thống & Nhân sự','Quản lý chi nhánh cửa hàng & tồn kho từng chi nhánh','2026-12-11 14:53:00','2026-12-11 14:53:00'),(22,'manage_store_settings','Hệ thống & Nhân sự','Cấu hình địa chỉ cửa hàng & chính sách vận chuyển','2026-12-11 14:53:00','2026-12-11 14:53:00'),(23,'manage_tech_news','Tiếp thị & Thu cũ','Quản lý bài viết Góc công nghệ & nguồn tin công nghệ RSS/API','2026-12-18 14:25:00','2026-12-18 14:25:00'),(24,'manage_questions','Bán hàng & CSKH','Trả lời, ghim & quản lý hỏi đáp (Q&A) sản phẩm','2026-12-30 14:00:00','2026-12-30 14:00:00');
 /*!40000 ALTER TABLE `permissions` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -4432,7 +4457,7 @@ CREATE TABLE `role_has_permissions` (
 
 LOCK TABLES `role_has_permissions` WRITE;
 /*!40000 ALTER TABLE `role_has_permissions` DISABLE KEYS */;
-INSERT INTO `role_has_permissions` VALUES (1,1),(1,2),(1,3),(1,4),(1,5),(1,6),(1,7),(1,8),(1,9),(1,10),(1,11),(1,12),(1,13),(1,14),(1,15),(1,16),(1,17),(1,18),(1,19),(1,20),(1,21),(1,22),(2,1),(2,2),(2,3),(2,4),(2,5),(2,15),(2,18),(3,1),(3,2),(3,8),(3,9),(3,10),(3,11),(3,12),(3,13),(3,21),(4,2),(4,6),(4,7),(5,1),(5,2),(5,5),(5,14),(5,15),(5,16),(5,17),(1,23),(5,23);
+INSERT INTO `role_has_permissions` VALUES (1,1),(1,2),(1,3),(1,4),(1,5),(1,6),(1,7),(1,8),(1,9),(1,10),(1,11),(1,12),(1,13),(1,14),(1,15),(1,16),(1,17),(1,18),(1,19),(1,20),(1,21),(1,22),(2,1),(2,2),(2,3),(2,4),(2,5),(2,15),(2,18),(3,1),(3,2),(3,8),(3,9),(3,10),(3,11),(3,12),(3,13),(3,21),(4,2),(4,6),(4,7),(5,1),(5,2),(5,5),(5,14),(5,15),(5,16),(5,17),(1,23),(5,23),(1,24),(2,24),(5,24);
 /*!40000 ALTER TABLE `role_has_permissions` ENABLE KEYS */;
 UNLOCK TABLES;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
@@ -5253,6 +5278,39 @@ CREATE TABLE `product_preorders` (
   CONSTRAINT `product_preorders_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   CONSTRAINT `product_preorders_preferred_branch_id_foreign` FOREIGN KEY (`preferred_branch_id`) REFERENCES `branches` (`id`) ON DELETE SET NULL,
   CONSTRAINT `product_preorders_converted_order_id_foreign` FOREIGN KEY (`converted_order_id`) REFERENCES `orders` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =========================================================================
+-- CHỨC NĂNG BÁO KHI CÓ HÀNG TRỞ LẠI (BACK-IN-STOCK SUBSCRIPTIONS)
+-- =========================================================================
+DROP TABLE IF EXISTS `back_in_stock_subscriptions`;
+CREATE TABLE `back_in_stock_subscriptions` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `product_id` BIGINT UNSIGNED NOT NULL,
+  `product_variant_id` BIGINT UNSIGNED NOT NULL,
+  `branch_id` BIGINT UNSIGNED NULL DEFAULT NULL,
+  `user_id` BIGINT UNSIGNED NULL DEFAULT NULL,
+  `customer_name` VARCHAR(120) NULL DEFAULT NULL,
+  `email` VARCHAR(255) NOT NULL,
+  `phone` VARCHAR(20) NULL DEFAULT NULL,
+  `status` VARCHAR(20) NOT NULL DEFAULT 'pending',
+  `notified_at` TIMESTAMP NULL DEFAULT NULL,
+  `cancelled_at` TIMESTAMP NULL DEFAULT NULL,
+  `unsubscribe_token` VARCHAR(64) NOT NULL,
+  `ip_address` VARCHAR(45) NULL DEFAULT NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `back_in_stock_subscriptions_unsubscribe_token_unique` (`unsubscribe_token`),
+  KEY `bis_variant_status_index` (`product_variant_id`, `status`),
+  KEY `bis_email_status_index` (`email`, `status`),
+  KEY `bis_user_status_index` (`user_id`, `status`),
+  KEY `back_in_stock_subscriptions_product_id_foreign` (`product_id`),
+  KEY `back_in_stock_subscriptions_branch_id_foreign` (`branch_id`),
+  CONSTRAINT `back_in_stock_subscriptions_product_id_foreign` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `back_in_stock_subscriptions_product_variant_id_foreign` FOREIGN KEY (`product_variant_id`) REFERENCES `product_variants` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `back_in_stock_subscriptions_branch_id_foreign` FOREIGN KEY (`branch_id`) REFERENCES `branches` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `back_in_stock_subscriptions_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;

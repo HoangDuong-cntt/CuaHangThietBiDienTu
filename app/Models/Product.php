@@ -205,6 +205,22 @@ class Product extends Model
     }
 
     /**
+     * @return HasMany<ProductQuestion, $this>
+     */
+    public function questions(): HasMany
+    {
+        return $this->hasMany(ProductQuestion::class);
+    }
+
+    /**
+     * @return HasMany<ProductQuestion, $this>
+     */
+    public function publishedQuestions(): HasMany
+    {
+        return $this->hasMany(ProductQuestion::class)->published()->orderedForDisplay();
+    }
+
+    /**
      * Điểm đánh giá trung bình (1.0 - 5.0) làm tròn 1 chữ số thập phân, trả về 0.0 nếu chưa có đánh giá.
      */
     public function getAverageRatingAttribute(): float

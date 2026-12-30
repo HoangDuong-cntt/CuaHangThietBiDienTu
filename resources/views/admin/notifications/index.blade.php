@@ -10,6 +10,7 @@
         'preorders' => 'Đặt trước (Pre-order)',
         'payments' => 'Thanh toán',
         'reviews' => 'Đánh giá',
+        'questions' => 'Hỏi & đáp',
         'inventory' => 'Tồn kho',
     ];
 @endphp
@@ -104,6 +105,7 @@
                                 'preorders' => 'Đặt trước (Pre-order)',
                                 'payments' => 'Thanh toán',
                                 'reviews' => 'Đánh giá',
+        'questions' => 'Hỏi & đáp',
                                 'inventory' => 'Tồn kho',
                                 'trade_in' => 'Thu cũ đổi mới',
                                 'student_verification' => 'Xác minh HSSV',

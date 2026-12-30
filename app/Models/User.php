@@ -69,6 +69,14 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(ServiceRequest::class);
     }
 
+    /**
+     * Danh sách đăng ký nhận thông báo có hàng lại cho sản phẩm mới.
+     */
+    public function backInStockSubscriptions(): HasMany
+    {
+        return $this->hasMany(BackInStockSubscription::class);
+    }
+
     public function loyaltyMembership(): HasOne
     {
         return $this->hasOne(LoyaltyMembership::class);
@@ -227,6 +235,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'manage_videos' => 'admin.marketing.videos.index',
             'manage_trade_in' => 'admin.trade-in.requests.index',
             'manage_reviews' => 'admin.reviews.index',
+            'manage_questions' => 'admin.questions.index',
             'manage_loyalty' => 'admin.loyalty.members.index',
             'manage_categories' => 'admin.categories.index',
             'manage_specifications' => 'admin.specifications.index',

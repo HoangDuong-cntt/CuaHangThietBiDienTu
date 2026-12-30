@@ -4,6 +4,7 @@ use App\Console\Commands\ActivateLoyaltyPoints;
 use App\Console\Commands\ExpirePreorderWindows;
 use App\Console\Commands\ExpireUnpaidOrders;
 use App\Console\Commands\MaintainStudentVerifications;
+use App\Console\Commands\NotifyBackInStockSubscriptions;
 use App\Console\Commands\NotifyLikeNewStockAlerts;
 use App\Console\Commands\PruneStaleData;
 use App\Console\Commands\SendWarrantyAndInventoryReminders;
@@ -42,6 +43,11 @@ Schedule::command(SyncCouponStatuses::class)
     ->runInBackground();
 
 Schedule::command(ExpirePreorderWindows::class)
+    ->everyFiveMinutes()
+    ->withoutOverlapping(5)
+    ->runInBackground();
+
+Schedule::command(NotifyBackInStockSubscriptions::class)
     ->everyFiveMinutes()
     ->withoutOverlapping(5)
     ->runInBackground();

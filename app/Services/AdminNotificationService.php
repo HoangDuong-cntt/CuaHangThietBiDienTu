@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Order;
 use App\Models\OrderReturnRequest;
 use App\Models\ProductPreorder;
+use App\Models\ProductQuestion;
 use App\Models\ProductVariant;
 use App\Models\Review;
 use App\Models\StudentVerification;
@@ -142,6 +143,32 @@ class AdminNotificationService
                 details: [
                     'review_id' => $review->getKey(),
                     'product_id' => $review->product_id,
+                ],
+            ),
+        );
+    }
+
+    public function productQuestionCreated(ProductQuestion $question): void
+    {
+        $question->loadMissing(['product', 'user']);
+
+        $this->notifyUsersWithPermission(
+            'manage_questions',
+            new AdminOperationalNotification(
+                category: 'questions',
+                event: 'question_created',
+                title: 'Có câu hỏi mới trên trang sản phẩm',
+                message: sprintf(
+                    '%s vừa đặt câu hỏi cho sản phẩm %s.',
+                    $question->askerDisplayName(),
+                    $question->product?->name ?? '#'.$question->product_id,
+                ),
+                severity: 'normal',
+                url: route('admin.questions.index'),
+                details: [
+                    'question_id' => $question->getKey(),
+                    'product_id' => $question->product_id,
+                    'category' => $question->category,
                 ],
             ),
         );

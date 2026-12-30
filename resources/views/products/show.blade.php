@@ -199,6 +199,11 @@
                         @endif
                     </a>
                     <span class="text-slate-300">|</span>
+                    <a href="#questions-section" class="flex items-center gap-1 text-slate-600 hover:text-blue-600 transition font-medium">
+                        <i class="fa-regular fa-circle-question"></i>
+                        <span>Hỏi &amp; đáp ({{ ($productQuestions ?? collect())->count() }})</span>
+                    </a>
+                    <span class="text-slate-300">|</span>
                     @if($product->screen_size)
                         <span class="text-slate-600"><i class="fa-solid fa-tv text-slate-500 mr-1"></i> Màn hình: <strong>{{ $product->screen_size }}"</strong></span>
                     @endif
@@ -369,26 +374,31 @@
                 @php
                     $initialStock = (int) ($initialVariant?->stock_quantity ?? 0);
                     $preorderPhase = $preorderPhase ?? $product->preorderPhase();
+                    $isPreorderLocked = in_array($preorderPhase, ['open', 'priority_window'], true);
                     $activePriorityPreorder = $activePriorityPreorder ?? null;
                     $preorderBranches = $preorderBranches ?? collect();
                     $preorderReservedQty = $preorderReservedQty ?? 0;
                     $preorderRemainingSlots = $preorderRemainingSlots ?? null;
+                    $initialVariantLabel = $initialVariant !== null
+                        ? app(\App\Services\BackInStockService::class)->formatVariantLabel($initialVariant)
+                        : '';
                 @endphp
                 <div class="flex items-center gap-2 pt-2 text-xs">
                     @if ($preorderPhase === 'open')
                         <span id="stockBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                            <span class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>
+                            <span id="stockDot" class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>
                             <span id="stockText">Đang nhận Đặt trước (Pre-order) · Đã giữ {{ $preorderReservedQty }} suất</span>
                         </span>
                     @elseif ($preorderPhase === 'priority_window')
                         <span id="stockBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                            <span id="stockDot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                             <span id="stockText">Hàng đã về · Đang mở bán ưu tiên {{ $product->preorderPriorityHours() }}h cho khách đặt trước</span>
                         </span>
                     @else
-                        <span id="stockBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                            <span id="stockText">{{ $initialStock > 0 ? "Còn hàng ({$initialStock} máy sẵn tại kho)" : 'Tạm hết hàng (Đặt trước giao sau 48h)' }}</span>
+                        <span id="stockBadge"
+                              class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-bold border {{ $initialStock > 0 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200' }}">
+                            <span id="stockDot" class="w-2 h-2 rounded-full {{ $initialStock > 0 ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500' }}"></span>
+                            <span id="stockText">{{ $initialStock > 0 ? "Còn hàng ({$initialStock} máy sẵn tại kho)" : 'Tạm hết hàng' }}</span>
                         </span>
                     @endif
                 </div>
@@ -669,13 +679,14 @@
 
                 {{-- NORMAL / PUBLIC SALE --}}
                 @else
-                    <!-- Action CTA Buttons (Connecting clean for Member 4) -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4">
+                    <!-- Action CTA Buttons (In-Stock vs Back-in-Stock Subscription) -->
+                    <div id="inStockActions" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4 {{ $initialStock <= 0 ? 'hidden' : '' }}">
                         <button
                             type="button"
                             id="btnAddToCart"
                             onclick="addToCart()"
-                            class="w-full bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm py-4 rounded-full shadow-md transition duration-200 flex items-center justify-center gap-2 group cursor-pointer"
+                            @disabled($initialStock <= 0)
+                            class="w-full bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm py-4 rounded-full shadow-md transition duration-200 flex items-center justify-center gap-2 group cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             <i class="fa-solid fa-cart-plus text-base group-hover:scale-110 transition-transform"></i>
                             <span>Thêm vào giỏ hàng</span>
@@ -684,11 +695,188 @@
                             type="button"
                             id="btnBuyNow"
                             onclick="buyNow()"
-                            class="w-full bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm py-4 rounded-full shadow-md shadow-blue-500/25 transition duration-200 flex flex-col items-center justify-center cursor-pointer"
+                            @disabled($initialStock <= 0)
+                            class="w-full bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm py-4 rounded-full shadow-md shadow-blue-500/25 transition duration-200 flex flex-col items-center justify-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             <span>MUA NGAY VỚI GIÁ ƯU ĐÃI</span>
                             <span class="text-[10px] font-medium opacity-90">Giao hàng tận nơi hoặc nhận tại cửa hàng</span>
                         </button>
+                    </div>
+                @endif
+
+                @if($initialVariant && ! $isPreorderLocked)
+                    <div
+                        id="backInStockPanel"
+                        x-data="{
+                            variantId: {{ (int) $initialVariant->id }},
+                            variantLabel: @js($initialVariantLabel),
+                            variantSku: @js((string) ($initialVariant->sku ?? '')),
+                            stockQuantity: {{ $initialStock }},
+                            formOpen: false,
+                            submitting: false,
+                            email: @js((string) (auth()->user()?->email ?? '')),
+                            customerName: @js((string) (auth()->user()?->name ?? '')),
+                            phone: @js((string) (auth()->user()?->phone ?? '')),
+                            feedback: '',
+                            feedbackType: '',
+                            async submitForm(event) {
+                                if (this.submitting) return;
+                                this.submitting = true;
+                                this.feedback = '';
+                                this.feedbackType = '';
+
+                                try {
+                                    const csrfToken = document.querySelector('meta[name=\'csrf-token\']')?.getAttribute('content') || '';
+                                    const formData = new FormData(event.target);
+                                    formData.set('product_variant_id', String(this.variantId));
+
+                                    const res = await fetch('{{ route('back-in-stock.subscribe') }}', {
+                                        method: 'POST',
+                                        headers: {
+                                            'Accept': 'application/json',
+                                            'X-CSRF-TOKEN': csrfToken,
+                                        },
+                                        body: formData,
+                                    });
+
+                                    const data = await res.json().catch(() => ({}));
+                                    if (!res.ok) {
+                                        this.feedbackType = 'error';
+                                        this.feedback = Object.values(data.errors || {}).flat()[0] || data.message || 'Không thể đăng ký nhận thông báo lúc này.';
+                                        return;
+                                    }
+
+                                    this.feedbackType = 'success';
+                                    this.feedback = data.message || 'Đăng ký nhận thông báo thành công!';
+                                    if (typeof window.showToast === 'function') {
+                                        window.showToast(this.feedback, 'success');
+                                    }
+                                } catch (_) {
+                                    this.feedbackType = 'error';
+                                    this.feedback = 'Mất kết nối tới máy chủ. Vui lòng thử lại sau.';
+                                } finally {
+                                    this.submitting = false;
+                                }
+                            }
+                        }"
+                        x-on:product-variant-changed.window="
+                            variantId = Number($event.detail.id || 0);
+                            variantLabel = $event.detail.label || '';
+                            variantSku = $event.detail.sku || '';
+                            stockQuantity = Number($event.detail.stock_quantity || 0);
+                            if (stockQuantity > 0) {
+                                formOpen = false;
+                            }
+                            feedback = '';
+                            feedbackType = '';
+                        "
+                        x-show="stockQuantity <= 0"
+                        @if($initialStock > 0) style="display: none;" @endif
+                        class="pt-4 space-y-3"
+                    >
+                        <div class="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                                        <i class="fa-solid fa-bell text-sm"></i>
+                                    </span>
+                                    <div>
+                                        <p class="text-sm font-extrabold text-slate-900">Phiên bản này hiện tạm hết hàng</p>
+                                        <p class="text-xs text-slate-600">
+                                            Đăng ký để nhận email &amp; thông báo ngay khi <strong x-text="variantLabel || variantSku"></strong> nhập kho trở lại.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <button
+                                type="button"
+                                id="btnOpenBackInStock"
+                                @click="formOpen = !formOpen"
+                                class="w-full bg-slate-900 hover:bg-blue-600 text-white font-extrabold text-sm py-3.5 px-5 rounded-full shadow-md transition duration-200 flex items-center justify-center gap-2 cursor-pointer"
+                            >
+                                <i class="fa-solid fa-bell"></i>
+                                <span x-text="formOpen ? 'Ẩn biểu mẫu đăng ký' : 'Đăng ký nhận thông báo khi có hàng'">Đăng ký nhận thông báo khi có hàng</span>
+                            </button>
+
+                            <form
+                                x-show="formOpen"
+                                x-cloak
+                                @submit.prevent="submitForm($event)"
+                                action="{{ route('back-in-stock.subscribe') }}"
+                                method="POST"
+                                class="rounded-2xl border border-slate-200 bg-white p-4 space-y-3 text-xs"
+                            >
+                                @csrf
+                                <x-honeypot />
+                                <input type="hidden" name="product_variant_id" :value="variantId">
+
+                                <div class="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 border border-slate-100">
+                                    <span class="text-slate-500">Phiên bản theo dõi:</span>
+                                    <strong class="text-slate-900" x-text="variantLabel || variantSku"></strong>
+                                </div>
+
+                                <div class="space-y-1">
+                                    <label for="bis_email" class="font-bold text-slate-700 block">
+                                        Email nhận thông báo <span class="text-rose-500">*</span>
+                                    </label>
+                                    <input
+                                        id="bis_email"
+                                        type="email"
+                                        name="email"
+                                        x-model="email"
+                                        required
+                                        placeholder="ban@example.com"
+                                        class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-hidden"
+                                    >
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div class="space-y-1">
+                                        <label for="bis_customer_name" class="font-bold text-slate-700 block">Họ tên (tùy chọn)</label>
+                                        <input
+                                            id="bis_customer_name"
+                                            type="text"
+                                            name="customer_name"
+                                            x-model="customerName"
+                                            maxlength="120"
+                                            placeholder="Nguyễn Văn A"
+                                            class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-hidden"
+                                        >
+                                    </div>
+                                    <div class="space-y-1">
+                                        <label for="bis_phone" class="font-bold text-slate-700 block">Số điện thoại (tùy chọn)</label>
+                                        <input
+                                            id="bis_phone"
+                                            type="text"
+                                            name="phone"
+                                            x-model="phone"
+                                            maxlength="20"
+                                            placeholder="09xx xxx xxx"
+                                            class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-hidden"
+                                        >
+                                    </div>
+                                </div>
+
+                                <div
+                                    x-show="feedback !== ''"
+                                    x-cloak
+                                    :class="feedbackType === 'success' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-rose-50 text-rose-800 border-rose-200'"
+                                    class="rounded-xl border px-3.5 py-2.5 text-xs font-semibold"
+                                    x-text="feedback"
+                                    role="status"
+                                ></div>
+
+                                <button
+                                    type="submit"
+                                    :disabled="submitting"
+                                    class="w-full rounded-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs py-3 px-4 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                                >
+                                    <i class="fa-solid" :class="submitting ? 'fa-spinner fa-spin' : 'fa-paper-plane'"></i>
+                                    <span x-text="submitting ? 'Đang gửi đăng ký...' : 'Xác nhận nhận thông báo khi có hàng'"></span>
+                                </button>
+                            </form>
+                        </div>
                     </div>
                 @endif
 
@@ -869,6 +1057,12 @@
     <!-- REVIEWS COMPONENT (THÀNH VIÊN 1 - GIAI ĐOẠN 5) -->
     @include('components.product-reviews', ['product' => $product])
 
+    <!-- PRODUCT Q&A COMPONENT -->
+    @include('components.product-questions', [
+        'product' => $product,
+        'productQuestions' => $productQuestions ?? collect(),
+    ])
+
     <!-- RELATED PRODUCTS -->
     @if($relatedProducts->isNotEmpty())
         <div class="pt-8 space-y-4">
@@ -1044,6 +1238,67 @@
         });
     }
 
+    function formatVariantLabel(variant) {
+        if (!variant) return '';
+        const parts = [variant.color_name, variant.ram, variant.storage]
+            .map(v => String(v || '').trim())
+            .filter(Boolean);
+        return parts.length > 0 ? parts.join(' · ') : (variant.sku || '');
+    }
+
+    function syncStockActionUI(variant) {
+        if (!variant) return;
+        const stockQty = Number(variant.stock_quantity || 0);
+        const inStock = stockQty > 0;
+
+        const stockText = document.getElementById('stockText');
+        const stockBadge = document.getElementById('stockBadge');
+        const stockDot = document.getElementById('stockDot');
+        const inStockActions = document.getElementById('inStockActions');
+        const btnAddToCart = document.getElementById('btnAddToCart');
+        const btnBuyNow = document.getElementById('btnBuyNow');
+
+        if (stockText) {
+            stockText.textContent = inStock
+                ? `Còn hàng (${stockQty} máy sẵn tại kho)`
+                : 'Tạm hết hàng';
+        }
+
+        if (stockBadge) {
+            stockBadge.classList.toggle('bg-emerald-50', inStock);
+            stockBadge.classList.toggle('text-emerald-700', inStock);
+            stockBadge.classList.toggle('border-emerald-200', inStock);
+            stockBadge.classList.toggle('bg-rose-50', !inStock);
+            stockBadge.classList.toggle('text-rose-700', !inStock);
+            stockBadge.classList.toggle('border-rose-200', !inStock);
+        }
+
+        if (stockDot) {
+            stockDot.classList.toggle('bg-emerald-500', inStock);
+            stockDot.classList.toggle('animate-pulse', inStock);
+            stockDot.classList.toggle('bg-rose-500', !inStock);
+        }
+
+        if (inStockActions) {
+            inStockActions.classList.toggle('hidden', !inStock);
+        }
+        if (btnAddToCart) {
+            btnAddToCart.disabled = !inStock;
+        }
+        if (btnBuyNow) {
+            btnBuyNow.disabled = !inStock;
+        }
+
+        window.dispatchEvent(new CustomEvent('product-variant-changed', {
+            detail: {
+                id: variant.id,
+                sku: variant.sku || '',
+                label: formatVariantLabel(variant),
+                stock_quantity: stockQty,
+            },
+        }));
+    }
+
     function selectVariant(variantId) {
         const found = variants.find(v => v.id === variantId);
         if (!found) return;
@@ -1093,15 +1348,10 @@
             preorderVariantSummary.textContent = parts.length > 0 ? parts.join(' / ') : (currentVariant.sku || 'Tiêu chuẩn');
         }
 
-        // Update Stock status (only overwrite when not in active pre-order open/priority mode)
-        const stockText = document.getElementById('stockText');
+        // Update Stock status & Back-in-stock CTA (skip overwriting when locked in Pre-order open/priority mode)
         const isPreorderLocked = {{ in_array($preorderPhase ?? 'none', ['open', 'priority_window'], true) ? 'true' : 'false' }};
-        if (stockText && !isPreorderLocked) {
-            if (currentVariant.stock_quantity > 0) {
-                stockText.textContent = `Còn hàng (${currentVariant.stock_quantity} máy sẵn tại kho)`;
-            } else {
-                stockText.textContent = 'Tạm hết hàng (Đặt trước giao sau 48h)';
-            }
+        if (!isPreorderLocked) {
+            syncStockActionUI(currentVariant);
         }
 
         // Update Branch stock list
@@ -1164,12 +1414,9 @@
                     currentVariant.stock_quantity = liveCur.stock_quantity;
                     currentVariant.branch_inventories = liveCur.branch_inventories || [];
 
-                    const stockText = document.getElementById('stockText');
                     const isPreorderLocked = {{ in_array($preorderPhase ?? 'none', ['open', 'priority_window'], true) ? 'true' : 'false' }};
-                    if (stockText && !isPreorderLocked) {
-                        stockText.textContent = currentVariant.stock_quantity > 0
-                            ? `Còn hàng (${currentVariant.stock_quantity} máy sẵn tại kho)`
-                            : 'Tạm hết hàng (Đặt trước giao sau 48h)';
+                    if (!isPreorderLocked) {
+                        syncStockActionUI(currentVariant);
                     }
 
                     const branchBox = document.getElementById('branchStockBox');
