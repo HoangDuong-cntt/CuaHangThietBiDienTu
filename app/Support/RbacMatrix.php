@@ -25,7 +25,7 @@ class RbacMatrix
     }
 
     /**
-     * Danh sách đầy đủ 22 quyền hạn nghiệp vụ cửa hàng.
+     * Danh sách đầy đủ 24 quyền hạn nghiệp vụ cửa hàng.
      *
      * @return list<array{name: string, group_name: string, description: string}>
      */
@@ -59,6 +59,11 @@ class RbacMatrix
                 'name' => 'manage_reviews',
                 'group_name' => 'Bán hàng & CSKH',
                 'description' => 'Kiểm duyệt, phản hồi & ẩn/hiện đánh giá sản phẩm',
+            ],
+            [
+                'name' => 'manage_questions',
+                'group_name' => 'Bán hàng & CSKH',
+                'description' => 'Trả lời, ghim & quản lý hỏi đáp (Q&A) sản phẩm',
             ],
 
             // 3. Bảo hành & Hậu mãi
@@ -183,6 +188,7 @@ class RbacMatrix
                     'manage_orders',
                     'manage_loyalty',
                     'manage_reviews',
+                    'manage_questions',
                     'manage_coupons',
                     'manage_trade_in',
                 ],
@@ -220,6 +226,7 @@ class RbacMatrix
                     'manage_videos',
                     'manage_tech_news',
                     'manage_reviews',
+                    'manage_questions',
                 ],
             ],
         ];

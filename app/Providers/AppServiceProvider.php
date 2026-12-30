@@ -6,6 +6,7 @@ use App\Models\Banner;
 use App\Models\Category;
 use App\Models\Order;
 use App\Models\OrderReturnRequest;
+use App\Models\ProductQuestion;
 use App\Models\ProductVariant;
 use App\Models\Review;
 use App\Models\ServiceRequest;
@@ -230,6 +231,7 @@ class AppServiceProvider extends ServiceProvider
             $sidebarPendingOrdersCount = 0;
             $sidebarPendingReturnsCount = 0;
             $sidebarPendingWarrantyClaimsCount = 0;
+            $sidebarUnansweredQuestionsCount = 0;
 
             if ($user !== null && $user->isStaff()) {
                 $allowedCategories = [];
@@ -266,6 +268,14 @@ class AppServiceProvider extends ServiceProvider
 
                 if ($user->hasPermission('manage_reviews')) {
                     $allowedCategories[] = 'reviews';
+                }
+
+                if ($user->hasPermission('manage_questions')) {
+                    $allowedCategories[] = 'questions';
+
+                    if (Schema::hasTable('product_questions')) {
+                        $sidebarUnansweredQuestionsCount = ProductQuestion::query()->unanswered()->count();
+                    }
                 }
 
                 if ($user->hasPermission('view_inventory')) {
@@ -323,6 +333,7 @@ class AppServiceProvider extends ServiceProvider
                 'sidebarPendingOrdersCount' => $sidebarPendingOrdersCount,
                 'sidebarPendingReturnsCount' => $sidebarPendingReturnsCount,
                 'sidebarPendingWarrantyClaimsCount' => $sidebarPendingWarrantyClaimsCount,
+                'sidebarUnansweredQuestionsCount' => $sidebarUnansweredQuestionsCount,
             ]);
         });
     }
@@ -542,6 +553,19 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perHour(10)
                     ->by('reviews-hour:'.$key)
                     ->response($limitResponse('gửi đánh giá sản phẩm')),
+            ];
+        });
+
+        RateLimiter::for('questions-submit', static function (Request $request) use ($limitResponse): array {
+            $key = ($request->user()?->getKey() ?: 'guest').'|'.$request->ip();
+
+            return [
+                Limit::perMinute(3)
+                    ->by('questions-minute:'.$key)
+                    ->response($limitResponse('gửi câu hỏi sản phẩm')),
+                Limit::perHour(15)
+                    ->by('questions-hour:'.$key)
+                    ->response($limitResponse('gửi câu hỏi sản phẩm')),
             ];
         });
 

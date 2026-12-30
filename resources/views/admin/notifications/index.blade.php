@@ -9,6 +9,7 @@
         'order_returns' => 'Hoàn hàng / Hoàn tiền',
         'payments' => 'Thanh toán',
         'reviews' => 'Đánh giá',
+        'questions' => 'Hỏi & đáp',
         'inventory' => 'Tồn kho',
     ];
 @endphp
@@ -102,6 +103,7 @@
                                 'order_returns' => 'Hoàn hàng / Hoàn tiền',
                                 'payments' => 'Thanh toán',
                                 'reviews' => 'Đánh giá',
+        'questions' => 'Hỏi & đáp',
                                 'inventory' => 'Tồn kho',
                                 'trade_in' => 'Thu cũ đổi mới',
                                 'student_verification' => 'Xác minh HSSV',
