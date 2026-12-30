@@ -3,6 +3,7 @@
 use App\Enums\SocialProvider;
 use App\Http\Controllers\Admin\AdminNotificationController as LowStockNotificationController;
 use App\Http\Controllers\Admin\AiMonitoringController;
+use App\Http\Controllers\Admin\BackInStockManagementController;
 use App\Http\Controllers\Admin\BannerController;
 use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\BranchTransferController as AdminBranchTransferController;
@@ -45,11 +46,13 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Http\Controllers\Auth\SocialAuthController;
+use App\Http\Controllers\BackInStockController;
 use App\Http\Controllers\BannerTrackingController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\Customer\AddressController;
+use App\Http\Controllers\Customer\BackInStockController as CustomerBackInStockController;
 use App\Http\Controllers\Customer\DeviceController;
 use App\Http\Controllers\Customer\LoyaltyController;
 use App\Http\Controllers\Customer\NotificationController as CustomerNotificationController;
@@ -94,6 +97,11 @@ Route::get('/products/{slug}', [ProductController::class, 'show'])->name('produc
 Route::post('/products/{product}/questions', [ProductQuestionController::class, 'store'])
     ->middleware(['antispam', 'throttle:questions-submit'])
     ->name('products.questions.store');
+Route::post('/back-in-stock/subscribe', [BackInStockController::class, 'subscribe'])
+    ->middleware(['antispam', 'throttle:back-in-stock-subscribe'])
+    ->name('back-in-stock.subscribe');
+Route::get('/back-in-stock/unsubscribe/{token}', [BackInStockController::class, 'unsubscribe'])
+    ->name('back-in-stock.unsubscribe');
 Route::get('/compare', [ProductComparisonController::class, 'index'])->name('compare.index');
 Route::get('/student-deals', [StudentDealsController::class, 'index'])->name('student-deals.index');
 Route::permanentRedirect('/uu-dai-hssv', '/student-deals');
@@ -319,6 +327,10 @@ Route::middleware('auth')->group(function () {
         ->name('orders.returns.receipt');
 
     Route::get('/my-devices', [DeviceController::class, 'index'])->name('devices.index');
+    Route::get('/my-stock-alerts', [CustomerBackInStockController::class, 'index'])->name('my-stock-alerts.index');
+    Route::delete('/my-stock-alerts/{subscription}', [CustomerBackInStockController::class, 'destroy'])
+        ->whereNumber('subscription')
+        ->name('my-stock-alerts.destroy');
     Route::get('/warranty-claims', [WarrantyClaimController::class, 'index'])->name('warranty-claims.index');
     Route::get('/warranty-claims/create', [WarrantyClaimController::class, 'create'])->name('warranty-claims.create');
     Route::post('/warranty-claims', [WarrantyClaimController::class, 'store'])->name('warranty-claims.store');
@@ -499,6 +511,13 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::middleware('permission:view_inventory')->group(function () {
         Route::get('/inventory/low-stock', [InventoryAlertController::class, 'index'])->name('inventory.low-stock');
         Route::get('/inventory/low-stock/export', [InventoryAlertController::class, 'export'])->name('inventory.low-stock.export');
+        Route::get('/inventory/back-in-stock', [BackInStockManagementController::class, 'index'])->name('inventory.back-in-stock.index');
+        Route::post('/inventory/back-in-stock/variants/{variant}/notify', [BackInStockManagementController::class, 'notifyVariant'])
+            ->whereNumber('variant')
+            ->name('inventory.back-in-stock.notify');
+        Route::patch('/inventory/back-in-stock/{subscription}/cancel', [BackInStockManagementController::class, 'cancel'])
+            ->whereNumber('subscription')
+            ->name('inventory.back-in-stock.cancel');
     });
     Route::middleware('permission:manage_branches|manage_products')->group(function () {
         Route::post('/inventory/restock', [InventoryAlertController::class, 'restock'])->name('inventory.restock');

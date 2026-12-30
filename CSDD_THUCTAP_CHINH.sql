@@ -4,6 +4,7 @@ SET FOREIGN_KEY_CHECKS = 0;
 -- =========================================================================
 -- XÓA CÁC BẢNG CŨ NẾU ĐÃ TỒN TẠI
 -- =========================================================================
+DROP TABLE IF EXISTS `back_in_stock_subscriptions`;
 DROP TABLE IF EXISTS `order_gifts`;
 DROP TABLE IF EXISTS `product_gifts`;
 DROP TABLE IF EXISTS `product_bundles`;
@@ -5220,5 +5221,34 @@ INSERT INTO `product_gifts` (`product_id`, `gift_product_id`, `title`, `descript
 (10, NULL, 'Tặng ốp lưng MagSafe trong suốt & kính cường lực', 'Quà tặng đi kèm tự động trong đơn hàng iPhone 16 Pro Max.', 'Quà tặng', NULL, 0.00, 0.00, 1, 1),
 (NULL, NULL, 'Giảm thêm 200.000đ khi thanh toán qua VNPay', 'Áp dụng cho đơn hàng từ 5.000.000đ thanh toán bằng VNPay.', 'Ưu đãi', 'vnpay', 5000000.00, 200000.00, 1, 10),
 (NULL, NULL, 'Giảm thêm 150.000đ khi thanh toán qua MoMo', 'Áp dụng cho đơn hàng từ 3.000.000đ thanh toán bằng MoMo.', 'Ưu đãi', 'momo', 3000000.00, 150000.00, 1, 11);
+
+CREATE TABLE `back_in_stock_subscriptions` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `product_id` BIGINT UNSIGNED NOT NULL,
+  `product_variant_id` BIGINT UNSIGNED NOT NULL,
+  `branch_id` BIGINT UNSIGNED NULL DEFAULT NULL,
+  `user_id` BIGINT UNSIGNED NULL DEFAULT NULL,
+  `customer_name` VARCHAR(120) NULL DEFAULT NULL,
+  `email` VARCHAR(255) NOT NULL,
+  `phone` VARCHAR(20) NULL DEFAULT NULL,
+  `status` VARCHAR(20) NOT NULL DEFAULT 'pending',
+  `notified_at` TIMESTAMP NULL DEFAULT NULL,
+  `cancelled_at` TIMESTAMP NULL DEFAULT NULL,
+  `unsubscribe_token` VARCHAR(64) NOT NULL,
+  `ip_address` VARCHAR(45) NULL DEFAULT NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `back_in_stock_subscriptions_unsubscribe_token_unique` (`unsubscribe_token`),
+  KEY `bis_variant_status_index` (`product_variant_id`, `status`),
+  KEY `bis_email_status_index` (`email`, `status`),
+  KEY `bis_user_status_index` (`user_id`, `status`),
+  KEY `back_in_stock_subscriptions_product_id_foreign` (`product_id`),
+  KEY `back_in_stock_subscriptions_branch_id_foreign` (`branch_id`),
+  CONSTRAINT `back_in_stock_subscriptions_product_id_foreign` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `back_in_stock_subscriptions_product_variant_id_foreign` FOREIGN KEY (`product_variant_id`) REFERENCES `product_variants` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `back_in_stock_subscriptions_branch_id_foreign` FOREIGN KEY (`branch_id`) REFERENCES `branches` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `back_in_stock_subscriptions_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;

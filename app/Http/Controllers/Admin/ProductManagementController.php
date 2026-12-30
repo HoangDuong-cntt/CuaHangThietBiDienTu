@@ -60,6 +60,12 @@ class ProductManagementController extends Controller
             'product_ids' => ['required', 'array', 'min:1'],
             'product_ids.*' => ['required', 'integer', 'exists:products,id'],
             'brand_id' => ['nullable', 'integer', 'exists:brands,id'],
+        ], [
+            'product_ids.required' => 'Vui lòng tích chọn ít nhất 1 sản phẩm trong danh sách trước khi bấm Áp dụng.',
+            'product_ids.array' => 'Danh sách sản phẩm được chọn không hợp lệ.',
+            'product_ids.min' => 'Vui lòng tích chọn ít nhất 1 sản phẩm trong danh sách trước khi bấm Áp dụng.',
+            'product_ids.*.exists' => 'Một trong các sản phẩm được chọn không tồn tại.',
+            'brand_id.exists' => 'Thương hiệu được chọn không tồn tại.',
         ]);
 
         Product::whereIn('id', $validated['product_ids'])->update(['brand_id' => $validated['brand_id'] ?? null]);

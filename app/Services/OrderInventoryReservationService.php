@@ -10,6 +10,7 @@ use App\Models\UsedDeviceUnit;
 use App\Support\OrderStatusFlow;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class OrderInventoryReservationService
@@ -222,11 +223,30 @@ class OrderInventoryReservationService
                 $this->branchInventoryService->restoreStock($order);
             } else {
                 foreach ($newItems as $item) {
-                    ProductVariant::query()
+                    $variant = ProductVariant::query()
                         ->whereKey($item->product_variant_id)
                         ->lockForUpdate()
-                        ->firstOrFail()
-                        ->increment('stock_quantity', $item->quantity);
+                        ->firstOrFail();
+
+                    $beforeStock = (int) $variant->stock_quantity;
+                    $variant->increment('stock_quantity', $item->quantity);
+
+                    if ($beforeStock <= 0 && ($beforeStock + (int) $item->quantity) > 0 && $variant->is_active) {
+                        $variantId = (int) $variant->id;
+                        DB::afterCommit(static function () use ($variantId): void {
+                            try {
+                                $freshVariant = ProductVariant::query()->with('product')->find($variantId);
+                                if ($freshVariant !== null) {
+                                    app(BackInStockService::class)->notifyForVariant($freshVariant);
+                                }
+                            } catch (\Throwable $e) {
+                                Log::warning('Failed to trigger back-in-stock notifications after order release.', [
+                                    'product_variant_id' => $variantId,
+                                    'exception' => $e->getMessage(),
+                                ]);
+                            }
+                        });
+                    }
                 }
             }
         }
